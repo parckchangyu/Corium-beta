@@ -190,3 +190,47 @@ test('Rematch restores a finished seat, starts a fresh match, and ignores late p
   resumed.reply({type:'room',room:{...finished,match:2,score:[0,2],votes:null}});
   assert.equal(t.storage.size,0);await assert.rejects(t.link.rematch(true));
 });
+
+test('An expired, unavailable or disconnected invite returns to code entry without retrying or creating',async()=>{
+  for(const cause of ['만료된 초대','입장 마감','closed']){
+    const t=tab({hash:'#friend=AB3DEF58'});
+    t.run(0);await frame();
+    assert.equal(t.link.code(),'AB3DEF58');
+    if(cause==='closed')t.sockets[0].close();
+    else t.sockets[0].reply({type:'error',req:1,message:cause});
+    await frame();t.ctx.visit();await frame();
+    assert.equal(t.ctx.location.hash,'');
+    assert.equal(t.link.room(),null);
+    assert.equal(t.link.code(),'');
+    assert.equal(t.link.starting(),0);
+    assert.equal(t.requests.length,1);
+    assert.equal(t.messages.at(-1),cause==='closed'?'초대 링크·연결 확인':cause);
+    const task=t.link.join('AAAA2222');
+    await frame();assert.equal(t.requests[1].code,'AAAA2222');
+    t.sockets.at(-1).reply({type:'room',room:{...room,seat:1,code:'AAAA2222'},req:2,token:'second-seat'});
+    await task;assert.equal(t.link.room().seat,1);
+  }
+});
+
+test('A new invite supersedes a cold preview without losing the second hash',async()=>{
+  const t=tab({hash:'#friend=AB3DEF58',cold:1});
+  t.run(0);await frame();
+  t.ctx.location.hash='#friend=AAAA2222';t.ctx.visit();await frame();
+  assert.equal(t.ctx.location.hash,'#friend=AAAA2222');
+  assert.equal(t.link.code(),'AAAA2222');assert.equal(t.requests.length,1);
+  assert.deepEqual(t.requests[0],{type:'preview',code:'AAAA2222',req:1});
+  t.sockets.at(-1).reply({type:'room',room:{...room,seat:null,code:'AAAA2222'},req:1});
+  await frame();assert.equal(t.link.room().code,'AAAA2222');
+});
+
+test('Lobby is refreshed on disconnect and resumed once, without resending ready',async()=>{
+  const t=tab();await create(t);
+  const waits=[];
+  t.ctx.CoriumLobby.refresh=()=>waits.push(t.link.waiting());
+  t.sockets[0].close();assert.equal(waits.at(-1),true);
+  await assert.rejects(t.link.ready({}),/연결 중/);
+  t.run(500);await frame();
+  t.sockets[1].reply({type:'room',room,req:2});
+  assert.equal(waits.at(-1),false);
+  assert.deepEqual(t.requests.map(r=>r.type),['create','resume']);
+});

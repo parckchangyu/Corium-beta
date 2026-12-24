@@ -111,6 +111,13 @@ globalThis.Training=(()=>{
     $('fieldName').textContent='훈련 '+session.id;
     updateHUD();resize();return state;
   }
+  // Teach the actual projected pick, even after a camera turn.
+  function ship(side,label){
+    return {hull:side,label,click(){
+      const e=viewEnv(),p=TerritosWorld.pose(e,side);
+      handleTap(p.x,p.visual?p.y:p.y-(14+p.lift)*e.scale);
+    }};
+  }
   function spawn(id,x,y,side=0){
     const u=makeCaptain(id,side,x,y);
     for(const cards of side?[state.enemyHand,state.enemyLibrary]:[state.hand,state.library]){
@@ -161,7 +168,7 @@ globalThis.Training=(()=>{
       mock=true;if(!replay)TrainingProfile.save({cursor:{id,step:0}});
       TrainingMock.start();return;
     }
-    const h={start:field,spawn,goto:go,note,timed,exit:leave};
+    const h={start:field,ship,spawn,goto:go,note,timed,exit:leave};
     const factory=id==='D2'?DistrictTrials:id==='D1'?DockTrials:trial?FirstConvoy:id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
       (id.startsWith('09')||id.startsWith('10')?AdvancedTraining:BasicTraining);
     const steps=factory(h)[id],root=document.createElement('section');
@@ -276,6 +283,17 @@ globalThis.Training=(()=>{
     if(!b||!b.isConnected||LandscapeGate.blocked())return;
     const s=session,item=s.current;
     if(b.hasAttribute('data-exit'))return leave();
+    if(b.hasAttribute('data-pace')){
+      s.slow=!s.slow;
+      b.setAttribute('aria-pressed',String(s.slow));
+      return;
+    }
+    if(b.hasAttribute('data-playback')){
+      s.paused=!s.paused;
+      b.textContent=s.paused?'계속':'멈춤';
+      setPlayback(!s.paused);
+      return;
+    }
     if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
     if(b.hasAttribute('data-review')&&s.hold){
       // Each checkpoint has the same setup used when resuming the lesson.
@@ -328,7 +346,7 @@ globalThis.Training=(()=>{
             complete&&!profile().claimed?(inAcademy()?'\n훈련 목록에서 첫 세력을 선택하세요':'\n훈련 목록에서 통합 상자를 받아 주세요'):'')};
     }
     s.current=item;
-    s.played=0;s.finishAt=null;
+    s.played=0;s.finishAt=null;s.paused=false;
     setPlayback(!!item.play);
     item.enter?.();
     if(s.current!==item)return;
@@ -359,6 +377,8 @@ globalThis.Training=(()=>{
     s.coach.className='trainCoach'+(item.left?' left':'')+(item.wide?' wide':'')+(s.focus.includes('inspectClose')||s.focus.includes('flipToken')?' inspect':'');
     const buttons=saving?'':end?`<button data-exit>훈련 목록</button>${profile().completed.length===ids.length?'':'<button data-continue>다음 훈련　›</button>'}`:
       item.choices?item.choices.map(([name],i)=>`<button data-answer="${i}">${name}</button>`).join(''):
+      item.play&&!s.timed&&ids.includes(s.id)?
+        `<button type="button" data-pace aria-pressed="${!!s.slow}" aria-label="시범 속도 절반으로 줄이기">느리게</button><button type="button" data-playback>멈춤</button>`:
       item.hold?'<button type="button" data-wait disabled>다음　›</button>':
       item.done?'':`<button data-next>${item.next||'다음'}　›</button>`;
     const at=Math.min(index+1,s.steps.length);
@@ -380,18 +400,19 @@ globalThis.Training=(()=>{
     const s=session;
     if(!s||!state||state.pause||LandscapeGate.blocked())return;
     const item=s.current;
-    if(s.hold)return;
+    if(s.hold||s.paused)return;
     if(s.finishAt===null){
       if(!item.done?.()||item!==s.current)return;
       // An impact can land on the very first tick. Keep the reaction in
       // motion before pausing. Latch once, since some cues last only one tick.
-      if(item.follow)s.finishAt=s.played+item.follow;
+      if(item.follow){s.finishAt=s.played+item.follow;s.followPhase=state.phase}
     }
-    if(s.finishAt!==null&&s.played+1e-8<s.finishAt&&state.phase==='action'&&state.winner===null)return;
+    if(s.finishAt!==null&&s.played+1e-8<s.finishAt&&state.phase===s.followPhase&&state.winner===null)return;
     if(item.hold){
       s.hold=true;setPlayback(false);
-      const next=s.coach.querySelector('[data-wait]');
-      next.removeAttribute('data-wait');next.dataset.next='';next.disabled=false;
+      const footer=s.coach.querySelector('footer');
+      footer.innerHTML='<button type="button" data-next>다음　›</button>';
+      const next=footer.firstElementChild;
       if(!s.timed&&!s.previousExit&&s.checkpoint!=null){
         const first=s.steps[s.checkpoint];
         s.directReview=s.index===s.checkpoint+1&&!first.done&&!first.choices&&!first.play;
@@ -404,7 +425,7 @@ globalThis.Training=(()=>{
   }
   // Stop both fixed steps and the sub-frame interpolation clock. Keep
   // rendering so that rotation, selection, drag previews and resize work.
-  const playing=()=>!!session?.current?.play&&!session.hold;
+  const playing=()=>!!session?.current?.play&&!session.hold&&!session.paused;
   function setPlayback(play){
     if(!play)frameRemainder=0;
     session.root.dataset.playing=String(play);
@@ -412,7 +433,7 @@ globalThis.Training=(()=>{
   // Scale wall time only. Keep the fixed step, targeting windows and
   // command settlement intact. Longer examples return to normal speed.
   function frameSeconds(dt){
-    const s=session,delta=Math.min(.1,dt);
+    const s=session,delta=Math.min(.1,dt)*(s.slow?.5:1);
     if(s.timed||s.played+1e-8>=1.25)return delta;
     const speed=s.current.speed??(state.phase==='action'?.5:1);
     return delta*speed;

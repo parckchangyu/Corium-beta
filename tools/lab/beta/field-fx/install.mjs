@@ -2,7 +2,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {motion} from './motion.mjs';
 import {hull} from './hull.mjs';
-import {world,inspection} from './signals.mjs';
+import {world,inspection,landingArt,landingFloor,fallLead} from './signals.mjs';
 import {skills,traces} from './traces.mjs';
 import {lighting,strokes} from './accents.mjs';
 
@@ -13,7 +13,10 @@ export async function installFieldFX(output){
   for(const [name,apply] of [
     ['assets/three/union-action-polish.js',motion],
     ['assets/three/skill-art.js',skills],
-    ['territos/v17/three-renderer.js',(s,one)=>strokes(traces(hull(s,one),one),one)],
+    ['assets/three/region-art.mjs',landingArt],
+    ['assets/three/region-scenery.js',landingFloor],
+    ['territos/v17/three-renderer.js',(s,one)=>strokes(traces(hull(
+      one(s,"const t=(time-c.at)/.8;","const t=(time-c.at-"+fallLead+")/.8;"),one),one),one)],
     ['territos/v16/world.js',(s,one)=>lighting(world(s,one),one)],
     ['territos/battle-v15.js',inspection]
   ]){

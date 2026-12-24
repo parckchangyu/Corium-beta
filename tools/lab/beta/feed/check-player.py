@@ -144,10 +144,29 @@ def check(page,shots):
       if(Math.abs(mark.getBoundingClientRect().top-before)>1)throw Error('History scrolled away');
       for(let i=0;i<5;i++){rows.scrollTop=1;rows.onscroll()}
       if(rows.childElementCount!==240||!rows.firstElementChild.textContent.endsWith('+81'))throw Error('History gap');
-      rows.scrollTop=24;rows.onscroll();
+      rows.scrollTop=0;rows.onscroll();
       matchLog.round=50;CoriumFeed.observe(matchLog);
     }""")
     latest.wait_for()
+    # Marker follows the visible historical round, not the latest snapshot.
+    # A switch to the combat tab and back must keep the same clipped row.
+    mark="""()=>{
+      const first=[...rows.children].find(n=>n.offsetTop+n.offsetHeight>rows.scrollTop);
+      return [first.textContent,first.offsetTop-rows.scrollTop];
+    }"""
+    # The new round header evicts +81 from the 240-entry buffer.
+    # An expired anchor restores the oldest available entry.
+    assert page.evaluate(mark)[0].endswith('+81')
+    tabs.nth(1).tap()
+    tabs.first.tap()
+    assert page.evaluate(mark)[0].endswith('+82')
+    page.evaluate("rows.scrollTop=rows.children[8].offsetTop+6;rows.onscroll()")
+    anchored=page.evaluate(mark)
+    assert anchored[0].endswith('+90') and anchored[1]==-6
+    page.evaluate("matchLog.deposits[0]++;CoriumFeed.observe(matchLog)")
+    tabs.nth(1).tap()
+    tabs.first.tap()
+    assert page.evaluate(mark)==anchored
     for w,h in [(568,320),(844,390),(1536,864)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.wait_for_timeout(120)
@@ -155,14 +174,33 @@ def check(page,shots):
           const head=feed.querySelector('header'),tag=head.querySelector('[data-feed-round]');
           const a=head.getBoundingClientRect(),b=feed.getBoundingClientRect(),before=a.top;
           rows.scrollTop+=80;
-          return tag.textContent==='R50'&&head.getBoundingClientRect().top===before&&
+          return tag.textContent==='R01'&&tag.hasAttribute('data-history')&&
+            tag.getAttribute('aria-label').includes('현재 50 라운드')&&head.getBoundingClientRect().top===before&&
             a.top>=b.top&&a.bottom<=rows.getBoundingClientRect().top+1&&
             [...head.children].every(n=>{const r=n.getBoundingClientRect();
               return r.width>0&&r.left>=b.left&&r.right<=b.right&&getComputedStyle(n).visibility==='visible'});
         }"""),w
         if shots:page.screenshot(path=shots/f'{w}-reading.png')
     latest.tap()
-    page.wait_for_function("rows.lastElementChild.textContent==='50 라운드'&&rows.childElementCount<=64")
+    page.wait_for_function("rows.lastElementChild.textContent.endsWith('+1')&&rows.innerText.includes('50 라운드')&&rows.childElementCount<=64")
+    assert page.locator('[data-feed-round]').text_content()=='R50'
+    page.evaluate("""()=>{
+      CoriumFeed.reset();
+      const u={id:'U01',deployment:31,side:0,live:true,hp:180,curhp:125,damageTaken:0};
+      const s={matchMode:'friend',elapsed:4,round:1,deposits:[0,0],captains:[u]};
+      CoriumFeed.observe(structuredClone(s));
+      u.curhp=119;u.damageTaken=16;s.elapsed=5;
+      s.hullHits=[null,{at:5,serial:2,amount:23}];
+      s.hullImpacts=[[],[{at:5,serial:1,amount:9},s.hullHits[1]]];
+      s.skillCues=[{id:'FU03',phase:'release',at:5,side:0,caster:31,label:'표식 전파'},
+        {id:'FB01',phase:'release',at:5,side:0,caster:31,label:'갈고리'}];
+      for(let i=0;i<4;i++)CoriumFeed.observe(structuredClone(s));
+      u.hp=200;u.curhp=139;CoriumFeed.observe(s);
+    }""")
+    page.wait_for_function("rows.textContent.includes('캐리어')")
+    log=page.locator('#battleFeedRows').text_content()
+    assert log.count('회복 +10')==log.count('회복')==1 and log.count('캐리어 −32')==1,log
+    assert log.count('표식 전파')==1 and '지뢰 속박' not in log,log
     page.evaluate("""()=>{
       CoriumFeed.reset();
       const s={...state,matchMode:'friend'};

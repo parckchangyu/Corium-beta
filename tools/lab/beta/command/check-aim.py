@@ -78,6 +78,14 @@ def check(page, width, shots):
         page.evaluate('redraw()')
         actual = page.locator('#aimCancel').inner_text()
         assert expected in actual, (skill, expected, actual, page.evaluate("pointer.preview?.x"))
+        assert page.evaluate("""([x,y])=>{
+          const node=document.querySelector('.fieldForecast');
+          const r=node?.getBoundingClientRect(),c=$('aimCancel').getBoundingClientRect();
+          return r&&r.left>=0&&r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&
+            (r.bottom<=c.top||r.top>=c.bottom||r.right<=c.left||r.left>=c.right)&&
+            (r.bottom<y-20||r.top>y+20||r.right<x-20||r.left>x+20)&&
+            getComputedStyle(node).pointerEvents==='none';
+        }""",list(pos)),(skill,pos)
         after = page.evaluate('aimSnapshot()')
         if after != before:
             mismatch = next((i for i,(a,b) in enumerate(zip(before,after)) if a!=b),min(len(before),len(after)))

@@ -8,8 +8,53 @@ globalThis.CoriumFeed=(()=>{
   const n=value=>Math.max(1,Math.round(value));
   const title=u=>u?.name||(u?.id&&unitById(u.id)?.name)||'트루퍼';
   const closeToEnd=()=>list.scrollHeight-list.scrollTop-list.clientHeight<5;
+  function showRound(value=book?.round){
+    if(!value)return;
+    const reading=value!==book.round;
+    const text='R'+String(value).padStart(2,'0');
+    if(roundTag.textContent!==text)roundTag.textContent=text;
+    roundTag.toggleAttribute('data-history',reading);
+    const label=(reading?value+' 라운드 기록 · ':'')+'현재 '+book.round+' 라운드';
+    if(roundTag.getAttribute('aria-label')!==label)roundTag.setAttribute('aria-label',label);
+  }
+  function visibleRow(){
+    // offsetParent is the fixed scrolling viewport (position:relative).
+    let lo=0,hi=list.childElementCount;
+    const y=list.scrollTop;
+    while(lo<hi){
+      const mid=(lo+hi)>>1,el=list.children[mid];
+      if(el.offsetTop+el.offsetHeight<=y)lo=mid+1;
+      else hi=mid;
+    }
+    return list.children[lo];
+  }
+  // Keep the first visible entry, not just a scroll offset. A busy channel
+  // can lose entries from the top while another tab is open.
+  function remember(){
+    if(following||folded||!list.firstElementChild){book.anchors.delete(channel);return}
+    const node=visibleRow();
+    if(node)book.anchors.set(channel,{entry:node.record,dy:node.offsetTop-list.scrollTop});
+  }
+  function restore(){
+    const anchor=book.anchors.get(channel),history=book.history[channel];
+    if(!anchor){
+      list.replaceChildren(rows(history.slice(-liveRows)));
+      follow();
+      return;
+    }
+    // If the 240-row window passed this landmark, start at the oldest
+    // remaining entry rather than jumping silently to the live end.
+    const index=history.indexOf(anchor.entry),base=Math.max(0,index-pageRows);
+    list.replaceChildren(rows(history.slice(base)));
+    const node=list.children[Math.max(0,index-base)];
+    list.scrollTop=0;
+    if(index>=0)list.scrollTop=node.offsetTop-anchor.dy;
+    following=closeToEnd();latest.hidden=following;
+    if(following)follow();else showRound(node.record[3]);
+  }
   function follow(){
     following=true;latest.hidden=true;
+    showRound();
     if(queued.length||list.childElementCount>liveRows)schedule();
     else list.scrollTop=list.scrollHeight;
   }
@@ -19,7 +64,7 @@ globalThis.CoriumFeed=(()=>{
     // leaving it so a tab change never drops them or appends them twice.
     if(frameId)cancelAnimationFrame(frameId);
     frameId=0;
-    if(book)commit();
+    if(book){remember();commit()}
     channel=next;
     for(const button of tabs.children){
       const active=button.dataset.feedTab===channel;
@@ -27,8 +72,7 @@ globalThis.CoriumFeed=(()=>{
     }
     list.parentNode.setAttribute('aria-labelledby','feed-'+channel);
     if(!book)return;
-    list.replaceChildren(rows(book.history[channel].slice(-liveRows)));
-    follow();
+    restore();
   }
   function mount(){
     if(panel?.isConnected)return;
@@ -64,13 +108,16 @@ globalThis.CoriumFeed=(()=>{
         list.prepend(rows(history.slice(Math.max(0,end-pageRows),end)));
         list.scrollTop=y+list.scrollHeight-height;
       }
+      showRound(visibleRow()?.record[3]);
     };
     latest.onclick=follow;
     fold.onclick=()=>{
       folded=!folded;panel.classList.toggle('folded',folded);
       fold.setAttribute('aria-expanded',String(!folded));
       fold.setAttribute('aria-label',folded?'로그 펼치기':'로그 접기');
-      if(!folded&&following)follow();
+      if(folded)showRound();
+      else if(following)follow();
+      else showRound(visibleRow()?.record[3]);
     };
     document.getElementById('app').append(panel);
   }
@@ -84,8 +131,10 @@ globalThis.CoriumFeed=(()=>{
   }
   function rows(entries){
     const fragment=document.createDocumentFragment();
-    for(const [kind,team,text] of entries){
+    for(const entry of entries){
+      const [kind,team,text]=entry;
       const row=document.createElement(kind==='round'?'h4':'div');
+      row.record=entry;
       row.className=kind;
       if(team===0||team===1){
         row.dataset.team=String(team);
@@ -117,7 +166,7 @@ globalThis.CoriumFeed=(()=>{
     list.scrollTop=list.scrollHeight;
   }
   function add(kind,team,text,category='combat'){
-    const entry=[kind,team,text];
+    const entry=[kind,team,text,book.round];
     // Share entries. A burst of hits must not erase the resource history,
     // wake its DOM or move its scroll position while it is being read.
     for(const name of channels){
@@ -181,14 +230,13 @@ globalThis.CoriumFeed=(()=>{
     const identity=remote?(typeof FriendLink!=='undefined'?FriendLink.room()?.code:null)||s.matchMode:s;
     if(!book||book.identity!==identity||s.round<book.round||s.elapsed+.001<book.time){
       reset();mount();panel.hidden=false;
-      book={identity,round:0,time:0,seen:new Map(),units:new Map(),hull:[],
+      book={identity,round:0,time:0,seen:new Map(),units:new Map(),hull:[],anchors:new Map(),
         ledgers:[0,1].map(()=>({cargo:0,loaded:new Map()})),history:{all:[],combat:[],resource:[]}};
     }
     book.time=s.elapsed;
     if(s.round!==book.round){
       book.round=s.round;
-      roundTag.textContent='R'+String(s.round).padStart(2,'0');
-      roundTag.setAttribute('aria-label','현재 '+s.round+' 라운드');
+      showRound(following||folded?s.round:visibleRow()?.record[3]);
       add('round',null,s.round+' 라운드');
     }
     // Deployment serials survive a remote snapshot replacing every object.
@@ -208,8 +256,11 @@ globalThis.CoriumFeed=(()=>{
       if(cue.phase!==(secret&&cue.side?'impact':'release'))continue;
       const u=book.units.get(cue.caster);
       if(!u||!once('skill/'+cue.caster+'/'+cue.id+'/'+cue.phase+'/'+cue.at,cue.at))continue;
-      const name=SeasonActives.entries.get(cue.id)?.rule.name;
-      if(name)add('skill',cue.side,u.name+' · '+name);
+      const rule=SeasonActives.entries.get(cue.id)?.rule;
+      // Only followUp writes the resolved chain label. A forecast, an expired
+      // mark or an untriggered trap must never be reported as a success.
+      const linked=rule?.chainName&&cue.label===rule.chainName;
+      if(rule)add(linked?'chain':'skill',cue.side,u.name+' · '+(linked?rule.chainName:rule.name));
     }
     for(const cue of s.ultimateCues||[]){
       const u=book.units.get(cue.caster),name=CaptainOrders.specials[cue.faction]?.name;
@@ -230,6 +281,14 @@ globalThis.CoriumFeed=(()=>{
     for(const u of s.captains){
       const record=book.units.get(u.deployment);
       if(!record||record.departed)continue;
+      // Damage and healing can land in the same frame. Reconcile with the
+      // engine's damage counter, excluding re-deployment and max-HP changes.
+      const taken=u.damageTaken||0;
+      if(u.live&&record.live&&u.hp===record.max&&taken>=record.taken){
+        const healed=u.curhp-record.hp+taken-record.taken;
+        if(healed>1e-6&&healed<=u.hp)add('heal',u.side,record.name+' 회복 +'+n(healed));
+      }
+      record.max=u.hp;record.hp=u.curhp;record.taken=taken;record.live=u.live;
       if(u.evadedAt!=null&&record.evadedAt!==u.evadedAt){
         record.evadedAt=u.evadedAt;add('avoid',u.side,record.name+' 회피');
       }
@@ -242,10 +301,17 @@ globalThis.CoriumFeed=(()=>{
     resources(s);
     for(let i=0;i<2;i++){
       const hull=s.hullHits?.[i];
-      if(hull?.amount>0&&hull.at!=null&&book.hull[i]!==hull.serial){
-        book.hull[i]=hull.serial;
-        add('loss',i,side(i)+' 캐리어 −'+n(hull.amount));
+      if(!(hull?.amount>0)||hull.at==null||book.hull[i]===hull.serial)continue;
+      let total=hull.amount;
+      // A network snapshot may cover multiple hull hits. Each impact has
+      // its own serial, even when all attackers fire on the same tick.
+      if(s.hullImpacts?.[i]?.length){
+        const last=book.hull[i]??0;
+        for(const h of s.hullImpacts[i])
+          if(h.serial>last&&h.serial<hull.serial&&h.amount>0)total+=h.amount;
       }
+      book.hull[i]=hull.serial;
+      add('loss',i,side(i)+' 캐리어 −'+n(total));
     }
   }
   return Object.freeze({observe,reset});

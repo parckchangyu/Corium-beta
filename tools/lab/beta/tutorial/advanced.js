@@ -1,5 +1,6 @@
 // The practice roster and all decisions are local to this lesson visit.
 globalThis.AdvancedTraining=function(h){
+  const {ship}=h;
   let hero,worker,rival,started,first,enemy,health;
   const home={x:4,y:7},front={x:4,y:5},firingLane={x:3,y:1},wing={x:4,y:3};
   const crew='[data-crew]',ultimate='[data-ultimate]',score='#score0,#score1';
@@ -35,12 +36,12 @@ globalThis.AdvancedTraining=function(h){
 
   const operations=[
     {checkpoint:true,title:'아군 캐리어를 눌러 보세요',text:'캐리어에서 트루퍼를 생산하고 광산별로 이동 경로를 정할 수 있어요',
-      enter(){h.start()},focus:'#stage',tiles:[here(home,'캐리어',()=>showCarrier())],done:()=>popup==='carrier'},
+      enter(){h.start()},focus:'#stage',tiles:[ship(0,'캐리어')],done:()=>popup==='carrier'},
     {title:'트루퍼 3/3',text:'앞 숫자는 현재 인원, 뒤 숫자는 수용량이에요\n처음에는 대장 1기와 일반 트루퍼 2기가 함께 출발해요',focus:crew},
     {title:'트루퍼가 일하는 곳',text:'광산 번호 아래 숫자가 배정 인원이에요\n경로를 정해 주면 스스로 채굴하고 캐리어로 돌아와요',
       focus:'[data-mine] [data-assigned]',next:'교전 보기'},
     {...run('인접하면 자동 교전','광산 근처에서 두 트루퍼가 만났어요\n별도 명령 없이 서로 공격하는 모습을 보세요',()=>worker.hp<worker.maxhp&&rival.hp<rival.maxhp),
-      speed:.4,enter(){
+      speed:.4,follow:.4,enter(){
         hidePanels();
         worker=place(activeTroops(0).find(t=>!t.foreman),{x:4,y:4});
         rival=place(activeTroops(1).find(t=>!t.foreman),wing);
@@ -50,7 +51,7 @@ globalThis.AdvancedTraining=function(h){
     {title:'대장은 자동으로 충원돼요',text:'대장도 피해를 받아요\n전사하면 캐리어에서 무료로 새 대장이 나와 3/3을 유지해요',
       enter(){activeTroops(0).find(t=>t.foreman).hp=0;replenishCrew(new Set([0]));showCarrier()},
       focus:crew+',#score0',next:'일반 트루퍼 전사 상황'},
-    {title:'빈자리 1개를 채우세요',text:'일반 트루퍼가 전사해 2/3이 됐어요\n트루퍼 생산을 눌러 코리움 50으로 한 기를 보충하세요',
+    {title:'빈자리 1개를 채우세요',text:()=>`트루퍼 2/3\n코리움 ${state.economy.recruitCost}으로 한 기를 보충하세요`,
       enter(){worker.hp=0;replenishCrew(new Set([0]));updateHUD()},
       focus:'[data-recruit]',done:()=>count()===3},
     {title:'다시 3/3이 됐어요',text:'수용량이 가득 차면 더 생산할 수 없어요\n인원을 더 늘리려면 캐리어를 강화하세요',focus:crew+',#score0'}
@@ -59,13 +60,13 @@ globalThis.AdvancedTraining=function(h){
   const upgrades=[
     {checkpoint:true,...tab('up','강화 탭을 누르세요','트루퍼 3기와 코리움 500이 있어요\n먼저 수송대를 5기로 늘려 봐요'),
       enter(){h.start({funds:500});showCarrier()}},
-    {title:'수용량을 늘리세요',text:'수용량을 눌러 코리움 150으로 두 자리를 여세요',focus:capacity,done:()=>troopCapacity(0)===5},
+    {title:'수용량을 늘리세요',text:()=>`코리움 ${troopUpgradePrice(0,2)}으로 두 자리를 여세요`,focus:capacity,done:()=>troopCapacity(0)===5},
     tab('ops','현재 인원은 3/5예요','새로 생긴 두 자리는 아직 비어 있어요\n운용 탭으로 돌아가세요'),
     {title:'트루퍼 두 기를 생산하세요',text:'트루퍼 생산을 두 번 눌러 빈자리를 채우세요',focus:'[data-recruit]',done:()=>count()===5},
     tab('up','5/5 · 수송대 완성','강화 탭에서 채굴 속도를 높여 봐요'),
     {title:'채굴을 한 단계 올리세요',text:'채굴을 누르면 광산에서 짐을 더 빨리 실어요\n이동 속도는 그대로예요',focus:mine,done:()=>state.upgrades[0][1]===1},
     {title:'전투를 한 단계 올리세요',text:'트루퍼가 더 오래 버티고 적 트루퍼에게 더 큰 피해를 줘요',focus:combat,done:()=>state.upgrades[0][0]===1},
-    {title:'수송대 준비 완료',text:'강화에 쓴 코리움은 보유량에서 빠져요\n승리가 가까워지면 다음 입고까지 아껴 두세요',focus:crew+',#score0'}
+    {title:'수송대 준비 완료',text:`전투·채굴은 Lv.1부터 Lv.${CFG.carrierMaxLevel}까지 올릴 수 있어요\n강화 비용은 보유량에서 빠져요`,focus:crew+',#score0'}
   ];
 
   const reserve=[
@@ -86,19 +87,12 @@ globalThis.AdvancedTraining=function(h){
       choices:[['철수 예약 시범',()=>hero.commands.includes('withdraw')||planWithdraw(hero)]]},
     ready('기지로 이동한 뒤 철수할 거예요\n밀려나거나 길이 막혀 예약한 칸에 도착하지 못하면 탑승할 수 없어요'),
     run('도착 후 철수','마테오가 기지에 도착해 탑승하는 모습을 지켜보세요',()=>!hero.live&&state.round>1),
-    {title:'마테오를 재출격시키세요',text:'손패에서 마테오를 아군 기지로 끌어 놓으세요\n처음과 같은 코리움 200이 들어요',
+    {title:'마테오를 재출격시키세요',text:()=>`마테오를 아군 기지로 끌어 놓으세요\n재출격 비용은 코리움 ${deployCost(0,'U10')}이에요`,
       enter(){showDrawer()},focus:'[data-deploy="U10"]',tiles:[here(home,'재출격')],done:()=>!!atBase()},
     {title:'재출격하면 체력이 가득 차요',text:'자진 철수한 마테오의 체력이 회복됐어요\n아스트라의 강제 귀환은 예외로, 귀환 당시 체력을 유지해요',
       enter(){showCaptain(atBase())},focus:'[data-health]',html:()=>stats(['철수 전',52],['재출격 후',atBase().curhp+' / '+atBase().hp])}
   ];
 
-  // Teach the actual projected pick, even after a camera turn.
-  function ship(side,label){
-    return {hull:side,label,click(){
-      const e=viewEnv(),p=TerritosWorld.pose(e,side);
-      handleTap(p.x,p.visual?p.y:p.y-(14+p.lift)*e.scale);
-    }};
-  }
   function sail(){
     const env=viewEnv(),mid=border(1).map(p=>env.gridPoint(p.x,p.y)).reduce((a,p)=>({x:a.x+p.x/4,y:a.y+p.y/4}),{x:0,y:0});
     handleTap(mid.x,mid.y);

@@ -48,6 +48,13 @@ globalThis.FriendLink=(()=>{
     showMenu('stages');
     Expedition.friendsScreen();
   }
+  function dismissInvite(){
+    invite='';
+    if(location.hash===openedHash&&openedHash.startsWith('#friend=')){
+      history.replaceState(history.state,'',location.pathname+location.search);
+      openedHash='';
+    }
+  }
   function clear(remove){
     cancelStart();
     clearTimeout(retry);retry=null;
@@ -79,7 +86,7 @@ globalThis.FriendLink=(()=>{
         }else if(FriendField.active()){
           finished=true;
           FriendField.result({winner:null,reason:'expired'});
-        }else{room=null;invite='';refresh()}
+        }else{room=null;dismissInvite();refresh()}
       }
       problem(text);settle(msg.req,text);return;
     }
@@ -153,7 +160,8 @@ globalThis.FriendLink=(()=>{
         if(resume){
           waiting=true;
           if(finished)FriendField.updateResult();
-          toast('재연결 중','error');
+          refresh();
+          if(FriendField.active())toast('재연결 중','error');
           schedule();
         }else if(room||invite)problem('친선전 연결을 확인해 주세요.');
       };
@@ -166,10 +174,7 @@ globalThis.FriendLink=(()=>{
     warming=null;
     job.wake?.();
     const old=ws;ws=connect=null;old?.close();
-    if(job.type==='preview'){
-      invite='';
-      if(location.hash===openedHash)history.replaceState(history.state,'',location.pathname+location.search);
-    }
+    if(job.type==='preview')dismissInvite();
     refresh();
   }
   // A free host may sleep. Retry only the opening handshake, never the
@@ -232,6 +237,7 @@ globalThis.FriendLink=(()=>{
   async function restore(){
     if(!resume||leaving||owner!==activeProfile)return;
     waiting=true;
+    refresh();
     try{await request('resume',resume)}
     catch{if(resume)schedule()}
   }
@@ -272,16 +278,21 @@ globalThis.FriendLink=(()=>{
     }
     const hash=location.hash;
     if(!hash.startsWith('#friend=')||hash===openedHash||resume)return;
+    if(ws||warming)clear(false);
     openedHash=hash;
     let code;
     try{code=decodeURIComponent(hash.slice(8)).trim()}catch{code=''}
     if(!/^[a-zA-Z0-9_-]{3,80}$/.test(code)){
-      lobby();problem('초대 링크를 확인해 주세요.');return;
+      dismissInvite();lobby();problem('초대 링크를 확인해 주세요.');return;
     }
-    if(ws||warming)clear(false);
+    const profile=owner;
     invite=code;lobby();
-    request('preview',{code}).catch(()=>{
-      if(!room&&invite===code)problem('초대 링크·연결 확인');
+    request('preview',{code}).catch(err=>{
+      // Expired links and failed handshakes must return to code entry. An
+      // earlier preview cannot clear a newer invite or a different profile.
+      if(room||resume||owner!==profile||invite!==code||openedHash!==hash)return;
+      dismissInvite();refresh();
+      problem(['만료된 초대','입장 마감'].includes(err.message)?err.message:'초대 링크·연결 확인');
     });
   }
   // A ready player can be matched at any instant. Do not load a solo

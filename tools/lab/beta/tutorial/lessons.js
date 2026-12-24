@@ -203,12 +203,12 @@ globalThis.BasicTraining=function(h){
     {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,hold:true,speed:.25,done:()=>state.time>.65},
     // Retain the next checkpoint at index 4 for existing 08C saves.
     {title:'안전한 칸이 없다면',text:'빈칸 중 한 곳으로 무작위 이동해요\n이때도 3라운드 동안 다시 쓸 수 없어요\n빈칸이 없으면 발동하지 않아요'},
-    {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,hold:true,speed:.25,done:slip},
+    {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,hold:true,speed:.2,done:slip},
     {title:'공격이 멈췄어요',text:'회피 −0이 한 번 떴어요\n남은 공격이 있을 때 이동기로 적의 상하좌우 한 칸에 붙어 보세요',enter:remember,focus:slot},
     skill('C03','돌진을 누르세요','앞에서 예약했던 돌진을 이번에는 액션 중에 즉시 시전해 볼게요'),
     dash('적 바로 앞으로 돌진하세요','표시된 빈칸으로 들어가세요\n장애물이 사이를 막으면 추격할 수 없어요'),
-    {title:'공격을 이어 갑니다',text:'적군 초상 옆에 뜨는 판정을 확인하세요',play:true,hold:true,speed:.25,done:resumed},
-    {title:'추격 성공',text:'적군 초상 옆에 재조준이 떴어요\n같은 적에게 남은 공격을 이어 갔어요\n훈련 목록에서 멈춤 없이 다시 연습할 수 있어요',focus:other}
+    {title:'공격을 이어 갑니다',text:'적군 초상 옆에 뜨는 판정을 확인하세요',play:true,hold:true,speed:.25,follow:.35,done:resumed},
+    {title:'추격 성공',text:'같은 적에게 남은 공격을 이어 갔어요\n훈련 목록에서 멈춤 없이 연습할 수 있어요',focus:other}
   ];
   const timed=[
     {title:'실전 연습',text:'첫 타격 직후 적이 회피해요\n시계가 멈추지 않는 동안 돌진을 써서 추격하세요',next:'도전 시작',enter:contact},

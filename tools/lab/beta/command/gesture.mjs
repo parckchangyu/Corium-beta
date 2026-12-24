@@ -47,7 +47,7 @@ export function skillGestures(){
   function point(g,e){
     if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<18)return null;
     const at=document.elementFromPoint(e.clientX,e.clientY);
-    if(!at||at.closest?.('button,dialog,#modal,#left,#hud,#drawer'))return null;
+    if(!at||at.closest?.('button,dialog,#modal,#left,#hud,#drawer,#battleFeed'))return null;
     const {x,y}=pixel(e.clientX,e.clientY);
     if(x<0||x>=W||y<0||y>=H)return null;
     if(g.skill.target==='self'){
@@ -114,5 +114,6 @@ export function skillGestures(){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&contact?.dragging){e.stopImmediatePropagation();clear()}},true);
   window.addEventListener('blur',clear);
+  window.addEventListener('pagehide',clear);
   window.addEventListener('resize',clear);
 }

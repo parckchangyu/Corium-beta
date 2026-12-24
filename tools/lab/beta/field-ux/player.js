@@ -141,11 +141,11 @@ globalThis.CoriumFieldUX=(()=>{
     action.onclick=()=>ExpeditionProgress.formation(id,true);
     location.before(action);
   }
-  // Keep a separate hit target at the bottom. The forecast never captures a
-  // finger and moves without measuring a new layout on every pointer event.
-  let bubble,at,stamp='';
+  // Read layout only for a new target caption. Pointer movement alone
+  // reuses these bounds, including the iPhone safe area and cancel target.
+  let bubble,at,stamp='',frame;
   function track(e){at=[e.clientX,e.clientY]}
-  function end(){bubble?.remove();bubble=null;at=null;stamp=''}
+  function end(){bubble?.remove();bubble=null;at=frame=null;stamp=''}
   function forecast(text,tone){
     if(!at)return;
     const [x,y]=at,key=x+'|'+y+'|'+text+'|'+tone;
@@ -156,13 +156,38 @@ globalThis.CoriumFieldUX=(()=>{
       bubble.className='fieldForecast';bubble.setAttribute('aria-hidden','true');
       document.body.append(bubble);
     }
-    if(bubble.textContent!==text)bubble.textContent=text;
+    if(bubble.textContent!==text){bubble.textContent=text;frame=null}
     if(bubble.dataset.tone!==tone)bubble.dataset.tone=tone;
-    const left=Math.min(innerWidth-260,Math.max(75,x-125));
-    const above=y>132,top=above?y-61:y+62;
-    bubble.style.left=left+'px';
-    bubble.style.top=top+'px';
-    bubble.dataset.place=above?'above':'below';
+    if(!frame){
+      const {width:w,height:h}=bubble.getBoundingClientRect(),style=getComputedStyle(bubble);
+      const inset=edge=>parseFloat(style.getPropertyValue('--safe-'+edge))||0;
+      const cancel=document.getElementById('aimCancel')?.getBoundingClientRect();
+      const avoid=['left','readyBtn','hud','toolbar'].map(id=>document.getElementById(id)?.getBoundingClientRect())
+        .filter(r=>r?.width&&r.height&&r.height<innerHeight*.9);
+      frame={w,h,avoid,left:inset('left')+7,right:innerWidth-inset('right')-w-7,
+        top:inset('top')+7,bottom:Math.min(innerHeight-inset('bottom'),cancel?.top>innerHeight*.6?cancel.top:innerHeight)-h-7};
+    }
+    const {w,h,avoid,left,right,top,bottom}=frame;
+    // Prefer above the finger. If that would cover the score or be clipped,
+    // score below and both sides using the real width of this skill's text.
+    let best,score=Infinity;
+    function place(name,a,b){
+      const l=Math.max(left,Math.min(right,a)),t=Math.max(top,Math.min(bottom,b));
+      let cost=Math.abs(l-a)+Math.abs(t-b);
+      if(l<x+34&&l+w>x-34&&t<y+46&&t+h>y-35)cost+=1000000;
+      for(const r of avoid){
+        const dx=Math.min(r.right+4,l+w)-Math.max(r.left-4,l);
+        const dy=Math.min(r.bottom+4,t+h)-Math.max(r.top-4,t);
+        if(dx>0&&dy>0)cost+=1000+dx*dy;
+      }
+      if(cost<score){best={name,l,t};score=cost}
+    }
+    place('above',x-w/2,y-h-42);
+    if(score)place('below',x-w/2,y+56);
+    if(score)place('right',x+46,y-h/2);
+    if(score)place('left',x-w-46,y-h/2);
+    bubble.style.transform='translate3d('+Math.round(best.l)+'px,'+Math.round(best.t)+'px,0)';
+    bubble.dataset.place=best.name;
   }
   return {credit,struggle,debrief,role,mark,delivered,clearArrival:()=>clearDelivery?.(),recruitHint,offer,track,end,forecast};
 })();

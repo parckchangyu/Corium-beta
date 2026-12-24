@@ -6,12 +6,7 @@ globalThis.IntroTraining=function(h){
   function carrier(side,title,text){
     return {
       title,text,left:side===1,focus:'#stage',enter:()=>hidePanels(),
-      tiles(){
-        // The hull is offshore. A berth marker would point to a trooper.
-        const {wx,wy}=TerritosWorld.pose(viewEnv(),side);
-        return [{x:wx-.5,y:wy-.5,label:side?'적 캐리어':'아군 캐리어',
-          click:()=>side?inspectEnemyCarrier():showCarrier()}];
-      },
+      tiles:[h.ship(side,side?'적 캐리어':'아군 캐리어')],
       done:()=>popup===(side?'enemyCarrier':'carrier')
     };
   }
@@ -30,7 +25,7 @@ globalThis.IntroTraining=function(h){
   const landing=[
     {checkpoint:true,wide:true,title:'테리토스에 착륙했어요',enter:start,
       text:'지휘관님, 해안에 무사히 도착했어요\n이 행성에 묻힌 코리움을 차지하려고 네 세력이 모였어요',next:'전장 둘러보기'},
-    carrier(0,'아군 캐리어를 눌러 보세요','우리를 여기까지 데려온 함선이에요\n아군 표시나 함선을 눌러 보세요'),
+    carrier(0,'아군 캐리어를 눌러 보세요','해안에 정박한 아군 함선을 누르세요'),
     {title:'이곳이 아군의 기지예요',text:'캐리어에서 병력을 내보내고\n광산에서 가져온 코리움을 보관해요',focus:'#modal .commandName',next:'상대 확인하기'},
     carrier(1,'적 캐리어를 찾아보세요','건너편에 적도 도착했어요\n적 캐리어를 눌러 정찰하세요'),
     {title:'적의 강화 현황이에요',text:'적이 전투와 채굴에 얼마나 투자했는지\n언제든 이렇게 확인할 수 있어요',left:true,focus:'#modal .enemyLevel',next:'광산 찾기'},
@@ -44,7 +39,7 @@ globalThis.IntroTraining=function(h){
       choices:[['90° 회전',()=>{cam.orbit=(initialOrbit+1)%4}]]},
     {checkpoint:true,restore:start,title:`코리움 ${goal}을 먼저 모으세요`,text:`지금 가진 코리움이 ${goal}에 도달하면 이겨요\n병력이나 강화에 쓴 만큼은 보유량에서 빠져요`,
       enter:()=>hidePanels(),focus:ore,next:'다른 승리 방법'},
-    {title:'적 캐리어를 격침해도 이겨요',text:'적 캐리어의 내구도 800을 모두 깎으면 승리해요\n우리 캐리어가 먼저 파괴되면 패배해요',
+    {title:'적 캐리어를 격침해도 이겨요',text:()=>`적 캐리어의 내구도 ${state.carrierMaxHP}을 모두 깎으면 승리해요\n우리 캐리어가 먼저 파괴되면 패배해요`,
       focus:'#score1 .hullRead,#score0 .hullRead'}
   ];
 

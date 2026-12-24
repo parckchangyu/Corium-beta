@@ -97,3 +97,43 @@ hit.critical=false;edgeLight(canvas,env,state,1.06,250,160);
 hit.amount=0;unit.live=false;edgeLight(canvas,env,state,1.06,250,160);
 assert.deepEqual(flashes,[[250,80]]);
 console.log('PASS weapon contacts, carriage, reduced motion, recovery, injury, chain and impact effects, edge light');
+
+// Check the shipped mesh against warning and landing times, including the
+// static reduced-motion path and rocks that existed at deployment.
+{
+  const {animateProps}=await import(pathToFileURL(resolve(process.argv[2],'assets/three/region-art.mjs')));
+  const {createFieldSignals,fallLead,fallTravel}=await import('./signals.mjs');
+  const rock=Object.freeze({x:2,y:3,at:1,hp:1,maxHP:1});
+  const body={position:{},rotation:{set(){}},scale:{}};
+  const group={children:[{userData:{rock:{body,x:2,y:3}}}]};
+  const match={environment:{kind:'rockfall',rocks:[rock]},captains:[],phase:'command'};
+  const landing=fallLead+fallTravel;
+  animateProps(group,match,{},rock.at+fallLead/2);
+  assert.equal(body.visible,false);
+  animateProps(group,match,{},rock.at+fallLead+fallTravel/2);
+  assert(body.visible&&body.position.y>0&&body.position.y<2.2);
+  animateProps(group,match,{},rock.at+landing+.01);
+  assert(body.visible&&body.position.y===0);
+  animateProps(group,match,{reduced:true},rock.at);
+  assert(body.visible&&body.position.y===0);
+  const signals=createFieldSignals(landing);
+  const ink=new Proxy({},{get:()=>()=>{}});
+  const selected={live:true,side:0,mode:'move'};
+  const route=[{x:2,y:2},{x:3,y:2}];
+  const surface={scale:1,reduced:true,plannedMoves:new Map([[selected,route]]),gridPoint:(x,y)=>({x,y}),
+    tileOutline:(x,y)=>[{x,y},{x:x+1,y},{x:x+1,y:y+1},{x,y:y+1}]};
+  globalThis.cellKey=p=>p.x+p.y*8;
+  try{
+    signals.draw(ink,surface,match,rock.at+.05,selected,568,320);
+    assert.deepEqual(signals.info().falling,[26]);
+    signals.draw(ink,surface,match,rock.at+landing+.05,selected,568,320);
+    assert.deepEqual(signals.info().falling,[]);
+    match.environment={kind:'pulse',warning:{x:2,y:2,size:2}};
+    signals.draw(ink,surface,match,2,selected,568,320);
+    assert.deepEqual(signals.info(),{exposed:[18,19],exposedEnd:19});
+    route.push({x:4,y:2});
+    signals.draw(ink,surface,match,2,selected,568,320);
+    assert.deepEqual(signals.info(),{exposed:[18,19]});
+  }finally{delete globalThis.cellKey}
+  console.log('PASS rock warning, descent, landing, reduced motion and pulse route endpoints');
+}

@@ -260,3 +260,9 @@
 #training .trainMark.hullGuide b{display:none}
 #training .trainMark.hullGuide polygon{fill:#85ffea0b;stroke:#9dffec;stroke-width:1.6px}
 #training .trainMark.hullGuide:active polygon{fill:#85ffea35;stroke:#fff}
+
+/* Playback replaces the disabled Next during guided examples. */
+#training .trainCoach footer:has([data-pace]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#training .trainCoach footer :is([data-pace],[data-playback]){padding-inline:2px;white-space:nowrap;min-height:34px}
+#training .trainCoach footer button[data-pace][aria-pressed=true]{color:#a3fff3;background:#13474f;border-color:#8af9f1}
+#training .trainCoach footer [data-pace][aria-pressed=true]::before{content:"✓ ";font-weight:bold}

@@ -36,7 +36,8 @@ for(const master of [false,true])test('Lobby reads owned saved formations and pr
 });
 test('Direct join accepts the displayed code or link, preserves older invites and rejects ambiguous symbols',()=>{
   const {readCode}=fixture().api;
-  for(const code of ['ab3d-ef58',' AB3D EF58 ','https://example.test/#friend=AB3DEF58'])assert.equal(readCode(code),'AB3DEF58');
+  for(const code of ['ab3d-ef58',' AB3D EF58 ','https://example.test/#friend=AB3DEF58',
+    'ａｂ３Ｄ－ＥＦ５８','ab3d‑ef58','AB3D\u200bEF58','https://example.test/#friend=ab3d%20ef58'])assert.equal(readCode(code),'AB3DEF58');
   assert.equal(readCode('a021-AbCd_EfgHiJ'),'a021-AbCd_EfgHiJ');
-  for(const code of ['oi0l1abc','abc','','<script>','ABCDEFG*','ABCD22222'])assert.equal(readCode(code),'');
+  for(const code of ['oi0l1abc','abc','','<script>','ABCDEFG*','ABCD22222','ß234567','x#friend=%dZ'])assert.equal(readCode(code),'');
 });

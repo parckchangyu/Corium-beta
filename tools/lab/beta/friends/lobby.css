@@ -69,9 +69,12 @@
 .friendLobby button[data-unready]{background:#183b46;color:#dff7ab}
 .friendLobby .flOr{justify-content:center;color:#92acb3;font-size:.95em}
 .friendLobby .flOr:before,.friendLobby .flOr:after{content:'';flex:1;height:1px;background:#9acdce40}
-.friendLobby .flJoin input,.friendLobby .flLink{width:0;flex:1;cursor:text;min-height:var(--fl-control);background:#061a25;color:#e1ffff;font:700 16px/1.15 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.03em;border-color:#71b2c0a8;padding:.28em .42em}
+.friendLobby .flJoin input,.friendLobby .flLink{width:0;flex:1;cursor:text;min-height:var(--fl-control);background:#061a25;color:#e1ffff;font:700 16px/1.15 ui-monospace,monospace;letter-spacing:.03em;border-color:#71b2c0a8;padding:.28em .42em}
 .friendLobby .flJoin input::placeholder{font:500 .84em/1.2 system-ui;color:#95b8c3;letter-spacing:-.01em}
 .friendLobby .flJoin button{flex:none;background:#164b54;border-color:#65c6bf;color:#bcfff7;font-weight:780;padding-inline:1.2em}
+.friendLobby .flJoin input[aria-invalid=true]{border-color:#ffa389;outline-color:#ffa389}
+.friendLobby .flJoin.complete input{border-color:#97dddb}
+.friendLobby .flJoin.complete button:enabled{background:var(--fl-active);border-color:var(--fl-active);color:#0b222c}
 .friendLobby .flCopies button,.friendLobby .flActions .flGo,.friendLobby .flPresets button{flex:1}
 .friendLobby .flCopies button{background:#113343aa;color:#bdebe8;font-weight:680}
 .friendLobby .flCode{display:block;font:800 clamp(19px,3.3vw,38px)/1.26 ui-monospace,monospace;letter-spacing:.06em;color:#b3ffed;text-align:center;white-space:nowrap;user-select:text;-webkit-user-select:text}
@@ -106,7 +109,7 @@
   .friendLobby .flUnit b{font-size:10px}
   .friendLobby .flEntry{padding:6px;gap:4px}
   .friendLobby .flMake{min-height:36px}
-  .friendLobby .flJoin input{font-size:13px}
+  .friendLobby .flJoin input{padding-inline:.23em;letter-spacing:0}
   .friendLobby .flJoin button{padding-inline:.85em}
   .friendLobby .flUnit img{height:34px}
   .friendLobby header #flTeam{flex-basis:34%}

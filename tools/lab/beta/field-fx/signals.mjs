@@ -1,6 +1,7 @@
 // Draw in tactical board coordinates after 3D combat art. This closure owns
 // the inspected hauler, never an order, hit record or match save.
-function createFieldSignals(){
+export const fallLead=.42,fallTravel=.32;
+export function createFieldSignals(landing){
   const focus=new WeakMap();
   let info={};
   function inspect(s,e,x,y){
@@ -110,7 +111,7 @@ function createFieldSignals(){
     if(env.kind==='rockfall'){
       const falling=info.falling=[];
       for(const rock of env.rocks){
-        if(rock.hp<=0||rock.at==null||time<rock.at||time-rock.at>=.32)continue;
+        if(rock.hp<=0||rock.at==null||time<rock.at||time-rock.at>=landing)continue;
         const {x,y}=rock,edges=e.tileOutline(x,y),center=e.gridPoint(x,y);
         falling.push(cellKey(rock));
         g.beginPath();
@@ -119,6 +120,15 @@ function createFieldSignals(){
           path([a,mix(a,b,.38),mix(mix(a,b,.52),center,.27),mix(a,b,.6),b]);
         }
         ink('#ffbf6d',2.6);
+        // The engine has already reserved this cell. Telegraph that fact
+        // before the physical drop without revealing future random picks.
+        const a=still?1:Math.min(1,(time-rock.at)/landing);
+        g.beginPath();
+        for(const p of edges){
+          const outer=mix(center,p,.59-.18*a),inner=mix(center,p,.28-.10*a);
+          path([outer,inner]);
+        }
+        ink('#ffe0a3',2.1);
       }
     }
 
@@ -126,7 +136,8 @@ function createFieldSignals(){
     // Never infer hazards from a seed or include undisclosed enemy traps.
     const zone=env.warning;
     if(zone){
-      const route=selected?.mode==='move'&&selected.live&&!selected.side?e.plannedMoves.get(selected):null;
+      const route=selected?.live&&!selected.side&&(selected.mode==='move'||!selected.mode)
+        ?e.plannedMoves.get(selected):null;
       const danger=info.exposed=[];
       const late=s.phase==='action'&&s.left<=2;
       const shade=late&&!still?.5+.5*Math.sin(time*7):.65;
@@ -149,6 +160,14 @@ function createFieldSignals(){
         ink(crossed?'#ffe291':'#ffa475',crossed?2.6:late?1.75+shade:1.3);
         if(!crossed)continue;
         danger.push(x+y*8);
+        const stop=route.at(-1);
+        if(x===stop.x&&y===stop.y){
+          info.exposedEnd=cellKey(stop);
+          // Only a unit still here at the end of action takes the pulse.
+          // Ring the destination and use simple slashes for transit cells.
+          g.beginPath();g.ellipse(center.x,center.y,12*k,8*k,0,0,tau);
+          ink('#ff9867',1.9);
+        }
         // Two compact slash cuts leave the destination icon and path visible.
         g.beginPath();
         for(const n of [-1,1]){
@@ -179,9 +198,23 @@ function createFieldSignals(){
 }
 
 export function world(s,one){
-  s=one(s,'const TerritosWorld = (() => {','const TerritosWorld = (() => {\n'+createFieldSignals+'\n  const fieldSignals=createFieldSignals();');
+  s=one(s,'const TerritosWorld = (() => {','const TerritosWorld = (() => {\n'+createFieldSignals+'\n  const fieldSignals=createFieldSignals('+(fallLead+fallTravel)+');');
+  s=one(s,'.24*(1-current.left/30)', '.24*clamp(1-current.left/CFG.command)');
   s=one(s,'      commandMarks(g,e,current,time);','      commandMarks(g,e,current,time);\n      fieldSignals.draw(g,e,current,time,selection,w,h);');
   return one(s,'return {tacticalView,stampUnit,skillArt,','return {fieldSignals,tacticalView,stampUnit,skillArt,');
+}
+
+// Apply the same public-event timeline to the Three.js mesh, its shadow
+// and its impact dust. Reduced motion still shows the settled rock at once.
+export function landingArt(s,one){
+  s=one(s,'const drop=!e.reduced&&r?.at!=null?clamp((time-r.at)/.32):1;',
+    `const age=r?.at!=null&&!e.reduced?time-r.at:Infinity;
+    o.body.visible=age>=${fallLead};
+    const drop=clamp((age-${fallLead})/${fallTravel});`);
+  return one(s,'dt-(falling&&moving?.32:0)','dt-(falling&&moving?'+(fallLead+fallTravel)+':0)');
+}
+export function landingFloor(s,one){
+  return one(s,'clamp((time-rock.at)/.32)','clamp((time-rock.at-'+fallLead+')/'+fallTravel+')');
 }
 
 export function inspection(s,one){
