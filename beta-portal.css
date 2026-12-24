@@ -1106,6 +1106,12 @@ html.portrait-locked #supplyReveal,html.portrait-locked #supplyReveal::backdrop{
 #training .trainMark.hullGuide polygon{fill:#85ffea0b;stroke:#9dffec;stroke-width:1.6px}
 #training .trainMark.hullGuide:active polygon{fill:#85ffea35;stroke:#fff}
 
+/* Playback replaces the disabled Next during guided examples. */
+#training .trainCoach footer:has([data-pace]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#training .trainCoach footer :is([data-pace],[data-playback]){padding-inline:2px;white-space:nowrap;min-height:34px}
+#training .trainCoach footer button[data-pace][aria-pressed=true]{color:#a3fff3;background:#13474f;border-color:#8af9f1}
+#training .trainCoach footer [data-pace][aria-pressed=true]::before{content:"✓ ";font-weight:bold}
+
 #training .lessonValues{display:grid;gap:3px;margin:7px 0;font-variant-numeric:tabular-nums}
 #training .lessonValues>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;background:linear-gradient(90deg,#8fbdb821,#8fbdb809);border-left:2px solid #91d5cd90;font-size:12px}
 #training .lessonValues b{color:#87f3d8}
@@ -2431,12 +2437,14 @@ dialog.rvDesk[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 }
 #app #aimCancel[data-drag][data-skill]::after{font:700 12px/1.2 system-ui;margin:0;padding:0;border:0}
 .fieldForecast{
-  position:fixed;z-index:1100;pointer-events:none;box-sizing:border-box;max-width:250px;width:max-content;
+  --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
+  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+  position:fixed;top:0;left:0;z-index:1100;pointer-events:none;box-sizing:border-box;
+  max-width:min(250px,100vw - var(--safe-left) - var(--safe-right) - 14px);width:max-content;
   padding:6px 10px;border-radius:7px;color:#e3f4f8;background:#0b2131f7;
   box-shadow:0 2px 9px #03112088;border:1px solid #92bbd4;
   text-align:center;word-break:keep-all;font:650 clamp(11px,1.45vw,14px)/1.3 system-ui
 }
-.fieldForecast[data-place=above]{transform:translateY(-100%)}
 .fieldForecast[data-tone=valid]{color:#e4ffb8;border-color:#bcf58d}
 .fieldForecast[data-tone=combo]{color:#ffecab;border-color:#efca72;background:#282d26f7}
 
@@ -2888,6 +2896,7 @@ dialog:is(.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabl
 }
 #battleFeed #feedBody{display:flex;flex:1;min-height:0;flex-direction:column}
 #battleFeedRows{
+  position:relative;
   touch-action:pan-y;overflow-y:auto;overscroll-behavior:contain;
   flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#9bb5c599 transparent;
   overflow-anchor:none;padding:.12em .39em .18em;word-break:keep-all
@@ -2907,6 +2916,9 @@ dialog:is(.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabl
 #battleFeedRows .mining{color:#dfc0ff}
 #battleFeedRows .spend{color:#ffcfac}
 #battleFeedRows .skill,#battleFeedRows .avoid{color:#bbf6ef}
+#battleFeedRows .heal{color:#a1ffbe}
+#battleFeedRows .chain{color:#ffe69c;font-weight:750}
+#app #battleFeed [data-feed-round][data-history]{color:#ffde93;box-shadow:inset 0 0 0 1px #ffd38d88}
 #battleFeed.folded{width:auto;height:auto}
 #battleFeed.folded :is(#feedBody,#feedTabs,[data-feed-latest]){display:none}
 #battleFeed.folded header{border:0;padding-right:.2em}
@@ -2990,9 +3002,12 @@ dialog:is(.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabl
 .friendLobby button[data-unready]{background:#183b46;color:#dff7ab}
 .friendLobby .flOr{justify-content:center;color:#92acb3;font-size:.95em}
 .friendLobby .flOr:before,.friendLobby .flOr:after{content:'';flex:1;height:1px;background:#9acdce40}
-.friendLobby .flJoin input,.friendLobby .flLink{width:0;flex:1;cursor:text;min-height:var(--fl-control);background:#061a25;color:#e1ffff;font:700 16px/1.15 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.03em;border-color:#71b2c0a8;padding:.28em .42em}
+.friendLobby .flJoin input,.friendLobby .flLink{width:0;flex:1;cursor:text;min-height:var(--fl-control);background:#061a25;color:#e1ffff;font:700 16px/1.15 ui-monospace,monospace;letter-spacing:.03em;border-color:#71b2c0a8;padding:.28em .42em}
 .friendLobby .flJoin input::placeholder{font:500 .84em/1.2 system-ui;color:#95b8c3;letter-spacing:-.01em}
 .friendLobby .flJoin button{flex:none;background:#164b54;border-color:#65c6bf;color:#bcfff7;font-weight:780;padding-inline:1.2em}
+.friendLobby .flJoin input[aria-invalid=true]{border-color:#ffa389;outline-color:#ffa389}
+.friendLobby .flJoin.complete input{border-color:#97dddb}
+.friendLobby .flJoin.complete button:enabled{background:var(--fl-active);border-color:var(--fl-active);color:#0b222c}
 .friendLobby .flCopies button,.friendLobby .flActions .flGo,.friendLobby .flPresets button{flex:1}
 .friendLobby .flCopies button{background:#113343aa;color:#bdebe8;font-weight:680}
 .friendLobby .flCode{display:block;font:800 clamp(19px,3.3vw,38px)/1.26 ui-monospace,monospace;letter-spacing:.06em;color:#b3ffed;text-align:center;white-space:nowrap;user-select:text;-webkit-user-select:text}
@@ -3027,7 +3042,7 @@ dialog:is(.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabl
   .friendLobby .flUnit b{font-size:10px}
   .friendLobby .flEntry{padding:6px;gap:4px}
   .friendLobby .flMake{min-height:36px}
-  .friendLobby .flJoin input{font-size:13px}
+  .friendLobby .flJoin input{padding-inline:.23em;letter-spacing:0}
   .friendLobby .flJoin button{padding-inline:.85em}
   .friendLobby .flUnit img{height:34px}
   .friendLobby header #flTeam{flex-basis:34%}

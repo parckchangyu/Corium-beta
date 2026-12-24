@@ -81,7 +81,7 @@ globalThis.CoriumVitals=(()=>{
 })();
 
 const TerritosWorld = (() => {
-function createFieldSignals(){
+function createFieldSignals(landing){
   const focus=new WeakMap();
   let info={};
   function inspect(s,e,x,y){
@@ -191,7 +191,7 @@ function createFieldSignals(){
     if(env.kind==='rockfall'){
       const falling=info.falling=[];
       for(const rock of env.rocks){
-        if(rock.hp<=0||rock.at==null||time<rock.at||time-rock.at>=.32)continue;
+        if(rock.hp<=0||rock.at==null||time<rock.at||time-rock.at>=landing)continue;
         const {x,y}=rock,edges=e.tileOutline(x,y),center=e.gridPoint(x,y);
         falling.push(cellKey(rock));
         g.beginPath();
@@ -200,6 +200,15 @@ function createFieldSignals(){
           path([a,mix(a,b,.38),mix(mix(a,b,.52),center,.27),mix(a,b,.6),b]);
         }
         ink('#ffbf6d',2.6);
+        // The engine has already reserved this cell. Telegraph that fact
+        // before the physical drop without revealing future random picks.
+        const a=still?1:Math.min(1,(time-rock.at)/landing);
+        g.beginPath();
+        for(const p of edges){
+          const outer=mix(center,p,.59-.18*a),inner=mix(center,p,.28-.10*a);
+          path([outer,inner]);
+        }
+        ink('#ffe0a3',2.1);
       }
     }
 
@@ -207,7 +216,8 @@ function createFieldSignals(){
     // Never infer hazards from a seed or include undisclosed enemy traps.
     const zone=env.warning;
     if(zone){
-      const route=selected?.mode==='move'&&selected.live&&!selected.side?e.plannedMoves.get(selected):null;
+      const route=selected?.live&&!selected.side&&(selected.mode==='move'||!selected.mode)
+        ?e.plannedMoves.get(selected):null;
       const danger=info.exposed=[];
       const late=s.phase==='action'&&s.left<=2;
       const shade=late&&!still?.5+.5*Math.sin(time*7):.65;
@@ -230,6 +240,14 @@ function createFieldSignals(){
         ink(crossed?'#ffe291':'#ffa475',crossed?2.6:late?1.75+shade:1.3);
         if(!crossed)continue;
         danger.push(x+y*8);
+        const stop=route.at(-1);
+        if(x===stop.x&&y===stop.y){
+          info.exposedEnd=cellKey(stop);
+          // Only a unit still here at the end of action takes the pulse.
+          // Ring the destination and use simple slashes for transit cells.
+          g.beginPath();g.ellipse(center.x,center.y,12*k,8*k,0,0,tau);
+          ink('#ff9867',1.9);
+        }
         // Two compact slash cuts leave the destination icon and path visible.
         g.beginPath();
         for(const n of [-1,1]){
@@ -258,7 +276,7 @@ function createFieldSignals(){
   }
   return {draw,inspect,clear:s=>focus.delete(s),info:()=>info};
 }
-  const fieldSignals=createFieldSignals();
+  const fieldSignals=createFieldSignals(0.74);
   const teamColors=['#6ce1e8','#ff8f70'];
   let displayKey, displayScene;
   function anglePoint(x,y,turn) {
@@ -1385,7 +1403,7 @@ function royalCells(scene,walker){
       }
       const zone=current.environment?.warning;
       if(zone){
-        const progress=current.phase==='action'?Math.min(1,.42+current.time/14):.24*(1-current.left/30);
+        const progress=current.phase==='action'?Math.min(1,.42+current.time/14):.24*clamp(1-current.left/CFG.command);
         const charge=.10+.17*progress,glow=e.reduced?0:.045*(1+Math.sin(time*(3+5*progress)));
         // A multi-cell hazard follows each rigid top, not a warped outer path.
         for(let y=zone.y;y<zone.y+zone.size;y++)for(let x=zone.x;x<zone.x+zone.size;x++){

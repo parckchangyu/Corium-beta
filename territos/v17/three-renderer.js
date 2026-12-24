@@ -596,7 +596,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('strike-art.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('skill-objects.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('battle-life.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('field-weather.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('field-light.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('strike-art.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('skill-objects.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('battle-life.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('field-weather.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('field-light.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -604,7 +604,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -618,7 +618,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('region-scenery.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('coast-relief.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('region-scenery.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('coast-relief.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -814,7 +814,7 @@ function skillBank(id,v){
     const key=new T.DirectionalLight(0xfff3dc,2.65);key.position.set(-6,12,8);scene.add(key);
     const rim=new T.DirectionalLight(0x97b8ef,.65);rim.position.set(5,5,-8);scene.add(rim);
     const camera=new T.OrthographicCamera(-10,10,10,-10,.1,150);
-    const i={canvas,input,renderer,scene,camera,hemi,key,rim,ground:new T.Group(),actors:new T.Group(),props:new T.Group(),fx:new T.Group(),actorsByUnit:new Map(),planGhosts:new Map(),ships:[],effects:[],used:0,stage:null,frames:0,propKey:'',nativeTriangles:0,w:0,h:0,ratio:0};
+    const i={canvas,input,renderer,scene,camera,hemi,key,rim,ground:new T.Group(),actors:new T.Group(),props:new T.Group(),fx:new T.Group(),actorsByUnit:new Map(),planGhosts:new Map(),ships:[],effects:[],used:0,stage:null,frames:0,propLayout:null,nativeTriangles:0,w:0,h:0,ratio:0};
     if(!preview)i.lighting=lighting.createLighting(T,i);
     i.wind=climate.grassUniforms(T);
     scene.add(i.ground,i.actors,i.props,i.fx);i.trails=createTrails(T,i.fx);i.skillObjects=createSkillObjects(T,i.fx);
@@ -1120,9 +1120,9 @@ function skillBank(id,v){
     i.groundLight=climate.groundLight(e.preview?0:e.stage);
     i.hemi.groundColor.setHex(i.groundLight.ground);
     i.region?.dispose();i.region=null;i.water=null;
-    clearGroup(i.ground);clearGroup(i.props);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row)}clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;i.mineMarks=null;
+    clearGroup(i.ground);clearGroup(i.props);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row)}clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propLayout=null;i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;i.mineMarks=null;
     const style=e.preview?{soil:0x557079,cliff:0x304551,water:0x10232c,foam:0x354c59}:regions[clamp(Math.floor((e.stage-1)/5),0,3)];
-    if(isCoast(e.stage)&&raw){coastalWater(i);addNative(i);coastExterior(i)}
+    if(isCoast(e.stage)&&raw){coastalWater(i);addNative(i);const sample=coastSampler(raw.groups);coastExterior(i,sample);coastRim(i,sample)}
     else if(e.master&&!e.preview&&regional)i.region=regional.mount(T,root,i,e,style,ownMesh,markMineFloor);
     else {createWater(i,style);makeSurface(i,e,style)}
     i.weather=e.preview?null:climate.createWeather(T,i,(x,y)=>height(e,x,y));
@@ -1940,7 +1940,7 @@ function keelLoss(faction,t){
     if(i.coastDecor)freeObject(i.coastDecor);
     const g=new T.Group();g.name='Coastal art / non-interactive details';i.ground.add(g);i.coastDecor=g;
     const blocks=new Set([...(current.mines||[]),...(current.obstacles||[])].map(a=>a.join(',')));
-    const records=[],grass=[],pebbles=[],shells=[],edgeGrass=[],edgeStones=[];
+    const records=[],grass=[],pebbles=[],shells=[];
     // Every decoration anchor is near a tile corner and has a tiny bounded footprint.
     function add(kind,x,y,dx,dz,seed){
       const wx=x-3.5+dx,wz=y-3.5+dz,z=height(e,x+dx,y+dz),angle=artRand(seed,6)*TAU;
@@ -1978,27 +1978,64 @@ function keelLoss(faction,t){
       else if(entry.weights[0]>.6)add('shell',x,y,...p,k);
       if(entry.weights[3]>.43)add('pebble',x,y,...corner((j+1)%4),k+128);
     }
-    // Exterior embellishments use the true imported shell and stay away from
-    // the central frontage of all four carrier sites, regardless of ownership.
-    const shell=i.ground.children.filter(o=>o.isMesh&&/Blender V022 \/ (?:Sandstone|V013 shore blend)/.test(o.name));
-    const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
+    const stoneMat=()=>new T.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true});
+    coastInstances(g,'Interior coastal grass',coastTuftGeometry(),grassMaterial(i),grass);
+    coastInstances(g,'Interior pebbles',new T.IcosahedronGeometry(1,0),stoneMat(),pebbles);
+    coastInstances(g,'Small shells',new T.SphereGeometry(1,7,4),stoneMat(),shells);
+    i.coastDecorInfo=records;
+  }
+  // Static Blender batches have identity transforms and double-sided triangles.
+  // Index their XZ footprints just for the two downward placement passes. Keep
+  // the original group/triangle order for ties. Never used for gameplay picks.
+  function coastSampler(groups){
+    const bins=new Map(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+    const point=new T.Vector3(),normal=new T.Vector3(),ray=new T.Ray();
+    ray.direction.set(0,-1,0);
+    for(const group of groups){
+      if(!/^(?:Sandstone |V013 shore blend|V010 rock kit )/.test(group.name))continue;
+      const kit=group.name.startsWith('V010 rock kit '),p=group.positions,idx=group.indices;
+      for(let j=0;j<idx.length;j+=3){
+        a.fromArray(p,idx[j]*3);b.fromArray(p,idx[j+1]*3);c.fromArray(p,idx[j+2]*3);
+        const x0=Math.floor(Math.min(a.x,b.x,c.x)),x1=Math.floor(Math.max(a.x,b.x,c.x));
+        const z0=Math.floor(Math.min(a.z,b.z,c.z)),z1=Math.floor(Math.max(a.z,b.z,c.z));
+        for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+          const key=x+','+z;
+          if(!bins.has(key))bins.set(key,[]);
+          bins.get(key).push(p,idx[j]*3,idx[j+1]*3,idx[j+2]*3,kit);
+        }
+      }
+    }
+    return (x,y,z,withKit)=>{
+      const rows=bins.get(Math.floor(x)+','+Math.floor(z));
+      if(!rows)return;
+      ray.origin.set(x,y,z);
+      let best=null;
+      for(let k=0;k<rows.length;k+=5){
+        if(!withKit&&rows[k+4])continue;
+        const p=rows[k];
+        a.fromArray(p,rows[k+1]);b.fromArray(p,rows[k+2]);c.fromArray(p,rows[k+3]);
+        if(!ray.intersectTriangle(a,b,c,false,point)||y-point.y>4||best&&point.y<=best.y)continue;
+        best={y:point.y,slope:Math.abs(T.Triangle.getNormal(a,b,c,normal).y)};
+      }
+      return best;
+    };
+  }
+  // Exterior decorations never share a cell with a destructible prop.
+  // Keep their GPU buffers with the stage, not with the interior scatter.
+  function coastRim(i,sample){
+    const g=new T.Group(),edgeGrass=[],edgeStones=[];
+    g.name='Coastal art / outer rim';i.ground.add(g);
     for(const sx of [-1,1])for(const sz of [-1,1])for(let j=0;j<17;j++){
       const seed=(sx+2)*100+(sz+2)*20+j,x=sx*(4.21+.54*artRand(seed,1)),z=sz*(4.12+.53*artRand(seed,2));
-      ray.set(new T.Vector3(x,2,z),down);ray.far=4;
-      const hit=ray.intersectObjects(shell,false)[0];
-      if(!hit||hit.point.y<-.48||Math.abs(hit.face?.normal?.y||0)<.53)continue;
+      const hit=sample(x,2,z,false);
+      if(!hit||hit.y<-.48||hit.slope<.53)continue;
       const size=1.+.82*artRand(seed,3);
-      edgeGrass.push({x,y:hit.point.y+.012,z,sx:size,sy:size,sz:size,angle:artRand(seed,5)*TAU,color:j%4===0?0xffe787:0xfffcd6});
-      if(j%2===0)edgeStones.push({x:x+sx*.06,y:hit.point.y+.024,z:z+sz*.045,sx:.059,sy:.027,sz:.046,angle:artRand(seed,6)*TAU,color:0xb6a48b});
+      edgeGrass.push({x,y:hit.y+.012,z,sx:size,sy:size,sz:size,angle:artRand(seed,5)*TAU,color:j%4===0?0xffe787:0xfffcd6});
+      if(j%2===0)edgeStones.push({x:x+sx*.06,y:hit.y+.024,z:z+sz*.045,sx:.059,sy:.027,sz:.046,angle:artRand(seed,6)*TAU,color:0xb6a48b});
     }
-    const foliageMat=()=>grassMaterial(i);
-    const stoneMat=()=>new T.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true});
-    coastInstances(g,'Interior coastal grass',coastTuftGeometry(),foliageMat(),grass);
-    coastInstances(g,'Exterior coastal grass',coastTuftGeometry(),foliageMat(),edgeGrass);
-    coastInstances(g,'Interior pebbles',new T.IcosahedronGeometry(1,0),stoneMat(),pebbles);
-    coastInstances(g,'Exterior pebbles',new T.IcosahedronGeometry(1,0),stoneMat(),edgeStones);
-    coastInstances(g,'Small shells',new T.SphereGeometry(1,7,4),stoneMat(),shells);
-    i.coastDecorInfo=records;i.coastExteriorCount=edgeGrass.length+edgeStones.length;
+    coastInstances(g,'Exterior coastal grass',coastTuftGeometry(),grassMaterial(i),edgeGrass);
+    coastInstances(g,'Exterior pebbles',new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),edgeStones);
+    i.coastExteriorCount=edgeGrass.length+edgeStones.length;
   }
   // Additional sediment ledges and tide debris are noninteractive geometry.
   // Sample the true exterior surface; never place them on the 8x8 or site fronts.
@@ -2016,10 +2053,9 @@ function keelLoss(faction,t){
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();return g;
   }
-  function coastExterior(i){
+  function coastExterior(i,sample){
     const group=new T.Group();group.name='Natural exterior / sediment and intertidal details';i.ground.add(group);
-    const surface=i.ground.children.filter(o=>o.isMesh&&/Blender V022 \/ (?:Sandstone |V013 shore blend|V010 rock kit )/.test(o.name));
-    const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),records=[],ledges=[],stones=[],grass=[],shells=[];
+    const records=[],ledges=[],stones=[],grass=[],shells=[];
     const occupied=[];
     // Conservative all-heading projection envelope, including each prop's
     // full bounding radius and height. Reserve all four central site corridors.
@@ -2027,9 +2063,8 @@ function keelLoss(faction,t){
       if(records.length>=34)break;
       const a=k*2.39996323,r=4.5+3.05*artRand(k,23),x=Math.cos(a)*r,z=Math.sin(a)*r;
       if(maxAbs(x,z)<4.42||Math.min(Math.abs(x),Math.abs(z))<2.78)continue;
-      ray.set(new T.Vector3(x,2.5,z),down);ray.far=4.0;
-      const hit=ray.intersectObjects(surface,false)[0];if(!hit)continue;
-      const h=hit.point.y,slope=Math.abs(hit.face?.normal?.y||0);
+      const hit=sample(x,2.5,z,true);if(!hit)continue;
+      const {y:h,slope}=hit;
       if(h<-1.03||h>.21||slope<.32)continue;
       const kind=h<-.63?(k%3===0?'shell':'tidalStone'):k%4===0?'grass':'ledge';
       const radius=kind==='ledge'?.115+.045*artRand(k,2):kind==='grass'?.095:.065;
@@ -2219,17 +2254,40 @@ function keelLoss(faction,t){
     geo.setAttribute('uv',uv);geo.deleteAttribute('coastUV');geo.deleteAttribute('coastMix');
     ownMesh(g,geo,new T.MeshBasicMaterial({map:cliffTexture,vertexColors:true,side:T.DoubleSide,toneMapped:false})).name='Coastal sandstone cover';
   }
+  // The engine can mutate coordinate arrays in place. Snapshot only the
+  // primitive coordinates and skip list construction on ordinary frames.
+  function sameTiles(saved,tiles,rocks=false){
+    const n=tiles?.length||0;
+    if(saved.length!==n*2)return false;
+    for(let k=0;k<n;k++){
+      const p=tiles[k];
+      if(saved[k*2]!== (rocks?p.x:p[0])||saved[k*2+1]!== (rocks?p.y:p[1]))return false;
+    }
+    return true;
+  }
   function props(i,e,current,time){
-    const list=[...(current.mines||[]).map((p,index)=>({kind:'mine',x:p[0],y:p[1],rich:index===0})),...(current.obstacles||[]).filter(p=>!e.preview||(p[0]>=1&&p[0]<=5&&p[1]>=3&&p[1]<=7)).map(p=>({kind:'rock',x:p[0],y:p[1]}))];
-    for(const r of current.environment?.rocks||[])if(!list.some(p=>p.x===r.x&&p.y===r.y))list.push({kind:'rock',x:r.x,y:r.y});
-    const key=JSON.stringify(list);if(key!==i.propKey){clearGroup(i.props);i.propKey=key;
+    const layout=i.propLayout,mines=current.mines,obstacles=current.obstacles,rocks=current.environment?.rocks;
+    if(!layout||!sameTiles(layout.mines,mines)||!sameTiles(layout.obstacles,obstacles)||!sameTiles(layout.rocks,rocks,true)){
+      const list=(mines||[]).map((p,index)=>({kind:'mine',x:p[0],y:p[1],rich:index===0}));
+      for(const [x,y] of obstacles||[])if(!e.preview||(x>=1&&x<=5&&y>=3&&y<=7))list.push({kind:'rock',x,y});
+      for(const r of rocks||[])if(!list.some(p=>p.x===r.x&&p.y===r.y))list.push({kind:'rock',x:r.x,y:r.y});
       if(isCoast(e.stage)&&coastPlan)coastScatter(i,e,current);
-      for(const p of list){const g=new T.Group();i.props.add(g);g.position.copy(pos(e,p.x,p.y));g.name=p.kind+':'+p.x+','+p.y;
+      // Preserve the meshes of unchanged deposits and cover. Reorder the
+      // children as before so drawing and HUD queries follow the current map.
+      const old=i.props.children.slice();
+      for(const p of list){
+        const name=p.kind+':'+p.x+','+p.y;
+        const at=old.findIndex(g=>g.name===name&&g.userData.rich===p.rich);
+        if(at>=0){i.props.add(old.splice(at,1)[0]);continue}
+        const g=new T.Group();i.props.add(g);g.position.copy(pos(e,p.x,p.y));g.name=name;g.userData.rich=p.rich;
         if(p.kind==='mine'){mineModel(g,e,p);continue}
         if(isCoast(e.stage)&&coastPlan){coastProp(g,e,p);continue}
         if(i.region){coastContact(g,e,p,.63);regional.obstacle(T,g,e.stage,p,artRand,ownMesh);continue}
         for(let n=0;n<3;n++){const a=n*2.4;part(g,rock(),mat(regions[clamp(Math.floor((e.stage-1)/5),0,3)]?.cliff||0x61717d),Math.cos(a)*.16,.17,Math.sin(a)*.14,.30,.34,.28)}
       }
+      for(const gone of old)freeObject(gone);
+      const coords=points=>(points||[]).flatMap(p=>[p[0],p[1]]);
+      i.propLayout={mines:coords(mines),obstacles:coords(obstacles),rocks:(rocks||[]).flatMap(p=>[p.x,p.y])};
     }
     if(i.region)regional.animateProps(i.props,current,e,time);
     const corona=materials.get('ore-halo');
@@ -2579,7 +2637,7 @@ function impactStrokes(i,s,time,paint){
       }
     }else if(env.kind==='rockfall'){
       for(const c of env.cues||[]){
-        const t=(time-c.at)/.8;
+        const t=(time-c.at-0.42)/.8;
         if(c.type!=='fall'||t<0||t>=1)continue;
         for(let n=0;n<7&&i.used<limit;n++){
           const angle=n*2.4+c.x+c.y,r=.35+t*(.25+.035*n);

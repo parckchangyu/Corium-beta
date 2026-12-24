@@ -1110,7 +1110,7 @@ export function mountScenery(T,i,e,ownMesh){
     for(const pos of obstacles){
       if(count>=cover.length)break;
       const rock=env?.kind==='rockfall'?env.rocks?.find(r=>r.x===pos[0]&&r.y===pos[1]):null;
-      const landed=rock?.at!=null&&!view.reduced?clamp((time-rock.at)/.32):1;
+      const landed=rock?.at!=null&&!view.reduced?clamp((time-rock.at-0.42)/0.32):1;
       const strength=rock?.maxHP ? .78+.22*clamp(rock.hp/rock.maxHP):1;
       cover[count++].set(pos[0]-3.5,pos[1]-3.5,landed*strength,landed<1?1:0);
     }

@@ -297,7 +297,7 @@ export function grovePlants(surface){
   return {positions,colors,bend,indices,shadows};
 }
 
-import {grassGLSL} from './field-weather.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
+import {grassGLSL} from './field-weather.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4';
 function mountUnderstory(T,ground,surface,t,ownMesh,wind){
   const p=grovePlants(surface),g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(p.positions,3));
@@ -515,7 +515,9 @@ export function animateProps(group,current,e,time){
   for(const obj of group.children){
     const o=obj.userData.rock;if(!o)continue;
     const r=rocks.find(p=>p.x===o.x&&p.y===o.y);
-    const drop=!e.reduced&&r?.at!=null?clamp((time-r.at)/.32):1;
+    const age=r?.at!=null&&!e.reduced?time-r.at:Infinity;
+    o.body.visible=age>=0.42;
+    const drop=clamp((age-0.42)/0.32);
     const hit=!e.reduced&&r?.hitAt!=null?clamp((time-r.hitAt)/.21):1;
     const damage=r?.maxHP?clamp(1-r.hp/r.maxHP):0;
     o.body.position.y=2.2*(1-drop*drop);
@@ -587,7 +589,7 @@ export function events(i,e,scene,time,{point,pulse,spark,beam,effect,rock,box}){
         spark(i,path(q),0xffedc2,.088,.92);
       }
     }else if(c.type==='fall'||c.type==='break'){
-      const falling=c.type==='fall',age=dt-(falling&&moving?.32:0);
+      const falling=c.type==='fall',age=dt-(falling&&moving?0.74:0);
       if(age<0){
         pulse(i,point(c.x,c.y,.056),0xffbd67,.29-age*.57,.79);
         continue;
