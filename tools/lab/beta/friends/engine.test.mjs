@@ -164,6 +164,23 @@ for(const side of [0,1]){
     assert.ok((side?s.enemyHand:s.hand).includes(u.id));
   });
 
+  test('seat '+side+' · all three tracks start at Lv.1 and stop charging at Lv.10',()=>{
+    const e=room(),s=e.state();
+    s.corium[side]=100000;
+    for(const index of [0,1,2]){
+      assert.equal(s.upgrades[side][index],0);
+      for(let i=1;i<=9;i++){
+        assert.ok(e.act(side,{type:'upgrade',index}));
+        assert.equal(s.upgrades[side][index],i);
+      }
+      const before=[s.corium[side],s.coriumSpent[side]];
+      assert.equal(e.act(side,{type:'upgrade',index}),false);
+      assert.equal(s.upgrades[side][index],9);
+      assert.deepEqual([s.corium[side],s.coriumSpent[side]],before);
+      assert.equal(s.upgrades[1-side][index],0);
+    }
+  });
+
   test('seat '+side+' · real troop capacity, mine assignments and upgrade spending',()=>{
     const e=room(),s=e.state();
     const before=s.mineSelection[side][0],foe=s.mineSelection[1-side].slice();

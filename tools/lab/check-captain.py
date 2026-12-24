@@ -146,6 +146,8 @@ with sync_playwright() as pw:
     assert page.locator('#elitePopover').is_visible()
     page.evaluate('hidePanels();inspectEnemyCarrier()')
     assert page.locator('.enemyLevel meter').evaluate_all('bars=>bars.map(b=>b.value)')==page.evaluate('state.upgrades[1]')
+    assert page.locator('.enemyLevel meter').evaluate_all('bars=>bars.every(b=>b.max===9)')
+    assert page.locator('.enemyLevel strong').evaluate_all("levels=>levels.every(v=>v.textContent.endsWith(' / 10'))")
     assert not page.locator('#modal [data-up],#modal [data-recruit]').count()
     page.evaluate('hidePanels()')
     row=page.locator('#left .slotWrap').first

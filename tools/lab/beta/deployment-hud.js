@@ -156,8 +156,9 @@ function syncEnemyCarrier(){
   if(modal.dataset.enemyLevels===key&&modal.querySelector('meter[value]'))return;
   modal.dataset.enemyLevels=key;
   modal.querySelectorAll('.enemyLevel').forEach((box,i)=>{
-    const limit=i===2?state.economy.expansionCost.length:10;
-    box.querySelector('strong').textContent='Lv.'+(up[i]+1)+(i===2?' · '+troopCapacity(1)+'기':' / '+(limit+1));
+    const limit=CFG.carrierMaxLevel-1;
+    if(i===2)box.querySelector('small').textContent='수용량 · '+troopCapacity(1)+'기';
+    box.querySelector('strong').textContent='Lv.'+(up[i]+1)+' / '+CFG.carrierMaxLevel;
     const bar=box.querySelector('meter');bar.max=limit;bar.value=up[i];
     bar.setAttribute('aria-valuetext','레벨 '+(up[i]+1)+' / '+(limit+1));
   });

@@ -18,7 +18,11 @@ export async function installFieldUpdate(read,write){
   };
   await patch('v17/season',()=>replace('carrierHP:1600','carrierHP:800'));
   await patch('battle-v15',()=>{
-    replace('goal:3500,tokenSwapCost:300,', 'goal:5000,tokenSwapCost:200,');
+    replace('goal:3500,tokenSwapCost:300,', 'goal:5000,tokenSwapCost:200,carrierMaxLevel:10,');
+    // Upgrades record purchases. The base ship is already level one.
+    replace('  const level=state.upgrades[side][index];',
+      '  const level=state.upgrades[side][index];\n  if(level>=CFG.carrierMaxLevel-1)return null;');
+    replace('if((index!==0&&index!==1)||level>=10)return null;', 'if(index!==0&&index!==1)return null;');
     replace('state.economy.carrierHP??1600','state.economy.carrierHP??800');
     replace('state.hullLossRemainder=[0,0];state.hullOreLost=[0,0];');
     remove('// Split volleys and a single blow','function damageCarrier(');
@@ -119,6 +123,8 @@ function produceTrooper(side){`);
     replace('function icon(key){','Object.assign(symbols,'+JSON.stringify(symbols)+');\nfunction icon(key){');
   });
   await patch('v17/tactics',()=>{
+    replace("button.querySelector('span').textContent='Lv.'+(up[i]+1);",
+      "button.querySelector('span').textContent='Lv.'+(up[i]+1)+'/'+CFG.carrierMaxLevel;");
     replace("seen.duplicate?('중복 확보'+(seen.refund?' · ◇'+seen.refund+' 환급':'')):'신규 엘리트 확보'",
       "seen.duplicate?'조각 +'+seen.fragments:seen.practice?'마스터 체험 · 미보유':'신규 엘리트 확보'");
     replace('function inspectToken(id,acquisition=null){','function inspectToken(id,acquisition=null,side=0){');

@@ -215,7 +215,7 @@ def check(page, out):
       for(let n=0;n<600 && !document.querySelector('#training [data-next]');n++)
         Training.step(.05);
     }""")
-    assert page.evaluate("""()=>activeTroops(0).length===5 && state.corium[0]===200 &&
+    assert page.evaluate("""()=>activeTroops(0).length===5 && state.corium[0]===100 && state.coriumSpent[0]===100 &&
       activeTroops(0).every(t=>t.mine===0) && activeTroops(0).some(t=>t.mode==='mining')""")
     shot('central-mine')
     advance()
