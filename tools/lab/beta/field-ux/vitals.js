@@ -25,8 +25,15 @@ globalThis.CoriumVitals=(()=>{
       hit&&hit.at>scene.elapsed?(hit.amount||0)+(hit.sacrifice||0):0;
     if(loss>0)add(scene,u,-loss,at);
     // Stat upgrades, transformation and recall are not healing.
-    if((elite?u.hp===v.hp&&v.live:u.maxhp===v.maxhp&&now>0)&&now-before+loss>1e-6)
-      add(scene,u,now-before+loss,at);
+    const gained=(elite?u.hp===v.hp&&v.live:u.maxhp===v.maxhp&&now>0)?now-before+loss:0;
+    const healed=gained>1e-6?gained:0;
+    if(healed)add(scene,u,healed,at);
+    // The old object survives reconciliation. Its portrait queue is keyed by
+    // that object, while the server receipt belongs to the new snapshot.
+    if(elite&&(loss>0||healed)&&typeof DeploymentHUD!=='undefined'){
+      const receipt=loss>0&&hit?.at>=scene.elapsed&&hit.at<=at?hit:null;
+      DeploymentHUD.remote(u,receipt,healed,at);
+    }
   }
   function draw(g,e,scene,time,w,h){
     const active=scenes.get(scene);

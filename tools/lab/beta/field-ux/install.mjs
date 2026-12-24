@@ -73,7 +73,7 @@ export async function installFieldUX(output){
   await patch('territos/v16/world.js',(_,after)=>{
     after('fieldSignals.draw(g,e,current,time,selection,w,h);','globalThis.CoriumVitals.draw(g,e,current,time,w,h);');
     after('if(cancel.dataset.forecast!==tone)cancel.dataset.forecast=tone;',`
-    if(dragging)${watch}forecast(text,tone);`);
+    if(dragging)${watch}forecast(text,tone,landmarks,c);`);
   });
   await patch('beta-portal.js',(replace,after)=>{
     after('function cleanField(){',watch+'clearArrival();');

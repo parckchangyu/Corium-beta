@@ -29,3 +29,41 @@ for(const [width,height,inset] of [[568,320,0],[844,390,47],[932,430,59],[1536,8
     assert.equal(reads,1);ux.end();assert.equal(node,null);
   });
 }
+
+test('The caption clears the board origin in CSS coordinates, even without a new pointer event',()=>{
+  let node,measures=0;
+  const env={innerWidth:568,innerHeight:320,
+    getComputedStyle:()=>({getPropertyValue:()=>''}),
+    document:{createElement:()=>({style:{},dataset:{},setAttribute(){},remove(){},
+      getBoundingClientRect(){return {width:170,height:30}}}),
+      getElementById:()=>null,body:{append:n=>{node=n}}}};
+  const canvas={getBoundingClientRect(){measures++;return {left:15,top:15}}};
+  runInNewContext(src,env);
+  const ui=env.CoriumFieldUX;
+  ui.track({clientX:270,clientY:175});
+  ui.forecast('퇴로 각인','valid',[{x:35,y:145}],canvas);
+  assert.equal(node.dataset.place,'above');
+  ui.forecast('퇴로 각인','valid',[{x:255,y:114}],canvas);
+  assert.equal(node.dataset.place,'below');
+  assert.equal(measures,1);
+});
+
+test('Damage outcomes have distinct silhouettes and the same readable captions without color',()=>{
+  const env={},masks=new Set();
+  const css=readFileSync(new URL('player.css',import.meta.url),'utf8');
+  runInNewContext(src,env);
+  for(const [kind,text,shape=kind] of [
+    ['predicted','적중'],['hit','타격'],['graze','스침'],['intercept','경계'],['relock','추격'],
+    ['evade','회피'],['miss','차단','blocked'],['miss','불발'],['miss','기지 보호',null],
+    ['miss','표적 이탈',null],['miss','실명',null],['trait','적중',null]
+  ]){
+    const label={textContent:text,dataset:{},setAttribute(k,v){this[k]=v}};
+    env.CoriumFieldUX.mark(label,{kind,text});
+    assert.equal(label.dataset.decision??null,shape);
+    if(!shape)continue;
+    assert.equal(label['aria-label'],text);
+    const rule=css.split('[data-decision='+shape+']::before{')[1].split('}')[0];
+    masks.add(rule.match(/clip-path:([^;}]+)/)[1]);
+  }
+  assert.equal(masks.size,8);
+});

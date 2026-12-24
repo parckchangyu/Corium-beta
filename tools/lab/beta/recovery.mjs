@@ -8,8 +8,15 @@ export async function installRecovery(patch,one){
     if(e.target.closest?.('.fieldRecovery'))return;
     const s=session;`)+'\n;'+js);
   await patch('beta-portal.css',s=>s+'\n'+css);
+  await patch('territos/v17/tactics.js',s=>one(s,"window.addEventListener('blur',cancelTokenGesture);",
+    "window.addEventListener('blur',cancelTokenGesture);\nwindow.addEventListener('pagehide',cancelTokenGesture);"));
   await patch('territos/commander.js',s=>one(s,'\n};\nconst pendingKey=',"\n  globalThis.CoriumRecovery?.saveRound(state);\n};\nconst pendingKey="));
   await patch('territos/battle-v15.js',s=>{
+    // A late release after rotating back must never commit the old touch.
+    const blur="globalThis.window?.addEventListener?.('blur',cancelFieldGesture);";
+    s=one(s,blur,blur+`
+globalThis.window?.addEventListener?.('pagehide',cancelFieldGesture);
+globalThis.window?.addEventListener?.('resize',()=>{if(LandscapeGate.blocked())cancelFieldGesture()});`);
     s=one(s,'    commandStart();\n  }','    commandStart();\n    globalThis.CoriumRecovery?.saveRound(state);\n  }');
     s=one(s,"  state.phase='ended';","  state.phase='ended';\n  globalThis.CoriumRecovery?.clear(state);");
     s=one(s,'    hidePanels();\n    state = null;','    globalThis.CoriumRecovery?.clear(state);\n    hidePanels();\n    state = null;');

@@ -33,10 +33,28 @@ const DeploymentHUD=(()=>{
   function heal(u,amount){
     if(u.id&&amount>0)push(u,{at:state.elapsed,kind:'gain',amount});
   }
+  // A remote snapshot can contain several simultaneous impacts. Only the
+  // public, settled subtotals have a known outcome. Avoid guessing from HP.
+  function remote(u,receipt,healed,at){
+    const seen=stream(u).seen;
+    if(receipt?.parts&&(seen.impactAt==null||receipt.at>seen.impactAt)){
+      seen.impactAt=receipt.at;
+      for(const kind of ['intercept','graze','hit','predicted']){
+        const amount=receipt.parts[kind];
+        if(Number.isFinite(amount)&&amount>0)push(u,{at:receipt.at,kind,amount});
+      }
+    }
+    if(healed>0&&Number.isFinite(healed)&&seen.gainAt!==at){
+      seen.gainAt=at;
+      push(u,{at,kind:'gain',amount:healed});
+    }
+  }
   function cues(u){
     const feed=stream(u),seen=feed.seen;
     function once(kind,event,text,symbol){
       if(!text||seen[kind]===event)return;
+      // Friendly snapshots clone the same short-lived feedback object.
+      if(kind==='miss'&&seen.miss?.at===event.at&&seen.miss?.text===text)return;
       seen[kind]=event;
       push(u,{at:event.at,kind,text,icon:symbol});
     }
@@ -138,7 +156,7 @@ const DeploymentHUD=(()=>{
     }
     refreshSlotEffect();
   }
-  return {strike,heal,update};
+  return {strike,heal,remote,update};
 })();
 function updateSlots(){DeploymentHUD.update()}
 

@@ -75,8 +75,8 @@ def check_relock(page):
         expect(a.x===3&&a.y===3&&FieldAbilities.status(a,'C09').remaining===3,'forced exit');
         expect(BattleRead.get(a)?.kind==='relock'&&a.order.remaining===2,'re-aim');
         frame('relock');
-        expect(strike('relock','재조준 −10',10)===1,'first resumed hit');
-        strike('relock','재조준 −10',10);
+        expect(strike('relock','추격 −10',10)===1,'first resumed hit');
+        strike('relock','추격 −10',10);
         expect(!a.order.remaining&&a.shotsFired===5,'shot budget');
         const p=duel(true);
         p.strike('predicted','적중 −20',20);

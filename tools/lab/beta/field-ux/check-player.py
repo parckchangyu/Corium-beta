@@ -31,15 +31,15 @@ def check(page, width, shots):
     # and browser input still use the normal game and real touch events.
     page.evaluate("""() => {
       window.originalFrame=frame;frame=()=>{};document.documentElement.classList.add('reduceFx');
-      if(!Training.preview())throw Error('No convoy');
-      window.arrive=()=>{
-        const t=state.troops[0],dock=border(state.site[0])[0];
+      if(!Training.start('02'))throw Error('No mining lesson');
+      window.arrive=(index=0)=>{
+        const t=activeTroops(0)[index],dock=border(state.site[0])[0];
         Object.assign(t,{x:dock.x,y:dock.y,carry:20,mode:'back',move:TROOP_STEP_SECONDS});
         troopStep(t,BATTLE_STEP,[],[]);updateHUD();
         return document.querySelector('.fieldArrival')?.innerText;
       };
     }""")
-    assert page.evaluate("arrive()") == '입고 +20'
+    assert page.evaluate("[arrive(),arrive(1)]") == ['입고 +20','입고 +40']
     snap('delivery')
     tap('#training [data-exit]')
     assert page.evaluate("!document.querySelector('.fieldArrival')")
@@ -112,6 +112,8 @@ def check(page, width, shots):
             for index in range(3):
                 offers.nth(index).tap()
                 assert page.locator('.fieldMatch').inner_text().strip()
+            outgoing = page.locator('.fieldMatch').inner_text().split(' 교체 · ')[0]
+            assert outgoing in page.evaluate("deck.slice(1).map(id=>unitById(id).name)")
             snap('recruits')
             tap('.vaultDialog [data-ask]')
             tap('.vaultDialog [data-choose]')
@@ -119,6 +121,7 @@ def check(page, width, shots):
             page.wait_for_function('!supplyPending')
             tap('[data-new-recruit]')
             page.locator('dialog.hangar[open]').wait_for()
+            assert outgoing in page.locator('dialog.hangar .fgCompare').inner_text()
             snap('compare')
             tap('dialog.hangar [data-close]')
             assert before == page.evaluate("[deck,stage,prefFaction,profileData.credits]")
