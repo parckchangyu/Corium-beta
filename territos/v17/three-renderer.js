@@ -596,7 +596,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href),import(new URL('strike-art.js?rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href),import(new URL('skill-objects.js?rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href),import(new URL('battle-life.js?rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href),import(new URL('field-weather.js?rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href),import(new URL('field-light.js?rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('strike-art.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('skill-objects.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('battle-life.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('field-weather.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('field-light.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -604,7 +604,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -618,7 +618,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href),import(new URL('region-scenery.js?rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href),import(new URL('coast-relief.js?rev=c1327afe6d6393645708b088ad93408915cd47dc',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('region-scenery.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('coast-relief.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -2482,6 +2482,7 @@ function createReadImpact(){
     if(!e.preview&&!showcase)fieldTraces(i,e,current,time,paint);
     if(!e.preview&&!showcase&&!low&&!e.reduced&&paint.particles&&paint.ribbon&&current.phase==='action')
       globalThis.CoriumBattleArt?.weaponEdges(i.actorsByUnit,paint,time);
+    if(!showcase)impactStrokes(i,current,time,paint);
     i.trails.end();
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
@@ -2528,6 +2529,43 @@ function fieldTraces(i,e,s,time,paint){
         const a=track(d+r,h,.25),b=track(d-r,h+.075,.245);
         paint.beam(a,b,0xff8d43,.017,.86*fade);
         paint.beam(b,track(d+r,h+.14,.23),0xffe298,.012,.71*fade);
+      }
+    }
+  }
+}
+function impactStrokes(i,s,time,paint){
+  if(!paint.particles||paint.reduced||paint.low||s.phase!=='action'||!s.skillCues?.length)return;
+  const limit=Math.min(196,i.used+8);
+  for(let j=s.skillCues.length-1;j>=0&&i.used+4<=limit;j--){
+    const c=s.skillCues[j],age=time-c.at;
+    if(c.phase!=='impact'||!(age>=0&&age<.38)||!Number.isFinite(c.x)||!Number.isFinite(c.y)||
+        paint.crowding?.get(c)>.4)continue;
+    if(c.id!=='SU01'&&c.id!=='FB02'&&c.id!=='FA01'&&c.id!=='SM02')continue;
+    const p=paint.point(c.x,c.y,.09),t=age/.38,q=1-(1-t)**3;
+    const radius=Math.min(1,c.radius||.58);
+    const at=(angle,d,h)=>{
+      const v=p.clone();
+      v.x+=Math.cos(angle)*radius*d;v.z+=Math.sin(angle)*radius*d;v.y+=h;
+      return v;
+    };
+    for(let n=0;n<4;n++){
+      const a=n*Math.PI*.5;
+      if(c.id==='SU01'){
+        // Four square alignment ticks recoil from the orbital beam.
+        paint.beam(at(a,.27+.40*q,.018),at(a,.46+.48*q,.018),0x8edfff,.034,.88*(1-t));
+      }else if(c.id==='FB02'){
+        // Fragments tumble outward and drop back into the blast.
+        const angle=a+n*.18+.45,height=(n%2?1.1:1.8)*t*(1-t);
+        paint.beam(at(angle,.18+.53*q,height),at(angle+.14*t,.30+.63*q,height+.11-.2*t),
+          n%2?0xff843f:0xffd175,.042,.92*(1-t*t));
+      }else if(c.id==='FA01'){
+        // Paired shoots turn inward as the seed opens.
+        paint.beam(at(a+.28*q,.48,.03),at(a+.68*q,.47-.24*q,.04+.45*q),
+          n%2?0x69f6ad:0xcaffba,.034,.84*(1-t));
+      }else{
+        // A single diamond passes underneath the bell's existing rings.
+        const d=.39+.54*q;
+        paint.beam(at(a,d,.02),at(a+Math.PI*.5,d,.02),0xffcc65,.028,.82*(1-t));
       }
     }
   }
@@ -2823,6 +2861,17 @@ function fieldTraces(i,e,s,time,paint){
     r.setRenderTarget(null);
     r.render(pp.fxScene,pp.camera);
   }
+function selectionWindow(i,pp){
+  const region=pp.material.uniforms.selectionWindow.value;
+  for(const [u,row] of i.actorsByUnit){
+    if(!row.selected||!row.g.visible)continue;
+    const b=i.unitHud?.get(u)?.body;
+    if(!b){region.set(0,0,1,1);return row}
+    const dx=3/pp.width,dy=3/pp.height;
+    region.set(b.left/i.w-dx,1-b.bottom/i.h-dy,b.right/i.w+dx,1-b.top/i.h+dy);
+    return row;
+  }
+}
   function actorPixelPass(i,w,h){
     const r=i.renderer,scene=i.scene,cam=i.camera,groups=[i.ground,i.props,i.actors,i.fx];
     const low=globalThis.CORIUM_VIEW?.quality==='low';
@@ -2838,11 +2887,11 @@ function fieldTraces(i,e,s,time,paint){
       mask.depthTexture=new T.DepthTexture(pw,ph,T.UnsignedIntType);
       mask.depthTexture.minFilter=mask.depthTexture.magFilter=T.NearestFilter;
       const maskMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,toneMapped:false});
-      const material=new T.ShaderMaterial({uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},selectionMap:{value:mask.texture},selectionDepth:{value:mask.depthTexture},selectionEnabled:{value:0},texel:{value:new T.Vector2(1/pw,1/ph)}},transparent:true,depthTest:true,depthFunc:T.AlwaysDepth,depthWrite:true,toneMapped:true,
+      const material=new T.ShaderMaterial({uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},selectionMap:{value:mask.texture},selectionDepth:{value:mask.depthTexture},selectionEnabled:{value:0},selectionWindow:{value:new T.Vector4(0,0,1,1)},texel:{value:new T.Vector2(1/pw,1/ph)}},transparent:true,depthTest:true,depthFunc:T.AlwaysDepth,depthWrite:true,toneMapped:true,
         vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
         fragmentShader:`varying vec2 vUv;
           uniform sampler2D colorMap,depthMap,selectionMap,selectionDepth;
-          uniform float selectionEnabled;uniform vec2 texel;
+          uniform vec4 selectionWindow;uniform float selectionEnabled;uniform vec2 texel;
           float selectedAt(vec2 p){
             p=clamp(p,texel*.5,vec2(1.)-texel*.5);
             return step(.5,texture2D(selectionMap,p).a)*step(texture2D(selectionDepth,p).r,texture2D(depthMap,p).r+0.00008);
@@ -2851,7 +2900,10 @@ function fieldTraces(i,e,s,time,paint){
             vec4 c=texture2D(colorMap,vUv);float depth=texture2D(depthMap,vUv).r;
             // The body pixels themselves are never modified for selection.
             // Only the one-texel exterior of the visible silhouette is drawn.
-            if(selectionEnabled>.5&&selectedAt(vUv)<.5){
+            if(selectionEnabled>.5 &&
+               all(greaterThanEqual(vUv,selectionWindow.xy)) &&
+               all(lessThanEqual(vUv,selectionWindow.zw)) &&
+               selectedAt(vUv)<.5){
               float edge=0.;float z=1.;
               for(int j=0;j<4;j++){
                 vec2 dir=j==0?vec2(1.,0.):j==1?vec2(-1.,0.):j==2?vec2(0.,1.):vec2(0.,-1.);
@@ -2893,9 +2945,10 @@ function fieldTraces(i,e,s,time,paint){
         }
       }
     }
+    function skipDepth(m){return !m||m.transparent||m.depthWrite===false||m.depthTest===false}
     function opaqueOnly(group){
       group.traverseVisible(o=>{
-        if(o.isLine||o.isPoints||o.isSprite||o.isMesh&&(Array.isArray(o.material)?o.material:[o.material]).some(m=>!m||m.transparent||m.depthWrite===false||m.depthTest===false)){
+        if(o.isLine||o.isPoints||o.isSprite||o.isMesh&&(Array.isArray(o.material)?o.material.some(skipDepth):skipDepth(o.material))){
           hidden.push(o);o.visible=false;
         }
       });
@@ -2924,7 +2977,7 @@ function fieldTraces(i,e,s,time,paint){
       pp.crewRatio=refine?crewRatio:ratio;
       if(refine)crewVisibility(false);
       r.render(scene,cam);restoreHidden();
-      const chosen=[...i.actorsByUnit.values()].find(row=>row.selected&&row.g.visible);
+      const chosen=selectionWindow(i,pp);
       pp.material.uniforms.selectionEnabled.value=chosen?1:0;pp.outlined=0;
       if(chosen||!pp.maskReady){
         r.setRenderTarget(pp.mask);r.clear(true,true,true);pp.maskReady=true;
@@ -2972,8 +3025,10 @@ function fieldTraces(i,e,s,time,paint){
     const v=new T.Vector3(),q=new T.Vector3();
     for(let j=0;j<p.count;j++){
       v.fromBufferAttribute(p,j);
-      const ids=[ix.getX(j),ix.getY(j),ix.getZ(j),ix.getW(j)],weights=[sw.getX(j),sw.getY(j),sw.getZ(j),sw.getW(j)];
-      for(let k=0;k<4;k++)if(weights[k]>.000001&&boxes[ids[k]])boxes[ids[k]].expandByPoint(q.copy(v).applyMatrix4(trans[ids[k]]));
+      for(let k=0;k<4;k++)if(sw.getComponent(j,k)>.000001){
+        const index=ix.getComponent(j,k);
+        if(boxes[index])boxes[index].expandByPoint(q.copy(v).applyMatrix4(trans[index]));
+      }
     }
     boneEnvelopeCache.set(geo,boxes);return boxes;
   }

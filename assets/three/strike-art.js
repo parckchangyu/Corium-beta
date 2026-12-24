@@ -1,5 +1,5 @@
-import {attackFitting,attackPose,stowedTips} from './armament.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {PERFORMANCE} from './elite-performance.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {attackFitting,attackPose,stowedTips} from './armament.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {PERFORMANCE} from './elite-performance.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
 
 // One reusable, depth-tested strip batch per battlefield. Separate from
 // the existing tactical cues so a busy volley cannot starve delayed warnings.
@@ -124,11 +124,12 @@ const clamp=t=>Math.min(1,Math.max(0,t));
 const wakes={
  U:[0x59d8ff,.76], B:[0xff7336,.54], A:[0x5bf3b0,.33], M:[0xffcd69,.57]
 };
-export function drawStrike(sh,t,row,{point,lanePoint,low,ribbon:strip,spark,pulse,particles,reduced,receipts,crowding,readLead=true}){
+export function drawStrike(sh,t,row,{point,lanePoint,bay,low,ribbon:strip,spark,pulse,particles,reduced,receipts,crowding,readLead=true}){
  const score=PERFORMANCE[sh.eliteId];
  if(!score||t<0||t>=1)return false;
- const a=point(sh.x,sh.y,.46),target=sh.targetLane!=null&&lanePoint?
-   lanePoint(sh.tx,sh.ty,sh.targetLane):point(sh.tx,sh.ty,.467);
+ const hull=sh.tx<0||sh.tx>7||sh.ty<0||sh.ty>7;
+ const a=point(sh.x,sh.y,.46),target=(hull?bay?.(1-sh.side):null)??(sh.targetLane!=null&&lanePoint?
+   lanePoint(sh.tx,sh.ty,sh.targetLane):point(sh.tx,sh.ty,.467));
  if(reduced||!particles){pulse(target,score.tint,.18,.60*(1-t),true);return true}
  const {start,variant,fit,second,contact:b}=snapshot(sh,a,row,target);
  const {arc,rise,style,carry}=score;

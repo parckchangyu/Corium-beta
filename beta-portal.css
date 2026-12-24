@@ -1101,6 +1101,11 @@ html.portrait-locked #supplyReveal,html.portrait-locked #supplyReveal::backdrop{
   #main .trainHub header button{font-size:11px}
 }
 
+/* The ship itself is the tap target. Keep its silhouette and the score visible. */
+#training .trainMark.hullGuide b{display:none}
+#training .trainMark.hullGuide polygon{fill:#85ffea0b;stroke:#9dffec;stroke-width:1.6px}
+#training .trainMark.hullGuide:active polygon{fill:#85ffea35;stroke:#fff}
+
 #training .lessonValues{display:grid;gap:3px;margin:7px 0;font-variant-numeric:tabular-nums}
 #training .lessonValues>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;background:linear-gradient(90deg,#8fbdb821,#8fbdb809);border-left:2px solid #91d5cd90;font-size:12px}
 #training .lessonValues b{color:#87f3d8}
@@ -2250,6 +2255,36 @@ html.portrait-locked .hangar,html.portrait-locked .hangar::backdrop{visibility:h
 .hangar .fgCompare{padding-right:3px}
 @media(max-width:600px){.hangar .fgBalance button{padding:4px}.hangar .fgBalance button span{font-size:11px}}
 
+/* Reserve all five tracks, including an entirely empty preset. */
+#main[data-screen=deck] .boardedGrid{
+  --seat-height:clamp(74px,9.5vh,96px);
+  height:var(--seat-height);grid-template-rows:var(--seat-height);align-items:stretch
+}
+#main[data-screen=deck] .boardedGrid>*{min-width:0;min-height:0;align-self:stretch}
+#main[data-screen=deck] .boardedGrid .vacantSeat{
+  display:flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;
+  background:#081e2e70;border:1px dashed #96c4d247;border-radius:3px;color:#b1c7d1;
+  font-size:clamp(11px,1.35vw,15px);padding:0
+}
+#main[data-screen=deck] .boardedGrid .vacantCaptain{color:#ffe2a1;border-color:#efc87875}
+#main[data-screen=deck] .vacantCaptain svg{width:1.3em;height:1.3em}
+#main[data-screen=deck] .emptyBench{
+  grid-column:1/-1;align-self:center;text-align:center;color:#a9c7d3;
+  font-size:clamp(11px,1.25vw,15px);padding-block:min(2vh,12px)
+}
+@media(max-width:1050px){
+  #main[data-screen=deck] .boardedGrid{--seat-height:clamp(78px,9.6vw,90px)}
+  #main[data-screen=deck] .boardedGrid .crewTile{grid-template-rows:36px minmax(0,1fr)}
+}
+/* Fade the arriving portrait in place, including quick and automatic fills. */
+#main[data-screen=deck] :is(.boardedGrid,.crewTile){translate:none!important;scale:1!important}
+@media(max-height:350px) and (max-width:1050px){
+  #main[data-screen=deck] .crewGrid:last-child .crewTile{grid-template-rows:29px auto}
+  #main[data-screen=deck] .crewGrid:last-child .crewInspect{grid-template-rows:29px auto;gap:0;padding-block:1px}
+  #main[data-screen=deck] .crewGrid:last-child .crewInspect img{height:28px;width:28px}
+  #main[data-screen=deck] .crewGrid:last-child .crewInspect small{margin-top:0}
+}
+
 /* Rival dossiers and the account-only season ledger share the district art. */
 .rvStamp{width:22px;height:22px;color:#8aa6b0;flex:none}
 .rvStamp.lit{color:#fdcd75;filter:drop-shadow(0 0 4px #e9914938)}
@@ -2482,7 +2517,8 @@ dialog.rvDesk[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 }
 
 /* Static fine rules and solid large hit targets instead of live backdrop filters. */
-#app #main{--signal:#d9fa89;--pane:#071825;--rim:#c7e5ee30;--muted:#afc4cc;--ink:#f3f6f0}
+/* The faction collection defines --ink as RGB components for its sky and portraits. */
+#app #main{--signal:var(--field-light);--lime:var(--signal);--pane:#071825;--rim:#b0e8ff3b;--muted:#bfd6e3}
 #main .mast{background:linear-gradient(180deg,#020d1773,transparent);font-variant-numeric:tabular-nums}
 #main .menuLeft{border-bottom-color:var(--rim)}
 #main .menuLeft button{font-weight:650;letter-spacing:-.025em;color:#c3d4da}
@@ -2619,13 +2655,207 @@ dialog.rvDesk[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
   #app,#training,#app #battleFeed{--field-glass:linear-gradient(#0e2a3c,#071b29)}
 }
 
+/* The same glass as the command deck, drawn once over the existing scene.
+   Keep the original page grids, faction colours and full button hit areas. */
+#main,#trainingMock,#onboarding,dialog:is(.authScreen,.vaultDialog,.supplyCatalog,#eliteInfoDialog){
+  --ice:#92ffef;--menu-pale:#e4f6ff;--seam:#abdeff38;
+  --stripe-glass:linear-gradient(115deg,#19486199,#0b253db3 64%,#0f2d418a);
+  --surface:linear-gradient(110deg,#10314ac9,#081e32a6 64%,#0b2139ad);
+  --key-glass:linear-gradient(113deg,#b7fff4,#77f3e7 68%,#64ddec);
+  --light-edge:linear-gradient(90deg,#9effefcc,#70dfff75 65%,transparent);
+  --edge-light:inset 0 1px 0 #cbfaff17;
+  --fog:#c2d7e2;--hair:var(--seam);--snow:#f3fbff;
+  font-variant-numeric:tabular-nums;accent-color:var(--ice)
+}
+#main .mast{background:none;color:var(--snow)}
+#main .mastEnd{background:linear-gradient(90deg,transparent,#04142199 28%,#061a2c70);border-radius:2px}
+#main .mastEnd .balance{color:#f4fbff}
+#main #commanderLv,#main .homeCopy .seasonKicker,#main .sectionCode{color:var(--ice)}
+#main .mastEnd #mainAudio{color:var(--menu-pale);background:var(--surface);border-color:#96edf888}
+#app #main .menuLeft{
+  background:linear-gradient(90deg,#061b308f,#0b2439b8 60%,#07182f59);
+  box-shadow:inset 0 -1px var(--seam);border-color:transparent
+}
+#app #main .menuLeft button{font-weight:640;color:#c9dfec}
+#app #main .menuLeft button[aria-current=page],
+#main .operationModes button[aria-pressed=true],#menuPanel .guideLayout button[aria-pressed=true],
+#main .bookTabs [aria-pressed=true]{
+  color:var(--ice);background:linear-gradient(0deg,#53fbe327,transparent);
+  box-shadow:inset 0 -2px var(--ice)
+}
+#main .homeActions{
+  background:var(--light-edge) left top/40% 1px no-repeat,
+    linear-gradient(100deg,#0c2a3de5,#071d31bf 62%,#04162682);
+  border-radius:3px;box-shadow:inset 0 0 0 1px var(--seam),0 5px 14px #02112633
+}
+#main .homeActions .homeLinks button{color:#eaf8ff}
+#main .homeLinks button svg{color:#97edee}
+#main #homeFooter{border-color:#aeecff40;background:linear-gradient(90deg,transparent,#03112155,transparent)}
+#main .homeActions #homeStart,#main #opsActions #go:enabled,#main .commission footer button:enabled,
+#main .flGo:enabled,#main .trainLessons button.recommended,#trainingMock button.primary:enabled,
+.authScreen form>button.primaryAction:enabled{
+  background:var(--key-glass);
+  box-shadow:inset 0 1px #edfffecc,inset 0 -2px #04627963;
+  border-color:#bbfff8a8;border-radius:2px;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%);
+  color:#042431;text-shadow:none
+}
+#main #opsActions #formationSwitch,#main #formationPicker,#main .seasonList,
+#main .supplyScroll button:enabled,#main .settingRow button,#main .hangarLine button,
+#main .factionTabs button,#main .presetLine button,#main .bookTrail button,#main .guidePager button:enabled,
+#main .trainHub header button:not([data-diploma]),#trainingMock [data-mock-leave]:not(.primary),
+#main :is(.bookFilters,.houseFilters,.settingRow) :is(input[type=search],select),.authScreen form>input{
+  color:var(--menu-pale);border-color:var(--seam);border-radius:4px;
+  background:var(--stripe-glass);box-shadow:var(--edge-light)
+}
+#main #formationPicker,#main .seasonList{background-color:#071b2df5}
+#main :is(.bookFilters,.houseFilters,.settingRow) option{background-color:#092033;color:var(--snow)}
+#main :is(.bookFilters,.houseFilters) input::placeholder{color:#abc3d5}
+#main :is(.settingRow,.factionTabs,.presetLine) button[aria-pressed=true],#main .routeRow [data-stage][aria-pressed=true]{
+  background:linear-gradient(118deg,#22767a9e,#15475997);
+  border-color:#87ecf1aa;box-shadow:inset 0 -2px var(--ice);color:var(--ice)
+}
+#main #missionBrief,#main .routeRow{background:linear-gradient(90deg,#172f4245,#0a1e3685);border-color:var(--seam)}
+#main .routeRow [data-stage]:enabled{border-radius:3px}
+#main .routeRow button.lockedMission{color:#bad0dc;background-color:#0f273b8c}
+#main .settingRow{background:linear-gradient(96deg,transparent,#18354b59);border-color:var(--seam)}
+#main .settingRow input[type=range]{accent-color:var(--ice)}
+#main #resetProgress{color:#ffb4a7;border-color:#ffab995e}
+#onboarding,dialog.authScreen{--lime:var(--ice)}
+#coriumBoot .bootMark svg,.authScreen .entryBrand svg,.authScreen .entryBrand small{color:#92ffef;border-color:#92ffef91}
+#onboarding section{
+  background:var(--light-edge) top left/62% 1px no-repeat,var(--surface),#041624e0;
+  border-color:#92ffef59;border-top-width:1px;box-shadow:var(--edge-light),0 6px 18px #020a17aa
+}
+#onboarding .guideSpot{box-shadow:0 0 0 150vmax #020c16bc,inset 0 0 14px #98faff28}
+#onboarding footer button:last-child{background:var(--key-glass);color:#042431}
+
+/* Training and manuals. The lesson art and interactive map stay unobscured. */
+#main .trainHub,#trainingMock{--lime:var(--ice);--blueprint:#abeaff;--rim:var(--seam)}
+#main .trainTopics button,#main .trainLessons button:not(.recommended){
+  background:var(--surface);box-shadow:var(--edge-light);border-color:var(--seam)
+}
+#main .trainLessons button:not(.recommended){background-color:#061a2d85}
+#main .trainTopics button[aria-pressed=true]{
+  color:var(--ice);background:linear-gradient(100deg,#18636ab8,#103e52bd);box-shadow:inset 3px 0 var(--ice),var(--edge-light)
+}
+#main .trainTopics button[aria-current=step]:not([aria-pressed=true]){box-shadow:inset 2px 0 #92ffef99}
+#main .trainTopics i.trainCount{font-size:clamp(10px,1.24vw,15px);font-weight:650;line-height:1.15;color:#b4d2df;white-space:nowrap}
+#main .trainTopics [aria-current=step] i.trainCount{color:var(--ice)}
+#main .trainBody article{border-color:#94e8ff68;box-shadow:var(--edge-light);border-radius:4px;clip-path:none}
+#main .trainBody .cadetNote{color:#cee5f1;text-shadow:0 1px 3px #001427}
+#main .trainBody .cadetNote::after{display:none}
+@media(max-height:350px) and (orientation:landscape){
+  /* The resource chapter has five sub-lessons. Keep its title and objective
+     on one line, leaving room for the last selectable row on a short phone. */
+  #main .trainBody [data-chapter="09"]{padding-block:3px}
+  #main .trainBody [data-chapter="09"]>small:first-child{display:none}
+  #main .trainBody [data-chapter="09"] h3{display:inline;margin-right:.4em;font-size:16px}
+  #main .trainBody [data-chapter="09"] p{display:inline;font-size:11px}
+  #main .trainBody [data-chapter="09"] .trainLessons{gap:2px;margin-top:2px}
+}
+#main .trainHub header button[data-diploma]:disabled{box-shadow:inset 2px 0 #f4c179;background:linear-gradient(105deg,#56493975,#0b2035cd)}
+#training .trainCoach footer:has([data-review]){flex-wrap:nowrap}
+#training .trainCoach footer:has([data-review]) button{min-width:0;padding-inline:3px;white-space:nowrap;flex:1}
+#trainingMock :is(.mockTop,.mockHint){color:var(--menu-pale)}
+#menuPanel .guideLayout nav,#menuPanel .bookTabs{
+  background:linear-gradient(100deg,#122e46ac,#0b233bab);border-color:var(--seam)
+}
+#menuPanel .guideLayout #archiveBody{background:linear-gradient(100deg,#081f3466,#081d32a1);color:#e1eef6}
+#menuPanel .guideLayout #archiveBody>section:nth-child(even){background:#8ae2ff08}
+#menuPanel .guideLayout #archiveBody>section>b{color:#aef4ff}
+#main .skillGroupCards .skillCard,#main .bookHolders .crewTile,#main .demoBox{
+  border-color:var(--seam);box-shadow:var(--edge-light);background:var(--surface)
+}
+#main .bookDetail .skillHint{color:#dbedf6}
+#main .bookDetail #demoRead{background:#0314237d}
+
+/* Crate stock, faction and rarity use their own tint, independent of the HUD. */
+#menuPanel .supplyBay .packs section{
+  --metal:color-mix(in srgb,var(--alloy) 59%,transparent);
+  background:linear-gradient(90deg,var(--alloy),transparent 74%) left top/60% 1px no-repeat,
+    linear-gradient(119deg,color-mix(in srgb,var(--alloy) 13%,transparent),transparent 50%),var(--surface);
+  border-radius:5px;box-shadow:inset 0 0 0 1px var(--seam)
+}
+#menuPanel .supplyBay .packArt{
+  background:radial-gradient(ellipse at 50% 78%,color-mix(in srgb,var(--alloy) 18%,transparent),transparent 62%)
+}
+#menuPanel .supplyBay .packs button.supplyDetails:not([data-ready]){
+  border-color:var(--seam);border-radius:0;background:#0515277d;color:#d4e8f2
+}
+#menuPanel .supplyBay .packs button[data-count="1"]{color:#effaff;background:#02131d26;border-color:transparent}
+#menuPanel .supplyBay .packs button[data-count="10"]{
+  background:linear-gradient(102deg,color-mix(in srgb,var(--alloy) 23%,#0a2536),#0c253ae6);
+  box-shadow:inset 0 0 0 1px var(--metal);color:var(--snow);border-color:transparent
+}
+#menuPanel .supplyBay .packs button[data-pack]:disabled{opacity:.58}
+#menuPanel .supplyBay .packs button[data-pack]:enabled:active{color:#051829;background:var(--alloy)}
+dialog:is(.vaultDialog,.supplyCatalog,#eliteInfoDialog){
+  background:var(--light-edge) top left/43% 1px no-repeat,
+    radial-gradient(ellipse at 5% 0,var(--menu-tint,#2c829744),transparent 68%),#051827ef;
+  border-color:#93dffc75;border-radius:6px;box-shadow:var(--edge-light),0 15px 36px #01071580
+}
+dialog.vaultDialog{--menu-tint:color-mix(in srgb,var(--alloy) 17%,transparent)}
+dialog:is(.vaultDialog,.supplyCatalog,#eliteInfoDialog)::backdrop{background:#010915a8}
+.supplyCatalog .supplyRoster button:not([aria-pressed=true]){background:var(--surface);border-color:var(--seam)}
+#main .commission{background:var(--field-glass);border-color:var(--seam)}
+#main .houseTabs{background:rgb(var(--ink)/.97)}
+#main .houseHero{box-shadow:inset 0 1px var(--hairline)}
+#main #collectionList .collectUnit.crewTile{box-shadow:var(--edge-light);border-color:var(--hairline)}
+#main #collectionList .collectUnit.crewTile:is(:focus-visible,:active){border-color:var(--accent)}
+#main .eliteDossier .eliteModelStage{
+  background:var(--light-edge) left top/40% 1px no-repeat,
+    radial-gradient(ellipse at 50% 65%,#448bac55,transparent 66%),linear-gradient(120deg,#14345183,#0a213080);
+  border-radius:4px;box-shadow:inset 0 0 0 1px var(--seam)
+}
+#main .eliteDossier .eliteQuickStats{background:var(--seam);border-color:var(--seam)}
+#main .eliteQuickStats>div{background:linear-gradient(100deg,#0e3046,#0b2539)}
+#main .eliteQuickStats dd,#main .eliteDossier .eliteNameBlock h2{color:var(--snow)}
+#main .eliteDossier .eliteSkillIcon i{box-shadow:var(--edge-light)}
+#main[data-screen=deck] .crewTile:not(.arrivalFocus){background:var(--surface);box-shadow:var(--edge-light);border-radius:3px}
+#main[data-screen=deck] .crewTile.aboard{background:var(--stripe-glass)}
+#main[data-screen=deck] .crewTile.captainSeat{background:linear-gradient(105deg,#463c2dbf,#102940be)}
+@media(max-width:1050px){
+  /* The remove control spans a 33px column on phones. Keep its 44px
+     target inside the tile instead of spilling over into the next seat. */
+  #main[data-screen=deck] .crewTile{grid-template-columns:minmax(0,1fr) 44px}
+}
+
+/* Press and release in place. No background blur, continuous motion or JS
+   timers. Feedback.enter still owns the transition between whole pages. */
+@media (hover:hover){
+  #main .menuLeft button:enabled:hover,#main .homeLinks button:enabled:hover{color:var(--ice)}
+  #main .skillGroupCards .skillCard:hover,#main #collectionList .crewTile:hover,
+  #main :is(.trainTopics,.trainLessons,.settingRow) button:enabled:hover{border-color:#99edffb8;background-color:#30667d66}
+}
+#app #main button:enabled:active,#trainingMock button:enabled:active,#training .trainCoach button:enabled:active,#onboarding button:enabled:active,
+dialog:is(.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabled:active{
+  box-shadow:inset 0 0 0 1px #c5feffb3,inset 0 0 0 100vmax #98fffc20
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) :is(#main,#trainingMock,#onboarding,.trainCoach,.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabled{
+    transition:scale 125ms cubic-bezier(.2,.75,.35,1),border-color 110ms,color 110ms
+  }
+  html:not(.reduceFx) :is(#main,#trainingMock,#onboarding,.trainCoach,.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabled:active{
+    scale:.978;transition-duration:40ms
+  }
+  html:not(.reduceFx) :is(.trainBody article,.guideLayout #archiveBody>h3,.eliteDossierHeader,.vaultStage,.bookDetail .skillHint,.trainCoach h3){
+    animation:menu-reveal 145ms ease-out
+  }
+}
+@keyframes menu-reveal{from{opacity:.57}to{opacity:1}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  #main,#trainingMock,#onboarding,dialog:is(.authScreen,.supplyCatalog,.vaultDialog,#eliteInfoDialog){
+    --surface:linear-gradient(#0c273b,#0a2032);--stripe-glass:var(--surface);--seam:#93bbcb8a
+  }
+}
+
 /* Keep a separate space between the tools, round readiness and captain dock. */
 #battleFeed{
   --feed-ink:#dbe6eb;
   position:absolute;z-index:5;
   top:calc(max(10px,env(safe-area-inset-top),2vh) + clamp(42px,5.6vw,58px));
   right:max(10px,env(safe-area-inset-right),1.8vw);
-  width:clamp(132px,18vw,237px);height:clamp(112px,39dvh,300px);
+  width:clamp(111px,15vw,198px);height:clamp(94px,32.5dvh,250px);
   display:flex;flex-direction:column;box-sizing:border-box;
   color:var(--feed-ink);background:linear-gradient(115deg,#081a29bd,#0b1b28a8);
   border:1px solid #c1dcea4f;border-radius:7px;
@@ -2642,8 +2872,8 @@ dialog.rvDesk[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
   background:#0d2637bc;border-bottom:1px solid #97b7c238
 }
 #battleFeed button{
-  box-sizing:border-box;min-height:clamp(26px,3.8dvh,40px);min-width:32px;
-  padding:2px .48em;line-height:1;background:transparent;border:none;
+  box-sizing:border-box;min-height:clamp(24px,3.5dvh,36px);min-width:32px;
+  padding:1px .35em;line-height:1;background:transparent;border:none;
   color:#e6f5fa;white-space:nowrap;font:inherit;font-weight:750;text-shadow:inherit
 }
 #battleFeed button[hidden]{display:none}
@@ -2653,13 +2883,23 @@ dialog.rvDesk[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
   color:#ffe392;background:#3e422f;font-weight:750;line-height:1.25
 }
 #battleFeed [data-feed-latest]{margin-left:auto;color:#e1ffac;background:#32534d96}
-#battleFeed :focus-visible{outline:1px solid #d4f996;outline-offset:-2px}
+#battleFeed :focus-visible{outline:1px solid #a6fff0;outline-offset:-2px}
+#battleFeed #feedTabs{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;
+  background:#061a2c69;box-shadow:inset 0 -1px #b5e9ff30
+}
+#feedTabs [data-feed-tab]{padding:0;color:#c7dfed}
+#feedTabs [aria-selected=true]{
+  background:linear-gradient(0deg,#40fcdf36,transparent);color:#a7fff3;
+  box-shadow:inset 0 -2px #90ffeb
+}
+#battleFeed #feedBody{display:flex;flex:1;min-height:0;flex-direction:column}
 #battleFeedRows{
   touch-action:pan-y;overflow-y:auto;overscroll-behavior:contain;
   flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#9bb5c599 transparent;
-  overflow-anchor:none;padding:.2em .47em .3em;word-break:keep-all
+  overflow-anchor:none;padding:.12em .39em .18em;word-break:keep-all
 }
-#battleFeedRows>*{margin:0;padding:.21em 0;line-height:1.35;overflow-wrap:anywhere}
+#battleFeedRows>*{margin:0;padding:.14em 0;line-height:1.35;overflow-wrap:anywhere}
 #battleFeedRows .round{
   font:inherit;font-weight:750;color:#fff1ba;display:flex;gap:.55em;align-items:center
 }
@@ -2670,15 +2910,17 @@ dialog.rvDesk[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 }
 #battleFeedRows [data-team="1"]::before{background:#ff9f8f;border-radius:0;transform:rotate(45deg)}
 #battleFeedRows .loss{color:#ffd1c2}
-#battleFeedRows .land,#battleFeedRows .cargo{color:#ffe392}
+#battleFeedRows :is(.land,.cargo,.ore){color:#ffe392}
+#battleFeedRows .mining{color:#dfc0ff}
+#battleFeedRows .spend{color:#ffcfac}
 #battleFeedRows .skill,#battleFeedRows .avoid{color:#bbf6ef}
 #battleFeed.folded{width:auto;height:auto}
-#battleFeed.folded :is(#battleFeedRows,[data-feed-latest]){display:none}
+#battleFeed.folded :is(#feedBody,#feedTabs,[data-feed-latest]){display:none}
 #battleFeed.folded header{border:0;padding-right:.2em}
 #battleFeed.folded [data-feed-fold]{font-size:0;min-height:32px}
 #battleFeed.folded button i{display:inline-block;padding:0;transform:rotate(180deg);font-size:20px}
 @media(max-width:735px){
-  #battleFeed{top:calc(max(8px,env(safe-area-inset-top)) + 43px);height:min(39dvh,calc(100dvh - 188px))}
+  #battleFeed{top:calc(max(8px,env(safe-area-inset-top)) + 43px);height:min(32.5dvh,calc(100dvh - 188px))}
 }
 @media(max-width:500px){
   #app:has(#modal.open.eliteDock) #battleFeed{visibility:hidden}
@@ -2760,7 +3002,8 @@ dialog.rvDesk[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
   .friendLobby,.flChooser{--fl-gap:5px;--fl-control:31px;font-size:clamp(10px,1.7vw,12px)}
   .friendLobby .flSquad{padding:6px}
   .friendLobby .flUnit img{height:clamp(32px,13dvh,52px)}
-  .friendLobby .flSettings label{gap:1px}
+  .friendLobby .flSettings label{grid-template-columns:2em minmax(0,1fr);align-items:center;gap:4px}
+  .friendLobby .flSettings select{padding-inline:.3em}
   .flFoot .flNotice{font-size:1em}
 }
 @media(max-height:340px),(max-width:650px){

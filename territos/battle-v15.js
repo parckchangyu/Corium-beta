@@ -9,7 +9,7 @@ const BATTLE_STEP=.05;
 // The player may collapse the planning clock, never the simulation. Replay
 // the same 50 ms steps (including delivery, combat and victory arbitration).
 const SKILL_RESPONSE_SECONDS=3;
-const CFG={openingCorium:300,command:50,action:15,actionSafety:60,goal:4000,tokenSwapCost:300,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={openingCorium:300,command:50,action:15,actionSafety:60,goal:5000,tokenSwapCost:300,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+(state?.stageId??stage)*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
 function toast(message,kind='notice'){
@@ -496,8 +496,8 @@ function attackPreview(cp){
 }
 function targetAlive(u){return u.id?u.live:u.hp>0}
 // Integer midpoint crossings keep sight symmetric, including exact corner ties.
-function lineOfSight(a,b,rockEndpoint=false,contact=null,shooter=a.planningUnit??(a.id?a:null),intended=null){
-  const endpointValid=valid(b.x,b.y)||rockEndpoint&&RegionEnvironment.rockAt(b);
+function lineOfSight(a,b,rockEndpoint=false,contact=null,shooter=a.planningUnit??(a.id?a:null),intended=null,hull=false){
+  const endpointValid=hull||valid(b.x,b.y)||rockEndpoint&&RegionEnvironment.rockAt(b);
   if(!endpointValid&&!contact)return false;
   const dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y);
   const sx=Math.sign(b.x-a.x),sy=Math.sign(b.y-a.y);
@@ -505,7 +505,7 @@ function lineOfSight(a,b,rockEndpoint=false,contact=null,shooter=a.planningUnit?
   while(ix<dx||iy<dy){
     const cross=(2*ix+1)*dy-(2*iy+1)*dx;
     if(!cross){
-      if(blocked(x+sx,y)&&blocked(x,y+sy)){
+      if(sightWall(x+sx,y)&&sightWall(x,y+sy)){
         if(contact)Object.assign(contact,{x:x+sx*.5,y:y+sy*.5});return false;
       }
       x+=sx;y+=sy;ix++;iy++;
@@ -513,7 +513,7 @@ function lineOfSight(a,b,rockEndpoint=false,contact=null,shooter=a.planningUnit?
     // Both teams can screen a shot. Neither endpoint, a trooper, nor
     // the shooter still standing at its pre-move location is a screen.
     const end=x===b.x&&y===b.y;
-    if((blocked(x,y)&&!(rockEndpoint&&end))||
+    if((sightWall(x,y)&&!(rockEndpoint&&end))||
        (!end&&shooter&&state.captains.some(u=>u.live&&u!==shooter&&u!==intended&&u.x===x&&u.y===y))){
       if(contact)Object.assign(contact,{x,y});return false;
     }
@@ -531,9 +531,23 @@ function foeAt(cp,to){
   }
   return choice;
 }
+function sightWall(x,y){
+  return x>=0&&x<8&&y>=0&&y<8&&blocked(x,y);
+}
+const hullCells=[0,1,2,3].map(site=>border(site).map(({x,y})=>({
+  x:x+(site===1?1:site===3?-1:0),y:y+(site===0?1:site===2?-1:0)
+})));
 function carrierAim(cp,side,origin=attackOrigin(cp)){
-  if(!cp.live||side!==1-cp.side||dockedSite(state,side)==null||!isBaseCell(side,origin))return null;
-  return tilePosition(origin);
+  const site=dockedSite(state,side);
+  if(!cp.live||side!==1-cp.side||site==null||inHomeBerth(cp,origin))return null;
+  const range=FieldAbilities.stat(cp,'rng');
+  let closest=null,distance=Infinity;
+  for(const p of hullCells[site]){
+    if(!basicAttackInRange(origin,p,range)||dist(origin,p)>=distance)continue;
+    if(cp.role!=='저격'&&!lineOfSight(origin,p,false,null,cp,null,true))continue;
+    closest=p;distance=dist(origin,p);
+  }
+  return closest&&tilePosition(closest);
 }
 function planHullAttack(cp){
   if(!canPlan(cp))return false;
@@ -952,6 +966,9 @@ function orderEliteAI(cp,interdict=false,plan=null){
   }
   if(!plan?.dockWatch&&!raid&&chosen.attack?.kind!=='carrier'&&
       !(chosen.attack?.target?.curhp<=cp.atk)&&holdForAlly(cp,partners,opponents)&&planGuard(cp))return;
+  // Fire immediately if we already have the same shot. A needless move
+  // can be blocked, or put the weapon behind a new screen before firing.
+  if(chosen.attack?.kind==='carrier'&&chosen.path.length&&carrierAim(cp,1-cp.side,cp))chosen.path=[];
   cp.route=chosen.path;if(cp.route.length)recordCommand(cp,'move');
   if(chosen.attack?.kind==='cover'){planAttack(cp,chosen.attack.to);return}
   if(chosen.attack?.kind==='carrier'){planHullAttack(cp);return}
@@ -1075,10 +1092,11 @@ function dockAlarm(side){
     if(!enemy.live||enemy.side===side||inHomeBerth(enemy))continue;
     const aim=home.reduce((a,b)=>attackDistance(enemy,b)<attackDistance(enemy,a)?b:a);
     const gap=attackDistance(enemy,aim);
-    if(gap>1)continue;
-    threats.push({x:enemy.x,y:enemy.y,hp:enemy.curhp,aim,aboard:gap===0});
+    const canFire=!!carrierAim(enemy,side,enemy);
+    if(gap>1&&!canFire)continue;
+    threats.push({x:enemy.x,y:enemy.y,hp:enemy.curhp,aim,aboard:gap===0,canFire});
   }
-  const landed=threats.filter(u=>u.aboard).length;
+  const landed=threats.filter(u=>u.aboard||u.canFire).length;
   if(!landed&&!(fleet==='monarch'&&threats.length&&state.carrierHP[side]<=state.carrierMaxHP*.55))return null;
   // Don't commit the entire field or abandon a nearly secured ore win.
   const urgent=state.carrierHP[side]<=state.carrierMaxHP*.35;
@@ -1089,7 +1107,7 @@ function screenOrders(side,units,alarm,interdict,level,fallback=null){
   const picks=new Set();
   if(alarm){
     const response=u=>Math.min(...alarm.home.map(p=>attackDistance(p,u)))-u.rng-Math.min(2,u.mov)*.25;
-    const nearest=units.filter(u=>!isBaseCell(1-side,u)).sort((a,b)=>response(a)-response(b));
+    const nearest=units.filter(u=>!carrierAim(u,1-side,u)).sort((a,b)=>response(a)-response(b));
     for(const u of nearest.slice(0,alarm.slots))picks.add(u);
   }
   for(const cp of units){
@@ -2483,6 +2501,21 @@ function onCarrierHull(x,y,side=0) {
 }
 let lastScenePaint=0,frameRemainder=0,resultStarted=-Infinity;
 let nextScenePaint=0,previousRate=0;
+function quietScene(){
+  let scene=null,stamp,started;
+  function wake(){scene=null}
+  for(const name of ['pointerdown','pointerup','pointermove','pointercancel','keydown','resize','pageshow'])
+    globalThis.addEventListener?.(name,wake,{capture:true,passive:true});
+  globalThis.document?.addEventListener?.('visibilitychange',wake);
+  return (s,now,frozen)=>{
+    if(!frozen){scene=null;return false}
+    if(scene!==s||stamp!==s.elapsed||now<started){
+      scene=s;stamp=s.elapsed;started=now;
+    }
+    return now-started>=1600;
+  };
+}
+const restingScene=quietScene();
 function scenePaintDue(now,rate){
   const period=1000/rate;
   if(rate!==previousRate||now-nextScenePaint>=period){
@@ -2564,7 +2597,7 @@ function frame(now) {
   }
   if(state.settlingCommand)return;
   const waitingForOrder=state.matchMode==='tutorial'&&!Training.playing();
-  const paintRate=waitingForOrder?15:globalThis.CORIUM_VIEW?.fps===30?30:60;
+  const paintRate=restingScene(state,now,waitingForOrder||state.pause)?5:waitingForOrder?15:globalThis.CORIUM_VIEW?.fps===30?30:60;
   if(!scenePaintDue(now,paintRate))return;
   if (!state.pause || now-lastScenePaint>=80) {
     cam.paintedAt=state.elapsed+frameRemainder;
@@ -2671,8 +2704,8 @@ function handleTap(x,y) {
       if(cp?.side===1||!planMove(unit,destination)){rejectAction('이동 범위 밖');return}
       finishTargeting(unit);return;
     }
-    if(!body&&(onCarrierHull(x,y,1)||isBaseCell(1,tile)&&!foeAt(unit,tile))){
-      if(!planHullAttack(unit)){rejectAction('적 정박지에서만 공격 가능');return}
+    if(mode==='attack'&&!body&&onCarrierHull(x,y,1)){
+      if(!planHullAttack(unit)){rejectAction('사거리·시야 밖');return}
       finishTargeting(unit);return;
     }
     const enemyTroops=state.troops.filter(t=>t.side!==unit.side&&t.hp>0);

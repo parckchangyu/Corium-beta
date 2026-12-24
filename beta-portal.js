@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.621',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.630',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -1593,7 +1593,7 @@ globalThis.TacticsTraining=function(h){
 ;// The practice roster and all decisions are local to this lesson visit.
 globalThis.AdvancedTraining=function(h){
   let hero,worker,rival,started,first,enemy,health;
-  const home={x:4,y:7},front={x:4,y:5},dock={x:3,y:0},wing={x:4,y:3};
+  const home={x:4,y:7},front={x:4,y:5},firingLane={x:3,y:1},wing={x:4,y:3};
   const crew='[data-crew]',ultimate='[data-ultimate]',score='#score0,#score1';
   const mine='[data-up="1"]',capacity='[data-up="2"]',combat='[data-up="0"]';
   const money=n=>Math.round(n).toLocaleString('ko-KR');
@@ -1684,6 +1684,13 @@ globalThis.AdvancedTraining=function(h){
       enter(){showCaptain(atBase())},focus:'[data-health]',html:()=>stats(['철수 전',52],['재출격 후',atBase().curhp+' / '+atBase().hp])}
   ];
 
+  // Teach the actual projected pick, even after a camera turn.
+  function ship(side,label){
+    return {hull:side,label,click(){
+      const e=viewEnv(),p=TerritosWorld.pose(e,side);
+      handleTap(p.x,p.visual?p.y:p.y-(14+p.lift)*e.scale);
+    }};
+  }
   function sail(){
     const env=viewEnv(),mid=border(1).map(p=>env.gridPoint(p.x,p.y)).reduce((a,p)=>({x:a.x+p.x/4,y:a.y+p.y/4}),{x:0,y:0});
     handleTap(mid.x,mid.y);
@@ -1693,20 +1700,20 @@ globalThis.AdvancedTraining=function(h){
       enter(){h.start();hero=spawn('U10',home)},tiles:()=>border(0).map(p=>here(p,'기지'))},
     {title:'기지 안의 제약',text:'아군 기지 안에서는 기본 공격과 경계를 할 수 없어요\n스틸윙은 기지 보호와 보호막을 무시해요',next:'정박지 이동'},
     {title:'아군 캐리어를 선택하세요',text:'준비 완료 전에 캐리어를 눌러 빈 부두로 이동을 예약할 수 있어요',
-      focus:'#stage',tiles:[here({x:3,y:7},'캐리어',()=>showCarrier())],done:()=>popup==='carrier'},
+      focus:'#stage',tiles:[ship(0,'캐리어')],done:()=>popup==='carrier'},
     {title:'비어 있는 B 부두를 누르세요',text:'정박지를 옮기면 출격 위치와 트루퍼의 복귀 경로가 바뀌어요',
       tiles:[here({x:7,y:3.5},'B 부두',sail)],done:()=>state.events.some(e=>e.type==='carrier'&&!e.side&&e.site===1)},
     ready('액션이 시작되면 B 부두로 출항해요\n기존 기지에 남은 마테오의 보호도 사라져요'),
     run('캐리어 이동 중','새 정박지 네 칸이 아군 기지가 돼요',()=>dockedSite(state,0)===1),
-    {title:'적 캐리어를 눌러 보세요',text:'공격 대상을 고르기 전에 적 캐리어를 누르면 강화 단계를 볼 수 있어요',
-      enter(){state.upgrades[1]=[1,2,1];hidePanels()},focus:'#stage',tiles:[here(dock,'적 캐리어',()=>inspectEnemyCarrier())],done:()=>popup==='enemyCarrier'},
+    {left:true,title:'적 캐리어를 눌러 보세요',text:'공격 대상을 고르기 전에 적 캐리어를 누르면 강화 단계를 볼 수 있어요',
+      enter(){state.upgrades[1]=[1,2,1];hidePanels()},focus:'#stage',tiles:[ship(1,'적 캐리어')],done:()=>popup==='enemyCarrier'},
     {title:'적의 강화 현황',text:'적은 전투와 수용량보다 채굴을 한 단계 더 올렸어요\n수송로와 기지 중 어디를 노릴지 판단할 때 참고하세요',focus:'.enemyLevel',next:'선체 공격'},
-    {checkpoint:true,...mode('move','적 캐리어의 체력이 5 남았어요','원거리 엘리트도 선체를 공격하려면 적 기지에 들어가야 해요\n이동을 누르세요'),
+    {checkpoint:true,...mode('move','적 캐리어의 체력이 5 남았어요','마테오의 사거리는 2칸\n선체에서 두 칸 떨어진 곳으로 이동해요'),
       enter(){h.start();state.carrierHP[1]=5;hero=spawn('U10',{x:3,y:2});showCaptain(hero)}},
-    moveTo(dock,'적 정박지에 진입하세요','적 캐리어가 정박한 네 칸 중 표시한 칸을 누르세요'),
-    mode('attack','공격을 누르세요','이동 후에 적 기지에서 선체를 공격하도록 예약해요'),
-    {title:'적 캐리어를 지정하세요',text:'타격 전에 적 캐리어가 떠나거나 마테오가 적 기지를 벗어나면 공격이 끝나요',
-      tiles:[here({x:3,y:0},'선체 공격',()=>{if(planHullAttack(hero))finishTargeting(hero)})],done:()=>hero.order?.structure==='carrier'},
+    moveTo(firingLane,'사거리 안으로 이동','정박지 바깥 한 칸이 선체예요\n정박지에서 한 칸 뒤를 누르세요'),
+    mode('attack','공격을 누르세요','이동할 위치에서 선체까지 2칸이에요'),
+    {left:true,title:'적 캐리어를 누르세요',text:'바닥을 누르면 그 칸을 공격해요\n적이 출항하면 선체 공격은 끝나요',
+      tiles:[ship(1,'선체 공격')],done:()=>hero.order?.structure==='carrier'},
     ready('선체가 피해를 받아도 상대의 보유 코리움은 줄지 않아요'),
     run('선체 공격 중','적 캐리어의 체력을 확인하세요',()=>state.winner!==null),
     {title:'적 캐리어 격침',text:`적 캐리어 체력을 0으로 만들면 코리움을 ${money(CFG.goal)}까지 모으기 전에도 승리해요`}
@@ -1891,8 +1898,8 @@ globalThis.TrainingMock=(()=>{
     root.hidden=false;
     root.innerHTML=`<header>
       <div><small>훈련 11　/　해안 부두</small><h2>실전 모의전</h2></div>
-      <p>지휘관님, 직접 스쿼드를 편성하고 첫 번째 모의 작전을 수행하세요
-        <span>훈련 전용 80명 · 레벨 1　/　코리움 ${number(CFG.goal)} 확보 또는 적 캐리어 격침</span></p>
+      <p>코리움 ${number(CFG.goal)} 확보 또는 적 캐리어 격침
+        <span>훈련용 80기 · 레벨 1</span></p>
       <button type="button" data-mock-leave>훈련 목록</button>
     </header>
     <div class="mockFormation">
@@ -1934,7 +1941,8 @@ globalThis.TrainingMock=(()=>{
           aria-label="${u.name} ${i===0?'캡틴':'캡틴으로 지정'}">
         ${image(u.id)}<b>${u.name}</b><small>◆${u.cost}</small>${icon('crown')}</button>`;
     }).join('');
-    root.querySelector('.mockHint').innerHTML=`탑승석을 눌러 캡틴 지정<br>상대　${faction(seasonOpponent(team,1))} · 초급 AI`;
+    const hint=picks.length===DECK_SIZE?'탑승석을 눌러 캡틴 지정':`${DECK_SIZE-picks.length}기 더 선택 · 추천 편성 가능`;
+    root.querySelector('.mockHint').innerHTML=`${hint}<br>상대　${faction(seasonOpponent(team,1))} · 초급 AI`;
     root.querySelector('[data-mock-go]').disabled=picks.length!==DECK_SIZE;
   }
   function click(e){
@@ -1952,7 +1960,7 @@ globalThis.TrainingMock=(()=>{
       if(i>=0)picks.splice(i,1);
       else if(picks.length<DECK_SIZE)picks.push(d.mockUnit);
       else{
-        root.querySelector('.mockHint').textContent='교체하려면 편성한 엘리트를 명단에서 한 번 더 누르세요';
+        root.querySelector('.mockHint').textContent='선택한 대원을 다시 누르면 해제돼요';
         return;
       }
     }else if(d.mockCaptain){
@@ -2008,13 +2016,13 @@ globalThis.TrainingMock=(()=>{
     ];
     root.dataset.view='report';root.dataset.outcome=win?'win':tie?'draw':'loss';
     root.innerHTML=`<header><div><small>훈련 11　/　모의전 보고서</small><h2>${win?'승리':tie?'무승부':'패배'}</h2></div>
-      <p>${reason} · ${state.round}라운드<span>${win?'모의 작전을 완수했어요':'다음 모의전에서 새로운 작전을 시도해 보세요'}</span></p>
-      <button type="button" data-mock-retry>다시 편성</button>
-      <button type="button" class="primary" data-mock-leave>${win?'훈련 완료':'훈련 목록'}</button></header>
+      <p>${reason} · ${state.round}라운드<span>${win?'모의전 완료':'편성을 유지한 채 재도전할 수 있어요'}</span></p>
+      <button type="button" class="${win?'':'primary'}" data-mock-retry>다시 편성</button>
+      <button type="button" class="${win?'primary':''}" data-mock-leave>${win?'훈련 완료':'훈련 목록'}</button></header>
       <div class="mockReview"><section aria-label="최종 결과">${sidesSummary(us,them)}</section>
       <ul tabindex="0" aria-label="지휘 평가">${rows.join('')}</ul></div>`;
     root.hidden=false;
-    root.querySelector('[data-mock-leave]').focus({preventScroll:true});
+    root.querySelector('header button.primary').focus({preventScroll:true});
     FieldMusic.update();
   }
   function sidesSummary(us,them){
@@ -2235,17 +2243,17 @@ globalThis.DistrictTrials=function(h){
 globalThis.Training=(()=>{
   const emblems=['mission','mine','deploy','route','strike','pin','guard','spark','crate','crown','deck'];
   const topics=[
-    ['전장 살펴보기','테리토스에 착륙해 캐리어와 광산을 찾고 승리 조건을 익혀요'],
-    ['코리움 채굴','트루퍼를 따라가며 채굴과 운송을 확인하고 광산을 지정해요'],
-    ['첫 출격','토큰의 앞뒷면을 살펴보고 엘리트를 출격시켜요'],
-    ['이동과 명령','경로를 바꾸고 준비를 마쳐 두 진영의 동시 행동을 지켜봐요'],
-    ['공격과 순서','적의 사거리를 읽고 이동과 공격의 순서를 바꿔 봐요'],
-    ['공격 판정','빈칸을 노리는 예측 공격과 사거리 이탈을 직접 실험해요'],
-    ['경계','경계 전후의 피해를 비교하고 주변 8칸을 지켜요'],
-    ['병과와 스킬','여섯 병과의 전투를 보고 스킬을 직접 사용해요',['병과별 전투와 스킬','명령 ① ② ③','긴급 회피와 추격']],
-    ['캐리어와 자원','트루퍼를 생산하고 캐리어를 지키며 마지막 수송을 지휘해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
-    ['캡틴과 필살기','캡틴을 지정하고 세력별 필살기를 실습해요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
-    ['실전 모의전','80명의 엘리트 중 원하는 다섯 명을 편성해 AI에게 승리하세요']
+    ['전장 살펴보기','캐리어와 광산을 찾고 승리 조건을 익혀요'],
+    ['코리움 채굴','광산을 지정하고 수송대를 따라가요'],
+    ['첫 출격','토큰을 뒤집고 엘리트를 출격시켜요'],
+    ['이동과 명령','이동 경로와 동시 행동을 확인해요'],
+    ['공격과 순서','이동과 공격 순서를 바꿔 봐요'],
+    ['공격 판정','예측 공격과 사거리 이탈을 실험해요'],
+    ['경계','경계 전후의 피해를 비교해요'],
+    ['병과와 스킬','여섯 병과의 전투를 보고 스킬을 써 봐요',['병과별 전투와 스킬','명령 ① ② ③','긴급 회피와 추격']],
+    ['캐리어와 자원','캐리어를 지키고 수송을 지휘해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
+    ['캡틴과 필살기','캡틴을 정하고 필살기를 써 봐요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
+    ['실전 모의전','엘리트 5기를 편성해 초급 AI를 이기세요']
   ].map(([name,desc,lessons],i)=>{
     const key=String(i+1).padStart(2,'0');
     return {key,name,desc,emblem:emblems[i],items:(lessons||[name]).map((title,j)=>({title,id:key+(lessons?'ABCDE'[j]:'')}))};
@@ -2254,7 +2262,7 @@ globalThis.Training=(()=>{
   const profile=()=>TrainingProfile.get();
   function upcoming(){
     const {cursor,completed}=profile();
-    return cursor?.id||ids.find(id=>!completed.includes(id))||'11';
+    return cursor&&ids.includes(cursor.id)&&!completed.includes(cursor.id)?cursor.id:ids.find(id=>!completed.includes(id))||'11';
   }
   const app=$('app'),fixed=()=>.999;
   let session,mock=false,claiming=false,selected,owner;
@@ -2273,24 +2281,34 @@ globalThis.Training=(()=>{
     pane.innerHTML=`<section class="trainHub">
       <header><h2>훈련</h2><button type="button" data-convoy>첫 작전 체험</button><button type="button" data-challenge>한 수 도전</button><button type="button" data-district-trial>지역 도전</button><strong>${completed.length} / ${ids.length}</strong>
       <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
-      ${enrolled?'<span class="cadetAward">'+(claimed?'수료 완료':'수료 보상 · 5기')+'</span>':`<button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button>`}</header>
+      ${enrolled?'<span class="cadetAward">'+(claimed?'수료 완료':'수료 후 세력 선택 · 5기')+'</span>':`<button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button>`}</header>
       <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
-      ${topics.map(t=>`<button type="button" data-topic="${t.key}" aria-pressed="${t===topic}">
-      <small>${t.key}</small>${icon(t.emblem)}<b>${t.name}</b>${t.items.every(i=>completed.includes(i.id))?'<i aria-label="완료">✓</i>':next.startsWith(t.key)?'<i>›</i>':''}</button>`).join('')}</div>
+      ${topics.map(t=>{
+        const done=t.items.filter(i=>completed.includes(i.id)).length,active=!complete&&next.startsWith(t.key);
+        const status=done===t.items.length?'<i aria-label="완료">✓</i>':
+          active?'<i class="trainCount">다음</i>':t.items.length>1?`<i class="trainCount">${done}/${t.items.length}</i>`:'';
+        return `<button type="button" data-topic="${t.key}" aria-pressed="${t===topic}"${active?' aria-current="step"':''}>
+          <small>${t.key}</small>${icon(t.emblem)}<b>${t.name}</b>${status}</button>`;
+      }).join('')}</div>
       <article data-chapter="${topic.key}"><small>${icon(topic.emblem)}훈련　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
       <div class="trainLessons">${topic.items.map(({id,title})=>{
         const past=completed.includes(id),resume=(checkpoints?.[id]??(cursor?.id===id?cursor.step:0))>0;
         return `<button type="button" data-lesson="${id}" class="${topic.items.length===1||id===next&&!complete?'recommended':''}">
         ${topic.items.length>1?`<span><em>${id.slice(2)}</em>${title}</span>`:''}
-        <b>${past?'✓　다시 훈련':resume?'이어서 훈련':topic.items.length>1?'시작':'훈련 시작'}　›</b></button>`+
-        (past&&id==='08C'?'<button type="button" data-timed>실전 연습　·　멈춤 없이 재도전　›</button>':'');
+        <b>${past?'✓　복습':resume?'이어 하기':topic.items.length>1?'시작':'훈련 시작'}　›</b></button>`+
+        (past&&id==='08C'?'<button type="button" data-timed>실전 연습 · 멈춤 없이 추격　›</button>':'');
       }).join('')}</div></article></div></section>`;
     const box=pane.querySelector('.trainHub'),list=box.querySelector('.trainTopics');
     if(enrolled==='pending'){
-      box.querySelector('article p').insertAdjacentHTML('afterend','<small class="cadetNote">훈련용 대원 대여 · 수료 후 전장 개방</small>');
+      box.querySelector('article p').insertAdjacentHTML('afterend','<small class="cadetNote">대원 대여 · 수료 후 전장·친선전 개방</small>');
     }
     const current=list.querySelector('[aria-pressed=true]');
-    list.scrollTop=scroll??(current.offsetTop-list.clientHeight/2+current.offsetHeight/2);
+    const top=current.offsetTop,bottom=top+current.offsetHeight;
+    list.scrollTop=scroll==null||top<scroll||bottom>scroll+list.clientHeight?(top+bottom-list.clientHeight)/2:scroll;
+    // Keep the next lesson reachable on short landscape screens. Scroll
+    // only the article, preserving the topic rail and the page position.
+    const article=box.querySelector('article'),target=article.querySelector('button.recommended');
+    if(target)article.scrollTop=Math.max(0,target.offsetTop+target.offsetHeight+6-article.clientHeight);
     box.onclick=e=>{
       const b=e.target.closest('button');
       if(!b||claiming)return;
@@ -2428,6 +2446,7 @@ globalThis.Training=(()=>{
   }
   function clearPointer(){
     const s=session;
+    clearTimeout(s.hintTimer);
     clearTimeout(s.tipTimer);
     s.marks.classList.remove('pointChoices');
     s.tip.hidden=true;s.tip.textContent='';
@@ -2500,6 +2519,15 @@ globalThis.Training=(()=>{
     const s=session,item=s.current;
     if(b.hasAttribute('data-exit'))return leave();
     if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
+    if(b.hasAttribute('data-review')&&s.hold){
+      // Each checkpoint has the same setup used when resuming the lesson.
+      // Only skip a passive introduction. Hands-on drills need fresh input.
+      const from=s.checkpoint,again=s.index;
+      s.steps[from].restore?.();
+      go(from);
+      if(s.directReview&&session===s&&s.index===from)go(again);
+      return;
+    }
     if(b.hasAttribute('data-reset')){if(s.previousExit)return go(s.id==='D1'||s.id==='D2'?s.index-s.index%3:0);leave();start(s.id,s.timed,true);return}
     if(b.dataset.tile!=null){
       s.tiles[b.dataset.tile].click();
@@ -2534,9 +2562,12 @@ globalThis.Training=(()=>{
       });
     }else if(end){
       const complete=profile().completed.length===ids.length;
-      selected=upcoming().slice(0,2);
+      const next=upcoming();
+      selected=next.slice(0,2);
       item={wide:true,title:complete?'전 과목 수료':'훈련 완료',
-        text:all.find(i=>i.id===s.id).title+'　✓'+(complete&&!profile().claimed?(inAcademy()?'\n첫 세력을 선택하세요':'\n훈련 목록에서 통합 상자를 받아 주세요'):'')};
+        text:all.find(i=>i.id===s.id).title+'　✓　'+profile().completed.length+' / '+ids.length+
+          (!complete&&!s.previousExit?'\n다음　'+next+' · '+all.find(i=>i.id===next).title:
+            complete&&!profile().claimed?(inAcademy()?'\n첫 세력을 선택하세요':'\n훈련 목록에서 통합 상자를 받아 주세요'):'')};
     }
     s.current=item;
     s.played=0;s.finishAt=null;
@@ -2551,13 +2582,20 @@ globalThis.Training=(()=>{
       state.boarders=state.boarders.filter(u=>u.side||u.boardAt!==state.elapsed);
       state.motionCues=state.motionCues.filter(e=>e.side||!['landing','boarding'].includes(e.kind));
     }
-    if(!s.replay&&!end&&(index===0||item.checkpoint))TrainingProfile.save({cursor:{id:s.id,step:index}});
+    if(!end&&(index===0||item.checkpoint)){
+      s.checkpoint=index;
+      if(!s.replay){
+        // Repeating the same drill should not queue a second account write.
+        const cursor=profile().cursor;
+        if(cursor?.id!==s.id||cursor.step!==index)TrainingProfile.save({cursor:{id:s.id,step:index}});
+      }
+    }
     s.focus=value(item.focus)||'';
     s.tiles=value(item.tiles)||[];
     s.projections=[];
-    s.marks.innerHTML=s.tiles.map(({label,click,aboveUnit},i)=>{
+    s.marks.innerHTML=s.tiles.map(({label,click,aboveUnit,hull},i)=>{
       const tag=click?'button':'span';
-      return `<${tag} class="trainMark${aboveUnit?' aboveUnit':''}" ${click?`type="button" aria-label="${label||value(item.title)}" data-tile="${i}"`:''}>
+      return `<${tag} class="trainMark${hull!=null?' hullGuide':''}${aboveUnit?' aboveUnit':''}" ${click?`type="button" aria-label="${label||value(item.title)}" data-tile="${i}"`:''}>
         <svg aria-hidden="true"><polygon/></svg>${label?`<b>${label}</b>`:''}</${tag}>`;
     }).join('');
     s.coach.className='trainCoach'+(item.left?' left':'')+(item.wide?' wide':'')+(s.focus.includes('inspectClose')||s.focus.includes('flipToken')?' inspect':'');
@@ -2572,6 +2610,13 @@ globalThis.Training=(()=>{
       <div class="trainNote"></div>${buttons?`<footer>${buttons}</footer>`:''}`;
     s.coach.scrollTop=0;
     if(state){updateHUD();layout()}
+    // A single delayed nudge for guided actions. Never point at an answer
+    // or interrupt a live exercise, a demonstration or a practice match.
+    if(item.done&&!item.play&&!item.free&&!item.choices&&!s.timed&&!s.previousExit&&(s.focus||s.tiles.length)){
+      s.hintTimer=setTimeout(()=>{
+        if(session===s&&s.current===item&&!document.hidden&&!state?.pause&&!LandscapeGate.blocked())pointHere();
+      },6500);
+    }
   }
   function check(){
     const s=session;
@@ -2589,6 +2634,12 @@ globalThis.Training=(()=>{
       s.hold=true;setPlayback(false);
       const next=s.coach.querySelector('[data-wait]');
       next.removeAttribute('data-wait');next.dataset.next='';next.disabled=false;
+      if(!s.timed&&!s.previousExit&&s.checkpoint!=null){
+        const first=s.steps[s.checkpoint];
+        s.directReview=s.index===s.checkpoint+1&&!first.done&&!first.choices&&!first.play;
+        const label=s.directReview||s.index===s.checkpoint?'다시 보기':'다시 실습';
+        next.insertAdjacentHTML('beforebegin',`<button type="button" data-review>${label}</button>`);
+      }
       return;
     }
     go(s.index+1);
@@ -2624,7 +2675,9 @@ globalThis.Training=(()=>{
     if(!s.tiles.length)return;
     const env=viewEnv();
     s.tiles.forEach((t,i)=>{
-      const el=s.marks.children[i],{x,y}=env.gridPoint(t.x,t.y),corners=env.tileOutline(t.x,t.y);
+      const el=s.marks.children[i],ship=t.hull==null?null:TerritosWorld.pose(env,t.hull);
+      const {x,y}=ship?(ship.visual?ship:{x:ship.x,y:ship.y-(14+ship.lift)*env.scale}):env.gridPoint(t.x,t.y);
+      const corners=ship?(ship.visual?.hull||[[-35,0],[0,-15],[35,0],[0,15]].map(([a,b])=>({x:x+a*env.scale,y:y+b*env.scale}))):env.tileOutline(t.x,t.y);
       const w=Math.max(...corners.map(p=>Math.abs(p.x-x)))*2,h=Math.max(...corners.map(p=>Math.abs(p.y-y)))*2;
       // Both the stage and the overlay use viewport CSS pixels. Place the
       // origin explicitly so no pressed-button transform can move the hit area.
@@ -2802,7 +2855,7 @@ globalThis.FirstConvoy=function(h){
   const lane={x:4,y:5};
   function reset(){
     choice='';won=false;
-    h.start({funds:[3980,3900],deck:['U01','U04','U06','U10','U17'],enemyDeck:['B01','B06','B12','B19','B20']});
+    h.start({funds:[CFG.goal-20,CFG.goal-100],deck:['U01','U04','U06','U10','U17'],enemyDeck:['B01','B06','B12','B19','B20']});
     $('fieldName').textContent='마지막 수송';
     state.upgrades[0][2]=1;
     worker=activeTroops(0).find(t=>!t.foreman);
@@ -2830,7 +2883,7 @@ globalThis.FirstConvoy=function(h){
       choices:[['변경',()=>{h.goto(0);return false}],['준비 완료',()=>true]]},
     {title:'동시 행동',text:'트루퍼가 캐리어까지 갈 수 있을까요?',play:true,
       enter(){hidePanels();phaseAction()},done:()=>state.winner!==null||worker.hp<=0||state.elapsed>=9},
-    {title:()=>won?'마지막 수송 +20　3,980 → 4,000':'수송이 끊겼어요',wide:true,
+    {title:()=>won?`마지막 수송 +20　${(CFG.goal-20).toLocaleString('ko-KR')} → ${CFG.goal.toLocaleString('ko-KR')}`:'수송이 끊겼어요',wide:true,
       enter(){won=state.winner===0;BattleCinema.finish()},
       text:()=>won?(choice==='경계'?'경계로 길목의 적을 막았어요':'예측 적중으로 적을 먼저 쓰러뜨렸어요')+'\n광석이 캐리어에 입고돼 승리했어요':
         '짐을 실은 트루퍼가 길목에서 쓰러졌어요\n경계나 예측 공격으로 호위해 보세요',
@@ -3486,7 +3539,7 @@ globalThis.CoriumLobby=(()=>{
   const participant=r=>r?.seat===0||r?.seat===1;
   const locked=r=>!!(busy||r&&(r.status!=='lobby'||participant(r)&&r.ready[r.seat]));
   const enabled=ok=>ok?'':' disabled';
-  const ruleName=rule=>rule==='equal'?'전원 레벨 1':'보유 레벨 적용';
+  const ruleName=rule=>rule==='equal'?'전원 Lv.1':'보유 레벨';
   function selectTeam(team){
     const ids=mine(team).map(u=>u.id);
     const base=team===prefFaction?deck:presetDeck(team,1)||[];
@@ -3497,7 +3550,7 @@ globalThis.CoriumLobby=(()=>{
   function init(){
     const teams=FactionRegistry.active().map(f=>f.id);
     draft={owner:profileData,profile:activeProfile,stage:Number.isInteger(stage)&&stage>=1&&stage<=SEASON_COUNT?stage:1,
-      rule:'owned',teams};
+      rule:'owned',bestOf:1,teams};
     selectTeam(mine(prefFaction).length>=DECK_SIZE?prefFaction:teams.find(t=>mine(t).length>=DECK_SIZE)||prefFaction);
     notice='';fault=false;busy=null;
   }
@@ -3565,25 +3618,29 @@ globalThis.CoriumLobby=(()=>{
   }
   async function send(method,value){
     if(busy||!active())return;
-    const token={};busy=token;
+    const token={method};busy=token;
     message('');refresh();
     try{
       await FriendLink[method](value);
     }catch{
-      if(busy===token&&!fault)message('요청 실패 · 연결을 확인하세요',true);
+      if(busy===token&&!fault)message('연결 실패 · 다시 시도',true);
     }finally{
       if(busy===token){busy=null;refresh()}
     }
   }
   function act(e){
     const b=e.target.closest('button');
-    if(!active()||!b||b.disabled||busy||!root.contains(b))return;
+    if(!active()||!b||b.disabled||!root.contains(b))return;
     const r=room(),a=b.dataset;
+    if('cancel' in a&&FriendLink.starting()){
+      busy=null;FriendLink.cancelStart();message('연결 취소');return;
+    }
+    if(busy)return;
     if('copy' in a)return copyInvite();
     if('leave' in a)return send('leave');
     if('seat' in a)return choose(+a.seat);
     if(!online())return;
-    if('create' in a&&!r&&valid())return send('create',{stage:draft.stage,rule:draft.rule});
+    if('create' in a&&!r&&valid())return send('create',{stage:draft.stage,rule:draft.rule,bestOf:draft.bestOf});
     if('join' in a&&r?.seat===null&&r.status==='lobby'&&!r.occupied[1]&&valid())return send('join',r.code);
     if(!participant(r)||r.status!=='lobby')return;
     if('unready' in a&&r.ready[r.seat])return send('unready');
@@ -3602,8 +3659,9 @@ globalThis.CoriumLobby=(()=>{
       selectTeam(node.value);message('');return refresh();
     }
     if(r&&(r.seat!==0||r.status!=='lobby'))return;
-    const settings={stage:draft.stage,rule:draft.rule};
+    const settings={stage:draft.stage,rule:draft.rule,bestOf:draft.bestOf};
     if(node.matches('[data-rule]'))settings.rule=node.value==='equal'?'equal':'owned';
+    else if(node.matches('[data-format]'))settings.bestOf=node.value==='3'?3:1;
     else if(node.matches('[data-stage-id]'))settings.stage=+node.value;
     else return;
     if(!Number.isInteger(settings.stage)||settings.stage<1||settings.stage>SEASON_COUNT)return;
@@ -3611,24 +3669,24 @@ globalThis.CoriumLobby=(()=>{
     Object.assign(draft,settings);message('');refresh();
   }
   function refresh(){
-    if(!active())return;
+    if(!active()||!activeProfile||!profileData)return;
     if(!draft||draft.owner!==profileData||draft.profile!==activeProfile)init();
-    const r=room(),pending=!r&&!!FriendLink.code(),joined=participant(r),host=!pending&&(!r||r.seat===0),
+    const r=room(),starting=FriendLink.starting(),pending=!r&&!!FriendLink.code(),joined=participant(r),host=!pending&&(!r||r.seat===0),
       open=!r||r.status==='lobby',full=!!r?.occupied?.[1],confirmed=joined&&r.ready[r.seat],
       canEdit=host&&open&&!busy,available=online(),disabled=locked(r);
     if(r){
-      if(r.code===draft.code&&(r.rule!==draft.rule||r.stage!==draft.stage)){
-        notice='설정 변경 · 다시 준비하세요';fault=false;
+      if(r.code===draft.code&&(r.rule!==draft.rule||r.stage!==draft.stage||(r.bestOf??1)!==draft.bestOf)){
+        notice='설정 변경 · 다시 준비';fault=false;
       }
-      draft.code=r.code;draft.rule=r.rule;draft.stage=r.stage;
+      draft.code=r.code;draft.rule=r.rule;draft.stage=r.stage;draft.bestOf=r.bestOf??1;
     }else if(draft.code&&!pending){init()}
-    const {rule,stage:map,faction,ids,captain,teams}=draft;
+    const {rule,stage:map,faction,ids,captain,teams,bestOf}=draft;
     const levels=ids.map(id=>confirmed&&draft.submitted?.[id]||level(id));
     const eligible=valid(),can=available&&!busy&&eligible;
     // Repeated state broadcasts must not dismiss a local editor, steal focus,
     // or restart image loading when nothing visible has changed.
     const fingerprint=JSON.stringify([r?.code,r?.status,r?.seat,r?.occupied,r?.ready,pending,
-      available,!!busy,eligible,rule,map,faction,ids,captain,levels]);
+      available,!!busy,eligible,rule,map,faction,ids,captain,levels,bestOf,starting]);
     if(last===fingerprint)return;
     last=fingerprint;
     dismiss();
@@ -3639,10 +3697,10 @@ globalThis.CoriumLobby=(()=>{
     const seats=r?[0,1].map(i=>`<span data-on="${!!r.ready[i]}">${r.seat===i?'나':i?'참가자':'방장'} · ${r.ready[i]?'준비 완료':r.occupied[i]?'편성 중':'대기 중'}</span>`).join(''):'';
     const hint=!available?'서버 연결을 확인하세요':!eligible?'같은 세력의 대원 5명 필요':
       pending?'초대 확인 중':guest&&full?'입장 마감':
-      host&&r?.ready?.some(Boolean)?'설정 변경 시 양쪽 준비 해제':
-      confirmed?'상대 준비 대기 중':guest?'전장과 레벨 규칙을 확인하세요':'대원 선택 · 교체 또는 캡틴 지정';
+      host&&r?.ready?.some(Boolean)?'설정 변경 시 준비 해제':
+      confirmed?'상대 준비 대기':guest?(bestOf===3?'무승부 제외 · 2선승':'전장 · 레벨 확인'):'대원 교체 · 캡틴 지정';
     const cta=(key,label,ok)=>`<button type="button" class="flGo" data-${key}${enabled(ok)}>${label}</button>`;
-    const action=pending?cta('join','확인 중',false):!r?cta('create','방 만들기',can):
+    const action=starting?cta('cancel','연결 취소',true):pending?cta('join','확인 중',false):!r?cta('create','방 만들기',can):
       !open?cta('closed',status,false):guest?cta('join','입장하기',can&&!full):
       confirmed?cta('unready','준비 취소',available&&!busy):cta('ready','준비 완료',can);
     root.innerHTML=`
@@ -3651,10 +3709,14 @@ globalThis.CoriumLobby=(()=>{
         <label>전장<select id="flMap" data-stage-id${enabled(canEdit)}>
           ${Array.from({length:SEASON_COUNT},(_,i)=>`<option value="${i+1}"${map===i+1?' selected':''}>${missionTitle(i+1)}</option>`).join('')}
         </select></label>
-        <label>레벨 규칙<select id="flRule" data-rule${enabled(canEdit)}>
+        <label>레벨<select id="flRule" data-rule${enabled(canEdit)}>
           ${['owned','equal'].map(k=>`<option value="${k}"${rule===k?' selected':''}>${ruleName(k)}</option>`).join('')}
         </select></label>
-        <p>성장 보상 · 각인 승수 없음</p>
+        <label>방식<select id="flFormat" data-format${enabled(canEdit)}>
+          <option value="1"${bestOf===1?' selected':''}>단판</option>
+          <option value="3"${bestOf===3?' selected':''}>3판 2선승</option>
+        </select></label>
+        <p>보상 · 각인 승수 제외</p>
       </section>
       <section class="flSquad" aria-label="내 비공개 편성">
         <header><select id="flTeam" data-faction aria-label="세력 선택"${enabled(!disabled)}>
@@ -3664,11 +3726,16 @@ globalThis.CoriumLobby=(()=>{
           ${id===captain?'<em>캡틴</em>':''}${face(unitById(id),rule,levels[i])}</button>`).join('')}</div>
         <div class="flFoot"><div class="flNotice" role="status"></div>
           ${joined&&open&&!full?'<button type="button" data-copy>초대 링크 복사</button>':''}
-          ${r||pending?'<button type="button" data-leave'+enabled(!busy)+'>나가기</button>':''}${action}
+          ${!starting&&(r||pending)?'<button type="button" data-leave'+enabled(!busy)+'>나가기</button>':''}${action}
         </div>
         <input hidden class="flLink" type="text" readonly aria-label="초대 링크">
       </section>`;
-    root.querySelector('.flNotice').dataset.hint=hint;message(notice,fault);
+    const statusNode=root.querySelector('.flNotice');
+    statusNode.dataset.hint=hint;
+    if(starting)statusNode.textContent=starting===1?'서버 연결 중':'서버 시작 중 · 재시도 '+(starting-1);
+    else if(!fault&&busy?.method==='create'&&!r)statusNode.textContent='방 만드는 중';
+    else if(!fault&&busy?.method==='join'&&!joined)statusNode.textContent='입장 중';
+    else message(notice,fault);
     if(focused)root.querySelector('#'+focused)?.focus({preventScroll:true});
   }
   function mount(pane){
@@ -3788,8 +3855,9 @@ globalThis.FriendField=(()=>{
   }
   const orders=u=>[...(u?.commands||[]),!!u?.ultimatePlan,u?.isSquadCaptain,u?.live].join('|');
   const leg=s=>s.events.find(e=>e.type==='carrier'&&!e.side)?.site;
+  const series=r=>r?.bestOf===3?r.score[r.seat]+' : '+r.score[1-r.seat]:'';
   function labels(){
-    $('fieldName').textContent='친선전 · '+(scene.phase==='command'?
+    $('fieldName').textContent=(series(FriendLink.room())||'친선전')+' · '+(scene.phase==='command'?
       (scene.ready[1]?'상대 준비 완료':'상대 준비 중'):sectorFor(scene.stageId).name);
     $('pauseBtn').textContent='실시간 진행 중';
     $('pauseBtn').disabled=true;
@@ -3847,15 +3915,17 @@ globalThis.FriendField=(()=>{
     dialog.id='friendBattleSheet';
     dialog.setAttribute('aria-labelledby','friendHeadline');
     dialog.innerHTML='<style>'+
-      '#friendBattleSheet{box-sizing:border-box;width:min(376px,92vw);max-height:94dvh;margin:auto;padding:clamp(14px,5vh,24px);border:1px solid #678499;border-radius:14px;background:linear-gradient(115deg,#173043,#0c1b29);color:#eef7ff;box-shadow:0 14px 40px #0009;text-align:left}'+
+      '#friendBattleSheet{box-sizing:border-box;width:min(376px,92vw);max-height:94dvh;margin:auto;padding:clamp(14px,5vh,24px);border:1px solid #a1efeb61;border-radius:10px;background:linear-gradient(115deg,#11303cf2,#061824ed);color:#eef7ff;box-shadow:0 14px 40px #0009,inset 0 1px #dcffff40;text-align:left}'+
       '#friendBattleSheet::backdrop{background:#03121fb3}'+
       '#friendBattleSheet small{display:block;font-weight:700;color:#8be4e2;font-size:12px}'+
       '#friendBattleSheet h2{margin:6px 0;font-size:23px;line-height:1.3;color:#fff}'+
-      '#friendBattleSheet p{margin:6px 0 16px;font-size:14px;line-height:1.55;white-space:pre-line;color:#cee0ec}'+
+      '#friendBattleSheet p{margin:6px 0 12px;font-size:14px;line-height:1.45;white-space:pre-line;color:#cee0ec}'+
+      '#friendBattleSheet .flVote:not(:empty){margin:0 0 12px;color:#8be4e2;font-size:13px;font-weight:700}'+
       '#friendBattleSheet footer{display:flex;gap:8px}'+
-      '#friendBattleSheet button{flex:1;min-height:42px;border-radius:8px;background:#d4f47c;color:#122329;border:1px solid #d4f47c;font-size:15px;font-weight:800}'+
+      '#friendBattleSheet button{flex:1;min-height:42px;border-radius:6px;background:#d4f47c;color:#122329;border:1px solid #d4f47c;font-size:15px;font-weight:800}'+
+      '#friendBattleSheet button.secondary{background:#1637478c;color:#cef3f6;border-color:#a1efeb61}'+
       '#friendBattleSheet button.danger{background:transparent;border-color:#d28476;color:#ffb7a8}'+
-      '</style><small></small><h2 id="friendHeadline"></h2><p></p><footer></footer>';
+      '</style><small></small><h2 id="friendHeadline"></h2><p></p><div class="flVote" role="status"></div><footer></footer>';
     dialog.querySelector('small').textContent=label;
     dialog.querySelector('h2').textContent=headline;
     dialog.querySelector('p').textContent=note;
@@ -3866,7 +3936,7 @@ globalThis.FriendField=(()=>{
         if(button.disabled)return;
         button.disabled=true;
         try{await action()}
-        catch{if(dialog===panel)dialog.querySelector('p').textContent='연결을 확인하고 다시 시도하세요.'}
+        catch{if(dialog===panel)dialog.querySelector('.flVote').textContent='연결 확인 후 재시도'}
         finally{button.disabled=false}
       };
       dialog.querySelector('footer').append(button);
@@ -3883,6 +3953,19 @@ globalThis.FriendField=(()=>{
         ['기권하기',async()=>{await FriendLink.surrender();if(!ended)closePanel()},true]
       ]);
   }
+  function updateResult(){
+    if(!ended||!panel)return;
+    const button=panel.querySelector('[data-rematch]');
+    if(!button)return;
+    const r=FriendLink.room(),mine=r?.votes?.[r.seat],other=r?.votes?.[1-r.seat];
+    const action=r?.bestOf!==3?'재대결':r.score.includes(2)?'새 시리즈':'다음 경기';
+    const waiting=FriendLink.waiting();
+    panel.querySelector('.flVote').textContent=!r?.votes?'재대결 종료':waiting?'재연결 중':
+      mine?'상대 수락 대기 중':other?'상대가 요청했어요':'같은 편성 · 양쪽 수락 시 시작';
+    if(!r?.votes){button.remove();return}
+    button.disabled=waiting;
+    button.textContent=mine?'요청 취소':other?action+' 수락':action;
+  }
   function result({winner,reason}){
     if(ended)return;
     ended=true;
@@ -3891,10 +3974,18 @@ globalThis.FriendField=(()=>{
     const details=({surrender:'기권으로 종료',forfeit:'기권으로 종료',disconnect:'연결 종료',
       timeout:'시간 초과',expired:'초대 만료',void:'경기 취소'})[reason];
     const score=scene&&winner!=null?'코리움  '+scene.corium.map(v=>Math.floor(v).toLocaleString('ko-KR')).join('  /  '):'';
-    const note=[details,score,'랭킹·보상 제외'].filter(Boolean).join('\n');
-    sheet('친선전'+(scene?' · '+scene.round+'라운드':''),title,note,[
-      ['친선전 로비',()=>FriendLink.leave()]
-    ]);
+    const r=FriendLink.room(),tally=series(r);
+    if(active()&&tally)$('fieldName').textContent='친선전 · '+tally;
+    const note=[details,tally&&'나  '+tally+'  상대',score,'랭킹·보상 제외'].filter(Boolean).join('\n');
+    const buttons=[['친선전 로비',()=>FriendLink.leave()]];
+    if(r?.votes)buttons.push(['재대결',()=>FriendLink.rematch(!FriendLink.room()?.votes?.[r.seat])]);
+    const label=tally?'친선전 · 3판 2선승':'친선전'+(scene?' · '+scene.round+'라운드':'');
+    sheet(label,(tally&&r.score.includes(2)?'시리즈 ':'')+title,note,buttons);
+    if(r?.votes){
+      panel.querySelector('footer button').classList.add('secondary');
+      panel.querySelector('footer button:last-child').dataset.rematch='';
+      updateResult();
+    }
   }
   function reset(){
     closePanel();
@@ -3914,7 +4005,7 @@ globalThis.FriendField=(()=>{
     if(button.id==='readyBtn'&&canToggleReady())send({type:'ready'});
     if(button.id==='lobbyBtn')surrender();
   },true);
-  return {receive,result,reset,active,send,order,skill,target,sail,interpolate,surrender};
+  return {receive,result,updateResult,reset,active,send,order,skill,target,sail,interpolate,surrender};
 })();
 
 ;
@@ -3945,7 +4036,7 @@ globalThis.FriendLink=(()=>{
   const guestID=local?'local-'+crypto.randomUUID():null;
   let owner=null,room=null,invite='',resume=null,ws=null,connect=null,retry=null;
   let sequence=0,counter=0,attempts=0,waiting=false,finished=false,leaving=false;
-  let latest=null,openedHash='',initialized=false;
+  let latest=null,openedHash='',initialized=false,warming=null;
   const pending=new Map();
   function problem(message){
     if(FriendField.active())toast(message,'error');
@@ -3969,6 +4060,7 @@ globalThis.FriendLink=(()=>{
     Expedition.friendsScreen();
   }
   function clear(remove){
+    cancelStart();
     clearTimeout(retry);retry=null;
     const old=ws;ws=connect=null;
     old?.close();quitPending();
@@ -3982,7 +4074,7 @@ globalThis.FriendLink=(()=>{
     refresh();
   }
   function schedule(){
-    if(retry||finished||leaving||!resume||!allowed()||owner!==activeProfile)return;
+    if(retry||leaving||!resume||!allowed()||owner!==activeProfile)return;
     const delay=Math.min(4000,500*2**Math.min(3,attempts++));
     retry=setTimeout(()=>{retry=null;restore()},delay);
   }
@@ -3993,7 +4085,9 @@ globalThis.FriendLink=(()=>{
       if(request?.type==='resume'){
         waiting=false;
         resume=null;store(null);
-        if(FriendField.active()){
+        if(finished&&room){
+          room={...room,votes:null};FriendField.updateResult();
+        }else if(FriendField.active()){
           finished=true;
           FriendField.result({winner:null,reason:'expired'});
         }else{room=null;invite='';refresh()}
@@ -4003,6 +4097,10 @@ globalThis.FriendLink=(()=>{
     if(msg.type==='room'){
       const r=msg.room;
       if(!r||typeof r.code!=='string'||!Array.isArray(r.ready)||!Array.isArray(r.occupied))return;
+      if(room&&room.code===r.code&&room.match!==r.match&&(finished||latest)){
+        FriendField.reset();globalThis.CoriumFeed?.reset?.();
+        latest=null;finished=false;
+      }
       room=r;invite=r.code;
       if(typeof msg.token==='string'&&msg.token&&r.seat!=null){
         resume={code:r.code,token:msg.token};store(resume);
@@ -4010,9 +4108,13 @@ globalThis.FriendLink=(()=>{
       if(Number.isSafeInteger(msg.seq))sequence=Math.max(sequence,msg.seq);
       if(waiting&&attempts&&FriendField.active())toast('재연결 완료');
       attempts=0;waiting=false;
+      if(finished){
+        if(!r.votes){store(null);resume=null}
+        FriendField.updateResult();
+      }
       refresh();
     }else if(msg.type==='state'){
-      if(!room||room.seat==null||finished||leaving)return;
+      if(!room||room.seat==null||finished||leaving||msg.match!=null&&msg.match!==room.match)return;
       if(state&&state.winner===null&&state.matchMode!=='friend')return;
       const next=FriendCodec.decode(msg.data);
       if(!latest)globalThis.CoriumFeed?.reset?.();
@@ -4021,10 +4123,10 @@ globalThis.FriendLink=(()=>{
       FriendField.receive(next);
       globalThis.CoriumFeed?.observe?.(state);
     }else if(msg.type==='result'){
-      if(leaving||finished||!room)return;
+      if(leaving||finished||!room||msg.match!=null&&msg.match!==room.match)return;
       finished=true;
       clearTimeout(retry);retry=null;
-      store(null);resume=null;
+      if(!room.votes){store(null);resume=null}
       room={...room,status:'finished'};refresh();
       if(room.seat!=null)FriendField.result(msg);
       else problem('종료된 친선전입니다.');
@@ -4053,20 +4155,52 @@ globalThis.FriendLink=(()=>{
         clearTimeout(timer);reject(Error('연결 종료'));
         if(ws!==socket)return;
         ws=connect=null;quitPending();
-        if(finished||leaving||owner!==activeProfile)return;
+        if(leaving||owner!==activeProfile||warming||finished&&!resume)return;
         // A second tab explicitly resumed this seat. Do not fight the new
         // connection by repeatedly reclaiming the same player.
         if(event?.code===4001){
-          clear(true);lobby();problem('다른 창에서 이 재연결 완료');return;
+          clear(true);lobby();problem('다른 창에서 접속 중');return;
         }
         if(resume){
           waiting=true;
+          if(finished)FriendField.updateResult();
           toast('재연결 중','error');
           schedule();
         }else if(room||invite)problem('친선전 연결을 확인해 주세요.');
       };
     });
     return connect;
+  }
+  function cancelStart(){
+    const job=warming;
+    if(!job)return;
+    warming=null;
+    job.wake?.();
+    const old=ws;ws=connect=null;old?.close();
+    if(job.type==='preview'){
+      invite='';
+      if(location.hash===openedHash)history.replaceState(history.state,'',location.pathname+location.search);
+    }
+    refresh();
+  }
+  // A free host may sleep. Retry only the opening handshake, never the
+  // request itself. Once sent, a lost acknowledgement is ambiguous.
+  async function handshake(job){
+    const deadline=Date.now()+75000;
+    for(;;){
+      try{return await open()}
+      catch(err){
+        if(job!==warming||owner!==activeProfile||!allowed()||Date.now()>=deadline||job.attempt>=12)throw err;
+        const delay=Math.min(8000,1000*2**job.attempt++);
+        refresh();
+        await new Promise(resolve=>{
+          const timer=setTimeout(resolve,delay);
+          job.wake=()=>{clearTimeout(timer);resolve()};
+        });
+        job.wake=null;
+        if(job!==warming)throw Error('연결 취소');
+      }
+    }
   }
   // Never replay an input after reconnect. The room responds to resume with
   // a fresh projection and its last accepted command sequence.
@@ -4089,18 +4223,25 @@ globalThis.FriendLink=(()=>{
     if(!allowed())throw Error('로그인이 필요합니다.');
     if(!owner)owner=activeProfile;
     if(owner!==activeProfile)throw Error('계정을 확인해 주세요.');
-    const identity=owner;
-    if(type==='create'||type==='join'){
-      const access=local?guestID:await globalThis.CoriumFriendAccess();
-      if(owner!==identity||!allowed())throw Error('계정 변경');
-      data={...data,access};
+    if(warming||waiting&&type!=='resume')throw Error('연결 중');
+    const identity=owner,first=['create','join','preview'].includes(type);
+    const job=first?{type,attempt:1}:null;
+    if(job){warming=job;refresh()}
+    try{
+      if(type==='create'||type==='join'){
+        const access=local?guestID:await globalThis.CoriumFriendAccess();
+        if(job!==warming||owner!==identity||!allowed())throw Error('연결 취소');
+        data={...data,access};
+      }
+      const socket=await (job?handshake(job):open());
+      if(job&&job!==warming||identity!==owner||identity!==activeProfile||!allowed())throw Error('연결 취소');
+      return transmit(socket,type,data);
+    }finally{
+      if(job&&warming===job){warming=null;refresh()}
     }
-    const socket=await open();
-    if(identity!==owner||identity!==activeProfile)throw Error('계정 변경');
-    return transmit(socket,type,data);
   }
   async function restore(){
-    if(!resume||finished||leaving||owner!==activeProfile)return;
+    if(!resume||leaving||owner!==activeProfile)return;
     waiting=true;
     try{await request('resume',resume)}
     catch{if(resume)schedule()}
@@ -4109,7 +4250,7 @@ globalThis.FriendLink=(()=>{
     if(!latest||finished||leaving||!allowed()||waiting||ws?.readyState!==WebSocket.OPEN){
       problem('재연결 대기 중');return false;
     }
-    transmit(ws,'act',{op:{...op,...latest},seq:++sequence}).catch(()=>{});
+    transmit(ws,'act',{match:room.match,op:{...op,...latest},seq:++sequence}).catch(()=>{});
     return true;
   }
   async function leave(){
@@ -4148,7 +4289,7 @@ globalThis.FriendLink=(()=>{
     if(!/^[a-zA-Z0-9_-]{3,80}$/.test(code)){
       lobby();problem('초대 링크를 확인해 주세요.');return;
     }
-    if(ws)clear(false);
+    if(ws||warming)clear(false);
     invite=code;lobby();
     request('preview',{code}).catch(()=>{
       if(!room&&invite===code)problem('초대 링크·연결 확인');
@@ -4167,12 +4308,15 @@ globalThis.FriendLink=(()=>{
   setTimeout(visit,0);
   return Object.freeze({
     available:allowed,room:()=>room,code:()=>invite,
-    create:({stage,rule})=>request('create',{stage,rule}),join:code=>request('join',{code}),
-    rules:({stage,rule})=>request('rules',{stage,rule}),
+    starting:()=>warming?.attempt||0,cancelStart,waiting:()=>waiting,
+    create:({stage,rule,bestOf})=>request('create',{stage,rule,bestOf}),join:code=>request('join',{code}),
+    rules:({stage,rule,bestOf})=>request('rules',{stage,rule,bestOf}),
     ready:player=>request('ready',{player,revision:room?.revision}),
     unready:()=>request('unready'),act,
     surrender:()=>waiting||ws?.readyState!==WebSocket.OPEN?
-      Promise.reject(Error('연결 상태를 확인해 주세요.')):request('surrender'),leave
+      Promise.reject(Error('연결 확인')):request('surrender',{match:room?.match}),
+    rematch:accept=>!finished||waiting||!room?.votes||ws?.readyState!==WebSocket.OPEN?
+      Promise.reject(Error('재대결 종료')):request('rematch',{match:room.match,accept}),leave
   });
 })();
 

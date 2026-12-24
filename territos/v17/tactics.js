@@ -2,7 +2,8 @@
 // hidden enemy traps, hand contents, storage writes or simulated outcomes.
 globalThis.CoriumFeed=(()=>{
   const limit=240,liveRows=32,pageRows=64;
-  let panel,list,latest,fold,roundTag,book,folded=false,following=true,queued=[],frameId=0;
+  const channels=['all','combat','resource'];
+  let panel,list,latest,fold,roundTag,tabs,book,channel='all',folded=false,following=true,queued=[],frameId=0;
   const side=n=>n?'적군':'아군';
   const n=value=>Math.max(1,Math.round(value));
   const title=u=>u?.name||(u?.id&&unitById(u.id)?.name)||'트루퍼';
@@ -12,13 +13,42 @@ globalThis.CoriumFeed=(()=>{
     if(queued.length||list.childElementCount>liveRows)schedule();
     else list.scrollTop=list.scrollHeight;
   }
+  function choose(next){
+    if(!channels.includes(next)||channel===next)return;
+    // The reader may be holding an older page. Commit incoming rows before
+    // leaving it so a tab change never drops them or appends them twice.
+    if(frameId)cancelAnimationFrame(frameId);
+    frameId=0;
+    if(book)commit();
+    channel=next;
+    for(const button of tabs.children){
+      const active=button.dataset.feedTab===channel;
+      button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
+    }
+    list.parentNode.setAttribute('aria-labelledby','feed-'+channel);
+    if(!book)return;
+    list.replaceChildren(rows(book.history[channel].slice(-liveRows)));
+    follow();
+  }
   function mount(){
     if(panel?.isConnected)return;
     panel=document.createElement('aside');
-    panel.id='battleFeed';panel.setAttribute('aria-label','전투 로그');
-    panel.innerHTML='<header><button type="button" data-feed-fold aria-controls="battleFeedRows" aria-expanded="true" aria-label="전투 로그 접기">전투 로그 <i>›</i></button><span data-feed-round role="img"></span><button type="button" data-feed-latest hidden>최신 ↓</button></header><div id="battleFeedRows" role="log" aria-live="off" aria-label="라운드별 전투 기록" tabindex="0"></div>';
-    list=panel.lastElementChild;fold=panel.querySelector('[data-feed-fold]');latest=panel.querySelector('[data-feed-latest]');
+    panel.id='battleFeed';panel.setAttribute('aria-label','로그');
+    panel.innerHTML=`<header><button type="button" data-feed-fold aria-controls="feedTabs feedBody" aria-expanded="true" aria-label="로그 접기">로그 <i>›</i></button><span data-feed-round role="img"></span><button type="button" data-feed-latest hidden>최신 ↓</button></header>
+      <div id="feedTabs" role="tablist" aria-label="로그 분류">
+        ${channels.map((key,i)=>`<button type="button" role="tab" id="feed-${key}" data-feed-tab="${key}" aria-controls="feedBody" aria-selected="${!i}" tabindex="${i?-1:0}">${['전체','전투','자원'][i]}</button>`).join('')}
+      </div>
+      <div id="feedBody" role="tabpanel" aria-labelledby="feed-all"><div id="battleFeedRows" role="log" aria-live="off" aria-label="라운드별 기록" tabindex="0"></div></div>`;
+    list=panel.querySelector('#battleFeedRows');fold=panel.querySelector('[data-feed-fold]');latest=panel.querySelector('[data-feed-latest]');
     roundTag=panel.querySelector('[data-feed-round]');
+    tabs=panel.querySelector('#feedTabs');
+    tabs.onclick=e=>choose(e.target.dataset.feedTab);
+    tabs.onkeydown=e=>{
+      const index=channels.indexOf(channel),count=channels.length;
+      const to={ArrowLeft:(index+count-1)%count,ArrowRight:(index+1)%count,Home:0,End:count-1}[e.key];
+      if(!Number.isInteger(to))return;
+      e.preventDefault();e.stopPropagation();choose(channels[to]);tabs.children[to].focus({preventScroll:true});
+    };
     list.onscroll=()=>{
       if(!book||folded)return;
       if(closeToEnd()){
@@ -28,10 +58,10 @@ globalThis.CoriumFeed=(()=>{
       const firstRead=following;
       following=false;latest.hidden=false;
       // Keep the reader's landmark fixed when adding an older page above it.
-      const end=book.history.length-list.childElementCount;
+      const history=book.history[channel],end=history.length-list.childElementCount;
       if(end>0&&(firstRead||list.scrollTop<list.clientHeight*2)){
         const y=list.scrollTop,height=list.scrollHeight;
-        list.prepend(rows(book.history.slice(Math.max(0,end-pageRows),end)));
+        list.prepend(rows(history.slice(Math.max(0,end-pageRows),end)));
         list.scrollTop=y+list.scrollHeight-height;
       }
     };
@@ -39,7 +69,7 @@ globalThis.CoriumFeed=(()=>{
     fold.onclick=()=>{
       folded=!folded;panel.classList.toggle('folded',folded);
       fold.setAttribute('aria-expanded',String(!folded));
-      fold.setAttribute('aria-label',folded?'전투 로그 펼치기':'전투 로그 접기');
+      fold.setAttribute('aria-label',folded?'로그 펼치기':'로그 접기');
       if(!folded&&following)follow();
     };
     document.getElementById('app').append(panel);
@@ -47,7 +77,7 @@ globalThis.CoriumFeed=(()=>{
   function reset(){
     if(frameId)cancelAnimationFrame(frameId);
     book=null;queued=[];frameId=0;following=true;
-    if(panel){panel.hidden=true;list.replaceChildren();latest.hidden=true}
+    if(panel){panel.hidden=true;list.replaceChildren();latest.hidden=true;choose('all')}
   }
   function schedule(){
     if(following&&!folded&&!frameId)frameId=requestAnimationFrame(flush);
@@ -66,26 +96,37 @@ globalThis.CoriumFeed=(()=>{
     }
     return fragment;
   }
+  function commit(){
+    const history=book.history[channel],incoming=queued;
+    history.push(...incoming);queued=[];
+    if(history.length>limit)history.splice(0,history.length-limit);
+    return incoming;
+  }
   function flush(){
     frameId=0;
     if(!book||!following||folded)return;
     // Keep the whole history as data. Laying out older, offscreen rows on
     // every hit is costly, especially with the mobile command dock open.
-    const history=book.history;
-    history.push(...queued);
-    if(history.length>limit)history.splice(0,history.length-limit);
-    if(queued.length>=liveRows||list.childElementCount>liveRows){
+    const history=book.history[channel],incoming=commit();
+    if(incoming.length>=liveRows||list.childElementCount>liveRows){
       list.replaceChildren(rows(history.slice(-liveRows)));
     }else{
-      while(list.childElementCount+queued.length>liveRows)list.firstElementChild.remove();
-      list.append(rows(queued));
+      while(list.childElementCount+incoming.length>liveRows)list.firstElementChild.remove();
+      list.append(rows(incoming));
     }
-    queued=[];
     list.scrollTop=list.scrollHeight;
   }
-  function add(kind,team,text){
-    if(queued.length>=limit)queued.shift();
-    queued.push([kind,team,text]);schedule();
+  function add(kind,team,text,category='combat'){
+    const entry=[kind,team,text];
+    // Share entries. A burst of hits must not erase the resource history,
+    // wake its DOM or move its scroll position while it is being read.
+    for(const name of channels){
+      if(name!=='all'&&name!==category&&kind!=='round')continue;
+      const log=name===channel?queued:book.history[name];
+      if(log.length>=limit)log.shift();
+      log.push(entry);
+      if(name===channel)schedule();
+    }
   }
   function once(key,at){
     if(at==null||book.seen.get(key)===at)return false;
@@ -95,6 +136,40 @@ globalThis.CoriumFeed=(()=>{
       while(book.seen.size>768)book.seen.delete(book.seen.keys().next().value);
     }
     return true;
+  }
+  function change(ledger,key,value){
+    if(!Number.isFinite(value))return 0;
+    const before=ledger[key];
+    ledger[key]=value;
+    return before==null?0:value-before;
+  }
+  function resources(s){
+    // A load is in transit, not spendable ore. In ordinary matches the
+    // per-side mining totals are optional, so remember each public pickup.
+    for(const t of s.troops||[]){
+      if(!(t.carry>0)||t.loadedAt==null||t.serial==null)continue;
+      const ledger=book.ledgers[t.side];
+      if(ledger.loaded.get(t.serial)===t.loadedAt)continue;
+      ledger.loaded.set(t.serial,t.loadedAt);
+      ledger.cargo+=t.carry;
+    }
+    for(let i=0;i<2;i++){
+      const ledger=book.ledgers[i],mined=s.tacticalStats?.sides?.[i]?.mined;
+      const load=Number.isFinite(mined)?change(ledger,'mined',mined):ledger.cargo;
+      ledger.cargo=0;
+      const deposit=change(ledger,'deposit',s.deposits[i]);
+      const spent=change(ledger,'spent',s.coriumSpent?.[i]);
+      const loot=change(ledger,'loot',s.plundered?.[i]);
+      const balance=change(ledger,'balance',s.corium?.[i]);
+      if(load>0)add('mining',i,side(i)+' 채굴 '+n(load),'resource');
+      if(deposit>0)add('cargo',i,side(i)+' 입고 +'+n(deposit),'resource');
+      if(spent>0)add('spend',i,side(i)+' 지출 −'+n(spent),'resource');
+      if(loot>0)add('cargo',i,side(i)+' 약탈 +'+n(loot),'resource');
+      // Only report the part of a balance change not already attributed
+      // above. A server snapshot may settle several causes at the same time.
+      const rest=balance-deposit+spent-loot;
+      if(balance&&Math.abs(rest)>.001)add('ore',i,side(i)+' 코리움 '+(rest>0?'+':'−')+n(Math.abs(rest)),'resource');
+    }
   }
   function observe(s){
     if(typeof document==='undefined'||globalThis.CORIUM_SKILL_PREVIEW)return;
@@ -106,7 +181,8 @@ globalThis.CoriumFeed=(()=>{
     const identity=remote?(typeof FriendLink!=='undefined'?FriendLink.room()?.code:null)||s.matchMode:s;
     if(!book||book.identity!==identity||s.round<book.round||s.elapsed+.001<book.time){
       reset();mount();panel.hidden=false;
-      book={identity,round:0,time:0,seen:new Map(),deposits:s.deposits.slice(),units:new Map(),history:[],hull:[]};
+      book={identity,round:0,time:0,seen:new Map(),units:new Map(),hull:[],
+        ledgers:[0,1].map(()=>({cargo:0,loaded:new Map()})),history:{all:[],combat:[],resource:[]}};
     }
     book.time=s.elapsed;
     if(s.round!==book.round){
@@ -125,7 +201,7 @@ globalThis.CoriumFeed=(()=>{
     }
     for(const cue of s.environment?.cues||[]){
       const message={fall:'낙석 발생',break:'바위 파괴',pulse:'핵 맥동',bloom:'광맥 활성화'}[cue.type];
-      if(message&&once('land/'+cue.type+'/'+cue.x+'/'+cue.y,cue.at))add('land',null,message);
+      if(message&&once('land/'+cue.type+'/'+cue.x+'/'+cue.y,cue.at))add('land',null,message,cue.type==='bloom'?'resource':'combat');
     }
     for(const cue of s.skillCues||[]){
       const secret=cue.id==='FA05'||cue.id==='SB02'||cue.effect==='snare'||cue.effect==='trap';
@@ -163,9 +239,8 @@ globalThis.CoriumFeed=(()=>{
         add(killed?'loss':'launch',u.side,record.name+(killed?' 전사':' 철수'));
       }
     }
+    resources(s);
     for(let i=0;i<2;i++){
-      const delta=s.deposits[i]-book.deposits[i];book.deposits[i]=s.deposits[i];
-      if(delta>0)add('cargo',i,side(i)+' 입고 +'+n(delta));
       const hull=s.hullHits?.[i];
       if(hull?.amount>0&&hull.at!=null&&book.hull[i]!==hull.serial){
         book.hull[i]=hull.serial;

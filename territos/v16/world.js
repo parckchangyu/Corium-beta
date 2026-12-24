@@ -714,6 +714,36 @@ function predictionBrackets(g,e,tile){
   }
   // These three strips reproduce the fixed HUD shading without a full-screen CSS repaint.
   let hudEdges;
+function edgeLight(g,e,s,time,w,h){
+  if(s.phase!=='action'||e.preview||e.sequence||e.reduced||
+      globalThis.CORIUM_VIEW?.particles===false||globalThis.CORIUM_VIEW?.quality==='low')return;
+  let event,side,hull=false;
+  for(let j=0;j<2;j++){
+    const hit=s.hullHits?.[j];
+    if(hit?.amount>0&&hit.at<=time&&time-hit.at<.32&&(!event||event.at<hit.at)){
+      event=hit;side=j;hull=true;
+    }
+  }
+  if(s.damageCues?.size)for(const [u,hit] of s.damageCues){
+    if(!u.id||!(hit.amount>0)||(!hit.critical&&u.live!==false)||
+        hit.at>time||time-hit.at>=.32||event&&event.at>=hit.at)continue;
+    event=hit;side=u.side;hull=false;
+  }
+  if(!event)return;
+  const p=hull?pose(e,side):e.point(event.x,event.y);
+  const dx=p.x-w*.5,dy=p.y-h*.5;
+  const stretch=Math.max(Math.abs(dx)/w,Math.abs(dy)/h);
+  if(!(stretch>.04&&stretch<.58))return;
+  const x=w*.5+dx*.5/stretch,y=h*.5+dy*.5/stretch;
+  const t=(time-event.at)/.32,r=Math.min(w,h)*(.24+.12*t);
+  const ramp=g.createRadialGradient(x,y,0,x,y,r);
+  ramp.addColorStop(0,side?'#ffda84':'#ff8161');
+  ramp.addColorStop(1,side?'#ffda8400':'#ff816100');
+  g.save();
+  g.globalAlpha=(hull?.34:.25)*Math.min(1,t*9)*(1-t)**2;
+  g.fillStyle=ramp;g.fillRect(x-r,y-r,r*2,r*2);
+  g.restore();
+}
   function shadeEdges(g,w,h){
     if(globalThis.CoriumPixi?.drawLocalVfx(g,'hud-shade',{w,h},0))return;
     if(!hudEdges){
@@ -871,7 +901,17 @@ function predictionBrackets(g,e,tile){
       }
       if(!target&&age>.42)continue;
       g.globalAlpha=target ? .9 : Math.max(0,1-age/.42);
-      g.strokeStyle='#ffb37e';g.lineWidth=2*s;g.beginPath();g.ellipse(p.x,p.y-13*s,26*s,10*s,0,0,Math.PI*2);g.stroke();
+      g.strokeStyle='#ffb37e';g.lineWidth=Math.max(1.5,2*s);g.beginPath();
+      if(target&&p.visual?.hull?.length){
+        const points=p.visual.hull;
+        const left=Math.min(...points.map(q=>q.x)),right=Math.max(...points.map(q=>q.x));
+        const top=Math.min(...points.map(q=>q.y)),bottom=Math.max(...points.map(q=>q.y));
+        const d=Math.min(9*s,(bottom-top)*.22);
+        for(const x of [left,right])for(const y of [top,bottom]){
+          g.moveTo(x+(x===left?d:-d),y);g.lineTo(x,y);g.lineTo(x,y+(y===top?d:-d));
+        }
+      }else g.ellipse(p.x,p.y,26*s,10*s,0,0,Math.PI*2);
+      g.stroke();
       if(hit&&age<.42){
         const from=e.point(hit.from.x,hit.from.y);g.beginPath();g.moveTo(from.x,from.y-16*s);g.lineTo(p.x,p.y-13*s);g.stroke();
       }
@@ -1417,8 +1457,9 @@ function predictionBrackets(g,e,tile){
         const target=cp.order?.kind==='attack'?cp.order.to:null;
         if(!target)continue;
         const from=attackOrigin(cp);
-        if(!basicAttackSight(from,target,cp.order.structure==='rock',null,cp))continue;
-        const a=e.gridPoint(from.x,from.y),b=e.gridPoint(target.x,target.y);
+        const hull=cp.order.structure==='carrier';
+        if(hull?!carrierAim(cp,cp.order.side,from):!basicAttackSight(from,target,cp.order.structure==='rock',null,cp))continue;
+        const a=e.gridPoint(from.x,from.y),b=hull?pose(e,cp.order.side):e.gridPoint(target.x,target.y);
         commandVisualReport.attackLines.push({id:cp.id,side:cp.side,from:{x:from.x,y:from.y},to:{x:target.x,y:target.y},focused});
         g.save();g.strokeStyle='#ffac83';g.globalAlpha=focused?.96:.62;g.setLineDash([4*s,3*s]);g.lineWidth=Math.max(1,1.45*s);
         g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore();
@@ -1433,11 +1474,13 @@ function predictionBrackets(g,e,tile){
           const outcome=resolveTile(u);
           if(outcome.result==='graze')aim=outcome.target;
           if(outcome.result==='blocked'||outcome.result==='evade'||outcome.result==='spent')continue;
+        }else if(u.order.structure==='carrier'){
+          if(!carrierAim(u,u.order.side))continue;
         }else if(!basicAttackSight(attackOrigin(u),aim,u.order.structure==='rock',null,u))continue;
         if(typeof BattleRead!=='undefined'&&BattleRead.waiting(u)){
           predictionBrackets(g,e,aim);continue;
         }
-        const p=e.gridPoint(aim.x,aim.y),r=6*s;
+        const p=u.order.structure==='carrier'?pose(e,u.order.side):e.gridPoint(aim.x,aim.y),r=6*s;
         g.beginPath();g.ellipse(p.x,p.y,r,r*.54,0,0,Math.PI*2);
         for(const sign of [-1,1]){
           g.moveTo(p.x+sign*r*.7,p.y);g.lineTo(p.x+sign*r*1.5,p.y);
@@ -1462,6 +1505,7 @@ function predictionBrackets(g,e,tile){
       for(const cp of current.boarders||[])returnToken(g,e,cp,time); // UI token transition
       for(const object of objects)object.drawOverlay?.();
 
+      edgeLight(g,e,current,time,w,h);
       commandMarks(g,e,current,time);
       fieldSignals.draw(g,e,current,time,selection,w,h);globalThis.CoriumVitals.draw(g,e,current,time,w,h);
       if(typeof CaptainHUD!=='undefined')CaptainHUD.paint(g,e,current,time,tileLine,pose);

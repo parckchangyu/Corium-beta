@@ -1,24 +1,24 @@
-import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {applyTurnStep} from './turn-step.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {layerPresence} from './field-presence.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {layerVolley} from './volley-motion.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {layerCombatRest} from './combat-rest.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {layerStatus} from './status-motion.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {articulatePivot} from './field-direction.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {layerForced} from './forced-motion.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {finishExchange} from './battle-life.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {supportVertices} from './final-pose.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {applyTurnStep} from './turn-step.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {layerPresence} from './field-presence.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {layerVolley} from './volley-motion.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {layerCombatRest} from './combat-rest.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {layerStatus} from './status-motion.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {articulatePivot} from './field-direction.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {layerForced} from './forced-motion.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {finishExchange} from './battle-life.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {supportVertices} from './final-pose.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
-import {restCycle} from './crew-motion.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {guarding,preparing} from './elite-motion-events.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {lifeMotion} from './life-motion.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
-import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {restCycle} from './crew-motion.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {guarding,preparing} from './elite-motion-events.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {lifeMotion} from './life-motion.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
 const rows={
   "U01": [
     "shield-vanguard",
@@ -1103,8 +1103,11 @@ function weaponImpulse(id,plan,u,p,now,battle,c,step){
     plan.reaction||plan.status||plan.outcome||plan.pivot||plan.turnStep||
     plan.recoveryLayer||plan.arrival||plan.delivery?.brace||p.miss)return;
   const attacking=plan.name==='attack'||plan.name==='critical';
-  if(!attacking&&(plan.name!=='idle'||plan.phase!=='idle'||p.moving||plan.response?.kind==='flinch'))return;
-  const gear=attackFitting(id,step,u.rng),hand=gear.hand,kind=gear.kind;
+  const walking=plan.name==='walk'&&plan.response?.kind==='stride'&&plan.gait;
+  if(!attacking&&!walking&&(plan.name!=='idle'||plan.phase!=='idle'||p.moving||plan.response?.kind==='flinch'))return;
+  const gear=walking?plan.delivery:attackFitting(id,step,u.rng);
+  if(!gear)return;
+  const {hand,kind,family}=gear;
   const add=(joint,x,y=0,z=0)=>{
     const v=plan.offsets[joint]??=[0,0,0];
     v[0]+=x;v[1]+=y;v[2]+=z;
@@ -1112,8 +1115,21 @@ function weaponImpulse(id,plan,u,p,now,battle,c,step){
   const loaded=hand>0?'right_':'left_',free=!joinedArms(id)&&c.arms[hand>0?0:1];
   const rifle=kind==='aim'||kind==='shot'&&['rifle','heavy'].includes(gear.family);
   const stamp=u.strike?.at,dt=now-stamp;
+  if(walking){
+    // A carried shield or long weapon keeps dropping for a beat after the
+    // boot touches down. The head compensates. Leave both grips together.
+    const mass=family==='hammer'||family==='heavy'||family==='shield'?1:
+      family==='staff'||family==='pole'||family==='rifle'?.68:0;
+    if(!mass||!walking.load)return;
+    const delay=4*Math.PI*walking.phase-4.52-.68;
+    const dip=mass*walking.load*(1+.3*walking.run)*Math.cos(delay);
+    add('chest',2.7*dip,0,hand*1.9*dip);
+    add('head',-2.5*dip,0,-hand*1.5*dip);
+    plan.impulse='carry';
+    return;
+  }
   if(attacking){
-    if(!(dt>=0&&dt<.38)||u.entryAt>stamp||u.strike?.result==='evade')return;
+    if(plan.phase==='windup'||!(dt>=0&&dt<.38)||u.entryAt>stamp||u.strike?.result==='evade')return;
     // A short muzzle kick returns through the wrist. A shouldered weapon
     // compresses the torso before rolling to the rear. Do not rotate the
     // gripping arm independently on a two-handed or welded weapon.
@@ -1136,6 +1152,19 @@ function weaponImpulse(id,plan,u,p,now,battle,c,step){
       add('chest',(edge?3:7)*brake-3*ease,edge*(-8*brake+4*ease),hand*2*brake);
       add('head',-3*brake+3*ease,edge*3*brake);
       style='brake';
+    }else if(kind==='pole'||kind==='thrust'||kind==='close'||kind==='shield'){
+      const shove=kind==='shield',drive=k*pulse(0,shove?.078:.047,.18),pull=k*pulse(.07,.16,.3);
+      add('chest',(shove?6:3)*drive-3*pull,hand*(shove?4:7)*(drive-pull),-hand*2*drive);
+      add('head',-3*drive+2*pull,-hand*3*drive);
+      style=shove?'push':'withdraw';
+    }else if(kind==='spell'||kind==='bow'||kind==='lob'){
+      // The string springs back sharply. The staff and launcher return
+      // through a longer arc. No limb separation on a joined weapon.
+      const bow=kind==='bow',lift=k*pulse(0,bow?.038:.092,bow?.155:.24);
+      const down=k*pulse(.085,.19,.34);
+      add('chest',-4*lift+2*down,hand*(bow?8:4)*lift,hand*3*down);
+      add('head',2*lift,-hand*3*lift);
+      style=bow?'string':'release';
     }
     if(style)plan.impulse=style;
     return;
@@ -1147,7 +1176,17 @@ function weaponImpulse(id,plan,u,p,now,battle,c,step){
   const rest=u.commandComplete&&dt>=0&&stamp>=(u.entryAt??0)
     ?smooth((dt-.3)/.18)*(1-smooth((dt-.48)/.48)):0;
   const strain=u.hp>0?smooth((.42-u.curhp/u.hp)/.36)*smooth((now-(u.entryAt??0))/.4):0;
-  if(!rest&&!strain)return;
+  if(!rest&&!strain){
+    // A single small regrip at the end of the existing breathing cycle.
+    // No extra rest clock and no competing look or command gestures.
+    if(!plan.rest||plan.response?.kind!=='rest'||!free||
+        !['pole','staff','shield','hammer'].includes(family))return;
+    const take=id[0]==='M'?plan.rest.lens:Math.max(0,plan.rest.late-plan.rest.air);
+    const lift=take*free*smooth((now-(u.entryAt??0))/.4);
+    add(loaded+'upper_arm',-8*lift,0,hand*4*lift);
+    add(loaded+'forearm',-12*lift);
+    return;
+  }
   add('chest',4*strain+3*rest,-hand*4*rest,hand*(2*strain+3*rest));
   add('head',1.8*strain-4*rest,hand*3*rest);
   if(free&&!rifle&&!['bow','mount','twin','heavy'].includes(gear.family)){
