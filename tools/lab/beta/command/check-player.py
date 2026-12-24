@@ -52,6 +52,8 @@ def check(page, ids, width, capture):
         page.wait_for_timeout(150)
         assert timer == frame.evaluate('()=>state.elapsed')
         assert frame.evaluate("id=>state.skillMetrics[id].casts", sid) == 1
+        if sid in ['FU03', 'FB01', 'SA02', 'FM02']:
+            assert frame.evaluate("id=>state.skillMetrics[id].chains", sid) == 1
         print(sid, page.locator('#demoRead').inner_text(), flush=True)
         tap('[data-cast="pause"]')
         frame.wait_for_function("value=>state.elapsed!==value", arg=timer)
@@ -91,7 +93,7 @@ if __name__ == '__main__':
     cli.add_argument('build', type=Path)
     cli.add_argument('--shots', type=Path)
     cli.add_argument('--size', default='568x320')
-    cli.add_argument('--ids', nargs='+', default='SM01 SA02 FU04 FB03 FU05 FB05 FA05 FM05 FU03 FB04 FA03 FA04 FM03 FM04'.split())
+    cli.add_argument('--ids', nargs='+', default='SM01 SA02 FU04 FB03 FU05 FB05 FA05 FM05 FU03 FB01 FM02 FB04 FA03 FA04 FM03 FM04'.split())
     options = cli.parse_args()
     if options.shots:
         options.shots.mkdir(parents=True, exist_ok=True)

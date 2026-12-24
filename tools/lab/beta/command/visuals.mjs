@@ -1,3 +1,7 @@
+import {lightField} from './grounding.mjs';
+export {physicalActing} from './acting.mjs';
+export {contactLight} from './grounding.mjs';
+
 // New physical gestures sampled on the cast and release phases. Coordinates
 // follow combat-choreography's local skeleton. No textures or scene clones.
 const poses={
@@ -544,6 +548,7 @@ const slate=`
     }
   }`;
 export function renderer(s,one){
+  s=lightField(s,one);
   s=one(s,'  function makeSurface(i,e,style){',slate+'\n  function makeSurface(i,e,style){');
   s=one(s,'      const z=tile(x,y),X=x-3.5,Z=y-3.5;',`      if(e.preview){theatreTile(quad,x,y);continue}
       const z=tile(x,y),X=x-3.5,Z=y-3.5;`);

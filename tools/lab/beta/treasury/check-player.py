@@ -19,6 +19,22 @@ class Files(SimpleHTTPRequestHandler):
         pass
 
 
+def deploy_and_win(page):
+    # Set the opposing hull to zero after a real deployment, using the
+    # production payment path. No normal players or remote accounts involved.
+    deployed = page.evaluate("""() => {
+      BattleCinema.finish();updateHUD();
+      const id=state.hand[0];
+      const target=border(state.site[0]).find(p=>deploymentCell(0,p));
+      if(!deployElite(0,id,target))throw Error('Could not deploy '+id);
+      state.carrierHP[1]=0;
+      end();BattleCinema.finish();
+      return id;
+    }""")
+    page.wait_for_function("!!state.receipt")
+    return deployed
+
+
 def check(page, width, shots, pairs):
     def snap(key):
         if shots:
@@ -53,18 +69,7 @@ def check(page, width, shots, pairs):
     page.evaluate("showMenu('stages')")
     tap('[data-stage="1"]')
     tap('#go')
-    # Set the opposing hull to zero after a real deployment, using the
-    # production payment path. No normal players or remote accounts involved.
-    deployed = page.evaluate("""() => {
-      BattleCinema.finish();updateHUD();
-      const id=state.hand[0];
-      const target=border(state.site[0]).find(p=>deploymentCell(0,p));
-      if(!deployElite(0,id,target))throw Error('Could not deploy '+id);
-      state.carrierHP[1]=0;
-      end();BattleCinema.finish();
-      return id;
-    }""")
-    page.wait_for_function("!!state.receipt")
+    deployed = deploy_and_win(page)
     tap('#openBattleReport')
     assert page.evaluate("profileData.rewardBook.treasury.wins") == {deployed: 1}
     before = page.evaluate("[profileData.credits,profileData.deck]")
@@ -111,6 +116,21 @@ def check(page, width, shots, pairs):
     assert page.locator('#sheetToken [data-coat="2"]').count() == 1
     tap('#sheetBack')
     fit()
+    # A locked finish is a local preview. Both the original foil and the
+    # serialized account remain untouched, including when sorting the grid.
+    prior = page.evaluate('JSON.stringify([profileData,deck,localStorage.getItem(PROFILE_DB)])')
+    page.emulate_media(reduced_motion='reduce')
+    tap('.vaultDialog [data-finish="3"]')
+    assert page.locator('.vaultDisplay [data-coat="3"] .vaultEtch').count() == 1
+    assert page.locator('.vaultDialog nav output').inner_text() == '각인 미리보기 · 25승 해금'
+    assert page.locator('.vaultPlinth').evaluate('el=>!el.getAnimations({subtree:true}).length&&!el.onpointermove')
+    fit()
+    snap('preview')
+    tap('.vaultDialog [data-sort]')
+    assert page.locator('.vaultGrid [data-focus]').first.get_attribute('data-focus') == 'U16'
+    assert page.locator('.vaultDisplay [data-coat="2"]').count() == 1
+    assert page.evaluate('JSON.stringify([profileData,deck,localStorage.getItem(PROFILE_DB)])') == prior
+    page.emulate_media(reduced_motion='no-preference')
     if pairs:
         previous = page.evaluate("JSON.stringify([profileData,deck,stage])")
         tap('.vaultDialog nav [data-tab=pair]')
@@ -138,6 +158,37 @@ def check(page, width, shots, pairs):
         d.owned.union.length===8&&!TreasuryBook.ready(d)&&d.owned.union.includes('U16');
     }""")
     assert page.evaluate("profileData.credits") == before[0] + 60
+    # Set all five starters one victory short. Deploy just one of them.
+    page.evaluate("""async() => {
+      await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{
+        for(const id of deck){
+          for(let n=d.rewardBook.treasury.wins[id]||0;n<24;n++)
+            TreasuryBook.win(d,{faction:'union',result:'win',participants:[id]});
+        }
+        return true;
+      });showMenu('stages');
+    }""")
+    tap('[data-stage="1"]')
+    tap('#go')
+    hero = deploy_and_win(page)
+    tap('#openBattleReport')
+    assert page.locator('.vaultReport [data-mastery]').count() == 1
+    tap(f'.vaultReport [data-mastery={hero}]')
+    fit()
+    assert page.locator('.vaultGrid [aria-pressed=true] [data-rank="3"]').count() == 1
+    original = page.evaluate("JSON.stringify([profileData.credits,profileData.growth,deck,profileData.owned])")
+    tap('.vaultDialog [data-finish="3"]')
+    page.wait_for_function("id=>profileData.rewardBook.treasury.finish[id]===3", arg=hero)
+    assert page.evaluate("""id=>{
+      const u=unitById(id);
+      return tokenFront(u,true).includes('vaultEtch')&&!tokenFront(u,false).includes('data-coat');
+    }""", hero)
+    assert page.evaluate("JSON.stringify([profileData.credits,profileData.growth,deck,profileData.owned])") == original
+    fit()
+    snap('etch')
+    page.reload()
+    page.wait_for_function("globalThis.CoriumThree?.state().loadState==='ready'&&!!activeProfile")
+    assert page.evaluate("id=>profileData.rewardBook.treasury.finish[id]===3",hero)
 
 
 if __name__ == '__main__':

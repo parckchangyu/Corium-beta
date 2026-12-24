@@ -194,10 +194,154 @@ function fixture(){
       assert.equal(m.ripostes,1);
     }else assert.equal(foe.curhp,foe.hp);
   }
-  return {escort,heist,rescue,crown,march,rearGuard,interlock,blocked,rotate};
+  function followUps(side,queued){
+    function release(u,t,id){
+      const rule=F.skillFor(u,id),s=state;
+      assert.ok(rule.chainName);
+      const before=JSON.stringify([s.skillMetrics,s.royalMarks,s.zones]);
+      assert.equal(S.chainHint(u,t,rule),rule.chainName,id+' preview');
+      assert.equal(JSON.stringify([s.skillMetrics,s.royalMarks,s.zones]),before);
+      if(queued){
+        s.phase='command';
+        assert.ok(F.playerSkill(side,u,t,id),id+' reserve');
+        s.phase='action';
+        assert.ok(F.request(side,u,u.skillTargets['skill/'+id],id),id+' request');
+        s.elapsed=s.time=s.elapsed+rule.castTime;
+        const hits=[];F.flush(hits);settleHits(hits);
+      }else assert.ok(F.playerSkill(side,u,t,id),id+' instant');
+      assert.equal(s.skillMetrics[id].chains,1,id);
+    }
+    {
+      const {u,add}=field('U10',side),spot=add('U16',4,3);
+      const t=add('B10',4,4,1-side),v=add('B17',5,4,1-side);
+      assert.equal(S.chainHint(u,t,F.skillFor(u,'FU03')),'');
+      assert.ok(F.playerSkill(side,spot,t,'FU01'));
+      const until=S.current(t,'mark').until;
+      release(u,t,'FU03');
+      assert.equal(S.current(v,'mark').until,until);
+      assert.equal(S.chainHint(u,t,F.skillFor(u,'FU03')),'');
+    }
+    {
+      const {u,s,add}=field('B13',side),miner=add('B16',4,5),t=add('U06',5,4,1-side);
+      assert.ok(F.playerSkill(side,miner,{x:4,y:4},'SB02'));
+      miner.side=1-side;
+      assert.equal(S.chainHint(u,t,F.skillFor(u,'FB01')),'');
+      miner.side=side;
+      if(queued)t.activeEffects={bind:{id:'C05',strength:0,until:6}};
+      release(u,t,'FB01');
+      assert.equal(t.x,4);assert.equal(s.zones.length,0);
+      assert.ok(s.skillMetrics.SB02.damage>0);
+      assert.equal(S.current(t,'bind').until,queued?6:s.elapsed+2);
+    }
+    {
+      const {u,s,add}=field('A11',side),grow=add('A19',3,5),t=add('A02',5,4);
+      assert.ok(F.playerSkill(side,grow,tilePosition(u),'FA01'));
+      assert.equal(S.chainHint(u,t,F.skillFor(u,'SA02')),'');
+      t.curhp=10;
+      release(u,t,'SA02');
+      assert.equal(t.x,3);assert.ok(t.curhp>10);
+      assert.ok(s.zones[0].followed);
+      assert.equal(S.chainHint(u,t,F.skillFor(u,'SA02')),'');
+    }
+    {
+      const {u,s,add}=field('M05',side),knight=add('M06',5,4),t=add('U06',5,5,1-side);
+      const tile=tilePosition(knight);
+      assert.ok(F.playerSkill(side,knight,{x:5,y:2},'FM05'));
+      release(u,tile,'FM02');
+      assert.equal(u.x,5);assert.ok(t.curhp<t.hp);
+      assert.ok(!s.royalMarks.some(m=>m.owner===knight.id&&m.follow));
+    }
+  }
+  function followUpWindows(side){
+    // A backstep lasts through next round. Either copy can trigger the cut,
+    // but a second knight can still inherit speed without repeating it.
+    for(const delay of [0,1]){
+      const {s,u,add}=field('M05',side),lead=add('M06',5,4);
+      const enemy=add('U06',5,5,1-side),tile=tilePosition(lead);
+      assert.ok(F.playerSkill(side,lead,{x:6,y:4},'FM05'));
+      s.round+=delay;
+      assert.ok(F.playerSkill(side,u,tile,'FM02'));
+      assert.equal(s.skillMetrics.FM02.chains,1);
+      const hp=enemy.curhp;
+      u.y=3;
+      if(!delay)s.round++;
+      const next=add('M07',3,4);
+      assert.equal(S.chainHint(next,tile,F.skillFor(next,'FM02')),'');
+      assert.ok(F.playerSkill(side,next,tile,'FM02'));
+      assert.equal(Succession.speed(next),F.settings(next).inherit);
+      assert.equal(enemy.curhp,hp);
+      assert.equal(s.skillMetrics.FM02.chains,1);
+    }
+    {
+      const {s,u,add}=field('A11',side),grow=add('A19',3,5),t=add('A02',5,4);
+      const second=add('A16',3,3),other=add('A06',5,3);
+      assert.ok(F.playerSkill(side,grow,tilePosition(u),'FA01'));
+      t.curhp=other.curhp=10;
+      assert.ok(F.playerSkill(side,u,t,'SA02'));
+      assert.equal(S.chainHint(second,other,F.skillFor(second,'SA02')),'');
+      assert.ok(F.playerSkill(side,second,other,'SA02'));
+      assert.equal(other.curhp,10);
+      assert.equal(s.skillMetrics.SA02.chains,1);
+      s.elapsed=1;S.tickZones([]);
+      assert.ok(other.curhp>10,'normal pulses must survive the bonus heal');
+    }
+    {
+      const {s,u,add}=field('U10',side),spot=add('U16',4,3);
+      const t=add('B10',4,4,1-side),v=add('B17',5,4,1-side);
+      assert.ok(F.playerSkill(side,spot,t,'FU01'));
+      const rule=F.skillFor(u,'FU03');
+      s.elapsed=S.current(t,'mark').until-rule.castTime;
+      assert.equal(S.chainHint(u,t,rule),rule.chainName);
+      assert.ok(F.request(side,u,t,'FU03'));
+      s.elapsed+=rule.castTime;
+      const hits=[];F.flush(hits);settleHits(hits);
+      assert.equal(s.skillMetrics.FU03.casts,1);
+      assert.ok(!s.skillMetrics.FU03.chains);
+      assert.equal(S.current(v,'mark'),null);
+    }
+    {
+      // A hook can return an exposed trooper to a protected dock. The
+      // preview and AI must not advertise a mine that won't explode.
+      const {s,u,add}=field('B13',side),y=side?7:0;
+      u.x=4;u.y=y;
+      const miner=add('B16',5,side?6:1),tile={x:5,y};
+      const t={x:6,y,side:1-side,hp:30,maxhp:30,carry:0,serial:3,mode:'back'};
+      s.troops.push(t);
+      assert.ok(F.playerSkill(side,miner,tile,'SB02'));
+      assert.equal(S.chainHint(u,t,F.skillFor(u,'FB01')),'');
+      assert.ok(F.playerSkill(side,u,t,'FB01'));
+      assert.ok(baseImmune(t));
+      assert.equal(t.hp,30);
+      assert.equal(S.current(t,'bind'),null);
+      assert.equal(s.zones.length,1);
+    }
+  }
+  function homeDefense(side){
+    const {s,u,add}=field('M05',side);
+    s.teams[side]='monarch';s.corium[side]=1500;s.round=20;
+    const at=border(s.site[side])[0],foe=add('U08',at.x,at.y,1-side);
+    for(const key of ['order','motion','route','commands'])Object.defineProperty(foe,key,{get(){throw Error(key)}});
+    assert.equal(dockAlarm(side).slots,1);
+    s.corium[side]=CFG.goal-1;
+    assert.equal(dockAlarm(side),null);
+    s.carrierHP[side]=s.carrierMaxHP*.25;
+    assert.equal(dockAlarm(side).slots,2);
+    foe.live=false;
+    assert.equal(dockAlarm(side),null);
+  }
+  return {followUps,followUpWindows,homeDefense,escort,heist,rescue,crown,march,rearGuard,interlock,blocked,rotate};
 }
 for(const worker of [false,true]){
   const name=worker?'worker':'player',e=runtime(worker);
+  test(name+' · four faction follow-ups use the release board on both seats',()=>{
+    for(const side of [0,1])for(const queued of [false,true])e.followUps(side,queued);
+  });
+  test(name+' · chain windows honor protection, expiry and shared consumption across casts',()=>{
+    for(const side of [0,1])e.followUpWindows(side);
+  });
+  test(name+' · dock alarm uses occupied cells and respects a nearly secured ore win',()=>{
+    for(const side of [0,1])e.homeDefense(side);
+  });
   test(name+' · royal escort counters once from the protected tile, never chains or persists',()=>{
     for(const side of [0,1])for(const id of ['M01','M19'])for(const reserved of [false,true]){
       for(const scenario of ['normal','strong','block','expired','withdrawn','redeployed','dead','replaced','duel'])

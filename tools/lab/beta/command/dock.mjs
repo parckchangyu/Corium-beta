@@ -23,7 +23,7 @@ function commandSkillState(u,id,status){
   const name=status.name;
   if(name==='COOLDOWN')return status.remaining?status.remaining+'R 후 사용':'액션 대기';
   if(u.side)return '적군';
-  if(name==='QUEUED')return '예약됨 · 탭해 취소';
+  if(name==='QUEUED')return FieldAbilities.skillFor(u,id)?.target==='self'?'예약됨 · 탭해 취소':'끌어 변경 · 탭 취소';
   if(name==='CASTING')return '시전 중';
   if(name==='BASE LOCKED')return '베이스 밖에서 사용';
   if(name==='PHASE LOCKED'){
@@ -32,7 +32,7 @@ function commandSkillState(u,id,status){
     if(SeasonActives.current(u,'bind'))return '속박 중';
     return '사용 대기';
   }
-  if(name==='READY')return state.phase==='command'?'예약 가능':'즉시 시전';
+  if(name==='READY')return state.phase==='command'?'탭·끌어 예약':'탭·끌어 시전';
   return '';
 }
 
@@ -67,6 +67,7 @@ export function polishDock(s,one){
   s=one(s,'const key=[eliteInfo,cp.curhp','const key=[eliteInfo,state.phase,state.round,eliteAnchor?.dataset.status,cp.curhp');
   s=one(s,"(s.name||s.id)+' · 취소 ×'",'skillAimLabel(s)');
   s=one(s,"'이동할 칸 선택　×':'적 · 빈칸 · 암석 · 캐리어 선택　×'","'이동할 칸 선택　×':'공격할 대상 또는 칸 선택　×'");
+  s=one(s,"$('aimCancel').dataset.skill=id;","delete $('aimCancel').dataset.forecast;$('aimCancel').dataset.skill=id;");
   s=one(s,"$('aimCancel').onclick=()=>{",`$('aimCancel').setAttribute('aria-description','조준 취소');
 $('aimCancel').onclick=()=>{`);
   return one(s,"' 예약 취소 — 대상을 다시 선택하세요'","' 예약 취소'");
@@ -138,6 +139,16 @@ export const dockCss=`
 }
 #app #aimCancel[data-skill]::after{
   content:'취소 ×';margin-left:11px;padding-left:10px;border-left:1px solid #87b7b48c;color:#f4fffa;white-space:nowrap
+}
+#modal.open.eliteDock .commandActions [data-skills]{touch-action:none}
+#app #aimCancel[data-skill]{max-width:calc(100vw - 158px);width:max-content;word-break:keep-all;text-wrap:balance;font-size:clamp(11px,1.44vw,14px)}
+#app #aimCancel[data-skill][data-forecast=valid]{color:#e4ffb8;border-color:#bcf58d}
+#app #aimCancel[data-skill][data-forecast=combo]{color:#ffecab;border-color:#efca72;background:linear-gradient(110deg,#473c25fa,#142d38fa)}
+#app #aimCancel[data-drag]::after{content:'여기에 놓아 취소'}
+#app #aimCancel[data-drag=edit]::after{content:'놓아 취소'}
+@media(max-width:660px){
+  #app #aimCancel[data-skill]{padding:6px 8px;max-width:calc(100vw - 144px)}
+  #app #aimCancel[data-drag]::after{content:'취소 ×';margin-left:5px;padding-left:5px}
 }
 @media(max-width:850px){
   #modal.open.eliteDock .commandActions>button{min-width:40px;font-size:12px;padding-inline:5px}

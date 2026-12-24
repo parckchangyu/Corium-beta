@@ -5,10 +5,13 @@ import {expandActives} from './engine.mjs';
 import {expandDemo,expandCatalog} from './preview.mjs';
 import * as control from './control.mjs';
 import {captions,pages,bookCSS} from './book.mjs';
+import * as chains from './chains.mjs';
+import {screen} from './screen.mjs';
 import * as escort from './escort.mjs';
 import {engine as intent} from './intent.mjs';
 import * as movement from './movement.mjs';
-import {choreography,skillArt,feedback,objects,renderer,sound} from './visuals.mjs';
+import {editing} from './targeting.mjs';
+import {physicalActing,contactLight,choreography,skillArt,feedback,objects,renderer,sound} from './visuals.mjs';
 import {battleRules,abilityRules} from './opening.mjs';
 import {playback,buttons,transportCSS} from './playback.mjs';
 import {aimWorld,aimHUD,aimInput} from './aim.mjs';
@@ -41,16 +44,19 @@ export async function installCommand(patch,one){
   const rules=s=>{
     const active=adapt('engine',expandActives(s,one));
     const tactics=intent(feedback(active,one),one);
-    return captions(escort.engine(tactics,one),one);
+    return chains.engine(captions(escort.engine(tactics,one),one),one);
   };
   const abilities=s=>one(adapt('abilities',abilityRules(s,one)),
     "['dash','evade','swap','breakthrough'].includes(s.effect)",
     "['dash','evade','swap','breakthrough','heist'].includes(s.effect)");
-  const battle=s=>escort.battle(adapt('battle',battleRules(s,one)),one);
+  const battle=s=>screen(escort.battle(adapt('battle',battleRules(s,one)),one),one);
   await patch('territos/captains.js',s=>(live=season(s,one)).output);
-  await patch('territos/factions/actives.js',rules);
-  await patch('territos/factions/abilities.js',abilities);
-  await patch('territos/battle-v15.js',s=>one(aimInput(battle(s),one),
+  await patch('territos/factions/actives.js',s=>one(rules(s),'defaults,configured,feedback,landing,row',
+    'defaults,configured,feedback,landing,shiftCell,dock,spotter,patients,row'));
+  await patch('territos/factions/abilities.js',s=>editing(abilities(s),one));
+  await patch('territos/battle-v15.js',s=>one(aimInput(one(battle(s),
+    'lane:target.id?null:(target.lane??target.variant),loss:actual};',
+    'lane:target.id?null:(target.lane??target.variant),loss:actual,weaponId:hit.skill||hit.spread||hit.steelwing?null:hit.source.id,stroke:hit.source.strike?.take,serial:hit.source.deployment};'),one),
     "rejectAction('유효한 스킬 대상을 선택하세요')",
     `rejectAction(({
       crossfire:'아군과 사거리가 겹친 적 선택',
@@ -84,15 +90,16 @@ export async function installCommand(patch,one){
     balanceRevision:live.balance,unitArtHash:artHash},null,2)+'\n');
   if(process.env.GITHUB_SHA)await patch('beta-build.json',s=>JSON.stringify({...JSON.parse(s),balance:live.balance})+'\n');
   await patch('territos/v17/skill-catalog.js',s=>adapt('catalog',expandCatalog(s,one)));
-  await patch('territos/v17/skill-demo.js',s=>escort.demo(playback(adapt('demo',expandDemo(s,one)),one),one));
+  await patch('territos/v17/skill-demo.js',s=>chains.demo(escort.demo(playback(adapt('demo',expandDemo(s,one)),one),one),one));
   await patch('territos/v17/skill-book.js',s=>pages(buttons(s,one),one));
   await patch('territos/v17/shell.js',s=>{
     const paths=Object.fromEntries(orders.map(({id,path})=>['skill-'+id,'<path d="'+path+'"/>']));
     return one(s,'Object.assign(symbols,{"skill-sight"', 'Object.assign(symbols,'+JSON.stringify(paths)+');\nObject.assign(symbols,{"skill-sight"');
   });
-  await patch('assets/three/skill-art.js',s=>skillArt(s,one));
+  await patch('assets/three/skill-art.js',s=>chains.trails(skillArt(s,one),one));
   await patch('assets/three/combat-choreography.js',s=>choreography(s,one));
-  for(const [file,apply] of [['assets/three/skill-objects.js',objects],['territos/v17/three-renderer.js',renderer],['territos/v17/sound.js',sound]]){
+  for(const [file,apply] of [['assets/three/skill-objects.js',objects],['territos/v17/three-renderer.js',renderer],['territos/v17/sound.js',sound],
+    ['assets/three/union-action-polish.js',physicalActing],['assets/three/elite-glb-loader-v1.js',contactLight]]){
     await patch(file,s=>apply(s,one));
   }
   await patch('territos/v16/world.js',s=>aimWorld(s,one));

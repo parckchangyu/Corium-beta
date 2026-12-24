@@ -20,6 +20,12 @@ const before=JSON.stringify(roster);
 let combinations=0,checks=0;
 for(const [team,units] of Object.entries(teams)){
   const own=units.map(u=>u.id),start=SQUAD_STARTERS[team];
+  const all=rules.analyze(own),links=all.links.filter(l=>l.extra);
+  assert.equal(links.length,1);
+  const pair=links[0],lead=rules.analyze([pair.a.id]);
+  const diff=rules.differences(lead,rules.analyze([pair.a.id,pair.b.id]));
+  assert.ok(diff.gained.some(l=>l.extra===pair.extra));
+  assert.equal(diff.lost.length,0);
   for(let size=5;size<=units.length;size++){
     const unlocked=[...start,...own.filter(id=>!start.includes(id))].slice(0,size);
     const decks=rules.suggestions(team,unlocked);
@@ -49,7 +55,28 @@ for(const [team,units] of Object.entries(teams)){
   for(const captain of units){
     const ids=[captain.id,...start.filter(id=>id!==captain.id)].slice(0,DECK_SIZE);
     assert.deepEqual([...rules.decode(rules.encode(ids,team)).ids],ids);
-    const {pairs,ready}=rules.analyze(ids);
+    const base=rules.analyze(ids),{pairs,ready}=base;
+    const original=ids.slice();
+    const proposal=rules.complete(ids,team,own);
+    assert.equal(!!proposal,!base.links.some(l=>l.extra));
+    if(proposal){
+      assert.equal(proposal.ids[0],captain.id);
+      assert.ok(rules.valid(proposal.ids,team));
+      assert.ok(rules.analyze(proposal.ids).links.some(l=>l.extra));
+      assert.ok(proposal.ids.filter(id=>!ids.includes(id)).length<=2);
+    }
+    for(const need of Object.keys(base.counts)){
+      const option=rules.reinforce(ids,team,own,need);
+      assert.deepEqual(ids,original);
+      if(!option)continue;
+      assert.ok(option.seat>0&&option.owned);
+      const copy=ids.slice();copy[option.seat]=option.id;
+      assert.ok(rules.valid(copy,team));
+      const next=rules.analyze(copy);
+      assert.ok(next.counts[need]>base.counts[need]);
+      const forward=rules.differences(base,next),reverse=rules.differences(next,base);
+      assert.deepEqual(forward.gained,reverse.lost);
+    }
     assert.equal(pairs.length,10);
     assert.equal(ready,pairs.filter(p=>p.cost<=openingCorium).length);
     for(const {a,b,cost,gap,keep,alternatives} of pairs){

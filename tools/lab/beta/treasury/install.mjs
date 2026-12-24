@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 // Only the composed player gets the new collection surface. The stock LAB
 // engine and old snapshots never need an account or the new dialog code.
 export async function installTreasury(patch,one){
-  const [ledger,player,css,pair]=await Promise.all(['ledger.js','player.js','treasury.css','pair-demo.js']
+  const [ledger,player,css,pair,etch]=await Promise.all(['ledger.js','player.js','treasury.css','pair-demo.js','etch.js']
     .map(file=>readFile(new URL(file,import.meta.url),'utf8')));
   await patch('territos/v17/rewards.js',s=>{
     const normalize='    if(!data.master)data.stage=next(data,faction,data.stage);';
@@ -17,7 +17,7 @@ export async function installTreasury(patch,one){
     // payment uses only the original roster and keeps the original receipt ID.
     const pending='  match.settling=true;';
     s=one(s,pending,`  if(attempt.result==='win'&&!attempt.fragmentsOnly)
-    attempt.participants=[...new Set((match.captains||[]).filter(u=>u.side===0&&match.squadIds?.[0]?.includes(u.id)).map(u=>u.id))];
+    attempt.participants=TreasuryBook.deployed(match);
 `+pending);
     s=one(s,'    data.rewardBook.recruitment[team].used++;',
       '    TreasuryBook.removeWish(data,id);\n    data.rewardBook.recruitment[team].used++;');
@@ -42,12 +42,15 @@ export async function installTreasury(patch,one){
   });
   await patch('territos/v17/tactics.js',s=>{
     // Cosmetics never enter statsFor() or an opponent's token.
-    s=one(s,'function tokenFront(u){',`function tokenFront(u,personal=false){
-  const coat=personal&&profileData?.rewardBook?.treasury?.finish?.[u.id];
+    s=one(s,'function tokenFront(u){',`${etch}
+function tokenFront(u,personal=false,preview){
+  const coat=personal&&(preview??profileData?.rewardBook?.treasury?.finish?.[u.id]);
   const foil=coat?'data-coat="'+coat+'" style="--cut:url('+tokenUrl(u)+')"':'';
 `);
     s=one(s,'<span class="tokenFront" ','<span class="tokenFront" ${foil} ');
-    s=one(s,'tokenFront({...u,promoted:promoted(u.id)})','tokenFront({...u,promoted:promoted(u.id)},true)');
+    s=one(s,'${RankInsignia.pin(u.id,u.promoted)}',"${coat===3?vaultEtch(u.faction):''}${RankInsignia.pin(u.id,u.promoted)}");
+    s=one(s,'  function token(u){','  function token(u,options){');
+    s=one(s,'tokenFront({...u,promoted:promoted(u.id)})','tokenFront({...u,promoted:promoted(u.id)},true,options?.preview)');
     s=one(s,'${tokenFront(u)}','${tokenFront(u,true)}');
     return one(s,'tokenBack(u,skill):tokenFront(u)','tokenBack(u,skill):tokenFront(u,!onField||side===0)');
   });

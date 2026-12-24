@@ -57,10 +57,11 @@ function actionPanel(s){
     .map(([k,v])=>'<div><dt>'+esc(labels[k]||k)+'</dt><dd>'+esc(value(k,v))+'</dd></div>').join('');
   const notes=[s.description,SkillCatalog.conditions[s.effect],s.target!=='self'?'시야가 닿는 곳만 지정 가능':'',
     s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)?'아군 베이스에서 공격 시전 불가':''].filter(Boolean);
+  const combo=s.chainText?'<div class="actionChain"><b>'+esc(s.chainName)+'</b> '+esc(s.chainText)+'</div>':'';
   return '<div class="actionTitle"><h2>'+icon(s.icon||'spark')+esc(s.name)+'</h2><small>'+esc(FactionRegistry.get(s.factionId)?.n||s.category)+'</small></div>'+
     '<p class="actionLine">'+esc(s.brief||s.description)+'</p><dl>'+info+'</dl>'+
     '<details class="actionMore"><summary><span>상세 규칙</span><small>'+(evade?'즉시 전용 · 예약 불가':'예약 · 즉시 시전')+'</small></summary>'+
-    notes.map(t=>'<p>'+esc(descriptionLines(t))+'</p>').join('')+'</details>';
+    combo+notes.map(t=>'<p>'+esc(descriptionLines(t))+'</p>').join('')+'</details>';
 }
 export function pages(source,one){
   const start=source.indexOf('<article><small class="sectionCode">${esc(s.english)}');
@@ -99,6 +100,8 @@ export const bookCSS=`
 .actionMore summary::-webkit-details-marker{display:none}
 .actionMore summary span:after{content:' ＋'}
 .actionMore[open] summary span:after{content:' －'}
+#menuPanel .actionChain{padding:.55em .7em;border-left:2px solid var(--houseInk);background:#182f3b;line-height:1.55;word-break:keep-all}
+#menuPanel .actionChain b{color:var(--houseInk);margin-right:4px}
 #menuPanel .actionMore p{margin:5px 0;word-break:keep-all;font-size:inherit}
 #menuPanel .bookDetail[data-skill-type=active] .demoBox{border-color:#647e87;box-shadow:0 5px 20px #010c1733}
 #menuPanel .bookDetail[data-skill-type=active] output{color:var(--houseInk,#e0edf0);font-size:clamp(11px,1.4vw,15px);min-height:2.8em}

@@ -40,6 +40,18 @@ def verify(browser, url, width, height, output):
     tap('#hangarStudy')
     frame('study')
     assert page.locator('.fgLead').count() == 1
+    assert page.locator('.fgBalance [data-need]').count() == 4
+    tap('.hangar [data-complete]')
+    assert page.locator('.fgChain').count() == 1
+    assert ev('deck') == original
+    frame('complete')
+    tap('.hangar [data-reset]')
+    tap('.fgBalance [data-need="원거리"]')
+    assert page.locator('.fgCompare').count() == 1
+    assert ev('deck') == original
+    frame('reinforce')
+    tap('.hangar [data-reset]')
+    tap('.hangar [data-nav=study]')
     tap('.hangar [data-tag]')
     assert ev("document.querySelector('dialog.hangar select').value.startsWith('#')")
     page.locator('.hangar [data-role]').select_option('')
@@ -64,6 +76,22 @@ def verify(browser, url, width, height, output):
     tap('.hangar [data-save]')
     wait("profileData.rewardBook.hangar?.['union|1']?.name==='새벽호위'")
     frame('share')
+    # A borrowed captain and a locked second seat must be replaced independently.
+    page.locator('.hangar [data-input]').fill('CR1-U1516061017')
+    tap('.hangar [data-load]')
+    assert page.locator('.hangar [data-apply]').is_disabled()
+    for i, unit in enumerate(['U04','U01']):
+        tap('.hangar [data-replace-missing]')
+        assert page.locator(f'.hangar [data-seat="{i}"]').get_attribute('aria-pressed') == 'true'
+        assert page.locator('.hangar [data-mine]').get_attribute('aria-pressed') == 'true'
+        assert not page.locator('.hangar [data-add=U15]').count()
+        tap(f'.hangar [data-add={unit}]')
+        assert ev('deck') == original
+    assert not page.locator('.hangar [data-replace-missing]').count()
+    assert page.locator('.hangar [data-apply]').is_enabled()
+    tap('.hangar [data-nav=share]')
+    assert page.locator('.hangar [data-code]').input_value() == 'CR1-U0401061017'
+    tap('.hangar [data-reset]')
     page.locator('.hangar [data-input]').fill('CR1-U0101010101')
     tap('.hangar [data-load]')
     assert '올바른' in page.locator('.hangar [role=status]').inner_text()

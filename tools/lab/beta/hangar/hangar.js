@@ -1,5 +1,5 @@
 const Hangar=(()=>{
-  const {analyze,skills,suggestions,valid,encode,decode}=FormationTactics;
+  const {analyze,differences,reinforce,skills,suggestions,valid,encode,decode}=FormationTactics;
   const pages={study:'전술 조합',swap:'교체 비교',hand:'첫 손패',share:'이름·공유'};
   const meta=(f=prefFaction,n=activePreset)=>profileData?.master?{}:profileData?.rewardBook?.hangar?.[f+'|'+n]||{};
   const label=(f=prefFaction,n=activePreset)=>meta(f,n).name||squadNames[n-1];
@@ -80,23 +80,29 @@ const Hangar=(()=>{
       const counts=new Map();
       for(const u of r.units)for(const key of tags(u))counts.set(key,(counts.get(key)||0)+1);
       const tagsLabel=[...counts].sort((a,b)=>b[1]-a[1]).map(([key,count])=>`<button data-tag="${key}">#${key} ${count}</button>`).join('');
-      const links=r.links.map(({a,b,title,tip,first,second})=>`<article><h4>${title} <small>${first} × ${second}</small></h4>
-        <b>${a.name} × ${b.name}</b><p>${tip}</p></article>`).join('');
+      const links=r.links.map(({a,b,title,extra,tip,first,second})=>`<article class="${extra?'fgChain':''}">
+        <h4>${extra?'<em>연계</em> '+extra:title}</h4>
+        <b>${first} → ${second}</b><small>${a.name} · ${b.name}</small><p>${tip}</p></article>`).join('');
+      const balance=Object.entries(r.counts).map(([k,n])=>`<button type="button" data-need="${k}" class="${n?'':'fgGap'}"
+        aria-label="${k} ${n}명 · 보강 후보 비교" ${!ids.length||n===DECK_SIZE?'disabled':''}><span>${k} <b>${n}</b></span>
+        <span aria-hidden="true">${Array.from({length:DECK_SIZE},(_,i)=>i<n?'<i class="on"></i>':'<i></i>').join('')}</span></button>`).join('');
       const examples=starters.map(({ids,filled,name},i)=>`<article class="fgTheme">
         <h4>${name}</h4><div>${ids.map(id=>face(id,owned().includes(id)?'':'fgLocked')).join('')}</div>
         <button data-theme="${i}">${missing(ids).length?'미보유 '+missing(ids).length+'명 포함':'추천 편성'} 보기</button>
-        ${filled&&missing(ids).length?`<button data-fit="${i}">보유 대원으로 맞추기</button>`:''}</article>`).join('');
-      return `<section class="fgStudy"><div><h3>연계 전술 <small>${r.links.length}가지</small></h3>
-        ${links||'<p>추천 스쿼드에서 편성을 골라 연계를 확인하세요</p>'}</div>
-        <div><h3>전력 분석</h3><div class="fgTags">${tagsLabel}</div>
+        ${filled&&missing(ids).length?`<button data-fit="${i}">보유 대원으로</button>`:''}</article>`).join('');
+      const addLink=ids.length===DECK_SIZE&&!r.links.some(l=>l.extra)?
+        `<button data-complete aria-label="${starters[0].extra} 조합 미리 보기">＋ ${starters[0].extra}</button>`:'';
+      return `<section class="fgStudy"><div><h3>연계 전술 ${addLink||'<small>'+r.links.length+'가지</small>'}</h3>
+        ${links||'<p>추천 편성에서 연계 확인</p>'}</div>
+        <div><h3>전력 분석 <small>눌러서 보강</small></h3><div class="fgBalance">${balance}</div>
           ${r.units.length?`<p><b>강점</b> ${r.strength}</p><p><b>주의</b> ${r.weakness}</p>`:''}
-          ${leadTip(ids[0])}
+          <div class="fgTags">${tagsLabel}</div>${leadTip(ids[0])}
           <h3>추천 스쿼드</h3><div class="fgThemes">${examples}</div>
         </div></section>`;
     }
     function hand(ids){
       const {pairs,ready}=analyze(ids);
-      if(ids.length!==DECK_SIZE)return `<p>${DECK_SIZE}명을 편성하면 모든 첫 손패 조합을 볼 수 있어요</p>`;
+      if(ids.length!==DECK_SIZE)return `<p>${DECK_SIZE}명 편성 후 확인 가능</p>`;
       return `<section><h3>첫 손패 동시 출격 <strong>${ready} / ${pairs.length}</strong><small>시작 ◆${CFG.openingCorium} · 교환 전</small></h3>
         <div class="fgPairs">${pairs.map(({a,b,cost,gap},i)=>`<button data-pair="${i}" ${gap?'':'data-ready'}>
           <span>${a.name} · ${b.name}</span><b>◆${cost}</b><small>${gap?'−'+gap:'가능'}</small></button>`).join('')}</div></section>`;
@@ -104,8 +110,8 @@ const Hangar=(()=>{
     function comparison(){
       const out=work[seat],to=candidate;
       if(!to)return `<h3>${out?name(out)+' 교체':'대원 추가'}</h3>
-        <p>위에서 바꿀 자리를 누르고 왼쪽에서 대원을 고르세요</p>
-        <p>보유하지 않은 대원도 자유롭게 조합해 볼 수 있어요</p>${seat===0?leadTip(out):''}`;
+        <p>교체할 자리 → 후보 선택</p>
+        <p>미보유 대원도 비교 가능</p>${seat===0?leadTip(out):''}`;
       const stats=id=>id&&EliteGrowth.stats(unitById(id),equal?{level:1}:EliteGrowth.status(profile,id));
       const level=id=>equal?1:EliteGrowth.status(profile,id).level;
       const a=stats(out),b=stats(to),base=analyze(work),next=analyze(preview());
@@ -117,17 +123,20 @@ const Hangar=(()=>{
         const diff=a&&(b[key]-a[key])*(key==='cost'?-1:1);
         return `<div><small>${label}</small>${a?'<span>'+scale(a[key])+'</span>':''}<b class="${diff>0?'gain':diff<0?'loss':''}">${scale(b[key])}</b></div>`;
       };
-      const change=next.links.find(c=>!base.links.some(x=>x.title===c.title));
-      const loss=base.links.find(c=>!next.links.some(x=>x.title===c.title));
+      const {gained,lost}=differences(base,next);
+      const diff=(items,add)=>items.map(({extra,title,tip})=>
+        `<p class="fgDelta ${add?'gain':'loss'}"><b>${add?'＋':'−'} ${extra||title}</b>${add?' · '+tip:''}</p>`).join('');
+      const shifts=Object.keys(base.counts).filter(k=>base.counts[k]!==next.counts[k]).map(k=>
+        `<span class="${base.counts[k]<next.counts[k]?'gain':'loss'}">${k} ${base.counts[k]}→${next.counts[k]}</span>`).join('');
       return `<div class="fgControls"><button data-equal aria-pressed="${equal}">${equal?'동일 Lv.1':'현재 레벨'}</button>
         ${want?`<button data-wish="${to}" aria-pressed="${wanted}">${wanted?'★ 찜 해제':'☆ 찜하기'}</button>`:''}
         ${out?'<button data-undo>교체 취소</button>':''}</div>
         <p>${a?`${a.name} Lv.${level(out)} → `:''}<b>${b.name} Lv.${level(to)}</b></p>
+        <div class="fgShifts">${shifts}</div>
+        ${diff(gained,true)}${diff(lost,false)}
         <div class="fgStats">${[['체력','hp'],['공격','atk'],['방어','defense'],['이동','mov'],['사거리','rng'],['비용','cost']].map(x=>stat(...x)).join('')}</div>
         <p>${a?actions(a)+' → ':''}<b>${actions(b)}</b></p>
         ${next.units.length===DECK_SIZE&&base.units.length===DECK_SIZE?`<p>첫 손패 동시 출격　${base.ready} → <b>${next.ready} / ${next.pairs.length}</b></p>`:''}
-        ${change?`<p><b>＋ ${change.title}</b> ${change.tip}</p>`:''}
-        ${loss?`<p class="loss">− ${loss.title}</p>`:''}
         ${seat===0?leadTip(to):''}`;
     }
     function swap(){
@@ -152,7 +161,7 @@ const Hangar=(()=>{
         <div><h3>${sameData(ids,baseline)?'내 편성':'미리 보는 편성'} 코드</h3>
           ${code?`<div class="fgControls"><input readonly data-code aria-label="편성 코드" value="${code}"><button data-copy>복사</button></div>`:`<p>${DECK_SIZE}명을 먼저 편성하세요</p>`}
           <div class="fgControls"><input type="text" aria-label="받은 코드" data-input maxlength="40" placeholder="받은 코드 붙여넣기" autocomplete="off" spellcheck="false"><button data-load>읽기</button></div>
-          <p>캡틴과 탑승 순서만 공유해요</p>
+          <p>캡틴과 탑승 순서만 공유</p>
         </div></section>`;
     }
 
@@ -182,7 +191,7 @@ const Hangar=(()=>{
         }
       }
       if(focus)q(focus)?.focus({preventScroll:true});
-      message(notice||(tab==='hand'&&ids.length===DECK_SIZE?'두 명을 눌러 무료 교환 효과 확인 · −는 부족한 코리움':summary));notice='';
+      message(notice||(tab==='hand'&&ids.length===DECK_SIZE?'조합 선택 · 무료 교환 확인':summary));notice='';
     }
     async function locked(action){
       busy=true;modal.setAttribute('aria-busy','true');
@@ -266,6 +275,14 @@ const Hangar=(()=>{
         const on=await locked(()=>globalThis.CoriumTreasury.toggle(d.wish));
         if(stale())return;
         notice=on===null?'찜 목록을 확인하세요':on?'찜 목록에 추가했습니다':'찜을 해제했습니다';
+      }else if('complete' in d){
+        const option=FormationTactics.complete(preview(),team,owned());
+        if(option)choose(option.ids);
+      }else if('need' in d){
+        const next=preview(),choice=reinforce(next,team,owned(),d.need);
+        if(!choice)return message(d.need+' 인원을 늘릴 후보 없음');
+        work=next;seat=choice.seat;candidate=choice.id;tab='swap';mineOnly=false;filter='';
+        notice=d.need+' 보강 · '+name(choice.id)+(choice.owned?'':' · 미보유');
       }else if('replaceMissing' in d){
         // Preserve the imported order and any tentative replacement. Never write until Apply.
         const ids=preview(),first=ids.findIndex(id=>!owned().includes(id));

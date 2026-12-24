@@ -161,3 +161,37 @@ test('Normalization constrains malformed and oversized payloads to known IDs, ow
   assert.deepEqual(structuredClone(b),{paid:[],picked:null,wins:{U10:2,U17:7,U01:999999},
     wishes:['U02','U16'],finish:{U17:1}});
 });
+
+test('Only the earned personal finishes survive reload, including the 25th win on every faction',()=>{
+  let d=fresh();
+  for(const faction of teams){
+    const [id,reserve]=d.owned[faction];
+    const enemy=d.owned[teams.find(t=>t!==faction)][0];
+    const squadIds=[d.owned[faction]];
+    const captains=[{id,side:0},{id,side:0},{id:reserve,side:1},{id:enemy,side:0}];
+    const participants=B.deployed({squadIds,captains});
+    assert.deepEqual([...participants],[id]);
+    assert.deepEqual({...B.mastery(d,id)},{wins:0,rank:0,goal:3,remaining:3});
+    for(let i=1;i<=25;i++){
+      const attempt={id:id+'-award-'+i,faction,participants,mode:'arena',captain:id};
+      assert.ok(pay(d,attempt));
+      if(i===24){
+        d=restore(d);
+        assert.deepEqual({...B.mastery(d,id)},{wins:24,rank:2,goal:25,remaining:1});
+        assert.equal(B.coating(d,id,3),false);
+      }
+      pay(d,attempt);
+    }
+    assert.deepEqual({...B.mastery(d,id)},{wins:25,rank:3,goal:undefined,remaining:0});
+    const before=structuredClone(d);
+    assert.equal(B.coating(d,reserve,3),false);
+    assert.equal(B.coating(d,id,4),false);
+    assert.ok(B.coating(d,id,3));
+    before.rewardBook.treasury.finish[id]=3;
+    assert.deepEqual(structuredClone(d),before);
+    d=restore(d);
+    assert.equal(d.rewardBook.treasury.finish[id],3);
+    assert.equal(d.rewardBook.treasury.wins[reserve],undefined);
+    assert.deepEqual({...fresh().rewardBook.treasury.finish},{});
+  }
+});

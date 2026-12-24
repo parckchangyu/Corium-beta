@@ -1,28 +1,28 @@
-// Read-only formation projections. Every combination is a sequencing hint,
-// never an extra combat bonus. Both cost and skills come from the live roster.
+// Formation is a read-only projection of the live roster. Only the four
+// highlighted follow-ups have additional combat rules, resolved at cast time.
 const FormationTactics=(()=>{
   const themes={
     union:[['십자 화망','FU01','FU03','저격','수호','지원'],['엄호 전진','FU02','FU04','돌격','FU05','지원']],
     black_comet:[['고철 덫','SB02','FB01','지원','돌격','FB05'],['수송대 습격','FB03','FB04','제어','돌격','지원']],
     astra:[['순환 회복','FA01','SA02','수호','저격','FA05'],['생명 분배','FA04','FA03','수호','화력','돌격']],
-    monarch:[['왕실 선봉','FM01','FM02','수호','지원','화력'],['연쇄 계승','FM03','FM04','FM05','지원','화력']]
+    monarch:[['기사 교대','FM05','FM02','FM01','지원','화력'],['연쇄 계승','FM03','FM04','FM05','지원','화력']]
   };
   // Require two different actors, even if one hero has both actions.
   const sequences=[
     ['FU05','돌격','섬광 돌입','경계 중인 적에게 섬광탄을 터뜨린 뒤 돌입'],
     ['FB05','FB01','불붙은 미끼','도화선이 붙은 적을 무리로 끌어오기'],
     ['FA05','C04','가시 몰이','적 뒤에 덫을 깔고 넉백으로 밀어 넣기'],
-    ['FM05','FM02','기사 교대','퇴로 각인으로 비운 칸에 즉시 돌파'],
+    ['FM05','FM02','기사 교대','각인에 돌파해 인접한 적 한 기 추가 타격'],
     ['FM05','FM04','연속 참격','선봉이 비운 칸에서 계승 후 왕로 개척'],
-    ['FU01','FU03','십자 화망','아군 둘의 사거리가 겹친 적에게 표식 후 협공'],
+    ['FU01','FU03','십자 화망','표식 적을 협공해 옆 적 한 기에도 표식'],
     ['FU02','FU04','엄호 전진','위험한 아군을 엄호 범위로 당기기'],
     ['FB03','C05','수송대 습격','운반병 속박 후 퇴로를 비우고 화물 약탈'],
     ['FB03','FB04','약탈 분담','운반병의 화물과 호위병의 보호막을 동시에 탈취'],
     ['FB04','C01','장갑 탈취','보호막을 뜯은 적에게 강타'],
     ['FA04','FA03','생명 분배','체력을 나눈 대원을 이슬 정화로 회복'],
     ['FM03','FM04','연쇄 계승','계승 후 왕로 개척 · 다음 라운드에 같은 칸 진입'],
-    ['SB02','FB01','한 칸의 함정','지뢰를 설치한 칸으로 적을 당기기'],
-    ['FA01','SA02','순환 회복','씨앗 위에서 부상자와 자리 교환'],
+    ['SB02','FB01','한 칸의 함정','아군 지뢰로 끌어와 폭발 후 2초 속박'],
+    ['FA01','SA02','순환 회복','씨앗 위로 부상자 교대 · 즉시 추가 회복'],
     ['FM01','FM02','왕실 선봉','깃발을 세운 뒤 빈 직선으로 돌파'],
     ['FM01','C03','기동 계승','직선상에 깃발 설치 후 다른 기사로 돌진'],
     ['FM02','SM01','돌파 호위','돌파한 기사에게 왕실 호위 · 보호막 ×1.5'],
@@ -40,6 +40,13 @@ const FormationTactics=(()=>{
   const skills=u=>FieldAbilities.activeList(u).filter(s=>s.id!=='C09');
   const action=(u,key)=>skills(u).find(s=>s.id===key)?.name||key;
   const fits=(u,key)=>u.role===key||skills(u).some(s=>s.id===key);
+  const followUps={'FU01/FU03':'표식 전파','SB02/FB01':'지뢰 속박','FA01/SA02':'즉시 개화','FM05/FM02':'교대 참격'};
+  const coverage={
+    '기동':u=>u.mov>=4||['C03','SA02','FM02','FM05'].some(k=>fits(u,k)),
+    '원거리':u=>u.rng>=2,
+    '제어':u=>u.role==='제어'||['C04','C05','FU05','FA02','FA05','FB01'].some(k=>fits(u,k)),
+    '보호':u=>['지원','수호'].includes(u.role)||['SM01','FU04','FU02','FA03','FA04','FA01','SU02'].some(k=>fits(u,k))
+  };
   function combos(units){
     const result=[];
     for(const [key,second,title,tip] of sequences){
@@ -47,10 +54,11 @@ const FormationTactics=(()=>{
         if(!fits(a,key))continue;
         const b=units.find(u=>u.id!==a.id&&fits(u,second));
         if(!b)continue;
-        result.push({a,b,title,tip,first:action(a,key),second:action(b,second)});break;
+        const extra=followUps[key+'/'+second]||'';
+        result.push({a,b,title,tip,extra,first:action(a,key),second:action(b,second)});break;
       }
     }
-    return result;
+    return result.sort((a,b)=>Number(!!b.extra)-Number(!!a.extra));
   }
   function analyze(ids){
     const units=ids.map(unitById),pairs=[];
@@ -66,23 +74,67 @@ const FormationTactics=(()=>{
     const close=units.length-ranged,reach=Math.max(0,...units.map(u=>u.rng));
     const guard=units.some(u=>u.role==='수호'),aid=units.some(u=>u.role==='지원');
     const links=combos(units);
-    let strength='',weakness='';
-    if(units.length){
-      strength=ready?'시작 자원으로 두 명을 함께 보낼 조합이 '+ready+'가지예요':
-        swift>=2?'이동 4칸 이상이 '+swift+'명이라 두 광산에 빠르게 접근해요':
-        reach===3?'사거리 3칸의 저격으로 후열을 견제해요':
-        guard&&aid?'수호와 지원을 붙여 전선을 오래 지켜요':
-        ranged&&close?'근접과 원거리를 나눠 교대로 압박해요':
-        aid?'부상한 아군과 지원병을 붙여 회복을 노려요':
-        close?'근거리 승부에 집중해 적의 길목을 막아요':'거리를 벌려 여러 방향에서 사선을 만들어요';
-      weakness=!ranged?'원거리 공격이 없어요 · 엄폐물을 따라 접근하세요':
-        !guard?'수호병이 없어요 · 넓은 곳에서 집중 공격을 피하세요':
-        !swift?'이동 4칸 이상이 없어요 · 가까운 광산부터 지키세요':
-        !aid?'지원병이 없어요 · 부상자는 미리 철수시키세요':
-        !ready&&pairs.length?'동시 출격에 최소 ◆'+pairs[0].gap+' 부족해요 · 첫 대원을 먼저 정하세요':
-        '병력을 나누면 서로 엄호하기 어려워요';
+    const counts=Object.fromEntries(Object.entries(coverage).map(([k,test])=>[k,units.filter(test).length]));
+    const strength=links.find(v=>v.extra)?.extra||(guard&&aid?'수호·지원 전선':swift>=2?'광산 선점':reach===3?'후열 저격':close&&ranged?'근접·원거리 엄호':close?'근접 압박':'원거리 화망');
+    const weakness=!ranged?'원거리 부재 · 엄폐물로 접근':
+      !counts.보호?'보호 수단 부족 · 조기 철수':
+      !counts.기동?'낮은 기동성 · 근처 광산 사수':
+      !counts.제어?'제어 부재 · 퇴로 선점':
+      !ready&&pairs.length?'첫 동시 출격에 ◆'+pairs[0].gap+' 부족':
+      !guard?'수호 부재 · 집중 공격 주의':'분산 시 고립 주의';
+    return {units,pairs,ready,ranged,swift,reach,links,counts,strength:units.length?strength:'',weakness:units.length?weakness:''};
+  }
+  function differences(before,after){
+    const fresh=(a,b)=>a.links.filter(l=>!b.links.some(x=>x.title===l.title));
+    return {gained:fresh(after,before),lost:fresh(before,after)};
+  }
+  // Complete a real two-cast link while leaving the captain and any
+  // existing cast holder in place. Never save the proposed seats here.
+  function complete(ids,team,owned){
+    if(!valid(ids,team))return null;
+    const keys=themes[team][0].slice(1,3);
+    const pair=keys.map(k=>{
+      const here=ids.find(id=>fits(unitById(id),k));
+      if(here)return here;
+      return FactionRegistry.roster(team).filter(u=>fits(u,k))
+        .sort((a,b)=>Number(owned.includes(b.id))-Number(owned.includes(a.id))||a.cost-b.cost)[0].id;
+    });
+    const missing=pair.filter(id=>!ids.includes(id));
+    if(!missing.length)return null;
+    const base=analyze(ids),options=[];
+    function fill(list,n){
+      if(n<missing.length){
+        for(let i=1;i<list.length;i++){
+          if(pair.includes(list[i]))continue;
+          const next=list.slice();next[i]=missing[n];fill(next,n+1);
+        }
+        return;
+      }
+      const after=analyze(list);
+      const gaps=Object.keys(coverage).filter(k=>base.counts[k]&&!after.counts[k]).length;
+      options.push({ids:list,gaps,lost:differences(base,after).lost.length,ready:after.ready});
     }
-    return {units,pairs,ready,ranged,swift,reach,links,strength,weakness};
+    fill(ids,0);
+    return options.sort((a,b)=>a.gaps-b.gaps||a.lost-b.lost||b.ready-a.ready)[0];
+  }
+  // Do not change captain or mutate a preset when exploring a missing role.
+  function reinforce(ids,team,owned,need){
+    if(!Object.hasOwn(coverage,need)||!ids.length)return null;
+    const base=analyze(ids),available=FactionRegistry.roster(team).filter(u=>!ids.includes(u.id)&&coverage[need](u));
+    const options=[];
+    for(const u of available){
+      const start=ids.length<DECK_SIZE?ids.length:1;
+      for(let seat=start;seat<=Math.min(ids.length,DECK_SIZE-1);seat++){
+        const copy=ids.slice();copy[seat]=u.id;
+        const next=analyze(copy);
+        if(next.counts[need]<=base.counts[need])continue;
+        const {gained,lost}=differences(base,next);
+        const count=links=>links.reduce((n,l)=>n+(l.extra?4:1),0);
+        const gaps=Object.keys(coverage).filter(k=>base.counts[k]&&!next.counts[k]).length;
+        options.push({seat,id:u.id,owned:owned.includes(u.id),gaps,delta:count(gained)-count(lost),ready:next.ready,cost:u.cost});
+      }
+    }
+    return options.sort((a,b)=>Number(b.owned)-Number(a.owned)||a.gaps-b.gaps||b.delta-a.delta||b.ready-a.ready||a.cost-b.cost)[0]||null;
   }
   function suggestions(team,owned){
     const roster=FactionRegistry.roster(team);
@@ -106,7 +158,7 @@ const FormationTactics=(()=>{
         alternatives.sort((a,b)=>Number(b.role===role)-Number(a.role===role)||a.cost-b.cost);
         filled[i]=alternatives[0]?.id;
       }
-      return {name,ids,filled:filled.every(Boolean)?filled:null};
+      return {name,ids,filled:filled.every(Boolean)?filled:null,extra:followUps[slots[0]+'/'+slots[1]]};
     });
   }
   // Only the roster and seat order travel. No player names, progression
@@ -125,5 +177,5 @@ const FormationTactics=(()=>{
     const team=FactionRegistry.active().find(f=>valid(ids,f.id))?.id;
     return team?{team,ids}:null;
   }
-  return {analyze,suggestions,skills,encode,decode,valid};
+  return {analyze,differences,reinforce,complete,suggestions,skills,encode,decode,valid};
 })();
