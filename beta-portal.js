@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.660',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.661',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -3911,11 +3911,88 @@ globalThis.CoriumLobby=(()=>{
 })();
 
 ;
+// Friendly games don't tick the local simulator. Render only contacts and
+// releases already visible in this seat's projection. Never replay an order.
+function friendEffects(){
+  const heard=new Map(),trails=new Map();
+  let latest=-Infinity;
+  return function present(s,silent=false){
+    const now=s.elapsed;
+    if(!Number.isFinite(now)||now<latest)return [];
+    latest=now;
+    for(const [key,at] of heard)if(now-at>.35)heard.delete(key);
+    function sound(key,at,kind,point){
+      // More than one input can publish the same simulation tick. Mark even
+      // silent frames so a reconnect or an unmute can't replay old events.
+      if(!Number.isFinite(at)||at>now||now-at>.18||heard.get(key)===at)return;
+      heard.set(key,at);
+      if(!silent&&!s.pause&&s.winner==null)audio(kind,point);
+    }
+    const units=s.captains||[];
+    // The renderer caches the original muzzle on the shot object. Preserve
+    // it across replacement snapshots, even if the shooter has since fallen.
+    for(const [key,shot] of trails){
+      shot.life=shot.duration-(now-shot.friendAt);
+      if(shot.life<=0||Array.isArray(s.shots))trails.delete(key);
+    }
+    function contact(u){
+      const r=u.strike;
+      if(!r||!Number.isFinite(r.at)||now<r.at||!(now-r.at<r.duration)||
+        ![r.sx,r.sy,r.tx,r.ty].every(Number.isFinite)||
+        ['miss','evade','blocked'].includes(r.result))return;
+      const who=u.side+'/'+(u.id?'e'+u.deployment:'t'+u.serial);
+      const kind=u.attack_type||(r.melee?'근접':'사격');
+      const cue=weaponCue(u,u.id?(r.melee?'slash':'shot'):'rifle',r.result==='intercept');
+      sound('fire/'+who,r.at,cue,{x:r.sx,y:r.sy});
+      const key=who+'/'+r.at;
+      if(!Array.isArray(s.shots)&&!trails.has(key)&&trails.size<96){
+        // Some servers keep their shots array outside the state graph.
+        // Use the saved endpoints, even if either actor has moved since.
+        trails.set(key,{friendAt:r.at,life:r.duration-(now-r.at),duration:r.duration,
+          x:r.sx,y:r.sy,tx:r.tx,ty:r.ty,eliteId:u.id,deployment:u.deployment,
+          lane:u.id?null:(u.lane??u.variant),side:u.side,faction:u.faction||s.teams?.[u.side],
+          kind,rng:u.rng,result:r.result,take:r.take,
+          bypass:u.role==='저격'&&!!u.order?.bypassShown&&r.result!=='intercept'});
+      }
+    }
+    for(const u of units)contact(u);
+    for(const u of s.troops||[])contact(u);
+    for(const [u,receipt] of s.damageCues||[]){
+      // One reaction per damaged body. A muzzle flash is never evidence of
+      // damage, and a blocked or zero-loss event gets no extra impact.
+      const hit=u.impact;
+      if(!hit||hit.at!==receipt.at||!(hit.loss>0)||
+        !['intercept','graze','hit','predicted'].includes(hit.result))continue;
+      const who=u.side+'/'+(u.id?'e'+u.deployment:'t'+u.serial);
+      sound('hit/'+who,hit.at,'receive/'+hit.result,receipt);
+    }
+    for(const c of s.skillCues||[]){
+      if(c.phase!=='release'&&c.phase!=='impact')continue;
+      if(c.effect==='burst'&&c.phase==='release'||c.effect==='grove'&&c.phase==='impact')continue;
+      if(c.side&&c.phase!=='impact'&&
+        (c.id==='SB02'||c.id==='FA05'||c.effect==='snare'||c.effect==='trap'))continue;
+      const key=['skill',c.side,c.caster,c.id,c.phase,c.x,c.y].join('/');
+      let kind='cin/'+c.id+'/'+c.phase;
+      if(c.id==='C09'){
+        const actor=units.find(u=>u.deployment===c.caster&&u.side===c.side);
+        if(!actor||c.phase!=='release')continue;
+        kind='cin/C09/'+actor.faction+'/'+(actor.role==='수호'?'heavy':'light');
+      }
+      sound(key,c.at,kind,c);
+    }
+    for(const c of s.ultimateCues||[])
+      sound('ultimate/'+c.side+'/'+c.caster,c.at,'ultimate/'+c.faction,c);
+    return Array.isArray(s.shots)?s.shots:[...trails.values()];
+  };
+}
+
+;
 ;
 // Online play borrows the existing camera, command dock, touch interactions
 // and field renderer. Only a projected room snapshot can advance this match.
 globalThis.FriendField=(()=>{
   let scene=null,previous=null,received=0,offset=0,ended=false,panel=null;
+  let present=null;
   const active=()=>!!scene&&state===scene;
   function send(op){
     if(!active()||ended||!canManageField()||scene.winner!==null)return false;
@@ -3949,6 +4026,7 @@ globalThis.FriendField=(()=>{
   // Interpolate the art alone between packets. Bound extrapolation so a
   // broken connection cannot play a hypothetical sequence of future ticks.
   function interpolate(now){
+    if(active()&&now-received>350&&shots.length)shots=[];
     return active()&&!ended?Math.min(.15,offset+Math.max(0,now-received)/1000):0;
   }
 
@@ -4027,7 +4105,7 @@ globalThis.FriendField=(()=>{
     $('pauseBtn').disabled=true;
     $('lobbyBtn').textContent='기권하기';
   }
-  function receive(next){
+  function receive(next,resuming=false){
     if(next?.matchMode!=='friend'||ended)return;
     const now=performance.now();
     if(!active()){
@@ -4036,7 +4114,8 @@ globalThis.FriendField=(()=>{
       BattleCinema.finish();
       scene=state=next;
       closeToken();hidePanels();resetBattleCamera();
-      frameRemainder=0;lastSlots='';particles=[];shots=next.shots??[];
+      present=friendEffects();
+      frameRemainder=0;lastSlots='';particles=[];shots=present(scene,true);
       received=now;offset=0;
       $('main').classList.add('hide');
       $('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');
@@ -4044,6 +4123,8 @@ globalThis.FriendField=(()=>{
       updateHUD();labels();FieldMusic.update();
       return;
     }
+    if(next.elapsed<scene.elapsed)return;
+    const silent=resuming||now-received>500||document.hidden;
     const phase=next.phase!==scene.phase||next.round!==scene.round;
     const ready=scene.ready[0]!==next.ready[0],hand=scene.hand.join()!==next.hand.join()||
       scene.handExchanges?.[0]!==next.handExchanges?.[0];
@@ -4055,7 +4136,7 @@ globalThis.FriendField=(()=>{
       received=now;
     }
     reconcile(next);
-    shots=scene.shots??[];
+    shots=present(scene,silent);
     if(selection?.live&&!phase&&!ready){
       selection.mode=selectedMode;selection.targetSkillId=skillId;
     }
@@ -4134,6 +4215,7 @@ globalThis.FriendField=(()=>{
   function result({winner,reason}){
     if(ended)return;
     ended=true;
+    if(active())shots=[];
     if(active()){hidePanels();closeToken();$('battleTools').hidden=true}
     const title=winner===0?'승리':winner===1?'패배':winner===2?'무승부':'경기 무효';
     const details=({surrender:'기권으로 종료',forfeit:'기권으로 종료',disconnect:'연결 종료',
@@ -4160,7 +4242,7 @@ globalThis.FriendField=(()=>{
       $('pauseBtn').textContent=previous.pause;$('pauseBtn').disabled=previous.disabled;
       $('toast').classList.remove('show');FieldMusic.update();
     }
-    scene=previous=null;ended=false;offset=received=0;
+    scene=previous=present=null;ended=false;offset=received=0;
   }
   document.addEventListener('click',event=>{
     if(!active())return;
@@ -4201,6 +4283,7 @@ globalThis.FriendLink=(()=>{
   const guestID=local?'local-'+crypto.randomUUID():null;
   let owner=null,room=null,invite='',resume=null,ws=null,connect=null,retry=null;
   let sequence=0,counter=0,attempts=0,waiting=false,finished=false,leaving=false;
+  let resuming=false;
   let latest=null,openedHash='',initialized=false,warming=null;
   const pending=new Map();
   function problem(message){
@@ -4241,7 +4324,7 @@ globalThis.FriendLink=(()=>{
       if(location.hash.startsWith('#friend='))history.replaceState(history.state,'',location.pathname+location.search);
     }
     FriendField.reset();globalThis.CoriumFeed?.reset?.();
-    latest=resume=room=null;invite='';waiting=leaving=finished=false;
+    latest=resume=room=null;invite='';waiting=leaving=finished=resuming=false;
     attempts=sequence=0;
     refresh();
   }
@@ -4292,7 +4375,8 @@ globalThis.FriendLink=(()=>{
       if(!latest)globalThis.CoriumFeed?.reset?.();
       latest={phase:next.phase,round:next.round};
       if(room.status!=='playing'){room={...room,status:'playing'};refresh()}
-      FriendField.receive(next);
+      FriendField.receive(next,resuming);
+      resuming=false;
       globalThis.CoriumFeed?.observe?.(state);
     }else if(msg.type==='result'){
       if(leaving||finished||!room||msg.match!=null&&msg.match!==room.match)return;
@@ -4412,6 +4496,7 @@ globalThis.FriendLink=(()=>{
   }
   async function restore(){
     if(!resume||leaving||owner!==activeProfile)return;
+    resuming=true;
     waiting=true;
     refresh();
     try{await request('resume',resume)}

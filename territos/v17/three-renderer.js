@@ -602,7 +602,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href),import(new URL('strike-art.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href),import(new URL('skill-objects.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href),import(new URL('battle-life.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href),import(new URL('field-weather.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href),import(new URL('field-light.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href),import(new URL('strike-art.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href),import(new URL('skill-objects.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href),import(new URL('battle-life.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href),import(new URL('field-weather.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href),import(new URL('field-light.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -610,7 +610,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -624,7 +624,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href),import(new URL('region-scenery.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href),import(new URL('coast-relief.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href),import(new URL('region-scenery.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href),import(new URL('coast-relief.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -2415,7 +2415,8 @@ function createReadImpact(){
       const step=typeof BATTLE_STEP==='number'?BATTLE_STEP:.05;
       const fraction=clamp((time-current.elapsed)/step);
       const life=(sh.life||0)+(sh.eliteId&&Number.isFinite(fraction)?step*(1-fraction):0);
-      const t=clamp(1-life/(sh.duration||.35)),color=sh.result==='predicted'?0xffd178:(fleet[sh.faction]||fleet.union)[2];
+      if(sh.friendAt!=null&&(time<sh.friendAt||time-sh.friendAt>=sh.duration))continue;
+      const t=sh.friendAt!=null?(time-sh.friendAt)/sh.duration:clamp(1-life/(sh.duration||.35)),color=sh.result==='predicted'?0xffd178:(fleet[sh.faction]||fleet.union)[2];
       if(sh.eliteId){
         // Withdrawn deployments remain in the battle history. A late effect
         // without its original rig must use the recorded point, never a new pose.
