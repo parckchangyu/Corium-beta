@@ -1,0 +1,207 @@
+// Use the generated release worker as the only source of battle rules.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {createEngine,isValidSquad} from './engine.mjs';
+
+const source=readFileSync(join(process.env.CORIUM_PLAYER,'campaign-study.js'),'utf8');
+const player=(level=1,faction='union',prefix='U')=>({
+  faction,captain:prefix+'01',squad:[1,2,3,4,5].map(i=>({id:prefix+'0'+i,level}))
+});
+const room=(options={})=>createEngine({source,stage:1,seed:42,players:[player(),player(30)],...options});
+const dock=side=>({x:3,y:side?7:0});
+const stepOut=side=>({x:3,y:side?6:1});
+function deploy(e,side){
+  // The fixed seed puts U03 in both hands and the two ships on sites 2 and 0.
+  assert.equal(e.act(side,{type:'deploy',id:'U03',...dock(side)}),true);
+  return e.state().captains.find(u=>u.live&&u.side===side&&u.id==='U03');
+}
+function commit(e){
+  for(const side of [0,1])assert.equal(e.act(side,{type:'ready'}),true);
+  e.step(.05);
+  assert.equal(e.state().phase,'action');
+}
+
+test('each seat needs a full, unique squad of its own faction and a valid captain',()=>{
+  for(const [faction,prefix] of [['union','U'],['black_comet','B'],['astra','A'],['monarch','M']]){
+    const p=player(16,faction,prefix);
+    assert.equal(isValidSquad(source,p),true);
+    p.captain=prefix+'04';
+    const e=room({players:[p,p]});
+    assert.deepEqual(e.state().commanders.map(v=>v.id),[p.captain,p.captain]);
+  }
+  for(const wrong of [undefined,{},null,player(-1),player(0),player(31),player(1.5),player('3'),player(1,'astra'),
+    {...player(),captain:'U09'},{...player(),squad:player().squad.slice(1)},{...player(),squad:Array(5).fill({id:'U01',level:1})}]){
+    assert.equal(isValidSquad(source,wrong),false);
+    assert.throws(()=>room({players:[player(),wrong]}),/Invalid/);
+  }
+  for(const settings of [{stage:0},{stage:21},{stage:2.5},{seed:NaN},{players:[player()]}])
+    assert.throws(()=>room(settings),/Invalid/);
+});
+
+test('the two real growth curves and mirrored IDs are independent, even across concurrent rooms',()=>{
+  const p=player(30),a=room({players:[player(),p]}),b=room({players:[player(9),player(9)]});
+  p.squad[2].level=2;p.squad[2].atk=33000;
+  const [base,max]=[0,1].map(side=>deploy(a,side));
+  const [mirror,other]=[0,1].map(side=>deploy(b,side));
+  for(const key of ['atk','hp']){
+    assert.equal(max[key],Math.round(base[key]*130/100));
+    assert.equal(mirror[key],Math.round(base[key]*108/100));
+    assert.equal(mirror[key],other[key]);
+  }
+  assert.equal(max.defense,(Math.round(base.defense*10000)+300)/10000);
+  for(const key of ['cost','mov','rng','role'])assert.equal(base[key],max[key]);
+  a.step(10);assert.equal(b.state().elapsed,0);
+  assert.equal(room().state().eliteStats[0].U03.hp,base.hp);
+});
+
+test('a timed-out command window and an entire unattended battle never delegate orders or pay rewards',()=>{
+  const e=room(),s=e.state();
+  assert.deepEqual(s.skillSides,[]);assert.equal(s.matchMode,'friend');
+  assert.equal(s.campaignDifficulty,false);
+  e.step(.02);assert.equal(s.elapsed,0);
+  e.step(.03);assert.equal(s.elapsed,.05);
+  e.step(12);assert.deepEqual(s.ready,[false,false]);
+  e.step(37.9);assert.equal(s.phase,'command');assert.ok(Math.abs(s.left-.05)<1e-8);
+  e.step(.05);assert.equal(s.phase,'action');
+  e.step(55);assert.ok(s.round>=3);
+  e.step(5000);assert.equal(s.phase,'ended');
+  assert.equal(s.captains.length,0);
+  assert.deepEqual(s.coriumSpent,[0,0]);
+  assert.deepEqual(s.skillMetrics,{});
+  assert.equal(s.missionStats,undefined);
+  for(const side of [0,1])assert.equal(e.act(side,{type:'ready'}),false);
+});
+
+for(const side of [0,1]){
+  test('seat '+side+' · opening exchange is private, free once, then paid shuffle follows the live price',()=>{
+    const e=room(),s=e.state();
+    const hand=side?s.enemyHand:s.hand,pile=side?s.enemyLibrary:s.library,opp=side?s.hand:s.enemyHand;
+    const other=opp.slice(),[first,next]=hand,draw=pile[0];
+    assert.equal(e.act(side,{type:'exchange',id:first}),true);
+    assert.deepEqual(hand,[draw,next]);assert.equal(pile.at(-1),first);
+    assert.equal(e.act(side,{type:'exchange',id:next}),false);
+    assert.equal(s.friendOpeningClosed[1-side],false);
+    assert.equal(s.corium[side],300);
+    assert.equal(e.act(side,{type:'shuffle'}),true);
+    assert.equal(s.corium[side],0);
+    assert.equal(e.act(side,{type:'shuffle'}),false);
+    assert.equal(hand.length,2);assert.equal(new Set([...hand,...pile]).size,5);
+    assert.deepEqual(opp,other);
+  });
+
+  test('seat '+side+' · reject stale, foreign and malformed input, then resolve an actual move and return',()=>{
+    const e=room(),s=e.state(),u=deploy(e,side);
+    const move={type:'move',id:u.id,...stepOut(side)};
+    assert.equal(e.act(1-side,move),false);
+    for(const op of [null,{}, {...move,round:0},{...move,deployment:101},{...move,phase:'action'},{...move,x:1.2},
+      {...move,x:-1},{...move,y:9},{type:'cancel',id:u.id,key:'__proto__'},{type:'upgrade',index:-1},
+      {type:'mine',index:NaN},{type:'sail'},{type:'deploy',id:'U03',x:4,y:4},{type:'surrender'}])
+      assert.equal(e.act(side,op),false);
+    assert.equal(e.act(String(side),move),false);
+    assert.equal(e.act(side,move),true);
+    assert.equal(e.act(side,{type:'cancel',id:u.id,key:'move'}),true);
+    assert.equal(u.route.length,0);
+    assert.equal(e.act(side,move),true);
+    assert.equal(e.act(side,{type:'ready'}),true);
+    for(const type of ['move','withdraw','upgrade','mine','trooper','shuffle','skill','attack','cancel'])
+      assert.equal(e.act(side,{...move,type,index:0,key:'move'}),false);
+    assert.equal(e.act(side,{type:'ready'}),true);
+    commit(e);
+    assert.equal(e.act(side,move),false);
+    assert.equal(e.act(side,{type:'ready'}),false);
+    e.step(4);
+    assert.equal(s.round,2);
+    assert.deepEqual({x:u.x,y:u.y},stepOut(side));
+    assert.equal(e.act(side,{type:'guard',id:u.id}),true);
+    assert.equal(e.act(side,{...move,...dock(side)}),true);
+    assert.equal(e.act(side,{type:'withdraw',id:u.id}),true);
+    assert.deepEqual(u.commands,['move','withdraw']);
+    commit(e);e.step(4);
+    assert.equal(u.live,false);
+    assert.ok((side?s.enemyHand:s.hand).includes(u.id));
+  });
+
+  test('seat '+side+' · real troop capacity, mine assignments and upgrade spending',()=>{
+    const e=room(),s=e.state();
+    const before=s.mineSelection[side][0],foe=s.mineSelection[1-side].slice();
+    assert.equal(e.act(side,{type:'mine',index:0}),true);
+    assert.equal(s.mineSelection[side][0],!before);
+    assert.deepEqual(s.mineSelection[1-side],foe);
+    assert.equal(e.act(side,{type:'trooper'}),false);
+    assert.equal(e.act(side,{type:'upgrade',key:'capacity'}),true);
+    assert.equal(e.act(side,{type:'trooper'}),true);
+    assert.equal(s.troops.filter(t=>t.side===side).length,4);
+    assert.equal(s.coriumSpent[1-side],0);
+    assert.equal(s.coriumSpent[side],s.economy.expansionCost[0]+s.economy.recruitCost);
+  });
+
+  test('seat '+side+' · combat never trusts a submitted target body, skill list or damage',()=>{
+    const e=room(),s=e.state(),u=deploy(e,side),foe=deploy(e,1-side);
+    // Put the two real deployments on a free, adjacent lane for this scenario.
+    Object.assign(u,{x:3,y:2});Object.assign(foe,{x:4,y:2});
+    const target={id:foe.id,side:foe.side,curhp:1};
+    const shot={type:'attack',id:u.id,target};
+    assert.equal(e.act(side,{...shot,target:{...target,side}}),false);
+    assert.equal(e.act(side,{...shot,target:{...target,id:'U99'}}),false);
+    assert.equal(e.act(side,shot),true);
+    assert.deepEqual(u.order.to,{x:4,y:2});
+    assert.equal(e.act(side,{type:'hull',id:u.id}),false);
+    assert.equal(e.act(side,{type:'skill',id:u.id,skill:'FB01',target}),false);
+    assert.equal(e.act(side,{type:'skill',id:u.id,skill:'C09',x:3,y:1}),false);
+    assert.equal(e.act(side,{type:'cancel',id:u.id,key:'attack'}),true);
+    Object.assign(u,{x:2,y:2});Object.assign(foe,{x:3,y:2});
+    assert.equal(e.act(side,{type:'skill',id:u.id,skill:'C04',target}),true);
+    assert.equal(u.skillTargets['skill/C04'],foe);
+    const edit={type:'skill',id:u.id,skill:'C04',retarget:true};
+    const other=s.troops.find(t=>t.side===1-side);
+    Object.assign(other,{x:2,y:1});
+    assert.equal(e.act(side,{...edit,target:{side:1-side,serial:other.serial}}),true);
+    assert.equal(u.skillTargets['skill/C04'],other);
+    assert.equal(e.act(side,{...edit,target:{side,id:u.id}}),false);
+    assert.equal(u.skillTargets['skill/C04'],other);
+    assert.deepEqual(u.commands,['skill/C04']);
+    assert.equal(e.act(side,{...edit,target}),true);
+    assert.equal(u.skillTargets['skill/C04'],foe);
+    commit(e);e.step(.35);
+    assert.equal(s.skillMetrics.C04.casts,1);
+    assert.equal(foe.x,4);
+    assert.equal(target.curhp,1);
+  });
+}
+
+test('a shared ship destination stays private until both commit and neither seat gets priority',()=>{
+  const e=room(),s=e.state(),before=s.site.slice();
+  for(const side of [0,1]){
+    assert.equal(e.act(side,{type:'sail',index:before[1-side]}),false);
+    assert.equal(e.act(side,{type:'sail',index:1}),true);
+  }
+  assert.deepEqual(s.site,before);
+  commit(e);
+  assert.deepEqual(s.site,before);assert.equal(s.friendSailConflict,1);
+  e.step(1);
+  assert.equal(e.act(1,{type:'sail',index:3}),true);
+  assert.equal(e.act(1,{type:'cancel',key:'sail'}),true);
+  assert.equal(e.act(0,{type:'sail',index:1}),true);
+  commit(e);assert.deepEqual(s.site,[1,0]);
+});
+
+test('captain bonus and ultimate use the actual commander, the round lock and a single charge',()=>{
+  const e=room(),s=e.state();
+  const op={type:'ultimate',id:'U01',x:3,y:3};
+  assert.equal(e.act(0,{type:'deploy',id:'U01',...dock(0)}),true);
+  assert.equal(s.commanders[0].leadUntil,2);
+  assert.equal(e.act(0,op),false);
+  s.round=11;
+  assert.equal(e.act(1,op),false);
+  assert.equal(e.act(0,op),true);
+  assert.equal(e.act(0,{type:'cancel',id:'U01',key:'ultimate'}),true);
+  assert.equal(e.act(0,op),true);
+  commit(e);
+  assert.equal(s.commanders[0].spent,true);
+  assert.equal(e.act(0,op),false);
+  assert.equal(s.wings.length,1);
+  e.step(2.1);
+  assert.equal(s.wings.length,0);
+});

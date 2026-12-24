@@ -95,7 +95,7 @@ def run(source,engine,output,exe):
                 picker.locator('summary').tap();picker.locator('[data-season=s1]').tap()
                 assert p.locator('#backSingle').get_attribute('aria-pressed')=='true' and picker.get_attribute('open') is None
                 p.locator('#friends').tap();assert p.locator('#friends').get_attribute('aria-pressed')=='true'
-                assert '준비 중' in p.locator('#menuPanel').inner_text()
+                assert p.locator('.friendLobby').is_visible() and p.locator('[data-create]').count()==1
                 p.locator('#backSingle').tap();assert p.locator('[data-stage]').count()==20
                 p.locator('#menuSettings').tap();vol=p.locator('[data-volume=musicVolume]');vol.fill('63');vol.dispatch_event('change')
                 p.locator('#menuArchive').tap();p.locator('[data-archive=chronicles]').tap()

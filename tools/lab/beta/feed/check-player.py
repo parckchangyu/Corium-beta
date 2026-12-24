@@ -63,7 +63,7 @@ def check(page,shots):
             page.screenshot(path=shots/f'{w}-feed.png')
         assert not overlap
     page.evaluate("state.round++;flood(50)")
-    page.wait_for_function('rows.children.length>50')
+    page.wait_for_function("rows.lastElementChild.textContent.includes('입고 +1') && rows.children.length>20")
     page.evaluate("rows.scrollTop=20")
     latest=page.locator('[data-feed-latest]')
     latest.wait_for()
@@ -78,6 +78,71 @@ def check(page,shots):
     assert not page.locator('#battleFeedRows').is_visible()
     page.locator('[data-feed-fold]').tap()
     assert page.locator('#battleFeedRows').is_visible()
+    # Deployment IDs are global. Trooper serials restart on each side.
+    page.evaluate("""()=>{
+      CoriumFeed.reset();
+      window.matchLog={matchMode:'campaign',elapsed:1,round:1,deposits:[0,0],
+        captains:[{id:'U01',deployment:1,side:0,live:true,evadedAt:1},
+          {id:'U02',deployment:2,side:0,live:false,curhp:0,removedAt:1},
+          {id:'U03',deployment:3,side:0,live:false,curhp:100,boardAt:1}],
+        damageCues:new Map([0,1].map(side=>[{side,serial:2,hp:0,removedAt:1},{at:1}])),
+        hullHits:[{serial:1,amount:10,at:1},null]};
+      for(let i=0;i<4;i++)CoriumFeed.observe(matchLog);
+    }""")
+    page.wait_for_function("rows.textContent.includes('적군 트루퍼 전사')")
+    contents=page.locator('#battleFeedRows').text_content()
+    for label in ['아군 트루퍼 전사','적군 트루퍼 전사','철수','회피','캐리어']:
+        assert contents.count(label)==1,(label,contents)
+    assert contents.count('전사')==3
+    # Exceed the transient-event deduplication limit. Old deployments and
+    # permanent hull receipts must not suddenly enter the log a second time.
+    page.evaluate("""()=>{
+      matchLog.damageCues.clear();
+      for(let i=0;i<790;i++){
+        matchLog.elapsed+=1;
+        matchLog.skillCues=[{caster:1,side:0,id:'C03',phase:'release',at:matchLog.elapsed}];
+        CoriumFeed.observe(matchLog);
+      }
+    }""")
+    page.wait_for_function("rows.lastElementChild.textContent.includes('돌진')")
+    contents=page.locator('#battleFeedRows').text_content()
+    assert not any(label in contents for label in ['전사','철수','회피','캐리어']),contents
+    # Fill the history with individually identifiable entries. Page backwards
+    # without moving the reader's current line, then test live round changes.
+    page.evaluate("""()=>{
+      matchLog.skillCues=[];
+      for(let i=1;i<=320;i++){
+        matchLog.deposits[0]+=i;matchLog.elapsed+=.1;CoriumFeed.observe(matchLog);
+      }
+    }""")
+    page.wait_for_function("rows.lastElementChild.textContent.endsWith('+320')")
+    assert page.evaluate('rows.childElementCount<=64')
+    page.evaluate("""()=>{
+      rows.scrollTop=60;
+      const mark=rows.children[4],before=mark.getBoundingClientRect().top;
+      rows.onscroll();
+      if(Math.abs(mark.getBoundingClientRect().top-before)>1)throw Error('History scrolled away');
+      for(let i=0;i<5;i++){rows.scrollTop=1;rows.onscroll()}
+      if(rows.childElementCount!==240||!rows.firstElementChild.textContent.endsWith('+81'))throw Error('History gap');
+      rows.scrollTop=24;rows.onscroll();
+      matchLog.round=50;CoriumFeed.observe(matchLog);
+    }""")
+    latest.wait_for()
+    for w,h in [(568,320),(844,390),(1536,864)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.wait_for_timeout(120)
+        assert page.evaluate("""()=>{
+          const head=feed.querySelector('header'),tag=head.querySelector('[data-feed-round]');
+          const a=head.getBoundingClientRect(),b=feed.getBoundingClientRect(),before=a.top;
+          rows.scrollTop+=80;
+          return tag.textContent==='R50'&&head.getBoundingClientRect().top===before&&
+            a.top>=b.top&&a.bottom<=rows.getBoundingClientRect().top+1&&
+            [...head.children].every(n=>{const r=n.getBoundingClientRect();
+              return r.width>0&&r.left>=b.left&&r.right<=b.right&&getComputedStyle(n).visibility==='visible'});
+        }"""),w
+        if shots:page.screenshot(path=shots/f'{w}-reading.png')
+    latest.tap()
+    page.wait_for_function("rows.lastElementChild.textContent==='50 라운드'&&rows.childElementCount<=64")
     page.evaluate("""()=>{
       CoriumFeed.reset();
       const s={...state,matchMode:'friend'};

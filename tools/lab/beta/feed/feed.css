@@ -16,17 +16,22 @@
 #app:has(#main:not(.hide),#aimCancel:not([hidden]),#drawer.open,#battleTools:not([hidden]),#outcomeLayer[open]) #battleFeed,
 #app:is(.draggingToken,.fieldReel,[data-training]) #battleFeed{visibility:hidden;pointer-events:none}
 #battleFeed header{
-  display:flex;flex:none;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:1;
+  display:flex;flex:none;align-items:center;
   background:#0d2637bc;border-bottom:1px solid #97b7c238
 }
 #battleFeed button{
   box-sizing:border-box;min-height:clamp(26px,3.8dvh,40px);min-width:32px;
-  padding:2px .65em;line-height:1;background:transparent;border:none;
+  padding:2px .48em;line-height:1;background:transparent;border:none;
   color:#e6f5fa;white-space:nowrap;font:inherit;font-weight:750;text-shadow:inherit
 }
 #battleFeed button[hidden]{display:none}
 #battleFeed button i{padding-left:.25em;font:700 1.3em/1 system-ui;vertical-align:-.03em}
-#battleFeed [data-feed-latest]{color:#e1ffac;background:#32534d96}
+#battleFeed [data-feed-round]{
+  flex:none;white-space:nowrap;margin-inline:.2em;padding:.15em .32em;border-radius:.25em;
+  color:#ffe392;background:#3e422f;font-weight:750;line-height:1.25
+}
+#battleFeed [data-feed-latest]{margin-left:auto;color:#e1ffac;background:#32534d96}
 #battleFeed :focus-visible{outline:1px solid #d4f996;outline-offset:-2px}
 #battleFeedRows{
   touch-action:pan-y;overflow-y:auto;overscroll-behavior:contain;
@@ -48,7 +53,7 @@
 #battleFeedRows .skill,#battleFeedRows .avoid{color:#bbf6ef}
 #battleFeed.folded{width:auto;height:auto}
 #battleFeed.folded :is(#battleFeedRows,[data-feed-latest]){display:none}
-#battleFeed.folded header{border:0}
+#battleFeed.folded header{border:0;padding-right:.2em}
 #battleFeed.folded [data-feed-fold]{font-size:0;min-height:32px}
 #battleFeed.folded button i{display:inline-block;padding:0;transform:rotate(180deg);font-size:20px}
 @media(max-width:735px){

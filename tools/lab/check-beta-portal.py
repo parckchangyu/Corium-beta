@@ -123,7 +123,7 @@ def login(p,name,action,start_training=False):
             document.querySelector('#menuStages').disabled&&
             !document.querySelector('#onboarding[open]');
         }""")
-        if not start_training:
+        if not start_training and '--onboarding' not in sys.argv:
             # Test all four grants against independent in-memory saves first.
             assert p.evaluate("""()=>{
               for(const [f,ids] of Object.entries(CampaignRewards.starters)){
@@ -305,6 +305,17 @@ def onboarding(p):
     p.locator('.accountLink').wait_for()
     assert not p.locator('#onboarding').count()
     assert p.evaluate("TrainingProfile.get().checkpoints")=={'06':12,'01':0}
+    assert p.evaluate("inAcademy()&&menu==='training'&&!canLaunch()&&!deck.length")
+    assert p.evaluate("TrainingProfile.save({completed:Training.ids.slice(0,-1)})")
+    p.evaluate("showMenu('stages')")
+    assert p.evaluate("menu==='training'&&!document.querySelector('[data-company]')&&!canLaunch()")
+    assert p.evaluate("TrainingProfile.save({completed:['11']})")
+    p.evaluate("showMenu('training')")
+    p.locator('[data-company="union"]').tap()
+    p.locator('[data-enlist]').tap()
+    p.wait_for_function("!inAcademy()&&canLaunch()&&menu==='home'")
+    assert p.evaluate("Object.values(profileData.owned).flat().length===5")
+
     assert not p.evaluate("profileData.rewardBook.training.guides")
     p.evaluate("showMenu('deck')")
     assert not p.locator('#onboarding').count()
@@ -369,12 +380,10 @@ def onboarding(p):
     assert p.evaluate("TrainingProfile.claim()")==None
     assert p.evaluate("""async()=>{
       const before=profileData.credits,a=TrainingProfile;
-      const p=a.save({completed:Training.ids.slice(0,-1),cursor:{id:'11',step:2},claimed:true});
-      if(a.get().cursor.step!==2||!await p||a.get().claimed||await a.claim())return false;
-      const saveLast=a.save({completed:['11'],cursor:null});
+      const previous=JSON.stringify(profileData.owned);
       const claims=await Promise.all([a.claim(),a.claim(),a.claim()]);
-      return await saveLast&&claims.filter(Boolean).length===1&&claims.find(Boolean).length===1&&a.get().claimed&&
-        a.get().completed.length===19&&before===profileData.credits&&profileData.rewardBook.training.guides;
+      return claims.every(v=>!v)&&a.get().claimed&&a.get().completed.length===19&&
+        previous===JSON.stringify(profileData.owned)&&before===profileData.credits&&profileData.rewardBook.training.guides;
     }""")
     p.wait_for_timeout(1200)
     assert accounts['pilot']['progress']['rewardBook']['training']['claimed']

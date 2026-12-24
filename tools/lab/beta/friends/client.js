@@ -1,0 +1,257 @@
+;
+// One room per active profile in this tab. Only resume capabilities are
+// stored. Account access is requested just before authenticated operations.
+globalThis.FriendLink=(()=>{
+  const endpoint=__FRIEND_ENDPOINT__;
+  const local=['127.0.0.1','localhost'].includes(location.hostname)&&!location.search.includes('portal');
+  const key=name=>'corium:friends:v1:'+name;
+  const allowed=()=>!!(endpoint&&activeProfile&&profileData&&typeof WebSocket==='function'&&
+    !(typeof inAcademy==='function'&&inAcademy())&&
+    (local||endpoint.startsWith('wss:')&&activeProfile.startsWith(':beta:')&&globalThis.CoriumFriendReady?.()));
+  const saved=profile=>{
+    try{
+      const item=JSON.parse(sessionStorage.getItem(key(profile)));
+      if(item&&typeof item.code==='string'&&typeof item.token==='string'&&item.token)return item;
+    }catch{}
+    return null;
+  };
+  function store(value){
+    if(!owner)return;
+    try{
+      if(value)sessionStorage.setItem(key(owner),JSON.stringify(value));
+      else sessionStorage.removeItem(key(owner));
+    }catch{/* Current-tab play still works when storage is disabled. */}
+  }
+  const guestID=local?'local-'+crypto.randomUUID():null;
+  let owner=null,room=null,invite='',resume=null,ws=null,connect=null,retry=null;
+  let sequence=0,counter=0,attempts=0,waiting=false,finished=false,leaving=false;
+  let latest=null,openedHash='',initialized=false;
+  const pending=new Map();
+  function problem(message){
+    if(FriendField.active())toast(message,'error');
+    else CoriumLobby.error(message);
+  }
+  function refresh(){
+    CoriumLobby.refresh();
+    const button=$('friends');
+    if(button)button.hidden=!allowed();
+  }
+  function settle(req,err,value){
+    const op=pending.get(req);
+    if(!op)return;
+    pending.delete(req);clearTimeout(op.timer);
+    if(err)op.reject(Error(err));else op.resolve(value);
+  }
+  const quitPending=()=>{for(const req of pending.keys())settle(req,'연결 끊김')};
+  function lobby(){
+    if(!allowed()||state&&state.winner===null&&state.matchMode!=='friend')return;
+    showMenu('stages');
+    Expedition.friendsScreen();
+  }
+  function clear(remove){
+    clearTimeout(retry);retry=null;
+    const old=ws;ws=connect=null;
+    old?.close();quitPending();
+    if(remove){
+      store(null);
+      if(location.hash.startsWith('#friend='))history.replaceState(history.state,'',location.pathname+location.search);
+    }
+    FriendField.reset();globalThis.CoriumFeed?.reset?.();
+    latest=resume=room=null;invite='';waiting=leaving=finished=false;
+    attempts=sequence=0;
+    refresh();
+  }
+  function schedule(){
+    if(retry||finished||leaving||!resume||!allowed()||owner!==activeProfile)return;
+    const delay=Math.min(4000,500*2**Math.min(3,attempts++));
+    retry=setTimeout(()=>{retry=null;restore()},delay);
+  }
+  function receive(msg){
+    if(msg.type==='error'){
+      const text=typeof msg.message==='string'?msg.message:'요청 실패';
+      const request=pending.get(msg.req);
+      if(request?.type==='resume'){
+        waiting=false;
+        resume=null;store(null);
+        if(FriendField.active()){
+          finished=true;
+          FriendField.result({winner:null,reason:'expired'});
+        }else{room=null;invite='';refresh()}
+      }
+      problem(text);settle(msg.req,text);return;
+    }
+    if(msg.type==='room'){
+      const r=msg.room;
+      if(!r||typeof r.code!=='string'||!Array.isArray(r.ready)||!Array.isArray(r.occupied))return;
+      room=r;invite=r.code;
+      if(typeof msg.token==='string'&&msg.token&&r.seat!=null){
+        resume={code:r.code,token:msg.token};store(resume);
+      }
+      if(Number.isSafeInteger(msg.seq))sequence=Math.max(sequence,msg.seq);
+      if(waiting&&attempts&&FriendField.active())toast('재연결 완료');
+      attempts=0;waiting=false;
+      refresh();
+    }else if(msg.type==='state'){
+      if(!room||room.seat==null||finished||leaving)return;
+      if(state&&state.winner===null&&state.matchMode!=='friend')return;
+      const next=FriendCodec.decode(msg.data);
+      if(!latest)globalThis.CoriumFeed?.reset?.();
+      latest={phase:next.phase,round:next.round};
+      if(room.status!=='playing'){room={...room,status:'playing'};refresh()}
+      FriendField.receive(next);
+      globalThis.CoriumFeed?.observe?.(state);
+    }else if(msg.type==='result'){
+      if(leaving||finished||!room)return;
+      finished=true;
+      clearTimeout(retry);retry=null;
+      store(null);resume=null;
+      room={...room,status:'finished'};refresh();
+      if(room.seat!=null)FriendField.result(msg);
+      else problem('종료된 친선전입니다.');
+    }else if(msg.type!=='ok')return;
+    settle(msg.req,null,msg);
+  }
+  function open(){
+    if(!allowed()||owner!==activeProfile)return Promise.reject(Error('로그인이 필요합니다.'));
+    if(ws?.readyState===WebSocket.OPEN)return Promise.resolve(ws);
+    if(connect)return connect;
+    const socket=ws=new WebSocket(endpoint);
+    connect=new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>socket.close(),15000);
+      socket.onopen=()=>{
+        clearTimeout(timer);
+        if(ws!==socket||owner!==activeProfile){socket.close();reject(Error('계정 변경'));return}
+        connect=null;resolve(socket);
+      };
+      socket.onmessage=event=>{
+        if(ws!==socket||owner!==activeProfile||!allowed())return;
+        let message;
+        try{message=JSON.parse(event.data)}catch{return}
+        if(message&&typeof message==='object')receive(message);
+      };
+      socket.onclose=event=>{
+        clearTimeout(timer);reject(Error('연결 종료'));
+        if(ws!==socket)return;
+        ws=connect=null;quitPending();
+        if(finished||leaving||owner!==activeProfile)return;
+        // A second tab explicitly resumed this seat. Do not fight the new
+        // connection by repeatedly reclaiming the same player.
+        if(event?.code===4001){
+          clear(true);lobby();problem('다른 창에서 이 재연결 완료');return;
+        }
+        if(resume){
+          waiting=true;
+          toast('재연결 중','error');
+          schedule();
+        }else if(room||invite)problem('친선전 연결을 확인해 주세요.');
+      };
+    });
+    return connect;
+  }
+  // Never replay an input after reconnect. The room responds to resume with
+  // a fresh projection and its last accepted command sequence.
+  function transmit(socket,type,data){
+    return new Promise((resolve,reject)=>{
+      if(ws!==socket||socket.readyState!==WebSocket.OPEN||owner!==activeProfile){
+        reject(Error('연결 종료'));return;
+      }
+      const req=++counter;
+      const timer=setTimeout(()=>{
+        settle(req,'응답 시간 초과');
+        if(ws===socket&&type!=='leave')socket.close();
+      },12000);
+      pending.set(req,{resolve,reject,timer,type});
+      try{socket.send(JSON.stringify({type,req,...data}))}
+      catch{settle(req,'연결 종료')}
+    });
+  }
+  async function request(type,data={}){
+    if(!allowed())throw Error('로그인이 필요합니다.');
+    if(!owner)owner=activeProfile;
+    if(owner!==activeProfile)throw Error('계정을 확인해 주세요.');
+    const identity=owner;
+    if(type==='create'||type==='join'){
+      const access=local?guestID:await globalThis.CoriumFriendAccess();
+      if(owner!==identity||!allowed())throw Error('계정 변경');
+      data={...data,access};
+    }
+    const socket=await open();
+    if(identity!==owner||identity!==activeProfile)throw Error('계정 변경');
+    return transmit(socket,type,data);
+  }
+  async function restore(){
+    if(!resume||finished||leaving||owner!==activeProfile)return;
+    waiting=true;
+    try{await request('resume',resume)}
+    catch{if(resume)schedule()}
+  }
+  function act(op){
+    if(!latest||finished||leaving||!allowed()||waiting||ws?.readyState!==WebSocket.OPEN){
+      problem('재연결 대기 중');return false;
+    }
+    transmit(ws,'act',{op:{...op,...latest},seq:++sequence}).catch(()=>{});
+    return true;
+  }
+  async function leave(){
+    if(leaving)return;
+    if(FriendField.active()&&!finished){FriendField.surrender();return}
+    leaving=true;
+    try{
+      if(ws?.readyState===WebSocket.OPEN&&room?.seat!=null)await transmit(ws,'leave',{});
+    }catch{/* An expired room can always be dismissed. */}
+    clear(true);lobby();
+  }
+  function visit(){
+    if(owner&&owner!==activeProfile){
+      clear(false);owner=null;openedHash='';initialized=false;
+    }
+    if(!allowed()){
+      if($('friends'))$('friends').hidden=true;
+      return;
+    }
+    if(!owner)owner=activeProfile;
+    if($('friends')?.hidden)$('friends').hidden=false;
+    if(document.getElementById('coriumBoot')||document.querySelector('dialog[open]')||
+       state&&state.winner===null||FriendField.active()||leaving)return;
+    if(!initialized){
+      initialized=true;resume=saved(owner);
+      if(resume){
+        invite=resume.code;openedHash=location.hash;
+        lobby();restore();return;
+      }
+    }
+    const hash=location.hash;
+    if(!hash.startsWith('#friend=')||hash===openedHash||resume)return;
+    openedHash=hash;
+    let code;
+    try{code=decodeURIComponent(hash.slice(8)).trim()}catch{code=''}
+    if(!/^[a-zA-Z0-9_-]{3,80}$/.test(code)){
+      lobby();problem('초대 링크를 확인해 주세요.');return;
+    }
+    if(ws)clear(false);
+    invite=code;lobby();
+    request('preview',{code}).catch(()=>{
+      if(!room&&invite===code)problem('초대 링크·연결 확인');
+    });
+  }
+  // A ready player can be matched at any instant. Do not load a solo
+  // campaign over a live room while the other seat is confirming its squad.
+  document.addEventListener('click',event=>{
+    if(!event.target.closest?.('#go')||room?.seat==null||!room.ready[room.seat])return;
+    event.preventDefault();event.stopImmediatePropagation();
+    toast('친선전 준비 취소 필요','error');
+  },true);
+  window.addEventListener('hashchange',visit);
+  window.addEventListener('online',()=>{if(resume&&!ws){clearTimeout(retry);retry=null;restore()}});
+  setInterval(visit,700);
+  setTimeout(visit,0);
+  return Object.freeze({
+    available:allowed,room:()=>room,code:()=>invite,
+    create:({stage,rule})=>request('create',{stage,rule}),join:code=>request('join',{code}),
+    rules:({stage,rule})=>request('rules',{stage,rule}),
+    ready:player=>request('ready',{player,revision:room?.revision}),
+    unready:()=>request('unready'),act,
+    surrender:()=>waiting||ws?.readyState!==WebSocket.OPEN?
+      Promise.reject(Error('연결 상태를 확인해 주세요.')):request('surrender'),leave
+  });
+})();
