@@ -50,7 +50,14 @@ function fixture(){
   function cast(id,holder,side,queued){
     const {s,u,v,t,sk,target}=field(id,holder,side);
     const before=s.corium[side],label=id+'/'+holder+'/'+side+'/'+queued;
-    if(queued){
+    if(queued&&FieldAbilities.isAutomatic(id)){
+      s.phase='command';
+      assert.equal(FieldAbilities.playerSkill(side,u,target,id),false);
+      assert.equal(FieldAbilities.orderSkill(side,u,target,id),false);
+      assert.equal(s.castQueue.length,0);
+      s.phase='action';
+      assert.ok(FieldAbilities.playerSkill(side,u,null,id));
+    }else if(queued){
       s.phase='command';
       assert.ok(FieldAbilities.playerSkill(side,u,target,id),label);
       assert.ok(u.commands.includes('skill/'+id));
@@ -75,7 +82,7 @@ function fixture(){
     }
     return JSON.stringify([metric,Math.round(t.curhp),s.corium[side],s.plundered[side]]);
   }
-  return {setup,field,cast,plannedOrigin,cancelCommand,lead:CoriumLead,shuffleFieldHand,deployElite,makeCaptain,border,
+  return {setup,field,cast,plannedOrigin,cancelCommand,lead:CoriumLead,shuffleFieldHand,swapFullHand,handPrice,deployElite,makeCaptain,border,
     F:FieldAbilities,S:SeasonActives,units:UNITS,unitById};
 }
 
@@ -96,7 +103,7 @@ test('35 actives · 28 faction orders × 2 distinct owners, no 4th skill, matchi
   for(const {definition} of orders)assert.ok(study.includes(JSON.stringify(definition)));
 });
 
-test('8×8 board · both holders on both sides · queued & instant outcomes agree',()=>{
+test('8×8 board · both holders on both sides · match queue eligibility and instant resolution',()=>{
   const e=engine();
   for(const {id,holders} of targeted)for(const holder of holders)for(const side of [0,1]){
     assert.equal(e.cast(id,holder,side,true),e.cast(id,holder,side,false),id);
@@ -108,13 +115,20 @@ test('Every order has a valid AI scenario',()=>{
   for(const {id,holders} of targeted){
     const {s,u}=field(id,holders[0],1);
     s.skillSides=[1];S.ai();
-    assert.ok(u.commands?.includes('skill/'+id),id);
+    if(['FB04','FA03'].includes(id))assert.equal(s.skillMetrics[id]?.casts,1,id);
+    else assert.ok(u.commands?.includes('skill/'+id),id);
   }
 });
 test('Losing the second line, cargo, health or valid ally invalidates a cast without charging it',()=>{
   const {field,F}=engine();
   for(const {id,holders} of targeted){
     const {s,u,v,target}=field(id,holders[0]);
+    if(F.isAutomatic(id)){
+      target.live=false;
+      assert.equal(F.request(0,u,target,id),false);
+      assert.equal(Object.keys(s.cooldowns).length,0);
+      continue;
+    }
     assert.ok(F.request(0,u,target,id));
     if(id==='FU03')v.live=false;
     else if(id==='FB03')target.raided=true;
@@ -125,18 +139,36 @@ test('Losing the second line, cargo, health or valid ally invalidates a cast wit
     assert.equal(Object.keys(s.cooldowns).length,0);
   }
 });
-test('Opening exchange is seeded, free, optional and expires on payment, deployment, ready or round 2',()=>{
-  const {setup,lead,shuffleFieldHand,deployElite,border}=engine();
-  const s=setup(),next=s.library[0],[id,retained]=s.hand;
-  assert.ok(!lead.exchange('U99'));assert.ok(lead.exchange(id));
-  assert.equal(s.corium[0],300);assert.equal(s.hand[0],next);assert.equal(s.hand[1],retained);
-  assert.equal(s.library.at(-1),id);assert.equal(new Set([...s.hand,...s.library]).size,5);
-  assert.ok(!lead.exchange(next));assert.ok(shuffleFieldHand());assert.equal(s.corium[0],0);
-  setup();assert.ok(shuffleFieldHand());assert.ok(!lead.available());
-  const fresh=setup();assert.ok(deployElite(0,fresh.hand[0],border(fresh.site[0])[0]));assert.ok(!lead.available());
-  setup().ready[0]=true;assert.ok(!lead.available());
-  setup().round=2;assert.ok(!lead.available());
-  for(const mode of ['training-mock','duel']){setup('union',mode);assert.ok(!lead.available())}
+test('Two new cards free per side, then 200 per full hand, with no usable single-card action',()=>{
+  const {setup,lead,shuffleFieldHand,swapFullHand,handPrice}=engine();
+  assert.equal(lead.exchange,undefined);
+  const s=setup(),all=[...s.hand,...s.library].sort();
+  for(const side of [0,1]){
+    const cards=side?s.enemyHand:s.hand,library=side?s.enemyLibrary:s.library;
+    const old=cards.slice();
+    assert.equal(cards.length,2);assert.equal(handPrice(side),0);assert.equal(s.corium[side],200);
+    s.ready[side]=true;assert.equal(swapFullHand(side),false);s.ready[side]=false;
+    assert.ok(side?swapFullHand(side):shuffleFieldHand());
+    assert.ok(cards.every(c=>!old.includes(c)));assert.equal(cards.length,2);
+    assert.equal(s.corium[side],200);assert.equal(s.coriumSpent[side],0);assert.equal(handPrice(side),200);
+    const mid=cards.slice();s.round++;
+    assert.ok(swapFullHand(side));assert.equal(s.corium[side],0);assert.equal(s.coriumSpent[side],200);
+    assert.ok(cards.every(c=>!mid.includes(c)));
+    assert.equal(s.handExchanges[side],2);
+    const prior=JSON.stringify([cards,library]);
+    s.corium[side]=199;assert.equal(swapFullHand(side),false);assert.equal(JSON.stringify([cards,library]),prior);
+    assert.equal(s.handExchanges[side],2);
+    s.corium[side]=200;assert.ok(swapFullHand(side));assert.equal(s.corium[side],0);
+    assert.equal(new Set([...cards,...library]).size,5);
+  }
+  assert.equal([...s.hand,...s.library].sort().join(),all.join());
+  const fresh=setup();fresh.corium[0]=0;
+  fresh.library.push(fresh.hand.pop());assert.ok(!swapFullHand(0));
+  fresh.hand.push(fresh.library.pop(),fresh.library.pop());
+  const rest=fresh.library.slice();assert.ok(swapFullHand(0));
+  assert.equal(fresh.hand.length,3);assert.ok(rest.every(id=>fresh.hand.includes(id)));
+  assert.equal(new Set([...fresh.hand,...fresh.library]).size,5);
+  fresh.corium[0]=600;fresh.library=[];assert.ok(!swapFullHand(0));assert.equal(fresh.corium[0],600);
 });
 
 test('Six captain doctrines never refresh or affect the opposing side or captain',()=>{

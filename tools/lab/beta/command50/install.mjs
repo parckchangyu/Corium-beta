@@ -4,7 +4,8 @@ export async function installCommand50(patch,one){
   const clock=s=>one(s,'command:40,action:15,actionSafety:60','command:50,action:15,actionSafety:60');
   await patch('territos/battle-v15.js',clock);
   await patch('campaign-study.js',s=>{
-    s=clock(s);
+    // Let the packaged match supply its real opening budget on both sides.
+    s=one(clock(s),'openingFunds:[300,300],','');
     s=one(s,'const requested=options.commandSeconds??40;', 'const requested=options.commandSeconds??CFG.command;');
     s=one(s,'requested<4||requested>40','requested<4||requested>CFG.command');
     s=one(s,'Math.min(CFG.command??30,requested)','Math.min(CFG.command,requested)');

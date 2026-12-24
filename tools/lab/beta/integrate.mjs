@@ -38,7 +38,7 @@ export async function integrate(read,write,local){
     s=one(s,'envFor(W,H,state,stage,','envFor(W,H,state,state.stageId,');
     s=one(s,'function frame(now) {','function frame(now) {\n  const stage=state?.stageId;');
     // Share the live starting budget with the squad preview. Scenario overrides still win.
-    s=one(s,'const CFG={command:', 'const CFG={openingCorium:300,command:');
+    s=one(s,'const CFG={command:', 'const CFG={openingCorium:200,command:');
     s=one(s,'scenario.openingFunds?.slice() || [300,300]',
       'scenario.openingFunds?.slice() || [CFG.openingCorium,CFG.openingCorium]');
     // Read one immutable squad snapshot for all deployments. The LAB and

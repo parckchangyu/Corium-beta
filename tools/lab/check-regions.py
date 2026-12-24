@@ -71,14 +71,18 @@ def verify(page, base, output=None):
             page.locator('[data-carrier-page=ops]').tap()
             page.locator('[data-recruit]').tap()
             assert '4 / 5' in page.locator('[data-crew]').inner_text()
-            assert page.evaluate('state.corium[0]===100')
+            assert page.evaluate('state.corium[0]===CFG.openingCorium-state.coriumSpent[0]')
             page.locator('.cmdClose').tap()
         if n==2:
             page.locator('#left [data-slot="0"]').tap()
             swap=page.locator('#shuffleBtn')
-            assert swap.is_enabled() and swap.inner_text()=='토큰 교체 · ◆300'
+            assert swap.is_enabled() and '무료' in swap.inner_text()
+            initial=page.evaluate('state.hand.slice()')
             swap.tap()
-            assert swap.is_disabled() and page.evaluate('state.corium[0]===0&&new Set([...state.library,...state.hand]).size===6')
+            assert page.evaluate("old=>state.corium[0]===200&&state.hand.every(id=>!old.includes(id))",initial)
+            assert swap.is_enabled() and '200' in swap.inner_text()
+            swap.tap()
+            assert swap.is_disabled() and page.evaluate('state.corium[0]===0&&new Set([...state.library,...state.hand]).size===DECK_SIZE')
         if n in [6,11,16]:
             page.evaluate('commandStart();commandStart()')
             if output:page.screenshot(path=output/f'region-{n}.png')

@@ -13,6 +13,58 @@ const players=['union','black_comet'].map((faction,i)=>({
 const room=()=>createEngine({source,stage:1,seed:42,players});
 const wire=(s,seat)=>JSON.stringify(project(s,seat));
 const read=(s,seat)=>FriendCodec.decode(JSON.parse(wire(s,seat)));
+test('Monarch tint and pending trails survive both views until a different ally enters',()=>{
+  const team={faction:'monarch',squad:[1,2,3,4,5].map(n=>({id:'M0'+n,level:1}))};
+  const e=createEngine({source,stage:1,seed:42,players:[team,team]}),s=e.state(),sides=[0,1];
+  const cell=(side,x,depth)=>({x,y:side?7-depth:depth});
+  const hand=side=>side?s.enemyHand:s.hand;
+  const follow=sides.map(side=>hand(side)[1]);
+  const deploy=(side,id,x)=>assert(e.act(side,{type:'deploy',id,...cell(side,x,0)}));
+  const move=(side,id,x,depth=1)=>assert(e.act(side,{type:'move',id,...cell(side,x,depth)}));
+  const start=()=>{for(const side of sides)assert(e.act(side,{type:'ready'}));e.step(1)};
+  const finish=()=>{
+    for(let n=0;s.phase==='action'&&n<1000;n++)e.step(.05);
+    assert.equal(s.phase,'command');
+  };
+  function checkViews(){
+    for(const seat of sides){
+      const view=read(s,seat);
+      assert.deepEqual(view.royalMarks,s.royalMarks.map(m=>({...m,side:m.side^seat})));
+      for(const u of s.captains){
+        const cp=view.captains.find(v=>v.deployment===u.deployment);
+        assert.equal(cp.side,u.side^seat);
+        assert.equal(cp.royalTint,u.royalTint);
+        for(const m of view.royalMarks)if(m.side===cp.side&&m.owner===cp.id)assert.equal(m.tint,cp.royalTint);
+      }
+    }
+  }
+  s.troops=[];s.corium=[2500,2500];s.obstacles=[];s.environment.rocks=[];
+  for(const side of sides){
+    // The same returning knight has a different saved color on each side.
+    s.royalMarks.push({...cell(side,7,4),side,owner:'M03',round:1,kind:'move',tint:2-side});
+    deploy(side,'M03',3);deploy(side,follow[side],2);
+    assert.equal(s.captains.find(u=>u.side===side&&u.id==='M03').royalTint,2-side);
+    move(side,'M03',3);move(side,follow[side],2);
+  }
+  checkViews();start();
+  const trails=s.royalMarks.filter(m=>m.owner==='M03'&&m.x===3);
+  assert.equal(trails.length,2);assert.ok(trails.every(m=>m.round===s.round+1));
+  checkViews();finish();
+  for(const side of sides){
+    const third=hand(side)[0];
+    deploy(side,third,4);move(side,third,4);move(side,'M03',3,2);
+    assert.deepEqual(s.captains.filter(u=>u.side===side).map(u=>u.royalTint).sort(),[0,1,2]);
+  }
+  start();checkViews();finish();start();finish();
+  assert.ok(trails.every(m=>m.round<s.round&&s.royalMarks.includes(m)));
+  checkViews();
+  move(0,follow[0],3);start();checkViews();
+  assert.equal(s.captains.find(u=>!u.side&&u.id===follow[0]).inheritedSpeed,20);
+  assert.ok(!s.royalMarks.includes(trails.find(m=>!m.side)));
+  assert.ok(s.royalMarks.includes(trails.find(m=>m.side)));
+  assert.ok(s.royalMarks.some(m=>!m.side&&m.owner===follow[0]&&m.x===3&&m.round===s.round+1));
+});
+
 function deploy(room){
   for(const side of [0,1]){
     const id='UB'[side]+'03';
@@ -24,10 +76,12 @@ function deploy(room){
 for(const seat of [0,1]){
   test('seat '+seat+' sees its real deck and levels, while the other hand stays private',()=>{
     const e=room(),s=e.state(),enemy=1-seat;
-    assert(e.act(seat,{type:'exchange',id:(seat?s.enemyHand:s.hand)[0]}));
+    const before=wire(s,enemy);
+    assert(e.act(seat,{type:'shuffle'}));
     const a=read(s,seat),b=read(s,enemy);
     assert.equal(a.viewSide,0);
-    assert.equal(a.openingClosed,true);assert.equal(b.openingClosed,false);
+    assert.deepEqual(a.handExchanges,[1,0]);assert.deepEqual(b.handExchanges,[0,0]);
+    assert.equal(wire(s,enemy),before);
     assert.deepEqual(a.hand,seat?s.enemyHand:s.hand);
     assert.deepEqual(a.library,seat?s.enemyLibrary:s.library);
     assert.deepEqual(a.enemyHand,[]);assert.deepEqual(a.enemyLibrary,[]);

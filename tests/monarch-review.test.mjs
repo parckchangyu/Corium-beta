@@ -132,7 +132,7 @@ test('all held skills auto-play twice inside an isolated preview with real field
        if(id==='cooperation')require(v.motion.actual.length===2&&u.teamBonus===FieldAbilities.settings(u).perAlly,'formation');
        if(id==='plunder')require(state.troops[0].hp===0&&state.plundered[0]===40*FieldAbilities.settings(u).cargoRate&&state.corium[0]===state.plundered[0],'kill reward');
        if(id==='resonance')require(u.curhp>u.initialHP,'healing');
-       if(id==='succession')require(state.round===2&&v.motion.actual.length===2&&u.motion.actual.length===1&&Succession.active(u,u)&&Succession.speed(u)===FieldAbilities.settings(u).inherit,'prior round trail');
+       if(id==='succession')require(state.round===2&&v.motion.actual.length===2&&u.motion.actual.length===1&&!Succession.active(u,u)&&Succession.speed(u)===FieldAbilities.settings(u).inherit,'prior round trail');
      }
      checked.push(id);
    }
@@ -155,7 +155,8 @@ test('accepted steps, turn boundary, previous trail ownership and volley conserv
  r('travel(b,[2,4],[2,5])');
  assert.equal(r('speed(b)-b.spd'),20);
  assert.equal(r('state.round++;Succession.active(e,{x:3,y:4})'),false);
- assert.equal(r("Succession.active(knight('M08',4,5),{x:3,y:4})"),false);
+ assert.equal(r("Succession.active(knight('M08',4,5),{x:3,y:4})"),true);
+ assert.equal(r("state.royalMarks.some(m=>m.owner===a.id&&m.x===2&&m.y===4)"),false);
  assert.equal(r('speed(b)-b.spd'),0);
 });
 test('standard enables only allies, a bound or obstructed knight cannot break through',()=>{
@@ -187,7 +188,7 @@ test('bell resolves on the field clock and rewards hitting the center, never dam
  assert.ok(r("Math.abs(hits.find(h=>h.target===b).potential/hits.find(h=>h.target===edge).potential-1.5)<1e-9"));
  assert.equal(r("hits.some(h=>h.target===d)"),false);
 });
-test('planned routes and forced displacement are not voluntary strides, blocked requests spend no cooldown',()=>{
+test('forced arrival inherits a friendly mark without leaving a stride, blocked requests spend no cooldown',()=>{
  const r=review();
  r("const a=knight('M05',1,3);a.route=[{x:2,y:3},{x:3,y:3}];a.motion=motionPlan(a);const b=knight('U01',1,4,1)");
  assert.equal(r('speed(a)-a.spd'),0);
@@ -196,7 +197,8 @@ test('planned routes and forced displacement are not voluntary strides, blocked 
  r("Succession.mark(knight('M02',5,4),{x:1,y:2},0)");
  assert.equal(r("use(b,'C04',a)"),true);
  assert.equal(r("a.y"),2);
- assert.equal(r("speed(a)-a.spd"),0);
+ assert.equal(r("speed(a)-a.spd"),20);
+ assert.equal(r("Succession.active(a,a)"),false);
  assert.equal(r("state.royalMarks.some(m=>m.owner===a.id)"),false);
 });
 test('repeat steps and a later inherited record cannot exceed +20 or refill spent volleys',()=>{

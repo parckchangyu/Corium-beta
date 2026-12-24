@@ -107,7 +107,6 @@ export async function installCommand(patch,one){
   await patch('territos/v17/tactics.js',s=>aimHUD(handUI(s,one),one));
   await patch('beta-portal.css',s=>s+'\n'+handCss+transportCSS+bookCSS);
   await patch('territos/v17/expedition.js',s=>{
-    s=one(s,"        ['손패 교체',","        ['한 장 무료 교환','캠페인·AI 대전 첫 커맨드에서 출격·유료 교체 전 1회. 반납한 토큰은 맨 뒤로 이동'],\n        ['손패 교체',");
     return one(s,"        ['캡틴 지정','스쿼드의 첫 번째","        ['지휘 효과','캠페인·AI 대전에서 캡틴 첫 출격부터 2라운드간 다른 아군 엘리트 강화. 병과별 효과 적용 · 재출격 시 갱신 불가'],\n        ['캡틴 지정','스쿼드의 첫 번째");
   });
 }

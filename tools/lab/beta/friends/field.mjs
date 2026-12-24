@@ -4,15 +4,11 @@
 export async function installFriendField(patch,one){
   await patch('territos/battle-v15.js',s=>{
     const after=(anchor,code)=>{s=one(s,anchor,anchor+"\n  if(state?.matchMode==='friend')"+code)};
-    s=one(s,"&&['campaign','arena'].includes(state.matchMode)&&",
-      "&&['campaign','arena','friend'].includes(state.matchMode)&&");
     after('function tick(dt,limit=CFG.command/BATTLE_STEP){','return;');
     const clock='  if (state.winner!==null) frameRemainder=0;\n  else if(!state.pause){';
     s=one(s,clock,"  if (state.winner!==null) frameRemainder=0;\n  else if(state.matchMode==='friend')frameRemainder=FriendField.interpolate(now);\n  else if(!state.pause){");
-    after('    if(!available())return false;\n    const index=state.hand.indexOf(id);\n    if(index<0)return false;',
-      "return FriendField.send({type:'exchange',id});");
-    after("  if(state.corium[0]<CFG.tokenSwapCost){rejectAction('코리움 부족');return false}",
-      "return FriendField.send({type:'shuffle'});");
+    after('  if(!canManageField()||!state.hand.length)return false;',
+      "return handEligible(0)&&FriendField.send({type:'shuffle',drawCount:state.handExchanges[0]});");
     after('  if(!state.mines[i]||state.mineSelection[side][i]===on)return;',
       "return !side&&FriendField.send({type:'mine',index:i,on});");
     after('function produceTrooper(side){',
@@ -44,13 +40,12 @@ export async function installFriendField(patch,one){
   });
   await patch('territos/factions/abilities.js',s=>{
     const skill='  function playerSkill(side,u,target,id){';
-    s=one(s,skill,skill+"\n    if(state?.matchMode==='friend')return !side&&valid(side,u,target,id,state.phase==='command')&&FriendField.skill(u,target,id);");
+    s=one(s,skill,skill+"\n    if(state?.matchMode==='friend')return !side&&(FieldAbilities.isAutomatic(id)||valid(side,u,target,id,state.phase==='command'))&&FriendField.skill(u,target,id);");
     const change="    if(s.target==='self'||!u.skillTargets?.[command])return null;";
     return one(s,change,change+"\n    if(state.matchMode==='friend')return FriendField.skill(u,target,id,true)?[]:null;");
   });
   await patch('territos/v17/tactics.js',s=>{
     const defer=anchor=>{s=one(s,anchor,anchor+"\n      if(state.matchMode==='friend')return true;")};
-    defer('    if(CoriumLead.exchange(id)){');
     for(const check of ['!produceTrooper(0)','!applyTrooperUpgrade(0,index)']){
       const start=s.indexOf('if('+check+')return rejectAction(');
       if(start<0)throw Error('Missing carrier action '+check);

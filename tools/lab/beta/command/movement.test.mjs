@@ -83,7 +83,7 @@ function fixture(){
       stepElites([ally]);
       assert.equal(Succession.speed(ally),FieldAbilities.settings(ally).inherit);
       // The follower also leaves its own normal path mark for the next round.
-      s.round++;assert.ok(Succession.active(ally,ally));assert.ok(Succession.active(u,ally));
+      s.round++;assert.ok(!Succession.active(ally,ally));assert.ok(Succession.active(u,ally));
       s.round++;assert.ok(!Succession.active(ally,ally));
     }
     assert.equal(ally.curhp,ally.hp);

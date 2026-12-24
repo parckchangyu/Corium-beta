@@ -48,7 +48,7 @@ function run(spec){
             const id=u.activeSkills.find(v=>skills.includes(v));
             if(!id)continue;
             const rule=FieldAbilities.skillFor(u,id);
-            const targets=id==='FM02'?state.royalMarks.filter(t=>t.side===u.side&&t.round===state.round&&t.follow):[...state.captains,...state.troops];
+            const targets=id==='FM02'?state.royalMarks.filter(t=>t.side===u.side&&t.round<=state.round&&t.follow):[...state.captains,...state.troops];
             if(targets.some(t=>FieldAbilities.valid(u.side,u,t,id)&&SeasonActives.chainHint(u,t,rule)))seen[id]++;
           }
         }

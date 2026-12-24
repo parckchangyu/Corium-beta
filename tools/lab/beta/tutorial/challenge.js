@@ -12,7 +12,7 @@ globalThis.DockTrials=function(h){
       Array.from(trials[i],([name,value])=>'<div class="'+(order===name?'recent':'')+'"><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
   }
   function open(first){
-    h.start({funds:300,deck:[first,'U04','U06','U10',first==='U01'?'U09':'U01'],enemyDeck:['B01','B06','B12','B19','B20']});
+    h.start({deck:[first,'U04','U06','U10',first==='U01'?'U09':'U01'],enemyDeck:['B01','B06','B12','B19','B20']});
     state.troops=[];order='';
   }
   function defense(){

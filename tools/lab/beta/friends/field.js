@@ -22,6 +22,9 @@ globalThis.FriendField=(()=>{
     return t.id?{...cell,side,id:t.id}:{...cell,side,serial:t.serial};
   }
   function skill(u,t,id,retarget=false){
+    // Send only the intent. The authoritative board may already have changed.
+    if(FieldAbilities.isAutomatic(id))return !retarget&&scene?.phase==='action'&&FieldAbilities.status(u,id).name==='READY'&&
+      order(u,'skill',{skill:id});
     const spec=FieldAbilities.skillFor(u,id);
     const at=spec.target==='tile'||spec.target==='area'?tilePosition(t):target(t);
     return order(u,'skill',{skill:id,target:at,retarget});
@@ -129,7 +132,8 @@ globalThis.FriendField=(()=>{
       return;
     }
     const phase=next.phase!==scene.phase||next.round!==scene.round;
-    const ready=scene.ready[0]!==next.ready[0],hand=scene.hand.join()!==next.hand.join();
+    const ready=scene.ready[0]!==next.ready[0],hand=scene.hand.join()!==next.hand.join()||
+      scene.handExchanges?.[0]!==next.handExchanges?.[0];
     const oldOrders=orders(selection),selectedMode=selection?.mode,skillId=selection?.targetSkillId;
     const routes=scene.mineSelection[0].join(),sailTo=leg(scene);
     const deployed=next.captains.find(u=>!u.side&&u.live&&!scene.captains.some(v=>v.deployment===u.deployment));

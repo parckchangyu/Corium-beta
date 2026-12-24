@@ -132,7 +132,12 @@ test('Flash telegraph stays put while fuse follows the same deployment and can h
     const ally=make('B20',0,5,5),second=make('U07',1,6,4);
     assert.ok(F.playerSkill(0,u,id==='FB05'?v:{x:3,y:4},id));
     assert.ok(eliteActionsPending());
-    assert.ok(F.playerSkill(1,v,{x:5,y:4},'C09'));
+    const obstacles=s.obstacles;
+    s.obstacles=S.evasionCells(v).filter(t=>!(t.x===5&&t.y===4)&&
+      !s.captains.some(c=>c.x===t.x&&c.y===t.y)).map(t=>[t.x,t.y]);
+    assert.ok(F.playerSkill(1,v,null,'C09'));
+    assert.equal(v.x,5);assert.equal(v.y,4);
+    s.obstacles=obstacles;
     u.live=false;time(.2);
     assert.equal(s.zones[0].x,id==='FB05'?5:3);
     time(1.55);

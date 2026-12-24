@@ -2,7 +2,7 @@ globalThis.IntroTraining=function(h){
   let inspected,initialOrbit,leader,balance;
   const ore='#score0 .oreRead';
   const goal=CFG.goal.toLocaleString('ko-KR');
-  const start=()=>h.start({sites:[0,2],funds:300});
+  const start=()=>h.start({sites:[0,2]});
   function carrier(side,title,text){
     return {
       title,text,left:side===1,focus:'#stage',enter:()=>hidePanels(),

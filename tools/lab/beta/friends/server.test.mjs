@@ -76,6 +76,36 @@ for(const rule of ['owned','equal'])test('Private match » '+rule+' ready, lock,
   const end=m=>m.type==='result';
   assert.equal((await b.read(end)).winner,1);assert.equal((await c.read(end)).winner,0);
 });
+test('Private redraw survives reconnect, charges once and resets on rematch',async t=>{
+  const {a,b,c,code,token}=await setup(t);
+  const ready={player:squad(18),revision:1};
+  await a.call('ready',ready);await b.call('ready',ready);
+  const first=await a.state();
+  assert.deepEqual(first.corium,[200,200]);
+  const act=(peer,seq,op)=>peer.call('act',{seq,match:1,op:{phase:'command',round:1,...op}});
+  assert.equal((await act(a,1,{type:'exchange',id:first.hand[0]})).type,'error');
+  assert.equal((await act(a,2,{type:'shuffle'})).type,'ok');
+  const swapped=decode((await a.read(m=>m.type==='state'&&decode(m.data).handExchanges[0]===1)).data);
+  assert.ok(swapped.hand.every(id=>!first.hand.includes(id)));
+  assert.deepEqual(swapped.coriumSpent,[0,0]);
+  a.ws.terminate();await once(a.ws,'close');
+  assert.equal((await c.call('resume',{code,token})).seq,2);
+  const restored=await c.state();
+  assert.deepEqual(restored.hand,swapped.hand);assert.deepEqual(restored.handExchanges,[1,0]);
+  const paid={type:'shuffle',free:true};
+  assert.equal((await act(c,3,paid)).type,'ok');
+  assert.equal((await act(c,3,paid)).type,'error');
+  assert.equal((await act(b,1,{type:'shuffle'})).type,'ok');
+  const other=decode((await b.read(m=>m.type==='state'&&decode(m.data).handExchanges[0]===1)).data);
+  assert.deepEqual(other.handExchanges,[1,0]);assert.deepEqual(other.coriumSpent,[0,200]);
+  await b.call('surrender',{match:1});
+  for(const peer of [b,c])await peer.call('rematch',{match:1,accept:true});
+  for(const peer of [b,c]){
+    const fresh=decode((await peer.read(m=>m.type==='state'&&m.match===2)).data);
+    assert.deepEqual(fresh.handExchanges,[0,0]);assert.deepEqual(fresh.corium,[200,200]);
+  }
+});
+
 test('Disconnect timeout settles once, both seats see opposite results',async t=>{
   const {a,b,c,code,token}=await setup(t,{grace:80});
   const ready={player:squad(18),revision:1};

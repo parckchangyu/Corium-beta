@@ -213,7 +213,7 @@ try:
         if(!(loot>0)||state.plundered[0]!==loot||state.corium[0]!==loot||
            state.passiveMetrics.plunder.count!==1||state.troops.length!==0)throw Error('loot');
       }
-      if(id==='succession'&&(!Succession.active(u,u)||!Succession.speed(u)||!models.some(a=>a.id===v.id&&a.external)))throw Error('inheritance');
+      if(id==='succession'&&(Succession.active(u,u)||!Succession.speed(u)||!models.some(a=>a.id===v.id&&a.external)))throw Error('inheritance');
       return {models:models.map(a=>a.id),metric:state.passiveMetrics[id]};
     }""",passive)
     report.setdefault("passives",{})[passive]=check

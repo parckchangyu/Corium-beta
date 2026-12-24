@@ -76,15 +76,18 @@ def check(page, ids, width, capture):
     snap('hand')
     selection = '()=>[state.hand.slice(),state.library.slice(),state.corium[0]]'
     hand, library, cost = read(selection)
-    tap('#openingSwap')
-    tap('#openingSwap')
-    assert read(selection) == [hand, library, cost]
-    tap('#openingSwap')
-    snap('pick')
-    tap('#tags [data-deploy]')
-    assert read(selection) == [[library[0], hand[1]], library[1:] + hand[:1], cost]
-    assert not page.locator('#openingSwap').is_visible()
-    assert read('()=>drawer && state.openingClosed')
+    assert cost == 200 and len(hand) == 2 and not page.locator('#openingSwap').count()
+    swap = page.locator('#shuffleBtn')
+    assert swap.is_enabled() and '무료' in swap.inner_text()
+    tap('#shuffleBtn')
+    after, pile, funds = read(selection)
+    assert len(after) == 2 and set(hand).isdisjoint(after) and funds == 200
+    assert sorted(after + pile) == sorted(hand + library)
+    assert swap.is_enabled() and '200' in swap.inner_text()
+    tap('#shuffleBtn')
+    last, pile, funds = read(selection)
+    assert funds == 0 and set(after).isdisjoint(last) and sorted(last + pile) == sorted(hand + library)
+    assert swap.is_disabled() and read('()=>drawer && state.handExchanges[0] === 2')
     snap('exchange')
 
 

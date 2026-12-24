@@ -84,7 +84,8 @@ def check(page, out):
     page.wait_for_function("state?.elapsed>0&&CoriumThree.state().stage===1", timeout=90000)
     assert page.evaluate("""()=>state.matchMode==='training-mock'&&state.stageId===1&&!state.attempt&&
       state.teams[0]==='monarch'&&state.teams[1]!=='monarch'&&campaignSeat(1)&&campaignLevel()===1&&
-      !state.eliteStats&&state.corium[0]===300&&state.troops.filter(u=>!u.side).length===3&&
+      !state.eliteStats&&state.corium[0]===200&&state.hand.length===2&&!state.handExchanges[0]&&
+      state.troops.filter(u=>!u.side).length===3&&
       CFG.command===50&&CFG.goal===5000&&state.squadIds[0].some(id=>!profileData.owned.monarch.includes(id))""")
     assert page.locator('#score0 .oreGoal, #score1 .oreGoal').all_text_contents() == ['/ 5,000'] * 2
     assert page.evaluate("state.squadIds[0]") == expected
@@ -103,7 +104,13 @@ def check(page, out):
     # Use real command resolution and an in-action evade. Shorten only the
     # terminal conditions, then let the engine and result cinema run normally.
     page.evaluate("""()=>{
-      const id=state.hand.find(id=>deployCost(0,id)<=state.corium[0]);
+      const affordable=()=>state.hand.find(id=>deployCost(0,id)<=state.corium[0]);
+      if(!affordable()&&!shuffleFieldHand())throw Error('free hand exchange');
+      // A Monarch opening hand can still need a delivery after a free
+      // exchange. Advance the normal mining clock before deployment.
+      for(let i=0;i<CFG.command/BATTLE_STEP&&state.phase==='command'&&!affordable();i++)tick(BATTLE_STEP);
+      const id=affordable();
+      if(!id)throw Error('no affordable deployment');
       if(!border(state.site[0]).some(t=>deployElite(0,id,t)))throw Error('deploy');
       const u=state.captains.find(u=>!u.side);
       const path=[...movementRoutes(u).values()].find(p=>p.length&&!isBaseCell(0,p.at(-1)));
@@ -111,7 +118,7 @@ def check(page, out):
       const cells=SeasonActives.evasionCells;
       if(!cells(path.at(-1)).some(t=>planAttack(u,t)))throw Error('attack');
       phaseAction();
-      if(!cells(u).some(t=>FieldAbilities.playerSkill(0,u,t,'C09')))throw Error('evade');
+      if(!FieldAbilities.playerSkill(0,u,null,'C09'))throw Error('evade');
       state.carrierHP[0]=0;
     }""")
     report('loss')

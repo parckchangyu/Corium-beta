@@ -69,9 +69,10 @@ def check_tutorial(page, out, timed):
       '04':[next_btn,slot,move,tile,next_btn,tile,move,move,tile,ready,'clock',next_btn],
       '05':[enemy,'[data-info-elite=stats]',next_btn,slot,fire,tile,ready,'clock',next_btn,
            move,tile,fire,tile,next_btn,ready,'clock',fire,tile,move,tile,next_btn,ready,'clock',next_btn],
-      '08A':[passive,next_btn,'#left [data-slot="1"]',passive,next_btn,next_btn,evade,next_btn],
+      '08A':[passive,next_btn,'#left [data-slot="1"]',passive,next_btn,next_btn,evade,next_btn]+
+            [next_btn,'clock']*5+[next_btn,fire,tile,ready,'clock',next_btn],
       '08B':[next_btn,move,tile,dash,tile,fire,tile,next_btn,ready,'clock',next_btn],
-      '08C':[next_btn,evade,tile,'clock','clock',next_btn,dash,tile,'clock',next_btn],
+      '08C':[next_btn,evade,'clock',next_btn,'clock',next_btn,dash,tile,'clock',next_btn],
     }
     for course,actions in scripts.items():
         tap(f'[data-topic="{course[:2]}"]')
@@ -82,9 +83,9 @@ def check_tutorial(page, out, timed):
             step(i)
             if (course,i) in [('02',5),('03',6)]:
                 assert page.locator('#training [data-answer]').count()==0
-                assert page.evaluate("state.corium[0]===300")
+                assert page.evaluate("CFG.openingCorium===200 && state.corium[0]===CFG.openingCorium")
             if course=='02' and i==7:
-                assert page.evaluate("state.corium[0]===310 && state.deposits[0]===10")
+                assert page.evaluate("state.corium[0]===CFG.openingCorium+10 && state.deposits[0]===10")
             if course=='03' and i==7:
                 drop(1,1)
                 assert page.evaluate("state.hand.includes('U10') && !state.coriumSpent[0] && !state.attempt")
@@ -116,6 +117,13 @@ def check_tutorial(page, out, timed):
                 assert page.evaluate("eliteInfo==='active/C09' && !selection.commands?.includes('skill/C09')")
             if course=='08B' and i==7:
                 assert page.evaluate("selection.commands.join()==='move,skill/C03,attack'")
+            if course=='08C' and i==2:
+                assert page.evaluate("""()=>{
+                  const [hero,enemy]=state.captains;
+                  return attackDistance(hero,{x:4,y:5})===1&&!basicAttackInRange(enemy,hero,FieldAbilities.stat(enemy,'rng'))&&
+                    !hero.targetSkillId&&$('aimCancel').hidden&&!$('training').querySelector('[data-tile]')&&
+                    FieldAbilities.status(hero,'C09').remaining===3;
+                }""")
             if course=='08C' and i==5:
                 assert page.locator('#left [data-side="1"] .slotReadout .evade').inner_text()=='회피 −0'
             if course=='08C' and i==9:

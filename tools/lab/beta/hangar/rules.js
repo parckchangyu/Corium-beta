@@ -20,7 +20,7 @@ const FormationTactics=(()=>{
     ['FB03','FB04','약탈 분담','운반병의 화물과 호위병의 보호막을 동시에 탈취'],
     ['FB04','C01','장갑 탈취','보호막을 뜯은 적에게 강타'],
     ['FA04','FA03','생명 분배','체력을 나눈 대원을 이슬 정화로 회복'],
-    ['FM03','FM04','연쇄 계승','계승 후 왕로 개척 · 다음 라운드에 같은 칸 진입'],
+    ['FM03','FM04','연쇄 계승','계승 후 왕로 개척 · 다음 라운드부터 표식 활성'],
     ['SB02','FB01','한 칸의 함정','아군 지뢰로 끌어와 폭발 후 2초 속박'],
     ['FA01','SA02','순환 회복','씨앗 위로 부상자 교대 · 즉시 추가 회복'],
     ['FM01','FM02','왕실 선봉','깃발을 세운 뒤 빈 직선으로 돌파'],
@@ -63,10 +63,15 @@ const FormationTactics=(()=>{
   function analyze(ids){
     const units=ids.map(unitById),pairs=[];
     for(const [i,a] of units.entries())for(const b of units.slice(i+1)){
-      const cost=a.cost+b.cost;
-      const keep=a.cost<=b.cost?a:b;
-      const alternatives=units.filter(u=>u.id!==a.id&&u.id!==b.id&&keep.cost+u.cost<=CFG.openingCorium);
-      pairs.push({a,b,cost,gap:Math.max(0,cost-CFG.openingCorium),keep,alternatives});
+      const cost=Math.min(a.cost,b.cost);
+      const rest=units.filter(u=>u!==a&&u!==b);
+      // Opening redraw replaces both cards with two from the other three.
+      let redrawReady=0,redrawPairs=0;
+      for(const [j,x] of rest.entries())for(const y of rest.slice(j+1)){
+        redrawPairs++;
+        if(Math.min(x.cost,y.cost)<=CFG.openingCorium)redrawReady++;
+      }
+      pairs.push({a,b,cost,gap:Math.max(0,cost-CFG.openingCorium),redrawReady,redrawPairs});
     }
     pairs.sort((a,b)=>a.cost-b.cost);
     const ready=pairs.filter(p=>!p.gap).length;
@@ -80,7 +85,7 @@ const FormationTactics=(()=>{
       !counts.보호?'보호 수단 부족 · 조기 철수':
       !counts.기동?'낮은 기동성 · 근처 광산 사수':
       !counts.제어?'제어 부재 · 퇴로 선점':
-      !ready&&pairs.length?'첫 동시 출격에 ◆'+pairs[0].gap+' 부족':
+      !ready&&pairs.length?'첫 출격에 ◆'+pairs[0].gap+' 부족':
       !guard?'수호 부재 · 집중 공격 주의':'분산 시 고립 주의';
     return {units,pairs,ready,ranged,swift,reach,links,counts,strength:units.length?strength:'',weakness:units.length?weakness:''};
   }

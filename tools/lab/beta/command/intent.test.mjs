@@ -253,9 +253,8 @@ function fixture(){
     }
   }
   function followUpWindows(side){
-    // A backstep lasts through next round. Either copy can trigger the cut,
-    // but a second knight can still inherit speed without repeating it.
-    for(const delay of [0,1]){
+    // A backstep can wait indefinitely, but only the first entry consumes it.
+    for(const delay of [0,1,12,35]){
       const {s,u,add}=field('M05',side),lead=add('M06',5,4);
       const enemy=add('U06',5,5,1-side),tile=tilePosition(lead);
       assert.ok(F.playerSkill(side,lead,{x:6,y:4},'FM05'));
@@ -267,8 +266,8 @@ function fixture(){
       if(!delay)s.round++;
       const next=add('M07',3,4);
       assert.equal(S.chainHint(next,tile,F.skillFor(next,'FM02')),'');
-      assert.ok(F.playerSkill(side,next,tile,'FM02'));
-      assert.equal(Succession.speed(next),F.settings(next).inherit);
+      assert.ok(!F.playerSkill(side,next,tile,'FM02'));
+      assert.equal(Succession.speed(next),0);
       assert.equal(enemy.curhp,hp);
       assert.equal(s.skillMetrics.FM02.chains,1);
     }

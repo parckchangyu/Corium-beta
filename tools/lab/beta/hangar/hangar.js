@@ -103,9 +103,9 @@ const Hangar=(()=>{
     function hand(ids){
       const {pairs,ready}=analyze(ids);
       if(ids.length!==DECK_SIZE)return `<p>${DECK_SIZE}명 편성 후 확인 가능</p>`;
-      return `<section><h3>첫 손패 동시 출격 <strong>${ready} / ${pairs.length}</strong><small>시작 ◆${CFG.openingCorium} · 교환 전</small></h3>
+      return `<section><h3>첫 손패 출격 가능 <strong>${ready} / ${pairs.length}</strong><small>시작 ◆${CFG.openingCorium} · 교환 전</small></h3>
         <div class="fgPairs">${pairs.map(({a,b,cost,gap},i)=>`<button data-pair="${i}" ${gap?'':'data-ready'}>
-          <span>${a.name} · ${b.name}</span><b>◆${cost}</b><small>${gap?'−'+gap:'가능'}</small></button>`).join('')}</div></section>`;
+          <span>${a.name} · ${b.name}</span><b>최소 ◆${cost}</b><small>${gap?'−'+gap:'가능'}</small></button>`).join('')}</div></section>`;
     }
     function comparison(){
       const out=work[seat],to=candidate;
@@ -136,7 +136,7 @@ const Hangar=(()=>{
         ${diff(gained,true)}${diff(lost,false)}
         <div class="fgStats">${[['체력','hp'],['공격','atk'],['방어','defense'],['이동','mov'],['사거리','rng'],['비용','cost']].map(x=>stat(...x)).join('')}</div>
         <p>${a?actions(a)+' → ':''}<b>${actions(b)}</b></p>
-        ${next.units.length===DECK_SIZE&&base.units.length===DECK_SIZE?`<p>첫 손패 동시 출격　${base.ready} → <b>${next.ready} / ${next.pairs.length}</b></p>`:''}
+        ${next.units.length===DECK_SIZE&&base.units.length===DECK_SIZE?`<p>첫 손패 출격 가능　${base.ready} → <b>${next.ready} / ${next.pairs.length}</b></p>`:''}
         ${seat===0?leadTip(to):''}`;
     }
     function swap(){
@@ -191,7 +191,7 @@ const Hangar=(()=>{
         }
       }
       if(focus)q(focus)?.focus({preventScroll:true});
-      message(notice||(tab==='hand'&&ids.length===DECK_SIZE?'조합 선택 · 무료 교환 확인':summary));notice='';
+      message(notice||(tab==='hand'&&ids.length===DECK_SIZE?'손패 선택 · 무료 교환 결과':summary));notice='';
     }
     async function locked(action){
       busy=true;modal.setAttribute('aria-busy','true');
@@ -255,9 +255,8 @@ const Hangar=(()=>{
       if('pair' in d){
         const p=analyze(preview()).pairs[+d.pair];
         for(const item of modal.querySelectorAll('[data-pair]'))item.setAttribute('aria-pressed',String(button===item));
-        if(!p.gap)return message('함께 출격 가능 · 남는 코리움 ◆'+(CFG.openingCorium-p.cost));
-        if(!p.alternatives.length)return message('◆'+p.gap+' 부족 · 무료 교환으로는 동시 출격 불가');
-        return message(p.keep.name+' 유지 · 무료 교환으로 두 명 출격 '+p.alternatives.length+'/'+(DECK_SIZE-2));
+        const now=p.gap?'◆'+p.gap+' 부족':'출격 가능';
+        return message(now+' · 두 장 교환 후 출격 가능 '+p.redrawReady+'/'+p.redrawPairs);
       }
       if('copy' in d){
         const code=q('[data-code]');

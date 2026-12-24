@@ -144,7 +144,7 @@ globalThis.TrainingMock=(()=>{
         '같은 엘리트에게 이동과 공격을 연달아 예약하면 도착한 칸에서 공격해요'),
       row('실시간 대응',`액션 중 직접 사용한 스킬 ${casts}회　·　필살기 ${state.commanders[0].spent?'사용':'미사용'}`,
         casts?'액션 중 직접 개입했어요\n다음 교전에서는 스킬을 쓴 뒤 남은 재사용 시간도 확인하세요':
-        '적의 공격이 보이면 액션 중에 긴급 회피를 누르고 인접한 빈칸을 골라 보세요')
+        '적이 공격할 때 긴급 회피를 누르세요\n사거리 밖의 빈칸으로 우선 이동해요')
     ];
     root.dataset.view='report';root.dataset.outcome=win?'win':tie?'draw':'loss';
     root.innerHTML=`<header><div><small>훈련 11　/　모의전 보고서</small><h2>${win?'승리':tie?'무승부':'패배'}</h2></div>

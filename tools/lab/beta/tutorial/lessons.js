@@ -5,7 +5,7 @@ globalThis.BasicTraining=function(h){
   const pick=sel=>document.querySelector(sel);
   let a,b,injury,shots,escaped;
   function setup(my=front,their=target){
-    h.start({deck:roster,funds:100});state.troops=[];
+    h.start({deck:roster});state.troops=[];
     a=h.spawn('U10',my.x,my.y);
     b=h.spawn('B01',their.x,their.y,1);
     state.ready[1]=false;
@@ -32,7 +32,7 @@ globalThis.BasicTraining=function(h){
     {checkpoint:true,title:'다섯 명이 탑승했어요',text:'스쿼드에 편성한 다섯 명 중 최대 세 명까지 함께 출격할 수 있어요\n왼쪽에 아군 출격 칸이 세 개 보이죠?',focus:'#left [data-slot]',
       enter(){h.start({deck:roster})}},
     tap('첫 번째 ＋를 누르세요','출격을 기다리는 엘리트의 토큰을 열어 볼게요',slot,()=>drawer),
-    {title:'토큰 두 개로 시작해요',text:'다섯 개를 섞어 두 개를 먼저 받아요\n다음 라운드마다 한 개씩, 손에는 최대 세 개까지 들어와요',focus:'#tags'},
+    {title:'첫 손패는 2장이에요',text:`양쪽 모두 코리움 ${CFG.openingCorium}과 토큰 2장으로 시작해요\n다음 라운드부터 1장씩, 최대 3장까지 받아요`,focus:'#tags'},
     tap('마테오 레온을 눌러 보세요','잠깐 누르면 토큰을 크게 볼 수 있어요\n아직 코리움은 들지 않아요',token,()=>overlay.classList.contains('open')),
     tap('토큰을 뒤집어 보세요','앞면의 초상과 이름을 확인했으면 뒤집기를 눌러 보세요','#flipToken',()=>!!pick('#recruitOverlay .tokenReverse')),
     tap('능력치를 확인하세요','이동력과 사거리를 확인한 뒤 오른쪽 위의 ×를 누르세요','#inspectClose',()=>!overlay.classList.contains('open')),
@@ -104,10 +104,10 @@ globalThis.BasicTraining=function(h){
     tap('존 머서를 선택하세요','두 번째 아군 초상을 눌러 다른 병과와 비교해 보세요','#left [data-slot="1"]',()=>selection===b),
     tap('패시브를 다시 열어 보세요','존 머서는 수호 병과예요',passive,()=>eliteInfo==='passive'),
     {title:'유닛마다 다른 개인 패시브',text:'존 머서는 협동과 수호 병과의 희생에 더해 개인 패시브 충격 분산도 있어요\n개인 패시브가 없는 엘리트도 있어요'},
-    {checkpoint:true,restore(){contact();b=h.spawn('U01',5,5)},title:'액티브 스킬을 확인하세요',text:'긴급 회피를 제외한 모든 액티브 스킬은 두 가지 방법으로 쓸 수 있어요\n커맨드에서 미리 정하는 예약 시전과 액션 중 바로 쓰는 즉시 시전이에요',
+    {checkpoint:true,restore(){contact();b=h.spawn('U01',5,5)},title:'액티브 스킬을 확인하세요',text:'돌진은 커맨드에서 예약할 수 있어요\n액션 중 바로 써도 돼요',
       enter:()=>showCaptain(a),focus:'[data-skills="C03"]'},
-    tap('긴급 회피를 눌러 보세요','긴급 회피만 즉시 시전 전용이에요\n지금은 커맨드라서 설명만 열리고 명령은 예약되지 않아요','[data-skills="C09"]',()=>eliteInfo==='active/C09'&&!a.commands?.includes('skill/C09')),
-    {title:'긴급 회피는 액션 중에만',text:'공격이 들어오는 순간에 직접 빈칸을 골라 피하세요\n재사용까지 긴급 회피는 3라운드, 돌진은 2라운드가 걸려요'}
+    tap('긴급 회피를 눌러 보세요','긴급 회피·강타·이슬 정화·부품 뜯기·생명 흡수는 액션 중 한 번 눌러 써요\n커맨드에서는 설명만 열려요','[data-skills="C09"]',()=>eliteInfo==='active/C09'&&!a.commands?.includes('skill/C09')),
+    {title:'긴급 회피는 액션 중에만',text:'한 번 누르면 적 사거리 밖의 빈칸으로 우선 이동해요\n재사용은 긴급 회피 3라운드, 돌진 2라운드예요'}
   ];
   // Append after the existing checkpoints so saved 08A progress still resumes correctly.
   let ally,back,injured;
@@ -180,10 +180,14 @@ globalThis.BasicTraining=function(h){
     setup(front,{x:4,y:4});planAttack(b,a,a);lock();phaseAction();showCaptain(a);
   }
   function pursuit(){
-    setup();planAttack(a,b,b);lock();phaseAction();showCaptain(a);escaped=false;
+    setup();
+    // Leave one safe exit in line with the two-cell dash. The opponent
+    // uses the real automatic dodge even in the timed pursuit exercise.
+    for(const x of [3,5])if(valid(x,2))state.obstacles.push([x,2]);
+    planAttack(a,b,b);lock();phaseAction();showCaptain(a);escaped=false;
   }
   function slip(){
-    if(!escaped&&a.shotsFired&&FieldAbilities.playerSkill(1,b,{x:4,y:2},'C09'))escaped=true;
+    if(!escaped&&a.shotsFired&&FieldAbilities.playerSkill(1,b,null,'C09'))escaped=true;
     return !!a.order?.followWindow;
   }
   function remember(){injury=b.curhp;shots=a.order.remaining}
@@ -194,10 +198,11 @@ globalThis.BasicTraining=function(h){
     return cue?.kind==='relock'&&cue.target===b&&b.curhp<injury&&cue.order.remaining<shots;
   }
   const evade=[
-    {checkpoint:true,title:'잠깐, 적이 공격해요',text:'액션을 잠시 멈췄어요\n긴급 회피는 예약할 수 없어요\n액션 중에만 즉시 시전할 수 있어요',enter:incoming},
-    skill('C09','긴급 회피를 누르세요','주변 여덟 방향 중 비어 있는 한 칸을 골라 옮길 수 있어요'),
-    choose({x:4,y:6},'회피','한 칸 물러나세요','뒤쪽 빈칸으로 피하면 적의 사거리에서 벗어나요',()=>FieldAbilities.playerSkill(0,a,{x:4,y:6},'C09'),()=>a.y===6),
+    {checkpoint:true,title:'적이 공격해요',text:'액션을 잠시 멈췄어요\n긴급 회피는 액션 중에만 쓸 수 있어요',enter:incoming},
+    tap('긴급 회피를 누르세요','주변 8칸 중 적 사거리 밖의 빈칸으로 바로 이동해요','[data-skills="C09"]',()=>attackDistance(a,front)===1),
     {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,hold:true,speed:.25,done:()=>state.time>.65},
+    // Retain the next checkpoint at index 4 for existing 08C saves.
+    {title:'안전한 칸이 없다면',text:'빈칸 중 한 곳으로 무작위 이동해요\n이때도 3라운드 동안 다시 쓸 수 없어요\n빈칸이 없으면 발동하지 않아요'},
     {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,hold:true,speed:.25,done:slip},
     {title:'공격이 멈췄어요',text:'회피 −0이 한 번 떴어요\n남은 공격이 있을 때 이동기로 적의 상하좌우 한 칸에 붙어 보세요',enter:remember,focus:slot},
     skill('C03','돌진을 누르세요','앞에서 예약했던 돌진을 이번에는 액션 중에 즉시 시전해 볼게요'),

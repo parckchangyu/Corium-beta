@@ -24,7 +24,7 @@ globalThis.AdvancedTraining=function(h){
   const again=index=>()=>{h.goto(index);return false};
   const stats=(...rows)=>'<div class="lessonValues">'+rows.map(([key,value])=>'<div><span>'+key+'</span><b>'+value+'</b></div>').join('')+'</div>';
   function injured(p){
-    h.start({funds:300});
+    h.start();
     hero=spawn('U10',p);
     hero.curhp=hero.displayhp=52;
     showCaptain(hero);
@@ -70,10 +70,10 @@ globalThis.AdvancedTraining=function(h){
 
   const reserve=[
     {checkpoint:true,title:'손패를 여세요',text:'캐리어의 운용 탭에서 손패를 누르세요\n출격 가능한 엘리트를 볼 수 있어요',focus:'[data-hand]',
-      enter(){h.start({funds:500});showCarrier()},done:()=>drawer},
-    {title:'토큰을 교체해 보세요',text:'코리움 300으로 손패 전체를 다시 뽑아요\n같은 엘리트가 또 나올 수도 있어요',
-      focus:'#shuffleBtn',done:()=>state.coriumSpent[0]===CFG.tokenSwapCost},
-    {title:'출격 비용도 남겨 두세요',text:'코리움 200이 남았어요\n원하는 토큰을 뽑아도 비용이 부족하면 출격할 수 없어요',focus:'#score0',next:'철수 연습'},
+      enter(){h.start();showCarrier()},done:()=>drawer},
+    {title:'첫 교환은 무료예요',text:'손패 교환을 눌러 2장을 함께 바꿔 보세요\n전투마다 처음 한 번은 무료예요',
+      focus:'#shuffleBtn',done:()=>state.handExchanges[0]>0},
+    {title:'출격 비용도 남겨 두세요',text:()=>`코리움 ${state.corium[0]}이 그대로예요\n두 번째부터는 손패 전체를 바꿀 때마다 코리움 ${CFG.tokenSwapCost}이 들어요`,focus:'#score0',next:'철수 연습'},
     {checkpoint:true,title:'체력이 낮은 마테오를 철수시키세요',text:'이미 아군 기지에 있어요\n마테오를 누른 채 아군 캐리어 위로 끌어 놓으세요',
       enter(){injured(home);hidePanels()},focus:'#stage',tiles:[here(home,'철수')],
       done:()=>!hero.live,choices:[['철수 시범',()=>withdrawElite(0,hero)]]},
@@ -139,7 +139,7 @@ globalThis.AdvancedTraining=function(h){
   const investment=[
     {checkpoint:true,title:'중앙 광산이 비었어요',text:'적이 오기 전에 수송대를 늘리세요\n트루퍼 생산을 두 번 누르세요',
       enter(){
-        h.start({funds:300});state.troops=activeTroops(0);state.upgrades[0][2]=1;central();showCarrier();
+        h.start();state.troops=activeTroops(0);state.upgrades[0][2]=1;central();showCarrier();
       },
       focus:'[data-recruit]',done:()=>count()===5},
     {...run('중앙 광산으로 출발','새로 합류한 트루퍼도 같은 경로로 움직여요\n선두가 광산에 도착하는 걸 지켜보세요',

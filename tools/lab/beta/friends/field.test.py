@@ -32,6 +32,26 @@ def snapshots(build):
       e.act(1,{type:'move',id:'B03',x:3,y:6});capture();
       e.act(1,{type:'ready'});capture();
       e.act(0,{type:'ready'});e.step(.05);capture();e.step(.2);capture();
+      // Use real roster skills and a separate projected match per button.
+      for(const [faction,id] of [['union','U05'],['astra','A08'],['black_comet','B05'],['astra','A05']]){
+        const squad=[1,2,Number(id.slice(1)),4,3].map(n=>({id:id[0]+'0'+n,level:1}));
+        const p={faction,squad};
+        const game=createEngine({source,stage:1,seed:42,players:[p,p]});
+        game.state().corium=[300,300]; // Include the higher-cost skill fixtures.
+        for(const side of [0,1]){
+          if(!game.act(side,{type:'deploy',id,x:3,y:side?7:0}))throw Error('Missing '+id);
+          game.act(side,{type:'ready'});
+        }
+        game.step(.05);
+        for(const u of game.state().captains)Object.assign(u,{x:4+u.side,y:3+u.side});
+        if(id==='A08')game.state().captains[1].curhp-=60;
+        frames.push(project(game.state(),1));
+      }
+      const redraw=createEngine({source,stage:1,seed:42,players});
+      for(let n=0;n<2;n++){
+        if(!redraw.act(1,{type:'shuffle'}))throw Error('Full hand redraw failed');
+        frames.push(project(redraw.state(),1));
+      }
       console.log(JSON.stringify(frames));
     """
     raw = subprocess.check_output(['node','--input-type=module','-',str(build.resolve())],
@@ -53,6 +73,23 @@ def check(page,frames,shots):
         leave(){ops.push({type:'leave'});FriendField.reset()},
         surrender(){ops.push({type:'surrender'})}};
     }""")
+    deliver(0)
+    initial=evaluate("()=>{showDrawer();return state.hand.slice()}")
+    swap=page.locator('#shuffleBtn')
+    assert not page.locator('#openingSwap').is_visible()
+    assert '무료' in swap.text_content()
+    swap.tap()
+    assert evaluate("()=>ops.at(-1).type==='shuffle'&&ops.at(-1).drawCount===0&&!state.handExchanges[0]&&state.corium[0]===200")
+    assert initial==evaluate("()=>state.hand")
+    deliver(-2)
+    assert evaluate("()=>state.handExchanges[0]===1&&state.corium[0]===200")
+    assert set(initial).isdisjoint(evaluate("()=>state.hand"))
+    assert '200' in swap.text_content() and swap.is_enabled()
+    swap.tap()
+    assert evaluate("()=>ops.at(-1).drawCount===1&&state.corium[0]===200")
+    deliver(-1)
+    assert swap.is_disabled() and evaluate("()=>state.handExchanges[0]===2&&state.corium[0]===0")
+    evaluate("()=>FriendField.reset()")
     deliver(0)
     assert evaluate("""()=>{
       const time=state.elapsed;
@@ -81,6 +118,10 @@ def check(page,frames,shots):
       document.querySelector('[data-clear=move]').click();
       return ops.at(-1).type==='cancel'&&actor.route.length===1;
     }""")
+    assert evaluate("""()=>{
+      const n=ops.length;
+      return !FieldAbilities.playerSkill(0,actor,null,'C09')&&ops.length===n;
+    }""")
     page.locator('#readyBtn').tap()
     assert evaluate("()=>ops.at(-1).type==='ready'&&!state.ready[0]")
     deliver(4)
@@ -89,6 +130,22 @@ def check(page,frames,shots):
     snap('friend-command')
     deliver(5);deliver(6)
     assert evaluate("()=>selection===actor&&state.phase==='action'&&state.captains.includes(actor)")
+    for index,skill in enumerate(['C09','C01','FA03','FB04','SA01'],6):
+        if index>6:
+            evaluate("()=>FriendField.reset()")
+            deliver(index)
+        evaluate("""()=>{
+          window.actor=state.captains.find(u=>u.side===0);
+          window.beforeCast=[actor.x,actor.y,actor.curhp,ops.length];
+          showCaptain(actor);
+        }""")
+        page.locator('#modal [data-skills="'+skill+'"]').tap()
+        assert evaluate("""skill=>{
+          const [x,y,hp,count]=beforeCast,op=ops.at(-1);
+          return ops.length===count+1&&op.type==='skill'&&op.skill===skill&&op.id===actor.id&&
+            op.deployment===actor.deployment&&!('target' in op)&&!op.queued&&!op.retarget&&
+            actor.mode!=='skill'&&actor.x===x&&actor.y===y&&actor.curhp===hp&&!state.castQueue.length;
+        }""",skill),skill
     assert page.locator('#pauseBtn').is_disabled()
     evaluate("()=>$('lobbyBtn').click()")
     page.locator('#friendBattleSheet button.danger').tap()

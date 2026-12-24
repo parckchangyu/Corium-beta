@@ -299,7 +299,8 @@ function suite(){
     for(let i=1;i<=3;i++){
       state.round=first+i;
       state.phase='command';
-      assert.equal(FieldAbilities.valid(0,a,b,'C01',true),i===3);
+      assert.equal(FieldAbilities.valid(0,a,b,'C01',true),false);
+      assert.equal(FieldAbilities.playerSkill(0,a,null,'C01'),false);
       state.phase='action';
       assert.equal(FieldAbilities.playerSkill(0,a,b,'C01'),i===3);
     }
@@ -357,7 +358,11 @@ function suite(){
   {
     const {a,b,strike,move}=duel(1);
     b.y=4;strike();assert.equal(a.order.result,'graze');
-    assert.ok(move(2,4,'C09'));assert.equal(strike()[0].result,'hit');
+    // Force the one legal exit next to the target. The dodge button no
+    // longer carries coordinates, and the remaining shots stay ordered.
+    state.obstacles=SeasonActives.evasionCells(a).filter(t=>!(t.x===2&&t.y===4)&&dist(t,b)).map(t=>[t.x,t.y]);
+    assert.ok(FieldAbilities.playerSkill(0,a,null,'C09'));state.obstacles=[];
+    assert.equal(strike()[0].result,'hit');
   }
   for(const end of [[2,5],[2,3]]){
     const {a,b,strike,move}=duel();

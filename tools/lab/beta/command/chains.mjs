@@ -25,7 +25,7 @@ function chainTarget(u,t,s){
     case 'SA02':return t!==u&&t.curhp<t.hp&&field('grove',u);
     case 'FM02':{
       const trail=state.royalMarks?.find(m=>m.follow&&m.owner!==u.id&&m.side===u.side&&
-        !dist(m,t)&&m.round===state.round);
+        !dist(m,t)&&m.round<=state.round);
       const enemy=trail&&adjacent(t);
       return enemy?{trail,enemy}:null;
     }
@@ -64,10 +64,9 @@ function followUp(u,t,s,chain,cue,hits){
       break;
     }
     case 'FM02':{
-      const {enemy,trail}=chain,n=hits.length,stamp=trail.follow;
+      const {enemy}=chain,n=hits.length;
       deal(u,enemy,{...s,power:.5},hits);
       if(hits.length===n)return;
-      for(const m of state.royalMarks)if(m.follow===stamp&&m.owner===trail.owner&&m.side===u.side&&!dist(m,u))m.follow=0;
       cue.link=tilePosition(enemy);
       audio('slash',enemy);
       break;
@@ -84,9 +83,7 @@ export function engine(s,one){
     Object.assign(rule,{chainName,chainText,catalog:{...rule.catalog,revision:'1.600'}});
   }`;
   s=one(s,anchor,[setup,chainTarget,chainHint,followUp,anchor,'    const chain=chainTarget(u,t,s);'].join('\n'));
-  s=one(s,'Succession.mark(u,from,0);Succession.mark(u,from,1);',`Succession.mark(u,from,0);Succession.mark(u,from,1);
-        for(const m of state.royalMarks)if(m.side===u.side&&m.owner===u.id&&!dist(m,from)&&
-          (m.round===state.round||m.round===state.round+1))m.follow=state.round+1;`);
+  s=one(s,"Succession.mark(u,from,0,'backstep');","Succession.mark(u,from,0,'backstep').follow=state.round+1;");
   s=one(s,'  }\n  function removeWall(z){','    if(chain)followUp(u,t,s,chain,cue,hits);\n  }\n  function removeWall(z){');
   s=one(s,'return {entries,defaults,','return {entries,chainHint,chainTarget,defaults,');
   s=one(s,"case 'pull':return dist(u,t)>1?1+Number(t.carry>0):0;",

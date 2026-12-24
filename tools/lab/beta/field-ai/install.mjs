@@ -91,7 +91,7 @@ function fieldPreference(cp,partners,opponents,miners){
       Number(exposed<=1&&wounded.some(v=>attackDistance(aim(v),at)===1))*.8;
   }
   if(cp.faction==='monarch'){
-    const relay=state.royalMarks.filter(m=>m.side===cp.side&&m.owner!==cp.id&&m.follow&&m.round===state.round);
+    const relay=state.royalMarks.filter(m=>m.side===cp.side&&m.owner!==cp.id&&m.follow&&m.round<=state.round);
     return (at,attack,exposed)=>exposed<=1&&attack?.target&&relay.some(m=>!dist(m,at))?1:0;
   }
   return null;

@@ -79,13 +79,13 @@ for(const [team,units] of Object.entries(teams)){
     }
     assert.equal(pairs.length,10);
     assert.equal(ready,pairs.filter(p=>p.cost<=openingCorium).length);
-    for(const {a,b,cost,gap,keep,alternatives} of pairs){
-      assert.equal(cost,a.cost+b.cost);
+    for(const {a,b,cost,gap,redrawReady,redrawPairs} of pairs){
+      assert.equal(cost,Math.min(a.cost,b.cost));
       assert.equal(gap,Math.max(0,cost-openingCorium));
       const rest=ids.filter(id=>id!==a.id&&id!==b.id).map(unitById);
-      const count=u=>rest.filter(r=>u.cost+r.cost<=openingCorium).length;
-      assert.equal(alternatives.length,Math.max(count(a),count(b)));
-      assert.equal(keep.cost,Math.min(a.cost,b.cost));
+      const expensive=rest.filter(u=>u.cost>openingCorium).length;
+      assert.equal(redrawPairs,3);
+      assert.equal(redrawReady,3-expensive*(expensive-1)/2);
     }
   }
 }

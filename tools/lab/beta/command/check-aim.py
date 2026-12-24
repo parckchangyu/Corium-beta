@@ -17,16 +17,17 @@ def check(page, width, shots):
     cdp = page.context.new_cdp_session(page)
     # Freeze engine time only in the test, so the two positions are comparable.
     page.evaluate("window.originalFrame=frame;frame=()=>{}")
-    page.locator('#homeStart').tap()
-    page.locator('[data-stage="1"]').first.tap()
-    page.locator('#go').tap()
-    if page.locator('#cinemaSkip').is_visible():
-        page.locator('#cinemaSkip').tap()
+    page.evaluate("""()=>{
+      startBase({mode:'training-mock',test:true,skillSides:[],
+        enemyDeck:SQUAD_STARTERS.black_comet.slice()},1,
+        {deck:SQUAD_STARTERS.union.slice(),prefFaction:'union'});
+      BattleCinema.finish();
+    }""")
     page.wait_for_function("state?.phase==='command'")
     page.evaluate("""()=>{
       window.aimScene=(id,phase='command')=>{
         hidePanels();
-        Object.assign(state,{phase,ready:[false,false],left:40,time:0,pause:false,obstacles:[],mines:[],
+        Object.assign(state,{phase,ready:[false,false],left:CFG.command,time:0,pause:false,obstacles:[],mines:[],
           captains:[],troops:[],zones:[],castQueue:[],royalMarks:[],wallCells:new Set(),
           skillSides:[],skillMetrics:{},passiveMetrics:{},cooldowns:{}});
         state.environment.rocks=[];
@@ -114,27 +115,73 @@ def check(page, width, shots):
     pull('C03', tile(2,4), '예약 변경')
     event('touchEnd')
     assert page.evaluate("hero.skillTargets['skill/C03'].x===2 && !hero.order")
+    page.evaluate("aimScene('C09')")
+    button('C09').tap()
+    assert page.evaluate("eliteInfo==='active/C09' && !hero.mode && !hero.commands.length")
     page.evaluate("aimScene('C09','action');redraw()")
+    assert button('C09').get_attribute('aria-label') == '긴급 회피'
+    assert '자동' in button('C09').get_attribute('aria-description')
+    rect = button('C09').bounding_box()
+    start = (rect['x']+rect['width']/2, rect['y']+rect['height']/2)
     before = page.evaluate('aimSnapshot()')
-    start = pull('C09', tile(4,4), '회피')
+    event('touchStart',start)
+    event('touchMove',tile(4,4))
+    assert page.evaluate("!hero.mode && !pointer.preview && $('aimCancel').hidden")
     event('touchMove',start)
     event('touchEnd')
     assert page.evaluate('aimSnapshot()') == before
-    pull('C09', tile(4,4), '회피')
-    event('touchStart',tile(4,4),tile(3,3))
+    event('touchStart',start)
+    event('touchStart',start,tile(3,3))
     event('touchEnd')
     assert page.evaluate('aimSnapshot()') == before
-    pull('C09', tile(4,4), '회피')
-    event('touchEnd')
-    assert page.evaluate("hero.x===4 && state.skillMetrics.C09.casts===1 && FieldAbilities.status(hero,'C09').remaining===3")
+    page.evaluate("state.obstacles=SeasonActives.evasionCells(hero).map(t=>[t.x,t.y])")
+    button('C09').tap()
+    assert page.evaluate('aimSnapshot()') == before
+    assert page.evaluate("!hero.mode && $('aimCancel').hidden && $('toast').textContent.includes('빈칸')")
+    page.evaluate("state.obstacles=state.obstacles.filter(([x,y])=>x!==4||y!==4)")
+    button('C09').tap()
+    assert page.evaluate("""hero.x===4 && hero.y===4 && state.skillMetrics.C09.casts===1 &&
+      FieldAbilities.status(hero,'C09').remaining===3 && !hero.mode && !hero.targetSkillId &&
+      !pointer.preview && $('aimCancel').hidden && !$('aimCancel').dataset.skill""")
+    button('C09').tap()
+    assert page.evaluate("state.skillMetrics.C09.casts===1 && !hero.mode")
+    for key in ['Enter','Space']:
+        page.evaluate("aimScene('C09','action')")
+        button('C09').press(key)
+        assert page.evaluate("""state.skillMetrics.C09.casts===1 && attackDistance(hero,{x:3,y:4})===1
+          && !hero.mode && document.activeElement.dataset.skills==='C09'""")
+
+    for sid in ['C01','FA03','FB04','SA01']:
+        setup = "add('A01',0,4,4).curhp=1" if sid=='FA03' else "add(state.teams[1]==='union'?'U03':'B05',1,4,4)"
+        page.evaluate("aimScene('"+sid+"','action')")
+        before = page.evaluate("aimSnapshot()")
+        button(sid).tap()
+        assert page.evaluate("aimSnapshot()") == before
+        assert page.evaluate("!hero.mode && $('aimCancel').hidden && $('toast').textContent.includes('대상 없음')")
+        page.evaluate(setup)
+        assert '자동' in button(sid).get_attribute('aria-description')
+        rect = button(sid).bounding_box()
+        event('touchStart',(rect['x']+rect['width']/2,rect['y']+rect['height']/2))
+        event('touchMove',tile(4,4))
+        assert page.evaluate("!hero.mode && !pointer.preview && $('aimCancel').hidden")
+        event('touchEnd')
+        assert page.evaluate("id=>!state.skillMetrics[id]?.casts",sid)
+        button(sid).tap()
+        assert page.evaluate("""id=>state.skillMetrics[id].casts===1 && !hero.mode &&
+          !hero.targetSkillId && $('aimCancel').hidden && !pointer.preview""",sid)
+        assert page.evaluate("id=>id==='FA03'?state.captains[1].curhp>1:state.captains[1].curhp<state.captains[1].hp",sid)
+        page.evaluate("aimScene('"+sid+"');"+setup)
+        button(sid).tap()
+        assert page.evaluate("id=>eliteInfo==='active/'+id && !hero.mode && !hero.commands.length",sid)
+        assert button(sid).get_attribute('aria-description') == '액션 전용'
     page.evaluate("aimScene('SB01','action');redraw()")
     pull('SB01',tile(3,4),'공격력')
     event('touchEnd')
     assert page.evaluate("state.skillMetrics.SB01.casts===1 && Math.abs(hero.curhp-hero.hp*.88)<.001")
-    page.evaluate("aimScene('C01','action');add('B05',1,4,4);redraw()")
-    pull('C01',tile(4,4),'예상 피해','strike')
+    page.evaluate("aimScene('FB02','action');add('B05',1,4,4);redraw()")
+    pull('FB02',tile(4,4),'예상 피해','strike')
     event('touchEnd')
-    assert page.evaluate("state.skillMetrics.C01.casts===1")
+    assert page.evaluate("state.skillMetrics.FB02.casts===1")
     page.evaluate("aimScene('C03');redraw()")
     pull('C03',tile(4,4),'돌진')
     page.evaluate("state.phase='action';phasePanels();updateHUD()")

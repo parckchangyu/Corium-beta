@@ -88,9 +88,9 @@ export function expandActives(source,one){
         for(const v of group)heal(u,v,amount,s);
         break;
       }
-      case 'relay':Succession.mark(u,t,0);Succession.enter(t,0);break;
+      case 'relay':Succession.enter(t,0,true);break;
       case 'cleave':
-        Succession.mark(u,t,1);
+        Succession.mark(u,t,1,'cleave');
         deal(u,t,{...s,power:s.power*(Succession.speed(u)?1.5:1)},hits);
         break;`);
   before("      case 'heal':return FieldAbilities.recoveryAmount",`      case 'crossfire':return 2+injury+(current(t,'mark')?5:0);

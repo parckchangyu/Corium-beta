@@ -101,7 +101,7 @@ globalThis.Training=(()=>{
     BattleCinema.finish();state=null;selection=null;particles=[];shots=[];frameRemainder=0;
   }
   function field({faction='union',enemy='black_comet',deck=SQUAD_STARTERS[faction],enemyDeck=SQUAD_STARTERS[enemy],
-    funds=300,round=1,sites=[0,2],mapId=1,environmentSeed=7}={}){
+    funds=CFG.openingCorium,round=1,sites=[0,2],mapId=1,environmentSeed=7}={}){
     cleanField();
     startBase({mode:'tutorial',test:true,sites,environmentSeed,skillSides:[],campaignDifficulty:false,
       openingFunds:Array.isArray(funds)?funds:[funds,funds],enemyDeck:enemyDeck.slice(),

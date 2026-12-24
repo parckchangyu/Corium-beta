@@ -33,28 +33,51 @@ export function installOpeningRules(){
     if(sources)sources.push({id:spec[0],delta});
     return delta;
   }
-  function available(){
-    return canManageField()&&state.winner===null&&['campaign','arena'].includes(state.matchMode)&&
-      state.phase==='command'&&state.round===1&&!state.ready[0]&&!state.openingClosed&&
-      state.hand.length===2&&state.library.length===3&&new Set([...state.hand,...state.library]).size===5;
-  }
-  function exchange(id){
-    if(!available())return false;
-    const index=state.hand.indexOf(id);
-    if(index<0)return false;
-    // The library was shuffled once with the match seed. Draw before returning
-    // the token, preserve the other opening token, and do not disturb AI RNG.
-    state.hand[index]=state.library.shift();state.library.push(id);
-    state.openingClosed=true;
-    return true;
-  }
-  return Object.freeze({start,describe,active,bonus,available,exchange});
+  return Object.freeze({start,describe,active,bonus});
+}
+
+function handPrice(side=0){
+  return state.handExchanges?.[side]?CFG.tokenSwapCost:0;
+}
+function handEligible(side=0){
+  const hand=side?state.enemyHand:state.hand,pile=side?state.enemyLibrary:state.library;
+  return canManageField()&&state.winner===null&&!(state.phase==='command'&&state.ready[side])&&
+    hand.length>=2&&pile.length>0&&state.corium[side]>=handPrice(side);
+}
+function swapFullHand(side,random=Math.random){
+  if(!handEligible(side))return false;
+  const cards=side?state.enemyHand:state.hand,pile=side?state.enemyLibrary:state.library;
+  const price=handPrice(side),old=cards.splice(0);
+  // Deal reserves first. The initial two are always different. A later
+  // three-card hand can outnumber the remaining reserves, so refill only
+  // the missing slots from the returned tokens. Preserve card identity.
+  shuffle(pile,random);
+  cards.push(...pile.splice(0,old.length));
+  shuffle(old,random);
+  const missing=old.length-cards.length;
+  if(missing)cards.push(...old.splice(0,missing));
+  pile.push(...old);
+  spendCorium(side,price);
+  state.handExchanges[side]++;
+  return true;
 }
 
 export function battleRules(s,one){
   s=one(s,'function deployElite(side,id,t){', 'const CoriumLead=globalThis.CoriumLead=('+installOpeningRules.toString()+')();\nfunction deployElite(side,id,t){');
-  s=one(s,'CaptainOrders.deployed(cp);','CaptainOrders.deployed(cp);CoriumLead.start(cp);if(side===0)state.openingClosed=true;');
-  s=one(s,'const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);','state.openingClosed=true;const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);');
+  s=one(s,'CaptainOrders.deployed(cp);','CaptainOrders.deployed(cp);CoriumLead.start(cp);');
+  s=one(s,'state.coriumSpent=[0,0];','state.coriumSpent=[0,0];state.handExchanges=[0,0];');
+  s=one(s,'function shuffleFieldHand(){',[handPrice,handEligible,swapFullHand].map(fn=>fn.toString()).join('\n')+'\nfunction shuffleFieldHand(){');
+  s=one(s,`  if(state.corium[0]<CFG.tokenSwapCost){rejectAction('코리움 부족');return false}
+  const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);
+  state.library.push(...state.hand);state.hand=[];shuffle(state.library);
+  for(let i=0;i<n;i++)draw(0);`,`  if(!swapFullHand(0)){
+    if(state.corium[0]<handPrice())rejectAction('코리움 부족');
+    return false;
+  }`);
+  // The AI uses its free redraw only when neither opening card is affordable.
+  s=one(s,'  if(campaignSeat(side))return campaignOrders(interdict);',`  if(state.round===1&&state.phase==='command'&&!handPrice(side)&&handEligible(side)&&
+     !(side?state.enemyHand:state.hand).some(id=>deployCost(side,id)<=state.corium[side]))swapFullHand(side);
+  if(campaignSeat(side))return campaignOrders(interdict);`);
   s=one(s,"if(target&&changesPlannedPosition(effect))pos=target;","if(target&&changesPlannedPosition(effect))pos=effect==='heist'?SeasonActives.landing(effect,pos,target):target;");
   s=one(s,"effect==='swap'||effect==='breakthrough';","effect==='swap'||effect==='heist'||effect==='breakthrough';");
   return one(s,'t.carry=coriumMineYield(t.mine);','t.carry=coriumMineYield(t.mine);t.raided=false;');

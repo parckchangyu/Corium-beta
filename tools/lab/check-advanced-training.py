@@ -139,9 +139,16 @@ def check(page, out):
 
     enter('09C')
     tap('[data-hand]')
+    step(1)
+    assert page.evaluate("state.hand.length===2 && state.corium.every(n=>n===200) && state.handExchanges.every(n=>!n)")
+    assert '무료' in page.locator('#shuffleBtn').inner_text()
+    first_hand=set(page.evaluate('state.hand'))
     tap('#shuffleBtn')
     step(2)
-    assert page.evaluate('state.corium[0]===200')
+    assert first_hand.isdisjoint(page.evaluate('state.hand'))
+    assert page.evaluate("""state.hand.length===2 && state.corium[0]===200 && !state.coriumSpent[0] &&
+        state.handExchanges[0]===1 && !state.handExchanges[1] && CFG.tokenSwapCost===200""")
+    assert '200' in page.locator('#shuffleBtn').inner_text()
     advance()
     step(3)
     withdraw(False)

@@ -68,7 +68,11 @@ def check_relock(page):
         expect(strike(null,'no repeated zero',0)===2&&b.evadedAt===at,'repeated evasion');
         expect(!a.windup&&a.strike===firstStrike&&!shots.length,'empty swing after evasion');
         expect(a.order.followWindow,'follow window remains open');
-        expect(FieldAbilities.playerSkill(0,a,{x:3,y:3},'C09'),'C09');
+        // The only legal landing is exposed. The automatic dodge must still
+        // spend its cooldown and can reopen the volley from that square.
+        state.obstacles=SeasonActives.evasionCells(a).filter(p=>p.x!==3||p.y!==3).map(p=>[p.x,p.y]);
+        expect(FieldAbilities.playerSkill(0,a,null,'C09'),'C09');
+        expect(a.x===3&&a.y===3&&FieldAbilities.status(a,'C09').remaining===3,'forced exit');
         expect(BattleRead.get(a)?.kind==='relock'&&a.order.remaining===2,'re-aim');
         frame('relock');
         expect(strike('relock','재조준 −10',10)===1,'first resumed hit');
