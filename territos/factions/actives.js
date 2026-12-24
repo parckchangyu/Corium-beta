@@ -192,7 +192,7 @@ const SeasonActives=(()=>{
     }
     return cue;
   }
-  function heal(u,t,amount,s,origin=u){if(!targetAlive(t))return;const n=FieldAbilities.recoveryAmount(t,amount);if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n){t.healedAt=state.elapsed;if(typeof DeploymentHUD!=='undefined')DeploymentHUD.heal(t,n);if(typeof SignatureFX!=='undefined')SignatureFX.heal(state,s.id,origin,t,n)}}
+  function heal(u,t,amount,s,origin=u){if(!targetAlive(t))return;const n=FieldAbilities.recoveryAmount(t,amount);if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(u!==t&&u.side===t.side)globalThis.CoriumFieldUX?.credit(state,u,'healed',n);if(n){t.healedAt=state.elapsed;if(typeof DeploymentHUD!=='undefined')DeploymentHUD.heal(t,n);if(typeof SignatureFX!=='undefined')SignatureFX.heal(state,s.id,origin,t,n)}}
   function relocate(t,p){const from=CombatArt.position(t,state.elapsed);if(t.id){
       t.sx=from.x;t.sy=from.y;t.locomotion=null;if(t.motion&&currentCommand(t)==='move')stopMotion(t);
       if(!t.commands?.slice(t.actionIndex||0).includes('move'))t.route=[];t.passing=false;t.walkSlots=[];
@@ -331,7 +331,7 @@ function followUp(u,t,s,chain,cue,hits){
         if(t.activeEffects)delete t.activeEffects.bind;
         relocate(t,cue.landing);row(s).moves++;
         status(t,{...s,effect:'shield',source:u});
-        cue.label='구조 성공';
+        cue.label='구조 성공';globalThis.CoriumFieldUX?.credit(state,u,'rescued',1);
         break;
       }
       case 'heist':{
@@ -344,7 +344,7 @@ function followUp(u,t,s,chain,cue,hits){
           t.carry=0;t.raided=true;t.cargoOrigin=null;
           state.corium[u.side]+=n;state.plundered[u.side]+=n;
           if(!u.side&&state.report)state.report.loot+=n;
-          row(s).cargoLost+=n;cue.amount=n;cue.label='약탈 +'+n;
+          row(s).cargoLost+=n;cue.amount=n;cue.label='약탈 +'+n;globalThis.CoriumFieldUX?.credit(state,u,'stopped',n);
           FieldAbilities.cue('plunder',u,n,t);
         }
         relocate(u,cue.landing);row(s).moves++;
@@ -593,11 +593,11 @@ function followUp(u,t,s,chain,cue,hits){
       case 'swap':{
         // A wounded caster can also rotate behind a fresh frontline ally.
         const rotate=t.rng===1&&!t.shotsFired&&!u.shotsFired&&u.curhp<u.hp*.4;
-        return rescueValue(u,t,risk)||(rotate?rescueValue(t,u,risk):0);
+        return rescueValue(u,t,risk)||(rotate?rescueValue(t,u,risk):0)||flowerValue(u,t,s,risk);
       }
       case 'flash':return areaTargets(u,s,t).reduce((n,v)=>{
         if(!v.id||v.side===u.side||current(v,'flash'))return n;
-        return n+(v.order?.kind==='attack'||v.order?.kind==='guard'?4:1)+(dist(t,v)===0 ? .25 : 0);
+        return n+(basicAttackInRange(v,u,FieldAbilities.stat(v,'rng'))&&basicAttackSight(v,u)?4:1)+(dist(t,v)===0 ? .25 : 0);
       },0);
       case 'fuse':return 1+injury+2*areaTargets(u,s,t).filter(v=>v.id&&v!==t&&v.side!==u.side).length;
       case 'grove':return areaTargets(u,s,t).filter(v=>v.side===u.side).reduce((n,v)=>n+Math.min(50,maxHP(v)-hp(v)),0)/10;
@@ -612,7 +612,7 @@ function followUp(u,t,s,chain,cue,hits){
           if(dist(e,t)!==1||current(e,'bind'))continue;
           const inbound=dist(u,t)<dist(u,e);
           const hauling=e.carry>0&&border(state.site[e.side]).some(p=>dist(t,p)<dist(e,p));
-          value=Math.max(value,hauling?4:inbound&&e.motion?.status==='moving'?3:inbound?1:0);
+          value=Math.max(value,hauling?4:inbound&&state.elapsed-e.stepAt<.7?3:inbound?1:0);
         }
         return value;
       }
@@ -631,9 +631,10 @@ function followUp(u,t,s,chain,cue,hits){
       case 'standard':return flagValue(u,t,enemies);
       case 'breakthrough':return advanceValue(u,t,enemies)||(!warned(u,t)&&chainTarget(u,t,s)?2:0);
       case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
-      case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
+      case 'trap':return mineLine(u,t,enemies);
+      case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(state.elapsed-e.stepAt<.7||e.carry>0)),0);
       case 'bell':case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
-      case 'bind':return current(t,'bind')?0:Number(t.carry>0||t.motion?.status==='moving');
+      case 'bind':return current(t,'bind')?0:Number(t.carry>0||state.elapsed-t.stepAt<.7);
       case 'mark':return current(t,'mark')?0:1+risk(u);
       case 'pull':return chainTarget(u,t,s)?8:dist(u,t)>1?1+Number(t.carry>0):0;
       case 'drain':return (1-u.curhp/u.hp)*5;
@@ -701,12 +702,58 @@ function followUp(u,t,s,chain,cue,hits){
     }
     if(best&&risk-lowest>=1)FieldAbilities.playerSkill(u.side,u,best,'C09');
   }
+function reactToFollowUp(u,enemies){
+  const id=u.activeSkills.find(key=>key==='FU03'||key==='FB01');
+  if(!id||state.phase!=='action'||state.castQueue.some(c=>c.unit===u)||
+    FieldAbilities.status(u,id).name!=='READY')return false;
+  const skill=FieldAbilities.skillFor(u,id);
+  let best=null,value=-1;
+  for(const t of enemies){
+    if(!FieldAbilities.valid(u.side,u,t,id)||!chainTarget(u,t,skill))continue;
+    // A loaded carrier or a wounded target beats an empty runner. Skip this
+    // interrupt entirely without an actual second mark / armed friendly mine.
+    const n=(t.carry||0)>0?3:t.id?2-hp(t)/maxHP(t):0;
+    if(n>value){best=t;value=n}
+  }
+  // Consume a later reservation for just this skill. The ongoing volley and
+  // all unrelated commands keep their original order and costs.
+  return !!best&&FieldAbilities.playerSkill(u.side,u,best,id);
+}
+function flowerValue(u,t,s,risk){
+  const grove=chainTarget(u,t,s);
+  if(!grove||warned(u,u)||warned(u,t)||inHomeBerth(t)||inHomeBerth(u))return 0;
+  // Ordinary emergency rescues still take precedence. A discretionary heal
+  // must not cancel an escape, interrupt a cast, or worsen the patient's cover.
+  if(u.motion?.status==='moving'||t.motion?.status==='moving'||
+    state.castQueue.some(c=>c.unit===t)||u.curhp+shieldLeft(u)<u.hp*.5)return 0;
+  const here=risk(u),there=risk(t);
+  if(here>there||there>1||here&&t.curhp<t.hp*.25)return 0;
+  const raw=FieldAbilities.stat(grove.source,'atk')*grove.s.power;
+  const amount=FieldAbilities.recoveryAmount(t,raw);
+  if(amount<=0||amount<Math.min(raw*.5,t.hp*.05))return 0;
+  if(there&&u.curhp+shieldLeft(u)<t.curhp+shieldLeft(t))return 0;
+  return 1+amount/t.hp+there-here;
+}
+function mineLine(u,t,enemies){
+  let value=0;
+  for(const e of enemies){
+    if(attackDistance(e,t)!==1||baseImmune(e))continue;
+    const inward=e.carry>0&&border(state.site[e.side]).some(p=>dist(t,p)<dist(e,p));
+    value+=inward?2:e.carry>0?1:0;
+    // Only consult an allied hook carrier. The opponent's private route
+    // cannot be used to decide where to plant a mine.
+    if(state.captains.some(v=>v.side===u.side&&v.live&&v.activeSkills?.includes('FB01')&&
+        !dist(t,shiftCell(v,e,true))&&FieldAbilities.valid(v.side,v,e,'FB01')))value+=4;
+  }
+  return value;
+}
   function ai(){
+    if(state.matchMode==='friend')return;
     if(state.elapsed<(state.nextSkillThink||0))return;state.nextSkillThink=state.elapsed+.65;
     for(const u of state.captains){
       if(!u.live||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
       const enemies=living().filter(v=>v.side!==u.side);
-      if(reactToOpening(u,enemies))continue;
+      if(reactToFollowUp(u,enemies)||reactToOpening(u,enemies))continue;
       if(u.activeSkills.includes('C09'))react(u,enemies);
       if(u.commandComplete)continue;
       // Slot order is for display. Check a situational faction skill before a repeatable self buff.

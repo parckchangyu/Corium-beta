@@ -596,7 +596,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('strike-art.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('skill-objects.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('battle-life.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('field-weather.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('field-light.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href),import(new URL('strike-art.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href),import(new URL('skill-objects.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href),import(new URL('battle-life.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href),import(new URL('field-weather.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href),import(new URL('field-light.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -604,7 +604,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -618,7 +618,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('region-scenery.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('coast-relief.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href),import(new URL('region-scenery.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href),import(new URL('coast-relief.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -1526,6 +1526,16 @@ function skillBank(id,v){
     }
     return null;
   }
+function keelLoss(faction,t){
+  const chord=(a,b)=>{const q=clamp((t-a)/(b-a));return q*q*(3-2*q)};
+  const arc=Math.sin(Math.PI*t);
+  switch(faction){
+    case 'union':return {roll:.17*(chord(.04,.33)-chord(.34,.71)),pitch:-.085*arc,lift:.08*arc};
+    case 'astra':return {roll:-.095*arc,pitch:-.165*arc,lift:.152*arc};
+    case 'monarch':return {lift:.145*(chord(0,.42)-chord(.46,.63))-.08*(chord(.63,.71)-chord(.75,.88)),pitch:.085*chord(.46,.63)*arc};
+    default:return null;
+  }
+}
   function carrierVisual(e,side,p){
     if(!T||e.preview||(!e.master&&!externalCarriers.has(e.state.teams[side])))return p;
     let cached=carrierPoseCache.get(e);if(!cached){cached=[];carrierPoseCache.set(e,cached)}
@@ -1536,12 +1546,13 @@ function skillBank(id,v){
     const sink=e.state.carrierHP?.[side]<=0?clamp((e.time-e.state.elapsed)/1.15):0;
     const flight=faction==='union'&&externalCarriers.has(faction)&&unionFlight?unionFlight(e,side,p):null;
     const trim=flight||carrierTrim(e,side,faction);
+    const keel=sink&&!e.reduced?keelLoss(faction,sink):null;
     const bob=e.reduced?0:Math.sin(e.time*(flight?1.45:1.7)+side)*(flight?.phase==='docked'?.024:.035);
     const originalY=(base.y-p.y)/e.scale/HEIGHT+.12;
     // Less excessive hover on the coastal stage, but retain transit lift.
-    const y=Math.max(.24,originalY-.12)+(p.lift||0)/HEIGHT+bob-sink*.48+(trim?.lift||0);
+    const y=Math.max(.24,originalY-.12)+(p.lift||0)/HEIGHT+bob-sink*.48+(trim?.lift||0)+(keel?.lift||0);
     let x=radialX+delta.x,z=radialZ+delta.y;
-    const rotation=[sink*.22+(trim?.pitch||0),Math.atan2(radialX,radialZ)+Math.PI/2,(p.roll||0)+(trim?.roll||0)],euler=new T.Euler(...rotation);
+    const rotation=[sink*.22+(trim?.pitch||0)+(keel?.pitch||0),Math.atan2(radialX,radialZ)+Math.PI/2,(p.roll||0)+(trim?.roll||0)+(keel?.roll||0)],euler=new T.Euler(...rotation);
     // Scale the entire GLB hull and its attached effects together. Projection,
     // grid clearance and picking must use the same scale as the rendered ship.
     const scale=COAST_HULL_SCALE*(faction==='black_comet'&&externalCarriers.has(faction)?1.085:1);
@@ -2468,6 +2479,7 @@ function createReadImpact(){
     }
     if(!e.preview&&!showcase)regionalDetails(i,e,current,time,paint);
     i.readImpact.draw(i,paint,time);
+    if(!e.preview&&!showcase)fieldTraces(i,e,current,time,paint);
     if(!e.preview&&!showcase&&!low&&!e.reduced&&paint.particles&&paint.ribbon&&current.phase==='action')
       globalThis.CoriumBattleArt?.weaponEdges(i.actorsByUnit,paint,time);
     i.trails.end();
@@ -2475,6 +2487,51 @@ function createReadImpact(){
   }
   // Regional details spend only the effect slots left after combat and never
   // enter the pick list. All offsets are in board space, including at 90° yaw.
+function fieldTraces(i,e,s,time,paint){
+  if(e.reduced||!paint.particles||paint.low||s.phase!=='action'||i.used>=185)return;
+  const region=s.environment?.kind;
+  if(!region)return;
+  const limit=Math.min(i.used+12,190);
+  for(const [u,row] of i.actorsByUnit){
+    if(i.used+4>limit)break;
+    if(!row.g?.visible||u.live===false||u.hp<=0||!(u.stepDuration>0))continue;
+    const dt=time-u.stepAt-u.stepDuration*.84;
+    if(!(dt>=0&&dt<.39))continue;
+    const from=row.g.position,dx=u.x-u.ix,dz=u.y-u.iy,len=Math.hypot(dx,dz);
+    if(!len||len>1.45)continue;
+    const t=dt/.39,fade=(1-t)**1.5;
+    const track=(d,h,f)=>{
+      const a=from.clone();
+      a.x+=(-dx*f-dz*d)/len;a.z+=(-dz*f+dx*d)/len;a.y+=h+.03;
+      return a;
+    };
+    if(region==='none'){
+      // Two swept-back whitecaps, each shedding a falling droplet.
+      for(const side of [-1,1]){
+        const r=side*(.09+.22*t),h=t*(1-t)*.68;
+        paint.beam(track(.08*side,.01,.08),track(r,.016,.21+.19*t),0x7adde6,.021,.67*fade);
+        paint.spark(track(r,h,.16+t*.21),0xd3faff,.034+.008*t,.91*fade);
+      }
+    }else if(region==='rockfall'){
+      for(let n=0;n<4;n++){
+        const r=(.14+.22*t)*(n%2?1:-1),v=.12+.06*n;
+        paint.spark(track(r,v*t*(1-t)*2,.16+v*t),n%2?0xe59463:0xf5ca87,.054-.024*t,.86*fade);
+      }
+    }else if(region==='vein'){
+      for(let n=0;n<3;n++){
+        const h=.11+.088*n;
+        paint.spark(track(.165*Math.sin(3*t+n*2),t*h*1.5,.12+h),n?0xadffe1:0xffcf8f,.052-.026*t,.93*fade);
+      }
+    }else if(region==='pulse'){
+      for(const side of [-1,1]){
+        const d=side*.14,h=t*.24,r=.052*Math.sin(6*t);
+        const a=track(d+r,h,.25),b=track(d-r,h+.075,.245);
+        paint.beam(a,b,0xff8d43,.017,.86*fade);
+        paint.beam(b,track(d+r,h+.14,.23),0xffe298,.012,.71*fade);
+      }
+    }
+  }
+}
   function regionalDetails(i,e,current,time,paint){
     const env=current.environment;
     if(!env||!paint.particles||e.reduced||i.used>=200)return;
@@ -2920,8 +2977,8 @@ function createReadImpact(){
     }
     boneEnvelopeCache.set(geo,boxes);return boxes;
   }
-  function actorScreenBounds(i,row,viewProjection){
-    row.g.updateMatrixWorld(true);
+  function actorScreenBounds(i,row,viewProjection,posed=false){
+    if(!posed)row.g.updateMatrixWorld(true);
     const b={left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity},v=new T.Vector3(),m=new T.Matrix4(),skinned=new T.Matrix4();
     const include=(box,matrix)=>{
       if(!box||box.isEmpty())return;
@@ -3009,7 +3066,7 @@ function createReadImpact(){
     for(const [u,row] of i.actorsByUnit){
       if(u.id?u.live===false:u.hp<=0)continue;
       if(!row.g.visible){hud.set(u,{hidden:true});continue}
-      const body=actorScreenBounds(i,row,vp);if(!body){hud.set(u,{hidden:true});continue}
+      const body=actorScreenBounds(i,row,vp,true);if(!body){hud.set(u,{hidden:true});continue}
       if(body.right<0||body.left>i.w||body.bottom<0||body.top>i.h){hud.set(u,{hidden:true});continue}
       const troop=!u.id,chief=troop&&u.foreman,sc=e.scale,icons=[];
       const barWidth=clampPx((troop?11:25)*sc,troop?13:27,troop?31:66);
@@ -3142,8 +3199,45 @@ function createFinaleCarriers(T){
   }
   // GLB instances share a material, even across two separate canvases.
   // Isolate the sinking ship, then restore the original before re-use.
+function fractureComet(g,tint,t){
+  if(!tint)return;
+  if(!tint.breakup){
+    const part=tint.parts.find(x=>x.source.map&&x.part.geometry?.attributes.position)?.part;
+    if(!part)return;
+    const local=new T.Matrix4().copy(g.matrixWorld).invert().multiply(part.matrixWorld);
+    const source=part.geometry,index=source.index,position=source.attributes.position;
+    const z=local.elements,depth=k=>z[2]*position.getX(k)+z[6]*position.getY(k)+z[10]*position.getZ(k)+z[14];
+    const bins=[[],[]];
+    for(let j=0,n=index?.count??position.count;j<n;j+=3){
+      const a=index?index.getX(j):j,b=index?index.getX(j+1):j+1,c=index?index.getX(j+2):j+2;
+      bins[depth(a)+depth(b)+depth(c)>0?1:0].push(a,b,c);
+    }
+    if(!bins.every(b=>b.length))return;
+    const halves=bins.map((ids,j)=>{
+      const geometry=source.clone();
+      geometry.applyMatrix4(local);geometry.setIndex(ids);
+      const mesh=new T.Mesh(geometry,part.material);
+      mesh.name=j?'Wreck / bow':'Wreck / stern';
+      g.add(mesh);
+      return mesh;
+    });
+    tint.breakup={part,halves,visible:part.visible};
+    part.visible=false;
+  }
+  const a=clamp((t-.19)/.87),separate=a*a*(3-2*a);
+  for(let j=0;j<2;j++){
+    const h=tint.breakup.halves[j],sign=j?1:-1;
+    h.position.set(sign*.094*separate,.106*Math.sin(Math.PI*a)-a*a*(j?.12:.24),sign*.24*separate);
+    h.rotation.set(-sign*.18*separate,sign*.105*separate,sign*.18*separate);
+  }
+}
+  function releaseWreck(tint){
+    const w=tint?.breakup;if(!w)return;w.part.visible=w.visible;
+    for(const h of w.halves){h.removeFromParent();h.geometry.dispose()}
+    tint.breakup=null;
+  }
   function restore(side){
-    const tint=tints[side];if(!tint)return;
+    const tint=tints[side];if(!tint)return;releaseWreck(tint);
     for(const {part,source,local} of tint.parts){
       if(part.material===local)part.material=source;
       local.dispose();
@@ -3280,6 +3374,10 @@ function createFinaleCarriers(T){
       const tier=tiers[side]=hp==null?0:hp<=0?4:hp<=max*.1?3:hp<=max*.25?2:hp<=max*.5?1:0;
       const sunk=tier===4&&current.phase==='ended';
       fadeHull(side,sunk?row.g:null,age,row?.faction);
+      if(sunk&&row.faction==='black_comet'&&age>.19){
+        row.g.updateWorldMatrix(true,true);
+        fractureComet(row.g,tints[side],age);
+      }else releaseWreck(tints[side]);
       if(!tier||tier===4&&(!sunk||age>=1.15))continue;
       if(!batch)mount(i.fx);
       ship=row.g;ship.updateWorldMatrix(true,false);
@@ -3300,7 +3398,7 @@ function createFinaleCarriers(T){
     if(batch){batch.removeFromParent();batch.dispose();batch.geometry.dispose();batch.material.dispose();batch=null;}
     count=0;tiers.fill(0);
   }
-  return {update,dispose,info:()=>({count,tiers:tiers.slice()})};
+  return {update,dispose,info:()=>({count,tiers:tiers.slice(),split:tints.map(t=>!!t?.breakup)})};
 }
 
 // Use the visible troop pose (including lane/rig offsets), then the exact
@@ -3408,8 +3506,14 @@ function drawFinaleCargo(i,e,current,time,showcase){
         row.runLights?.(time,e.reduced,e.scale*PIX*lighting.actorResolution(w,h,artRatio,low,false),current.carrierHP?.[side]??800,current.carrierMaxHP||800,row.thrust||0);
       }
       updatePlanGhosts(i,e,current,time,showcase);
-      buildUnitHud(i,e,current,time,showcase);
-      const drawStart=performance.now();actorPixelPass(i,w,h);i.lastSubmitMs=performance.now()-drawStart;i.frames++;if(i.gridLine)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;
+      const automatic=i.scene.matrixWorldAutoUpdate;
+      try{
+        i.scene.updateMatrixWorld();
+        i.scene.matrixWorldAutoUpdate=false;
+        buildUnitHud(i,e,current,time,showcase);
+        const drawStart=performance.now();actorPixelPass(i,w,h);i.lastSubmitMs=performance.now()-drawStart;i.frames++;
+      }finally{i.scene.matrixWorldAutoUpdate=automatic}
+      if(i.gridLine)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;
       if(!e.preview&&!showcase)sightHints(g,e,current);
       if(input.id==='stage'&&!e.preview&&!showcase)globalThis.CoriumDisplayReport?.frame(current,i.passTime);
       return g;

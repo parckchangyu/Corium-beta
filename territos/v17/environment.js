@@ -2,7 +2,8 @@
 const RegionEnvironment=(()=>{
   function create(stage,seed,economy,obstacles=[]){
     const kind=sectorFor(stage).mechanic,rules={...regionRules[kind],...economy.environment?.[kind]};
-    const durability=economy.environment?.rockfall?.hits??regionRules.rockfall.hits;
+    const durability=1;
+    if(kind==='rockfall')rules.hits=durability;
     const rocks=obstacles.map(([x,y])=>({x,y,hp:durability,maxHP:durability}));
     return {kind,rules,seed:seed>>>0,roundSeen:0,resolved:0,rocks,durability,order:[0,1,2],
       current:null,next:null,warning:null,revision:0,cues:[]};

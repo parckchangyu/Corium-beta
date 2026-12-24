@@ -69,7 +69,7 @@ const RewardUI=(()=>{
     const pools=Supply.pools().filter(p=>p.units.some(e=>e.id===u.id));
     const paths=pools.map(p=>p.name).join(' · ')||routeLabel(u);
     const route=n?fleet+' 세력으로 시즌 1 · '+stageTitle(n)+' 최초 클리어':'';
-    const text=kind==='starter'?'원정 시작 시 기본 합류':kind==='campaign'?route+' 시 합류 · 해금 후 보급 가능':kind==='either'?route+' 또는 '+paths:paths+'에서 모집';
+    const text=kind==='starter'?'훈련 수료 후 이 세력을 선택하면 합류':kind==='campaign'?route+' 시 합류 · 해금 후 보급 가능':kind==='either'?route+' 또는 '+paths:paths+'에서 모집';
     const actions=[];
     if(n)actions.push(['작전 보기',()=>{restore=origin;arenaOpen=false;showMenu('stages');preview(n,origin,u.faction)}]);
     if(pools.length)actions.push([fleet+' 보급 보기',()=>pickShop(u.faction,origin)]);

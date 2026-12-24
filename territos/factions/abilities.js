@@ -143,6 +143,7 @@ const FieldAbilities = (() => {
     if(index<0||u.side!==0||!canPlan(u)||!canAim(0,u,target,id,true))return null;
     const s=skillFor(u,id);
     if(s.target==='self'||!u.skillTargets?.[command])return null;
+    if(state.matchMode==='friend')return FriendField.skill(u,target,id,true)?[]:null;
     u.skillTargets[command]=s.target==='tile'||s.target==='area'?tilePosition(target):target;
     recordCommand(u,command);
     const boarding=u.commands.includes('withdraw');
@@ -174,6 +175,7 @@ const FieldAbilities = (() => {
     emit('skill',unit,{target});
   }
   function playerSkill(side,u,target,id){
+    if(state?.matchMode==='friend')return !side&&valid(side,u,target,id,state.phase==='command')&&FriendField.skill(u,target,id);
     if(state.phase==='command')return orderSkill(side,u,target,id);
     if(state.phase!=='action'||!valid(side,u,target,id))return false;
     const s=skillFor(u,id),hits=[];
@@ -195,7 +197,7 @@ const FieldAbilities = (() => {
     state.castQueue=state.castQueue.filter(r=>!due(r));
     for(const {side,unit,target,round,id} of work){
       if(round!==state.round||!valid(side,unit,target,id)){
-        const s=skillFor(unit,id);if(s?.effect)SeasonActives.row(s).failed++;continue;
+        const s=skillFor(unit,id);if(s?.effect)SeasonActives.row(s).failed++;globalThis.CoriumFieldUX?.struggle(state,unit,'08B');continue;
       }
       release(side,unit,target,skillFor(unit,id),hits);
     }
@@ -222,7 +224,7 @@ const EliteTraits=(()=>{
       pool.sort((a,b)=>fraction(a)-fraction(b)||FieldAbilities.key(a).localeCompare(FieldAbilities.key(b)));
       const t=pool[0];if(!t)return;
       const actual=FieldAbilities.recoveryAmount(t,amount);
-      if(t.id)t.curhp+=actual;else t.hp+=actual;if(actual>0)t.healedAt=state.elapsed;
+      if(t.id)t.curhp+=actual;else t.hp+=actual;if(u!==t&&u.side===t.side)globalThis.CoriumFieldUX?.credit(state,u,'healed',actual);if(actual>0)t.healedAt=state.elapsed;
       FieldAbilities.cue(id,u,actual,t);
     }}});
   }

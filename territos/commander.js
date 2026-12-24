@@ -378,7 +378,15 @@ function replaceCurrentProfile(raw){
     return {data,result:true,reload:true};
   });
 }
-function resetCurrentProfile(){return replaceCurrentProfile(SESSION_DEFAULT())}
+function academyProfile(){
+  const data=SESSION_DEFAULT();
+  data.deck=[];
+  for(const f of Object.keys(data.owned))data.owned[f]=[];
+  Object.assign(data.rewardBook,{commission:'pending',epoch:receiptId(),training:TrainingLedger.clean(null)});
+  return data;
+}
+function inAcademy(){return profileData?.rewardBook?.commission==='pending'}
+function resetCurrentProfile(){return replaceCurrentProfile(profileData?.rewardBook?.commission?academyProfile():SESSION_DEFAULT())}
 function loadProfile(name){
   activeProfile=name;
   profileData=profileShape(profileDb[name].data);
@@ -437,7 +445,10 @@ function stageLimit(){
   return unlocked;
 }
 function starterDeck(faction) {
-  return (CampaignRewards.starters[faction]||[]).slice();
+  const initial=CampaignRewards.starters[faction]||[];
+  if(!profileData?.rewardBook?.commission||profileData.master)return initial.slice();
+  const owned=usableRoster(faction);
+  return [...new Set([...initial.filter(id=>owned.includes(id)),...owned])].slice(0,DECK_SIZE);
 }
 function selectPreset(slot, faction = prefFaction) {
   if(pendingSquad===profileData)return false;
@@ -571,6 +582,7 @@ function economicChange(name,epoch,change,attemptId){
   });
 }
 function drawPack(data,pool,quantity,practice=false){
+  if(data.rewardBook?.commission==='pending')return null;
   if(![1,10].includes(quantity)||!pool?.units.length)return null;
   const total=pool.unitCost*quantity;
   if(!practice&&data.credits<total)return null;
@@ -607,7 +619,7 @@ async function packOffer(faction,quantity=1){
   if(name===activeProfile&&menu==='shop')renderMenu();
   }finally{supplyPending=false}
 }
-function canLaunch(){return pendingSquad!==profileData&&deck.length===DECK_SIZE&&new Set(deck).size===DECK_SIZE&&deck.every(id=>unitById(id)?.faction===prefFaction&&usableRoster(prefFaction).includes(id))}
+function canLaunch(){return !inAcademy()&&pendingSquad!==profileData&&deck.length===DECK_SIZE&&new Set(deck).size===DECK_SIZE&&deck.every(id=>unitById(id)?.faction===prefFaction&&usableRoster(prefFaction).includes(id))}
 const startBase=start;
 start=function(scenario={}){
   if(!canLaunch())return toast(`동일 세력 보유 엘리트 ${DECK_SIZE}명을 편성하세요`);

@@ -1,7 +1,7 @@
 {
-  "source": "43b7860e927c2c5ced007fedf40ced84d82f0d61",
+  "source": "7493773f5f4af194cba84566016a0c59e0bf8f3b",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.600",
+  "version": "1.620",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -214,8 +214,8 @@
     },
     "hitbox": "projected native hull"
   },
-  "simulation": "40s command settled in fixed steps immediately after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed deposits with mirrored opening-axis work tiles, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
-  "balanceRevision": "16869ea76d22b34fef80a1000d969c9dc35f6764e1f5988bc9a7fa5267726e66",
+  "simulation": "50s command settled in fixed steps after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed deposits with mirrored opening-axis work tiles, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
+  "balanceRevision": "c5f1dd9c89d9eba168bce94a88c776c7296435fb95ec0de9051bd12613ae4b28",
   "art": "80 elites, 3 humanoid crews (1079 clips) and 1 articulated Monarch ore shuttle. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; shared miniature filter and outline-only selection, subtle terrain pixels, two-finger camera yaw and zoom",
   "signaturePilot": [
     "U01",

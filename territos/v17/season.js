@@ -47,7 +47,7 @@ const missionName=n=>sectorFor(n).stages[missionNumber(n)-1];
 const missionTitle=n=>sectorFor(n).name+' · '+missionName(n);
 const padded=n=>String(n).padStart(2,'0');
 const legacyMissions=[1,2,3,6,8,9,11,13,15,20];
-const regionRules={rockfall:{period:3,count:1,hits:3,max:7},vein:{period:3,multiplier:2},pulse:{period:3,size:2,damage:30}};
+const regionRules={rockfall:{period:3,count:1,hits:1,max:7},vein:{period:3,multiplier:2},pulse:{period:3,size:2,damage:30}};
 // Fixed per-stage deposits: #1 central high-yield, #2 C-side, #3 A-side.
  // No rotation or relocation when a carrier changes berth or the start is randomized.
 const stageMines=[
@@ -90,9 +90,10 @@ const stageObstacles=[
   [[1,2],[2,2],[2,4],[4,1],[4,6],[5,6],[6,3]],
   [[2,3],[5,5]]
 ];
+const coverPairs={"2":[[6,1],[1,6]],"3":[[6,1],[1,6]],"4":[[6,1],[1,6]],"5":[[2,3],[5,4]],"6":[[5,1],[2,6]],"7":[[2,1],[5,6]],"8":[[6,1],[1,6]],"9":[[1,1],[6,6]],"10":[[5,1],[2,6]],"11":[[6,1],[1,6]],"16":[[6,2],[1,5]],"20":[[6,1],[1,6]]};
 function seasonMap(n){
   const mines=stageMines[n-1];
-  return {mines:mines.map(p=>p.slice()),obstacles:stageObstacles[n-1].map(p=>p.slice())};
+  return {mines:mines.map(p=>p.slice()),obstacles:[...stageObstacles[n-1],...(coverPairs[n]||[])].map(p=>p.slice())};
 }
 function campaignFaction(stage){return seasonOpponent(prefFaction,stage)}
 function defaultTrooperEconomy() {

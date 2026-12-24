@@ -12,7 +12,7 @@ function skillTravel(age){
 function skillBank(id,v){
   return (id==='SA02'?.456:id==='FB03'?.173:.078)*Math.sin(Math.PI*v);
 }
-export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,ribbon,physical=false,crowding}){
+export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,ribbon,physical=false,crowding,low=false}){
  if(age<0||!Number.isFinite(age)||!Number.isFinite(c.x)||!Number.isFinite(c.y))return;
  if((c.effect==='trap'||c.id==='SB02'||c.effect==='snare'||c.id==='FA05')&&c.side&&c.phase!=='impact')return;
  const cast=c.phase==='cast',impact=c.phase==='impact',key=c.id,house=key[1];
@@ -31,41 +31,52 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  const end=c.arrival?point(c.arrival.x,c.arrival.y,.085):b,middle=off(b,0,.34);
  if(c.phase==='release'&&(c.link||c.bloom||c.snag)){
    const target=c.link?point(c.link.x,c.link.y,.085):end;
+   const compact=low||air<.76||!particles;
    if(reduced){
-     ring(target,.32,accent,.72);
-   }else if(c.link&&key==='FU03'&&t>.21){
-     const v=clamp((t-.21)*2.55),tip=off(target,0,.34);
+     ring(target,c.bloom?.39:c.snag?.25:.32,c.bloom?mint:c.snag?gold:accent,.76);
+   }else if(c.link&&key==='FU03'){
+     // Start promptly, from the marked target. Short transfers must still
+     // reach the next unit before the ordinary shot disperses.
+     const v=clamp(t*2.78),tip=off(target,0,.35);
      const head=middle.clone().lerp(tip,v);
      if(v<1){
-       line(middle.clone().lerp(tip,clamp(v-.39)),head,.031,accent);
-       dot(head,.089,white);
+       line(middle.clone().lerp(tip,clamp(v-.56)),head,.037,accent);
+       if(!compact)dot(head,.085,white);
      }
-     if(v>.67)for(let j=0;j<4;j++){
-       const z=j*TAU/4;
-       line(spoke(target,.49-.19*v,.014,z),spoke(target,.61-.19*v,.014,z),.042,red);
-     }
-   }else if(c.link&&key==='FM02'&&t>.18){
-     const v=clamp((t-.18)*1.67),yaw=Math.atan2(target.z-b.z,target.x-b.x);
+     if(v>.7&&t<.68)ring(target,.21+.16*t,accent,.89);
+   }else if(c.link&&key==='FM02'){
+     // The previous knight's imprint is b, the destination of the advance.
+     // Lift a thin stroke to the new blade, then leave a tapering cut.
+     const v=clamp((t-.22)*1.76),yaw=Math.atan2(target.z-b.z,target.x-b.x);
      const radius=Math.hypot(target.x-b.x,target.z-b.z);
-     const cut=f=>spoke(b,radius*(.87+.21*Math.sin(Math.PI*f)),.57-.37*f,yaw+(f-.5)*1.57);
-     if(v<1){
-       if(ribbon&&particles)ribbon(f=>cut(Math.max(0,v-.34*(1-f))),.11*air,gold,alpha*air);
-       line(cut(Math.max(0,v-.1)),cut(v),.036,white);
-       dot(cut(v),.095,gold);
+     const cut=f=>spoke(b,radius*(.89+.16*Math.sin(Math.PI*f)),.54-.34*f,yaw+(f-.5)*1.42);
+     const blade=spoke(b,.38,.43,yaw-.71);
+     if(t<.46)line(b,blade,.032,gold,1-t/.46);
+     if(v>0&&v<1){
+       line(blade,cut(0),.024,gold,1-v);
+       if(!compact&&ribbon)ribbon(f=>cut(Math.max(0,v-.37*(1-f))),.106*air,gold,alpha*air);
+       line(cut(Math.max(0,v-.14)),cut(v),.038,white);
+       if(!compact)dot(cut(v),.077,gold);
      }
-   }else if(c.bloom&&age>.21){
-     const v=clamp((age-.21)/.29);
-     for(let j=0;j<5;j++){
-       const z=j*TAU/5+.38*v,d=.21+.12*v;
-       line(spoke(target,d-.085,.024,z),spoke(target,d,.065+.25*v,z+.24),.028,mint);
-       dot(spoke(target,d,.095+.25*v,z+.24),.063,white);
+     if(v>.75&&!compact)line(cut(.78),cut(1),.021,gold,.72);
+   }else if(c.bloom&&key==='SA02'&&age>.21){
+     const v=clamp((age-.21)/.29),count=compact?3:5;
+     for(let j=0;j<count;j++){
+       const z=j*TAU/count+.38*v,d=.16+.26*v;
+       const root=spoke(target,.115,.012,z),tip=spoke(target,d,.03+.12*v,z);
+       for(const side of [-1,1]){
+         const mid=spoke(target,d*.74,.04+.055*v,z+side*.29);
+         line(root,mid,.021,mint);line(mid,tip,.023,side>0?white:mint);
+       }
+       if(!compact)dot(tip,.049,white);
      }
-   }else if(c.snag&&t>.26){
-     const d=.27+.2*(1-t);
+   }else if(c.snag&&key==='FB01'&&age>.17){
+     const v=clamp((age-.17)/.19),d=.245+.2*(1-v)**2;
      for(let j=0;j<6;j++){
        const z=j*TAU/6;
-       line(spoke(target,d,j%2?.18:.06,z),spoke(target,d,j%2?.06:.18,z+TAU/6),.032,gold);
+       line(spoke(target,d,j%2?.158:.04,z),spoke(target,d,j%2?.04:.158,z+TAU/6),.033,gold);
      }
+     if(!compact&&v>.79)ring(target,.285,gold,.77);
    }
  }
  // The 3D view supplies the physical prop, telegraph and impact. Keep only

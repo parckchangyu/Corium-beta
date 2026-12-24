@@ -1,3 +1,181 @@
+// Consume public, resolved events only. No plans, targets queued for later,
+// hidden enemy traps, hand contents, storage writes or simulated outcomes.
+globalThis.CoriumFeed=(()=>{
+  const limit=240,liveRows=32,pageRows=64;
+  let panel,list,latest,fold,roundTag,book,folded=false,following=true,queued=[],frameId=0;
+  const side=n=>n?'적군':'아군';
+  const n=value=>Math.max(1,Math.round(value));
+  const title=u=>u?.name||(u?.id&&unitById(u.id)?.name)||'트루퍼';
+  const closeToEnd=()=>list.scrollHeight-list.scrollTop-list.clientHeight<5;
+  function follow(){
+    following=true;latest.hidden=true;
+    if(queued.length||list.childElementCount>liveRows)schedule();
+    else list.scrollTop=list.scrollHeight;
+  }
+  function mount(){
+    if(panel?.isConnected)return;
+    panel=document.createElement('aside');
+    panel.id='battleFeed';panel.setAttribute('aria-label','전투 로그');
+    panel.innerHTML='<header><button type="button" data-feed-fold aria-controls="battleFeedRows" aria-expanded="true" aria-label="전투 로그 접기">전투 로그 <i>›</i></button><span data-feed-round role="img"></span><button type="button" data-feed-latest hidden>최신 ↓</button></header><div id="battleFeedRows" role="log" aria-live="off" aria-label="라운드별 전투 기록" tabindex="0"></div>';
+    list=panel.lastElementChild;fold=panel.querySelector('[data-feed-fold]');latest=panel.querySelector('[data-feed-latest]');
+    roundTag=panel.querySelector('[data-feed-round]');
+    list.onscroll=()=>{
+      if(!book||folded)return;
+      if(closeToEnd()){
+        if(!following)follow();
+        return;
+      }
+      const firstRead=following;
+      following=false;latest.hidden=false;
+      // Keep the reader's landmark fixed when adding an older page above it.
+      const end=book.history.length-list.childElementCount;
+      if(end>0&&(firstRead||list.scrollTop<list.clientHeight*2)){
+        const y=list.scrollTop,height=list.scrollHeight;
+        list.prepend(rows(book.history.slice(Math.max(0,end-pageRows),end)));
+        list.scrollTop=y+list.scrollHeight-height;
+      }
+    };
+    latest.onclick=follow;
+    fold.onclick=()=>{
+      folded=!folded;panel.classList.toggle('folded',folded);
+      fold.setAttribute('aria-expanded',String(!folded));
+      fold.setAttribute('aria-label',folded?'전투 로그 펼치기':'전투 로그 접기');
+      if(!folded&&following)follow();
+    };
+    document.getElementById('app').append(panel);
+  }
+  function reset(){
+    if(frameId)cancelAnimationFrame(frameId);
+    book=null;queued=[];frameId=0;following=true;
+    if(panel){panel.hidden=true;list.replaceChildren();latest.hidden=true}
+  }
+  function schedule(){
+    if(following&&!folded&&!frameId)frameId=requestAnimationFrame(flush);
+  }
+  function rows(entries){
+    const fragment=document.createDocumentFragment();
+    for(const [kind,team,text] of entries){
+      const row=document.createElement(kind==='round'?'h4':'div');
+      row.className=kind;
+      if(team===0||team===1){
+        row.dataset.team=String(team);
+        row.setAttribute('aria-label',side(team)+' · '+text);
+      }
+      row.textContent=text;
+      fragment.append(row);
+    }
+    return fragment;
+  }
+  function flush(){
+    frameId=0;
+    if(!book||!following||folded)return;
+    // Keep the whole history as data. Laying out older, offscreen rows on
+    // every hit is costly, especially with the mobile command dock open.
+    const history=book.history;
+    history.push(...queued);
+    if(history.length>limit)history.splice(0,history.length-limit);
+    if(queued.length>=liveRows||list.childElementCount>liveRows){
+      list.replaceChildren(rows(history.slice(-liveRows)));
+    }else{
+      while(list.childElementCount+queued.length>liveRows)list.firstElementChild.remove();
+      list.append(rows(queued));
+    }
+    queued=[];
+    list.scrollTop=list.scrollHeight;
+  }
+  function add(kind,team,text){
+    if(queued.length>=limit)queued.shift();
+    queued.push([kind,team,text]);schedule();
+  }
+  function once(key,at){
+    if(at==null||book.seen.get(key)===at)return false;
+    book.seen.set(key,at);
+    if(book.seen.size>768){
+      for(const [k,t] of book.seen)if(book.time-t>3)book.seen.delete(k);
+      while(book.seen.size>768)book.seen.delete(book.seen.keys().next().value);
+    }
+    return true;
+  }
+  function observe(s){
+    if(typeof document==='undefined'||globalThis.CORIUM_SKILL_PREVIEW)return;
+    if(!s?.deposits||!s.captains||!['campaign','arena','friend','duel'].includes(s.matchMode)){
+      if(book)reset();return;
+    }
+    if(s.settlingCommand)return;
+    const remote=s.matchMode==='friend'||s.matchMode==='duel';
+    const identity=remote?(typeof FriendLink!=='undefined'?FriendLink.room()?.code:null)||s.matchMode:s;
+    if(!book||book.identity!==identity||s.round<book.round||s.elapsed+.001<book.time){
+      reset();mount();panel.hidden=false;
+      book={identity,round:0,time:0,seen:new Map(),deposits:s.deposits.slice(),units:new Map(),history:[],hull:[]};
+    }
+    book.time=s.elapsed;
+    if(s.round!==book.round){
+      book.round=s.round;
+      roundTag.textContent='R'+String(s.round).padStart(2,'0');
+      roundTag.setAttribute('aria-label','현재 '+s.round+' 라운드');
+      add('round',null,s.round+' 라운드');
+    }
+    // Deployment serials survive a remote snapshot replacing every object.
+    for(const u of s.captains){
+      if(!u.id||u.deployment==null)continue;
+      if(!book.units.has(u.deployment)){
+        book.units.set(u.deployment,{name:title(u),side:u.side});
+        if(u.live)add('launch',u.side,title(u)+' 출격');
+      }
+    }
+    for(const cue of s.environment?.cues||[]){
+      const message={fall:'낙석 발생',break:'바위 파괴',pulse:'핵 맥동',bloom:'광맥 활성화'}[cue.type];
+      if(message&&once('land/'+cue.type+'/'+cue.x+'/'+cue.y,cue.at))add('land',null,message);
+    }
+    for(const cue of s.skillCues||[]){
+      const secret=cue.id==='FA05'||cue.id==='SB02'||cue.effect==='snare'||cue.effect==='trap';
+      if(cue.phase!==(secret&&cue.side?'impact':'release'))continue;
+      const u=book.units.get(cue.caster);
+      if(!u||!once('skill/'+cue.caster+'/'+cue.id+'/'+cue.phase+'/'+cue.at,cue.at))continue;
+      const name=SeasonActives.entries.get(cue.id)?.rule.name;
+      if(name)add('skill',cue.side,u.name+' · '+name);
+    }
+    for(const cue of s.ultimateCues||[]){
+      const u=book.units.get(cue.caster),name=CaptainOrders.specials[cue.faction]?.name;
+      if(u&&name&&once('special/'+cue.caster,cue.at))add('skill',cue.side,u.name+' · '+name);
+    }
+    for(const [target,receipt] of s.damageCues||[]){
+      const who=target.id?'e'+target.deployment:'t'+target.side+'/'+target.serial;
+      for(const [kind,hit] of Object.entries(receipt.contacts||{})){
+        const source=book.units.get(hit.serial);
+        if(!source||!(hit.loss>0)||!once('hit/'+hit.serial+'/'+who+'/'+kind,receipt.at))continue;
+        const result={predicted:' 적중',graze:' 스침',intercept:' 경계'}[kind]||'';
+        add('hit',source.side,source.name+' → '+title(target)+result+' −'+n(hit.loss));
+      }
+      if(!target.id&&target.hp<=0&&once('loss/'+who,target.removedAt))add('loss',target.side,side(target.side)+' 트루퍼 전사');
+    }
+    // Removed deployments remain in the simulation for the entire battle.
+    // Their lifetime must outlast the short-lived contact deduplication map.
+    for(const u of s.captains){
+      const record=book.units.get(u.deployment);
+      if(!record||record.departed)continue;
+      if(u.evadedAt!=null&&record.evadedAt!==u.evadedAt){
+        record.evadedAt=u.evadedAt;add('avoid',u.side,record.name+' 회피');
+      }
+      const killed=u.curhp<=0;
+      if(!u.live&&(killed?u.removedAt:u.boardAt)!=null){
+        record.departed=true;
+        add(killed?'loss':'launch',u.side,record.name+(killed?' 전사':' 철수'));
+      }
+    }
+    for(let i=0;i<2;i++){
+      const delta=s.deposits[i]-book.deposits[i];book.deposits[i]=s.deposits[i];
+      if(delta>0)add('cargo',i,side(i)+' 입고 +'+n(delta));
+      const hull=s.hullHits?.[i];
+      if(hull?.amount>0&&hull.at!=null&&book.hull[i]!==hull.serial){
+        book.hull[i]=hull.serial;
+        add('loss',i,side(i)+' 캐리어 −'+n(hull.amount));
+      }
+    }
+  }
+  return Object.freeze({observe,reset});
+})();
+
 // Classic menu scripts must be usable before Three loads. The packager
 // supplies the same insignia(id) lookup that the miniature shader uses.
 const RankInsignia=(()=>{
@@ -215,6 +393,7 @@ const OpeningHand=(function configureHand(){
     if(!tray.classList.contains('pickingOpening'))return false;
     const id=b.dataset.deploy,index=state.hand.indexOf(id);
     if(CoriumLead.exchange(id)){
+      if(state.matchMode==='friend')return true;
       const next=state.hand[index];renderDrawer();updateHUD();
       uiSound(FactionRegistry.get(state.teams[0]).audio.flip);
       toast(unitById(id).name+' → '+unitById(next).name);
@@ -261,7 +440,7 @@ function renderDrawer(){
         dragged=true;
         const id=b.dataset.deploy;
         if(!canManageField()||!state.hand.includes(id))return;
-        if(!canRedeploy(0,id)){rejectAction('다음 커맨드부터 출격할 수 있습니다');return}
+        if(!canRedeploy(0,id)){rejectAction('다음 라운드 출격');return}
         if(state.corium[0]<deployCost(0,id)){rejectAction('출격할 코리움이 부족합니다');return}
         selectedTag=id;$('toast').classList.remove('show');uiSound('select');
         held.preview=document.createElement('div');
@@ -326,6 +505,7 @@ function slotConditions(u){
   return effects;
 }
 let slotState,inspectedEffect=null;
+let fieldSlots;
 function closeSlotEffect(){
   $('slotEffectInfo')?.remove();inspectedEffect=null;
 }
@@ -408,7 +588,7 @@ const DeploymentHUD=(()=>{
     }
   }
   function readout(row,u){
-    const box=row.querySelector('.slotReadout'),feed=u&&stream(u);
+    const {box}=row,feed=u&&stream(u);
     if(feed){
       const q=feed.queue;
       while(q.length&&!visible(q[0],1.8))q.shift();
@@ -440,7 +620,7 @@ const DeploymentHUD=(()=>{
     if(!e)return;
     const label=document.createElement('em');label.className=e.kind;
     if(e.opening&&!Feedback.reduced())label.dataset.opening='true';
-    label.textContent=e.text||(e.kind==='gain'?'회복 +':tacticalLabel[e.kind]+' −')+number(e.amount);
+    label.textContent=e.text||(e.kind==='gain'?'회복 +':tacticalLabel[e.kind]+' −')+number(e.amount);globalThis.CoriumFieldUX?.mark(label,e);
     box.append(label);
   }
   function mount(left){
@@ -449,9 +629,13 @@ const DeploymentHUD=(()=>{
       <small>${label}</small>`+[0,1,2].map(i=>
         `<div class="slotWrap"><button type="button" ${side?'data-enemy-slot':'data-slot'}="${i}"></button>
         <div class="slotDetails"><div class="slotEffects"></div><div class="slotReadout"></div></div></div>`).join('')+'</section>').join('');
+
+    fieldSlots=Array.from(left.children,side=>Array.from(side.querySelectorAll('.slotWrap'),row=>({
+      row,icons:row.querySelector('.slotEffects'),box:row.querySelector('.slotReadout')
+    })));
   }
-  function portrait(row,u,side,index){
-    const b=row.firstElementChild,icons=row.querySelector('.slotEffects'),mine=!side;
+  function portrait({row,icons},u,side,index){
+    const b=row.firstElementChild,mine=!side;
     const effects=u?.live?slotConditions(u).filter(e=>mine||!['board','ultimate'].includes(e.id)&&
       (e.id!=='overwatch'||state.phase==='action')):[];
     const cue=u&&stream(u).icon;
@@ -482,19 +666,19 @@ const DeploymentHUD=(()=>{
     b.onclick=()=>{
       if(u?.live)showCaptain(u);
       else if(!u&&mine){
-        if(state.phase==='command'&&state.ready[0])rejectAction('준비를 취소한 뒤 출격하세요');
+        if(state.phase==='command'&&state.ready[0])rejectAction('준비 취소 후 출격');
         else showDrawer();
       }
     };
   }
   function update(){
     const left=$('left');
-    if(slotState!==state||!left.querySelector('.deployedSide')){slotState=state;mount(left)}
+    if(slotState!==state||!fieldSlots||fieldSlots[0][0].row.parentElement!==left.firstElementChild){slotState=state;mount(left)}
     for(const side of [0,1]){
       const units=state.captains.filter(u=>u.side===side&&(u.live||u.curhp<=0&&visible(state.damageCues.get(u),.58)));
       // Keep a final blow at the same position unless a new deployment needs the slot.
       const list=units.length>3?units.filter(u=>u.live):units;
-      const rows=left.children[side].querySelectorAll('.slotWrap');
+      const rows=fieldSlots[side];
       for(let i=0;i<rows.length;i++){
         const row=rows[i],u=list[i];
         if(u)cues(u);
@@ -560,6 +744,7 @@ function updateScoreReadouts(final=false){
   }
 }
 function updateHUD(){
+  globalThis.CoriumFeed.observe(state);
   globalThis.DockWatch?.refresh(state);
   if(!state||state.settlingCommand)return;if(selection&&!selection.live)hidePanels();updateSlots();
   const action=state.phase==='action';
@@ -581,7 +766,7 @@ function updateHUD(){
   $('timefill').style.width=100*Math.min(1,Math.max(0,left)/(windowSeconds||1))+'%';
   if(key===lastHud&&scoreMatch[0]===state)return;lastHud=key;
   FieldMusic.update();
-  if(!action&&state.matchMode!=='tutorial'&&state.phase==='command'&&state.round===2&&defenseHintMatch!==state&&undefendedCampaignDock()){
+  if(!action&&!['tutorial','friend'].includes(state.matchMode)&&state.phase==='command'&&state.round===2&&defenseHintMatch!==state&&undefendedCampaignDock()){
     defenseHintMatch=state;
     toast('다음 라운드부터 적이 빈 기지를 노립니다 · 엘리트를 출격시키세요');
   }
@@ -641,7 +826,8 @@ function renderCarrier(){
   if(ops){
     modal.querySelector('[data-hand]').onclick=showDrawer;
     modal.querySelector('[data-recruit]').onclick=()=>{
-      if(!produceTrooper(0))return rejectAction('수용량과 보유 코리움을 확인하세요');
+      if(!produceTrooper(0))return rejectAction('정원·비용 확인');
+      if(state.matchMode==='friend')return true;
       Feedback.confirm(modal.querySelector('[data-recruit]'));uiSound('produce');toast('트루퍼 1기 출격');updateHUD();
     };
     for(const button of modal.querySelectorAll('[data-mine]'))button.onclick=()=>{
@@ -649,7 +835,8 @@ function renderCarrier(){
     };
   }else for(const button of modal.querySelectorAll('[data-up]'))button.onclick=()=>{
     const index=Number(button.dataset.up);
-    if(!applyTrooperUpgrade(0,index))return rejectAction('강화 비용과 레벨을 확인하세요');
+    if(!applyTrooperUpgrade(0,index))return rejectAction('강화 비용·레벨 확인');
+      if(state.matchMode==='friend')return true;
     Feedback.confirm(button);uiSound('upgrade');toast(['전투 강화 완료','채굴 강화 완료','캐리어 수용량 확장'][index]);updateHUD();
   };
   carrierReadout='';syncCarrier();
@@ -827,7 +1014,7 @@ function syncCaptain(){
       if(!button)continue;
       const locked=inOrderBerth(cp,mode==='attack'?attackOrigin(cp):cp);
       button.disabled=!canPlan(cp)||locked&&!button.dataset.clear;
-      button.title=button.dataset.clear?'예약 취소':locked?'베이스를 벗어나면 공격할 수 있습니다':'';
+      button.title=button.dataset.clear?'예약 취소':locked?'기지 밖에서 공격 가능':'';
     }
   }
   for(const btn of m.querySelectorAll('[data-skills]')){
@@ -856,8 +1043,8 @@ function renderCaptain(){
   if(!eliteAnchor?.hasAttribute('data-info-elite'))closeEliteInfo();
   const cp=selection,editable=cp.side===0&&canPlan(cp);
   const actions='<button data-info-elite="stats" aria-label="상세 스탯">'+icon('stats')+'</button><button data-info-elite="passive" aria-label="보유 패시브">'+icon(FieldAbilities.list(cp)[0]?.icon||'guard')+'</button>'+
-    ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${mode==='attack'?CaptainHUD.dial('strike','strikeRemaining'):icon(mode)}${['이동','공격','경계'][i]}</button>`).join('')+
-    FieldAbilities.activeList(cp).map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon(s.icon||'spark')}<em></em></i>${s.name||s.id}</button>`).join('')+
+    ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${mode==='attack'?CaptainHUD.dial('strike','strikeRemaining'):icon(mode)}<span>${['이동','공격','경계'][i]}</span></button>`).join('')+
+    FieldAbilities.activeList(cp).map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon(s.icon||'spark')}<em></em></i><span>${s.name||s.id}</span></button>`).join('')+
     CaptainHUD.action(cp);
   commandDock(cp.name,CaptainHUD.identity(cp),actions);
   const modal=$('modal');modal.classList.add('eliteDock');modal.classList.toggle('enemyDock',!!cp.side);
@@ -925,7 +1112,7 @@ function renderCaptain(){
     contact=null;
     if(!g?.dragging)return;
     pointer.preview=null;
-    delete cancel.dataset.drag;
+    delete cancel.dataset.drag;globalThis.CoriumFieldUX?.end();
     delete cancel.dataset.forecast;
     if(surface.hasPointerCapture?.(g.pointer))surface.releasePointerCapture(g.pointer);
     if(!owns(g))return;
@@ -986,7 +1173,7 @@ function renderCaptain(){
       uiSound('select');
     }
     if(!owns(g))return clear();
-    pointer.preview=point(g,e);
+    pointer.preview=point(g,e);globalThis.CoriumFieldUX?.track(e);
     e.preventDefault();
   }
   function release(e){
@@ -1159,7 +1346,7 @@ const CaptainHUD=(()=>{
   }
   function target(u,tile){
     if(!CaptainOrders.available(u)){hidePanels();return}
-    if(!CaptainOrders.issue(u,tile)){rejectAction('V자 3칸이 들어가는 지점을 선택하세요');return}
+    if(!CaptainOrders.issue(u,tile)){rejectAction('V자 3칸 필요');return}
     finishTargeting(u);updateHUD();
   }
   function pick(x,y){

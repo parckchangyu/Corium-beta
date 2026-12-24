@@ -122,7 +122,20 @@ const TrainingLedger=(()=>{
     if(patch&&Object.hasOwn(patch,'cursor'))book.cursor=cursor(patch.cursor);
     syncCursor(book);
   }
+  const graduated=book=>ids.every(id=>book?.completed?.includes(id));
+  function commission(data,book,faction){
+    if(data.rewardBook?.commission!=='pending'||book.claimed||!graduated(book)||
+        !Object.hasOwn(CampaignRewards.starters,faction))return null;
+    const roster=CampaignRewards.starters[faction].slice();
+    if(roster.length!==5||new Set(roster).size!==5)return null;
+    data.owned=Object.fromEntries(Object.keys(CampaignRewards.starters).map(f=>[f,f===faction?roster.slice():[]]));
+    data.faction=faction;data.deck=roster;data.activePreset=1;
+    data.presets={[faction+'|1']:roster.slice()};data.stage=1;
+    data.rewardBook.commission=faction;book.claimed=true;book.cursor=null;
+    return roster.slice();
+  }
   function redeem(data,book,course){
+    if(data.rewardBook?.commission)return null;
     if(book.claimed||course?.length!==ids.length||!ids.every(id=>course.includes(id)&&book.completed.includes(id)))return null;
     const pool=Supply.pools(data).find(p=>p.id==='mixed');
     if(!pool?.units.length)return null;
@@ -132,7 +145,7 @@ const TrainingLedger=(()=>{
     book.claimed=true;
     return results;
   }
-  return {clean,advance,redeem};
+  return {clean,advance,redeem,graduated,commission};
 })();
 
 // New campaigns and repeatable battles use the same atomic receipt ledger.
@@ -222,7 +235,7 @@ const CampaignRewards=(()=>{
     const clean=(ids,f)=>[...new Set(Array.isArray(ids)?ids:[])].filter(id=>unitById(id)?.faction===f);
     const faction=factions.includes(data.faction)?data.faction:factions[0];
     data.faction=faction;
-    data.owned=Object.fromEntries(factions.map(f=>[f,[...new Set([...clean(data.owned?.[f],f),...starters[f]])]]));
+    data.owned=Object.fromEntries(factions.map(f=>[f,[...new Set([...clean(data.owned?.[f],f),...(data.rewardBook?.commission?[]:starters[f])])]]));
     const old=data.rewardBook||{};
     const b=data.rewardBook={version,epoch:typeof old.epoch==='string'?old.epoch:'original',first:{},attempts:{},xp:xpValue(old.xp)};
     // Only paid faction draws count. Keep earned but unspent choices through
@@ -235,6 +248,13 @@ const CampaignRewards=(()=>{
       }
     }
     if(old.training)b.training=TrainingLedger.clean(old.training);
+    if(old.commission){
+      b.commission=factions.includes(old.commission)&&TrainingLedger.graduated(b.training)&&b.training.claimed?old.commission:'pending';
+      if(b.commission==='pending'){
+        for(const f of factions)data.owned[f]=[];
+        data.deck=[];data.presets={};data.master=false;
+      }
+    }
     if(old.version===version){
       for(const f of factions)for(let n=1;n<=SEASON_COUNT;n++){
         const k=key(f,n),status=old.first?.[k];
@@ -273,7 +293,7 @@ const CampaignRewards=(()=>{
       }
     }
     for(const f of factions)for(const n of [5,10,15,20]){
-      if(!done(data,f,n))continue;
+      if(b.commission==='pending'||!done(data,f,n))continue;
       const id=reward(n,f).units[0];if(!data.owned[f].includes(id))data.owned[f].push(id);
     }
     // Optional identity for owned squads only. The token is cosmetic.
@@ -287,7 +307,7 @@ const CampaignRewards=(()=>{
     const seats=(ids,f)=>{
       const filtered=clean(ids,f).filter(id=>data.master||data.owned[f].includes(id));
       if(ids?.length>=DECK_SIZE&&filtered.length<DECK_SIZE)
-        for(const id of starters[f])if(!filtered.includes(id))filtered.push(id);
+        for(const id of starters[f])if((data.master||data.owned[f].includes(id))&&!filtered.includes(id))filtered.push(id);
       return filtered.slice(0,DECK_SIZE);
     };
     data.deck=seats(data.deck??starters[faction],faction);

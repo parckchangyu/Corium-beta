@@ -9,7 +9,7 @@ const BATTLE_STEP=.05;
 // The player may collapse the planning clock, never the simulation. Replay
 // the same 50 ms steps (including delivery, combat and victory arbitration).
 const SKILL_RESPONSE_SECONDS=3;
-const CFG={openingCorium:300,command:40,action:15,actionSafety:60,goal:4000,tokenSwapCost:300,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={openingCorium:300,command:50,action:15,actionSafety:60,goal:4000,tokenSwapCost:300,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+(state?.stageId??stage)*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
 function toast(message,kind='notice'){
@@ -216,6 +216,7 @@ function initialMineRoutes(side){
 function setMineRoute(side,i,on){
   if(state.settlingCommand)return;
   if(!state.mines[i]||state.mineSelection[side][i]===on)return;
+  if(state?.matchMode==='friend')return !side&&FriendField.send({type:'mine',index:i,on});
   state.mineSelection[side][i]=on;
   for(const t of activeTroops(side))if(t.mode==='mining'){
     t.mode='to';t.progress=0;t.workRate=0;delete t.chippedAt;
@@ -252,6 +253,7 @@ function replenishCrew(lostSides){
   if(state.mineWorkers)countMineWorkers();
 }
 function produceTrooper(side){
+  if(state?.matchMode==='friend')return !side&&state.corium[side]>=state.economy.recruitCost&&activeTroops(side).length<troopCapacity(side)&&FriendField.send({type:'trooper'});
   if(!canManageField()||state.corium[side]<state.economy.recruitCost||!spawnTrooper(side))return false;
   spendCorium(side,state.economy.recruitCost);
   return true;
@@ -332,7 +334,7 @@ const CoriumLead=globalThis.CoriumLead=(function installOpeningRules(){
     return delta;
   }
   function available(){
-    return canManageField()&&state.winner===null&&['campaign','arena'].includes(state.matchMode)&&
+    return canManageField()&&state.winner===null&&['campaign','arena','friend'].includes(state.matchMode)&&
       state.phase==='command'&&state.round===1&&!state.ready[0]&&!state.openingClosed&&
       state.hand.length===2&&state.library.length===3&&new Set([...state.hand,...state.library]).size===5;
   }
@@ -340,6 +342,7 @@ const CoriumLead=globalThis.CoriumLead=(function installOpeningRules(){
     if(!available())return false;
     const index=state.hand.indexOf(id);
     if(index<0)return false;
+  if(state?.matchMode==='friend')return FriendField.send({type:'exchange',id});
     // The library was shuffled once with the match seed. Draw before returning
     // the token, preserve the other opening token, and do not disturb AI RNG.
     state.hand[index]=state.library.shift();state.library.push(id);
@@ -354,6 +357,7 @@ function deployElite(side,id,t){
   if(index<0 || !canRedeploy(side,id) || !deploymentCell(side,t) || state.captains.filter(cp=>cp.live&&cp.side===side).length>=3)return false;
   const cost=deployCost(side,id);
   if(state.corium[side]<cost)return false;
+  if(state?.matchMode==='friend')return !side&&FriendField.send({type:'deploy',id,x:t.x,y:t.y});
   const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;
   if(state.tacticalStats){const a=state.tacticalStats.sides[side];a.spent+=cost;a.deployments.push(id);}
 cp.isSquadCaptain=state.squadIds[side][0]===id;CaptainOrders.deployed(cp);CoriumLead.start(cp);if(side===0)state.openingClosed=true;
@@ -419,6 +423,7 @@ function recordCommand(cp,key){
   if(typeof Feedback!=='undefined')Feedback.order(cp,'queue',key);
 }
 function cancelCommand(cp,key){
+  if(state?.matchMode==='friend'){FriendField.order(cp,'cancel',{key});return []}
   const index=cp.commands?.indexOf(key)??-1;
   cp.commands=(cp.commands||[]).filter(k=>k!==key);
   if(typeof Feedback!=='undefined')Feedback.order(cp,'cancel',key);
@@ -450,6 +455,7 @@ function planMove(cp,tile){
   if(!canPlan(cp)||!valid(tile.x,tile.y))return false;
   const route=movementRoutes(cp).get(cellKey(tile));
   if(!route)return false;
+  if(state?.matchMode==='friend')return FriendField.order(cp,'move',{target:tilePosition(tile)});
   if(cp.order?.kind==='guard')cancelCommand(cp,'guard');
   recordCommand(cp,'move');cp.route=route;cp.holdOrdered=!route.length;
   reviewFollowingOrders(cp,cp.commands.indexOf('move')+1);
@@ -533,6 +539,7 @@ function planHullAttack(cp){
   if(!canPlan(cp))return false;
   const side=1-cp.side,to=carrierAim(cp,side);
   if(!to)return false;
+  if(state?.matchMode==='friend')return FriendField.order(cp,'hull');
   if(cp.order?.kind==='guard')cancelCommand(cp,'guard');
   recordCommand(cp,'attack');
   cp.pursuitMark=null;cp.pursuitAim=null;
@@ -600,6 +607,7 @@ function planAttack(cp,tile,target=null){
   const to=tilePosition(target||tile),origin=attackOrigin(cp);
   const rock=!target&&RegionEnvironment.rockAt(to);
   if(!canReserveAttack(cp,origin,to,!!rock))return false;
+  if(state?.matchMode==='friend')return FriendField.order(cp,'attack',{target:FriendField.target(target||to)});
   if(cp.order?.kind==='guard')cancelCommand(cp,'guard');
   recordCommand(cp,'attack');
   if(rock){
@@ -613,6 +621,8 @@ function planAttack(cp,tile,target=null){
 }
 function planGuard(cp){
   if(!canPlan(cp)||inOrderBerth(cp))return false;
+  if(state?.matchMode==='friend')return FriendField.order(cp,'guard');
+  if(cp.commands?.some(k=>k!=='guard'))globalThis.CoriumFieldUX?.struggle(state,cp,'07');
   for(const key of [...(cp.commands||[])])cancelCommand(cp,key);
   cancelCommand(cp,'move');cancelCommand(cp,'attack');recordCommand(cp,'guard');cp.order={kind:'guard'};return true;
 }
@@ -633,6 +643,7 @@ function canQueueWithdraw(cp){
 }
 function planWithdraw(cp){
   if(!canQueueWithdraw(cp))return false;
+  if(state?.matchMode==='friend')return FriendField.order(cp,'withdraw',{queued:true});
   recordCommand(cp,'withdraw');return true;
 }
 function canWithdraw(cp){
@@ -656,6 +667,7 @@ function resolveQueuedWithdrawals(){
 }
 function withdrawElite(side,cp){
   if(cp?.side!==side||!canWithdraw(cp))return false;
+  if(state?.matchMode==='friend')return FriendField.order(cp,'withdraw');
   const hand=side===0?state.hand:state.enemyHand,library=side===0?state.library:state.enemyLibrary;
   if(hand.length>=3)library.unshift(hand.shift());
   hand.push(cp.id);
@@ -759,7 +771,35 @@ function holdForAlly(cp,partners,opponents){
   }
   return threat>0&&(threat*defense>=cp.atk*.48||threat>=cp.curhp);
 }
+function fieldPreference(cp,partners,opponents,miners){
+  const aim=v=>v.route?.at(-1)||v;
+  if(cp.faction==='union'){
+    const shared=new Set(opponents.filter(t=>!baseImmune(t)&&partners.some(v=>{
+      const p=aim(v);
+      return !inHomeBerth(v,p)&&basicAttackInRange(p,t,FieldAbilities.stat(v,'rng'))&&
+        basicAttackSight(p,t,false,null,v,t);
+    })));
+    return (at,attack)=>shared.has(attack?.target) ? .55 : 0;
+  }
+  if(cp.faction==='black_comet'){
+    const loaded=miners.filter(t=>t.carry>0&&!t.raided);
+    return (at,attack,exposed)=>!loaded.length||exposed>1?0:
+      attack?.kind==='suppress'&&loaded.some(t=>!dist(attack.to,t)) ? .85 :
+      !attack&&loaded.some(t=>dist(t,at)<dist(t,cp)) ? .45 : 0;
+  }
+  if(cp.faction==='astra'){
+    const wounded=partners.filter(v=>v.curhp<v.hp*.65);
+    return (at,attack,exposed)=>-Math.min(2,exposed)*(1-cp.curhp/cp.hp)+
+      Number(exposed<=1&&wounded.some(v=>attackDistance(aim(v),at)===1))*.8;
+  }
+  if(cp.faction==='monarch'){
+    const relay=state.royalMarks.filter(m=>m.side===cp.side&&m.owner!==cp.id&&m.follow&&m.round===state.round);
+    return (at,attack,exposed)=>exposed<=1&&attack?.target&&relay.some(m=>!dist(m,at))?1:0;
+  }
+  return null;
+}
 function orderEliteAI(cp,interdict=false,plan=null){
+  if(state.matchMode==='friend')return;
   const range=FieldAbilities.stat(cp,'rng');
   const strategy=state.strategies[cp.faction];
   const press=cp.faction==='monarch'&&(!campaignSeat(cp.side)||!!state.rival);
@@ -792,6 +832,8 @@ function orderEliteAI(cp,interdict=false,plan=null){
     if(cp.role==='화력'&&crowds.get(foe)&&!opponents.concat(miners).some(t=>t!==foe&&attackDistance(foe,t)<=1&&lineOfSight(foe,t)&&lineOfSight(at,t,false,null,cp)))return 0;
     return value;
   }
+  const preference=(!campaignSeat(cp.side)||state.rival)&&!raid&&!intercept&&!plan?.pressure&&!plan?.dockWatch
+    ?fieldPreference(cp,partners,opponents,miners):null;
   const reservations=state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&u.route.length);
   const reservedGoals=new Set(reservations.map(u=>cellKey(u.route.at(-1))));
   const reservedPath=new Set(reservations.flatMap(u=>u.route.map(cellKey)));
@@ -893,6 +935,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
       const face=faces.filter(v=>basicAttackInRange(at,v,range)&&basicAttackSight(at,v,false,null,cp)).sort((a,b)=>dist(a,at)-dist(b,at))[0];
       if(face)attack={kind:'suppress',to:face};
     }
+    if(preference&&attack?.kind!=='carrier')score+=preference(at,attack,exposed);
     if(score>best){best=score;chosen={path,attack}}
   }
   // Difficulty is a campaign command policy. LAB can give both seats the full planner.
@@ -930,6 +973,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
 function shuffleFieldHand(){
   if(!canManageField()||!state.hand.length)return false;
   if(state.corium[0]<CFG.tokenSwapCost){rejectAction('코리움 부족');return false}
+  if(state?.matchMode==='friend')return FriendField.send({type:'shuffle'});
   state.openingClosed=true;const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);
   state.library.push(...state.hand);state.hand=[];shuffle(state.library);
   for(let i=0;i<n;i++)draw(0);
@@ -944,6 +988,7 @@ function troopUpgradePrice(side,index){
 function applyTrooperUpgrade(side,index){
   const cost=troopUpgradePrice(side,index);
   if(!canManageField()||cost==null||state.corium[side]<cost)return false;
+  if(state?.matchMode==='friend')return !side&&FriendField.send({type:'upgrade',index});
   spendCorium(side,cost);state.upgrades[side][index]++;
   if(index===0)for(const troop of state.troops){
     if(troop.side===side&&troop.hp>0){troop.maxhp+=state.economy.trooperCombat.hpPerLevel;troop.hp+=state.economy.trooperCombat.hpPerLevel}
@@ -1053,6 +1098,7 @@ function screenOrders(side,units,alarm,interdict,level,fallback=null){
   }
 }
 function AIplan(side=1,interdict=false) {
+  if(state.matchMode==='friend')return;
   if(state.ready[side])return;
   if(campaignSeat(side))return campaignOrders(interdict);
   const level=state.campaignDifficulty?campaignLevel():10;
@@ -1576,7 +1622,7 @@ t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=sta
   if(state.tacticalStats){if(t.cargoOrigin===0)state.tacticalStats.sides[t.side].central+=t.carry;}
 
         t.cargoOrigin=null;
-        state.deposits[t.side]+=t.carry;state.corium[t.side]+=t.carry;t.unloadedAt=state.elapsed;
+        state.deposits[t.side]+=t.carry;state.corium[t.side]+=t.carry;t.unloadedAt=state.elapsed;globalThis.CoriumFieldUX?.delivered(state,t);
         if(state.corium[t.side]>=CFG.goal&&state.corium[t.side]-t.carry<CFG.goal)t.goalAt=state.elapsed;
   if(state.tacticalStats){state.tacticalStats.sides[t.side].arrivals++;}
 
@@ -1776,6 +1822,7 @@ function settleHits(hits){
     const source=[...totals].sort(([a,x],[b,y])=>y-x||(FieldAbilities.key(a)<FieldAbilities.key(b)?-1:1))[0][0];
     if(state.missionStats&&source.side===0&&target.side===1&&!target.id&&target.carry>0)state.missionStats.convoy++;
     if(source.id&&target.id&&source.side!==target.side)source.eliteKills=(source.eliteKills||0)+1;
+    if(source.id&&!target.id&&source.side!==target.side&&target.carry)globalThis.CoriumFieldUX?.credit(state,source,'stopped',target.carry);
     if(target.id)state.formationDirty=true;else lostCrew.add(target.side);
     target.removedAt=state.elapsed;
   if(state.tacticalStats){const a=state.tacticalStats.sides;if(target.id)a[target.side].deaths++;else if(source.side!==target.side)a[source.side].crewKills++;}
@@ -1928,6 +1975,7 @@ function closeVolley(cp){
 }
 function tacticalFeedback(cp,result,to,target){
   if(cp.order.result===result)return;
+  if(result==='miss')globalThis.CoriumFieldUX?.struggle(state,cp,'06');
   if(cp.order.result==='blocked'&&target&&['hit','predicted','graze'].includes(result)){
     cp.feedback={at:state.elapsed,text:'사선 확보'+(cp.order.remaining?' · 잔여 '+cp.order.remaining+'타':''),color:'#9ce1c9'};
   }
@@ -2197,6 +2245,7 @@ function advanceQueuedCommand(cp,hits,movers,deferredAttacks){
     }else{
       const id=cmd.slice(6);
       if(!cp.skillStarted)cp.skillStarted=FieldAbilities.request(cp.side,cp,cp.skillTargets[cmd],id);
+      if(!cp.skillStarted)globalThis.CoriumFieldUX?.struggle(state,cp,'08B');
       if(cp.skillStarted&&state.castQueue.some(r=>r.unit===cp&&r.id===id))return;
     }
     finishCommand(cp);
@@ -2313,6 +2362,7 @@ function advanceMotionCues(){
 // fixed steps for mining, movement, hits and wins. Stop before action time.
 // A smaller limit is available to the simulation replay tests.
 function tick(dt,limit=CFG.command/BATTLE_STEP){
+  if(state?.matchMode==='friend')return;
   if(!state||state.pause||state.winner!==null||!(dt>0))return;
   battleStep(dt);
   for(let n=1;n<limit&&state.settlingCommand&&state.phase==='command'&&!state.pause&&state.winner===null;n++){
@@ -2459,6 +2509,15 @@ const BattleFrameClock=(()=>{
   return {advance,reset};
 })();
 
+function finishReadyWindow(){
+  const until=performance.now()+5;
+  do{
+    state.compressedSeconds=(state.compressedSeconds||0)+BATTLE_STEP;
+    tick(BATTLE_STEP,8);
+    if(!state.settlingCommand)return true;
+  }while(!state.pause&&state.winner===null&&performance.now()<until);
+  return false;
+}
 function frame(now) {
   const stage=state?.stageId;
   requestAnimationFrame(frame);
@@ -2484,19 +2543,26 @@ function frame(now) {
   // A rotation can reveal the canvas after the last browser resize event.
   if (!resize()) { frameRemainder=0; return; }
   if (state.winner!==null) frameRemainder=0;
+  else if(state.matchMode==='friend')frameRemainder=FriendField.interpolate(now);
   else if(!state.pause){
     // Rendering is independent of battle time. Ignore long gaps from a suspended mobile tab.
     if(state.matchMode==='tutorial'){frameRemainder=Training.playing()?frameRemainder+Math.min(.1,dt):0}
-    else frameRemainder+=BattleFrameClock.advance(state,dt);
-    while(frameRemainder+1e-9>=BATTLE_STEP){
+    else if(!state.settlingCommand)frameRemainder+=BattleFrameClock.advance(state,dt);
+    // A yielded fast-forward owns the clock until the committed boundary.
+    // Do not pass partial states to the presentation bridge or action phase.
+    while(state.settlingCommand||frameRemainder+1e-9>=BATTLE_STEP){
       const phaseBefore=state.phase,roundBefore=state.round;
-      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);
-      if(state.matchMode==='tutorial')Training.step(BATTLE_STEP);else tick(BATTLE_STEP);
+      if(!state.settlingCommand){
+        frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);
+        if(state.matchMode==='tutorial')Training.step(BATTLE_STEP);else tick(BATTLE_STEP,1);
+      }
+      if(state.settlingCommand&&!finishReadyWindow())return;
       globalThis.PresentationBridge?.sync(state,stage);
       if(typeof PhaseCue!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore||state.winner!==null))PhaseCue.frame(false);
       if(state.winner!==null){frameRemainder=0;break}
     }
   }
+  if(state.settlingCommand)return;
   const waitingForOrder=state.matchMode==='tutorial'&&!Training.playing();
   const paintRate=waitingForOrder?15:globalThis.CORIUM_VIEW?.fps===30?30:60;
   if(!scenePaintDue(now,paintRate))return;
@@ -2544,6 +2610,7 @@ function previewPoint(x,y){
   return t?{...tilePosition(t),focus:t}:null;
 }
 function handleTap(x,y) {
+  if(state)TerritosWorld.fieldSignals.clear(state);
   if (!state || LandscapeGate.blocked() || state.winner!==null || selectedTag) return;
   if(selection?.mode==='ultimate'){CaptainHUD.target(selection,localPoint(x,y));return}
   const env=viewEnv(),body=fieldBodyAt(x,y);
@@ -2552,9 +2619,9 @@ function handleTap(x,y) {
     const target=SeasonActives.targetAt(selection,s,tile,body);
     const unit=selection;
     if(!FieldAbilities.playerSkill(0,unit,target,unit.targetSkillId))rejectAction(({
-      crossfire:'아군과 사거리가 겹친 적 선택',
+      crossfire:'공동 사거리 내 적 선택',
       rescue:target&&RolePassives.suppressed(target)?'제압 중 구조 불가':'2~3칸 거리 아군 · 당겨올 칸 필요',
-      heist:'뒤 한 칸 확보 · 적 엘리트나 화물 선택',
+      heist:'뒤 1칸 필요 · 적 또는 화물',
       flash:'시야 안 3칸 이내',
       fuse:'폭탄 없는 적 엘리트 선택',
       snare:'3칸 내 빈칸 선택',
@@ -2563,7 +2630,7 @@ function handleTap(x,y) {
       relay:'최대 계승 전인 다른 기사 선택',
       oath:'2칸 내 다른 아군 선택 · 강한 보호막 중첩 불가',
       strip:'인접한 적 선택',cleave:'인접한 적 선택'
-    })[s.effect]||'유효한 스킬 대상을 선택하세요');else if(state.winner===null)finishTargeting(unit);
+    })[s.effect]||'대상 지정 불가');else if(state.winner===null)finishTargeting(unit);
     return;
   }
   const tile=localPoint(x,y);
@@ -2579,6 +2646,7 @@ function handleTap(x,y) {
       const marks=border(site).map(p=>env.gridPoint(p.x,p.y));
       const mid=marks.reduce((sum,p)=>({x:sum.x+p.x/4,y:sum.y+p.y/4}),{x:0,y:0});
       if (Math.hypot(mid.x-x,mid.y-y)<Math.max(20,22*viewEnv().scale)) {
+  if(state?.matchMode==='friend'){FriendField.sail(site);return}
         state.events=state.events.filter(event=>event.type!=='carrier'||event.side!==0);
         state.events.push({type:'carrier',side:0,site});
         const cancelled=[];
@@ -2600,11 +2668,11 @@ function handleTap(x,y) {
     const unit=selection,mode=unit.mode;
     if(mode==='move'){
       const destination=body&&body!==unit&&body.side===unit.side?tilePosition(body):tile;
-      if(cp?.side===1||!planMove(unit,destination)){rejectAction('파란 이동 범위 안의 칸을 선택하세요');return}
+      if(cp?.side===1||!planMove(unit,destination)){rejectAction('이동 범위 밖');return}
       finishTargeting(unit);return;
     }
     if(!body&&(onCarrierHull(x,y,1)||isBaseCell(1,tile)&&!foeAt(unit,tile))){
-      if(!planHullAttack(unit)){rejectAction('적 정박지 4칸 안에서만 캐리어를 공격할 수 있습니다');return}
+      if(!planHullAttack(unit)){rejectAction('적 정박지에서만 공격 가능');return}
       finishTargeting(unit);return;
     }
     const enemyTroops=state.troops.filter(t=>t.side!==unit.side&&t.hp>0);
@@ -2615,13 +2683,14 @@ function handleTap(x,y) {
     }).filter(hit=>hit.d<=1).sort((a,b)=>a.d-b.d)[0];
     const target=cp?.side===1?cp:foeAt(unit,tile)|| (tapped?foeAt(unit,tapped.t):null);
     if(!planAttack(unit,tile,target)){
-      rejectAction('주황색 공격 범위에서 선택하세요');return;
+      rejectAction('공격 범위 밖');return;
     }
     if(BattleRead.waiting(unit))audio('read/arm',unit.order.to);
     finishTargeting(unit);return;
   }
   if (cp) {showCaptain(cp);return}
   hidePanels();
+  TerritosWorld.fieldSignals.inspect(state,env,x,y);
 }
 function showMenu(which){menu=which;$('main').classList.remove('hide');renderMenu()}
 let down=null;
@@ -3124,6 +3193,7 @@ const CaptainOrders=(()=>{
   }
   function issue(u,p){
     if(!available(u))return false;
+  if(state?.matchMode==='friend')return u.ultimatePlan?FriendField.order(u,'cancel',{key:'ultimate'}):(!p||wing(u.side,p))&&FriendField.order(u,'ultimate',p?{target:tilePosition(p)}:{});
     if(state.phase==='command'&&u.ultimatePlan){u.ultimatePlan=null;return true}
     const tiles=u.faction==='union'?wing(u.side,p):[];
     if(!tiles)return false;
