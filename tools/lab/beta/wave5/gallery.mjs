@@ -181,12 +181,13 @@ function sheet(){return fieldMode()||assets[side]}
 function coord(u,i,single){
  const raw=(fieldMode()&&centers[u.id+"Field"])||centers[u.id]||centers[side]?.[i]||{};
  const c=Array.isArray(raw)?{x:raw[0],y:raw[1],width:raw[2]}:raw;
- return {x:c.x??(single?50:i*20+10),y:c.y??22,w:c.width??(single?46:9),span:c.span??20,cx:c.center??(single?50:i*20+10)};
+ return {clip:c.clip,x:c.x??(single?50:i*20+10),y:c.y??22,w:c.width??(single?46:9),span:c.span??20,cx:c.center??(single?50:i*20+10)};
 }
 function crop(parent,u,i,face){
  const single=!!assets[u.id],c=coord(u,i,single),wrap=el('span','crop',parent),img=el('img','',wrap);
  img.alt=u.name+(face?' 얼굴':' 전신');
  Object.assign(img.style,{left:'50%',top:'50%',width:(10000/(face?c.w:c.span))+'%',transform:'translate(-'+(face?c.x:c.cx)+'%,-'+(face?c.y:50)+'%)'});
+ if(!face&&c.clip)wrap.style.clipPath=c.clip;
  if(!face)img.onload=()=>{wrap.style.aspectRatio=img.naturalWidth*c.span/100+'/'+img.naturalHeight};
  img.src=assets[u.id]||sheet();
  return wrap;
