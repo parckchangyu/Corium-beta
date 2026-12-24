@@ -118,12 +118,14 @@ else{
   const seed=kind==='stages'?1610048:n>=100000?1650100:1610010;
   const commandSeconds=Number(source.match(/const CFG=\{[^}]*command:(\d+),action:/)?.[1]);
   assert.ok([40,50].includes(commandSeconds),'Unexpected packaged command clock');
+  const goal=Number(source.match(/const CFG=\{[^}]*goal:(\d+),tokenSwapCost:/)?.[1]);
+  assert.ok(goal>0);
   const rows=[],spec={kind,seed,units,commandSeconds,maxSeconds:(commandSeconds+60)*50+50};
   // Split one fixed scenario set, never restart the seed or split a pair.
   const shards=Number(process.env.CORIUM_SHARDS||1), shard=Number(process.env.CORIUM_SHARD||0);
   assert.ok(Number.isSafeInteger(shards)&&shards>=1&&n%(2*shards)===0);
   assert.ok(Number.isSafeInteger(shard)&&shard>=0&&shard<shards);
-  const size=n/shards, offset=shard*size, meta={commandSeconds,engine:hashValue(source),roster:hashValue(units),kind,seed,n,shards};
+  const size=n/shards, offset=shard*size, meta={goal,commandSeconds,engine:hashValue(source),roster:hashValue(units),kind,seed,n,shards};
   const merge=process.env.CORIUM_MERGE;
   if(merge){
     const parts=readdirSync(merge,{recursive:true}).filter(name=>name.endsWith('.json'));
