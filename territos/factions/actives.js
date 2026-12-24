@@ -242,7 +242,82 @@ const SeasonActives=(()=>{
       else if(t.side!==u.side)deal(u,t,s.effect==='bell'&&!dist(t,z)?{...s,power:s.power*1.5}:s,hits,z);
     }
   }
+  for(const [id,[chainName,chainText]] of Object.entries({"FU03":["표식 전파","표식이 남은 적과 인접한 다른 적 엘리트 하나에게 남은 시간만큼 전파"],"FB01":["지뢰 속박","아군 지뢰로 끌어온 적은 폭발과 함께 2초 속박"],"SA02":["즉시 개화","씨앗 범위 안으로 전이한 부상자를 즉시 한 번 추가 회복 · 구역당 1회"],"FM02":["교대 참격","퇴로 각인으로 남긴 칸에 돌파 시 인접 적 엘리트 한 기에 공격력의 50%로 참격 · 각인당 1회"]})){
+    const rule=entries.get(id).rule;
+    Object.assign(rule,{chainName,chainText,catalog:{...rule.catalog,revision:'1.600'}});
+  }
+function chainTarget(u,t,s){
+  if(!u||!s||!t)return null;
+  const adjacent=(at,unmarked=false)=>state.captains.filter(v=>v.live&&v.side!==u.side&&v!==at&&
+    attackDistance(v,at)===1&&!baseImmune(v)&&(!unmarked||!current(v,'mark'))&&lineOfSight(at,v))
+    .sort((a,b)=>a.curhp-b.curhp||a.deployment-b.deployment)[0];
+  const field=(effect,p)=>state.zones.find(z=>z.effect===effect&&z.source.side===u.side&&
+    z.until>state.elapsed+1e-8&&!z.followed&&(effect==='trap'?!dist(z,p):inArea(z,p,z.s.radius)));
+  switch(s.id){
+    case 'FU03':return current(t,'mark')&&adjacent(t,true);
+    case 'FB01':{
+      const p=shiftCell(u,t,true);
+      // Returning a trooper to a docked carrier restores immunity on arrival.
+      if(baseImmune(t)||(!t.id&&baseImmune({...p,side:t.side})))return null;
+      return field('trap',p);
+    }
+    case 'SA02':return t!==u&&t.curhp<t.hp&&field('grove',u);
+    case 'FM02':{
+      const trail=state.royalMarks?.find(m=>m.follow&&m.owner!==u.id&&m.side===u.side&&
+        !dist(m,t)&&m.round===state.round);
+      const enemy=trail&&adjacent(t);
+      return enemy?{trail,enemy}:null;
+    }
+  }
+  return null;
+}
+function chainHint(u,t,s){
+  return chainTarget(u,t,s)?s.chainName:'';
+}
+function followUp(u,t,s,chain,cue,hits){
+  switch(s.id){
+    case 'FU03':{
+      const mark=current(t,'mark');
+      status(chain,{...s,id:mark.id,effect:'mark',duration:mark.until-state.elapsed,power:mark.strength,source:u});
+      cue.link=tilePosition(chain);
+      break;
+    }
+    case 'FB01':{
+      // Resolve the real mine now and remove it before the next zone sweep.
+      // A longer active bind always wins.
+      if(dist(chain,t)||baseImmune(t))return;
+      state.zones.splice(state.zones.indexOf(chain),1);
+      pulse(chain,hits);
+      cue.snag=true;
+      if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,chain);
+      if((current(t,'bind')?.until||0)<state.elapsed+2)
+        status(t,{...s,effect:'bind',duration:2,power:0,source:u});
+      break;
+    }
+    case 'SA02':{
+      const before=t.curhp;
+      heal(chain.source,t,FieldAbilities.stat(chain.source,'atk')*chain.s.power,s,chain);
+      if(t.curhp<=before)return;
+      chain.followed=true;
+      cue.bloom=t.curhp-before;
+      break;
+    }
+    case 'FM02':{
+      const {enemy,trail}=chain,n=hits.length,stamp=trail.follow;
+      deal(u,enemy,{...s,power:.5},hits);
+      if(hits.length===n)return;
+      for(const m of state.royalMarks)if(m.follow===stamp&&m.owner===trail.owner&&m.side===u.side&&!dist(m,u))m.follow=0;
+      cue.link=tilePosition(enemy);
+      audio('slash',enemy);
+      break;
+    }
+    default:return;
+  }
+  cue.label=s.chainName;
+  const m=row(s);m.chains=(m.chains||0)+1;
+}
   function activate(u,t,s,hits){
+    const chain=chainTarget(u,t,s);
     row(s).casts++;const cue=feedback(u,t,s,'release');
     const friends=living().filter(v=>v.side===u.side&&inArea(t,v,s.radius));
     switch(s.effect){
@@ -323,6 +398,8 @@ const SeasonActives=(()=>{
           if(foe.side!==u.side&&inArea(u,foe,s.radius))deal(u,foe,s,hits);
         }
         Succession.mark(u,from,0);Succession.mark(u,from,1);
+        for(const m of state.royalMarks)if(m.side===u.side&&m.owner===u.id&&!dist(m,from)&&
+          (m.round===state.round||m.round===state.round+1))m.follow=state.round+1;
         relocate(u,t);Succession.enter(u,0);row(s).moves++;
         break;
       }
@@ -345,6 +422,7 @@ const SeasonActives=(()=>{
         if(s.effect==='wall'){state.wallCells.add(cellKey(z));orePaths.delete(state)}
       }
     }
+    if(chain)followUp(u,t,s,chain,cue,hits);
   }
   function removeWall(z){
     if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,z);
@@ -551,13 +629,13 @@ const SeasonActives=(()=>{
         return Math.max(0,nearby.length+2*safer+gap+counter+(opening?(blocks?-2:2):0));
       }
       case 'standard':return flagValue(u,t,enemies);
-      case 'breakthrough':return advanceValue(u,t,enemies);
+      case 'breakthrough':return advanceValue(u,t,enemies)||(!warned(u,t)&&chainTarget(u,t,s)?2:0);
       case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
       case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
       case 'bell':case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
       case 'bind':return current(t,'bind')?0:Number(t.carry>0||t.motion?.status==='moving');
       case 'mark':return current(t,'mark')?0:1+risk(u);
-      case 'pull':return dist(u,t)>1?1+Number(t.carry>0):0;
+      case 'pull':return chainTarget(u,t,s)?8:dist(u,t)>1?1+Number(t.carry>0):0;
       case 'drain':return (1-u.curhp/u.hp)*5;
       default:return 1+injury+Number(t.carry>0);
     }
@@ -645,5 +723,5 @@ const SeasonActives=(()=>{
       }
     }
   }
-  return {entries,defaults,configured,feedback,landing,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells};
+  return {entries,chainHint,chainTarget,defaults,configured,feedback,landing,shiftCell,dock,spotter,patients,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells};
 })();

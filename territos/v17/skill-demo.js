@@ -168,7 +168,7 @@ function drawCaptainDemo(g,e,project,badge){
     customTrigger=null;shots=[];particles=[];effectSeed=8542;events=[];result='';lastMessage='';attempted=false;remainder=0;previous=0;
     actor=unit(spec.holder,0,2,5);skill=spec.kind==='active'?FieldAbilities.skillFor(actor,spec.id):null;
     const t=type(),active=spec.kind==='active';
-    const friend=()=>unit(actor.id==='U06'?'U07':'U06',0,2,4);
+    const friend=()=>unit(t==='swap'?'A02':actor.id==='U06'?'U07':'U06',0,2,4);
     const foe=(x,y,id='U06')=>unit(id,1,x,y);
     ally=null;enemy=null;target=actor;
     if(spec.kind==='pair')return pairScenario();
@@ -177,7 +177,8 @@ function drawCaptainDemo(g,e,project,badge){
       if(!skill||!activeTypes.has(t)&&!frames.has(t))return false;
       if(skill.target==='ally'||['grove','cover'].includes(t)){ally=friend();ally.curhp=Math.ceil(ally.hp*.35)}
       if(!['standard','breakthrough','oath','dash','evade','swap','evac','heal','grove','wall','overdrive'].includes(t)){
-        enemy=foe(t==='pull'||t==='trap'?4:3,5);
+        if(t==='crossfire')state.teams[1]='black_comet';
+        enemy=foe(t==='pull'||t==='trap'?4:3,5,t==='crossfire'?'B10':'U06');
       }
       if(['bell','burst','orbital','bomb'].includes(t))foe(4,4,'U07');
       if(t==='grove'||t==='drain')actor.curhp=Math.floor(actor.hp*.55);
@@ -185,7 +186,7 @@ function drawCaptainDemo(g,e,project,badge){
       
       if(t==='crossfire'){
         ally=unit('U16',0,3,4);
-        enemy.activeEffects={mark:{id:'FU01',strength:FieldAbilities.skillFor(ally,'FU01').power,until:4}};
+        foe(4,5,'B17');schedule(.2,()=>FieldAbilities.playerSkill(0,ally,enemy,'FU01'));
       }
       if(t==='rescue'){
         ally.y=3;enemy.y=3;
@@ -227,9 +228,18 @@ function drawCaptainDemo(g,e,project,badge){
         ally=unit(actor.id==='M05'?'M07':'M05',0,3,4);
         route(ally,[point(3,5)]);schedule(1,()=>stepElites([ally]));
       }
+      if(t==='pull'){
+        ally=unit('B16',0,3,6);
+        schedule(.2,()=>FieldAbilities.playerSkill(0,ally,point(3,5),'SB02'));
+      }
+      if(t==='swap'){
+        const grower=unit('A19',0,1,6);
+        ally.x=4;ally.y=5;
+        schedule(.2,()=>FieldAbilities.playerSkill(0,grower,tilePosition(actor),'FA01'));
+      }
       if(t==='breakthrough'){
-        target=point(4,5);state.round=2;
-        state.royalMarks=[{...target,owner:'M02',round:2,side:0}];
+        target=point(4,5);ally=unit('M06',0,4,5);enemy=foe(4,6);
+        schedule(.2,()=>FieldAbilities.playerSkill(0,ally,point(4,3),'FM05'));
       }
       if(t==='oath'){
         state.captains.splice(state.captains.indexOf(ally),1);
@@ -266,7 +276,7 @@ function drawCaptainDemo(g,e,project,badge){
       if(t==='shield'||t==='cover')schedule(.85,()=>strike(enemy,t==='shield'?actor:ally));
       if(t==='flash'){releaseAt=.35;end=3.95;return true}
       if(t==='fuse'){releaseAt=.35;end=3.1;return true}
-      releaseAt=.35;end=releaseAt+skill.castTime+Math.max(1.4,t==='snare'?2.25:skill.duration||0)+(t==='bind'?.8:.25);
+      releaseAt=skill.chainName?1:.35;end=releaseAt+skill.castTime+Math.max(1.4,t==='snare'?2.25:skill.duration||0)+(t==='bind'?.8:.25);
     }else{
       if(!passiveTypes.has(t)&&!frames.has(t))return false;
       if(['sacrifice','aid','linked','screen','cooperation','medic'].includes(t))ally=friend();
@@ -373,6 +383,12 @@ function drawCaptainDemo(g,e,project,badge){
         ['brace','screen','shell'].includes(t)?'피해 감소 ':t==='sacrifice'?'대신 받은 피해 ':
         t==='splash'?'주변 피해 ':'추가 피해 +';
       return spec.name+' · '+label+number(value);
+    }
+    if(metric?.chains){
+      if(t==='swap')return '즉시 개화 · 회복 '+number(metric.healing);
+      if(t==='breakthrough')return '교대 참격 · 피해 '+number(metric.damage);
+      if(t==='pull')return '지뢰 폭발 · 2초 속박';
+      if(t==='crossfire')return '표식 전파 · 피해 '+number(metric.damage);
     }
     if(t==='oath'&&metric?.casts)return metric.ripostes?'반격 · 피해 '+number(metric.damage):'계승 · 보호막 ×1.5';
     if(t==='flash'&&metric?.casts){

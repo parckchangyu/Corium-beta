@@ -24,8 +24,8 @@ function insignia(id){return trim[id[0]]?.[Number(id.slice(1))-1]}
   }
   // Only menu previews use the account. Field tokens get their own side's
   // immutable deployment snapshot, even if both sides picked the same ID.
-  function token(u){
-    return tokenFront({...u,promoted:promoted(u.id)},true);
+  function token(u,options){
+    return tokenFront({...u,promoted:promoted(u.id)},true,options?.preview);
   }
   return {pin,portrait,token};
 })();
@@ -41,11 +41,47 @@ function closeToken(){
   Feedback.leave(overlay,()=>{overlay.classList.remove('open');overlay.replaceChildren()});
 }
 function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
-function tokenFront(u,personal=false){
-  const coat=personal&&profileData?.rewardBook?.treasury?.finish?.[u.id];
+// Gilt inlays follow the existing 448 px fronts. The source token, printed
+// portrait and promotion pin stay independent. No ids shared between SVGs.
+const vaultEtch=(()=>{
+  const paths={
+    union:[
+      'M114 177V131L154 91M195 91H291L334 133V177M334 271V352L292 394H262M187 394H155L114 352V271',
+      'M111 199l9 7 9-7m-18 19 9 7 9-7m-18 19 9 7 9-7M319 199l9 7 9-7m-18 19 9 7 9-7m-18 19 9 7 9-7M196 389l28 10 28-10'
+    ],
+    black_comet:[
+      'M224 39a185 185 0 1 1 0 370 185 185 0 1 1 0-370M224 80a144 144 0 1 1 0 288 144 144 0 1 1 0-288',
+      'M224 56a168 168 0 1 1 0 336 168 168 0 1 1 0-336'
+    ],
+    astra:[
+      'M218 360Q214 316 146 309Q64 299 52 222M219 363Q221 316 291 303Q382 283 392 218M79 202Q85 146 161 104L231 36L308 106Q364 139 367 211',
+      'M99 294L67 258M124 303L88 245M174 315L114 287L74 282M332 289L389 250M309 297L353 244M262 315L299 281L351 278M225 75L230 38'
+    ],
+    monarch:[
+      'M224 29Q276 60 391 75L383 219Q379 330 224 417Q69 330 65 219L57 75Q172 60 224 29Z',
+      'M98 109l13 22-11 28 15 23-10 28 16 23-8 25 19 24M350 109l-13 22 11 28-15 23 10 28-16 23 8 25-19 24M224 354l14 21-14 19-14-19Z'
+    ]
+  };
+  return faction=>{
+    const pair=paths[faction];
+    if(!pair)return '';
+    const [rim,accent]=pair;
+    const dash=faction==='black_comet'?'stroke-dasharray="5 5 16 12"':'';
+    return `<svg class="vaultEtch" viewBox="0 0 448 448" aria-hidden="true" fill="none" stroke-linejoin="round">
+      <path d="${rim}" stroke="#55341a" stroke-width="13"/>
+      <path d="${rim}" stroke="#efad50" stroke-width="9"/>
+      <path d="${rim}" stroke="#fff6c6" stroke-width="4" transform="translate(-1 -2)"/>
+      <path d="${accent}" stroke="#62300c" stroke-width="11" ${dash}/>
+      <path d="${accent}" stroke="#ffe299" stroke-width="7" ${dash}/>
+    </svg>`;
+  };
+})();
+
+function tokenFront(u,personal=false,preview){
+  const coat=personal&&(preview??profileData?.rewardBook?.treasury?.finish?.[u.id]);
   const foil=coat?'data-coat="'+coat+'" style="--cut:url('+tokenUrl(u)+')"':'';
 
-  return `<span class="tokenFront" ${foil} ${u.promoted?'data-promoted':''} data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}">${RankInsignia.pin(u.id,u.promoted)}</span>`;
+  return `<span class="tokenFront" ${foil} ${u.promoted?'data-promoted':''} data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}">${coat===3?vaultEtch(u.faction):''}${RankInsignia.pin(u.id,u.promoted)}</span>`;
 }
 function isOnboardCaptain(id){return state.commanders[0].id===id}
 function captainBadge(id){
@@ -663,7 +699,7 @@ function commandSkillState(u,id,status){
   const name=status.name;
   if(name==='COOLDOWN')return status.remaining?status.remaining+'R 후 사용':'액션 대기';
   if(u.side)return '적군';
-  if(name==='QUEUED')return '예약됨 · 탭해 취소';
+  if(name==='QUEUED')return FieldAbilities.skillFor(u,id)?.target==='self'?'예약됨 · 탭해 취소':'끌어 변경 · 탭 취소';
   if(name==='CASTING')return '시전 중';
   if(name==='BASE LOCKED')return '베이스 밖에서 사용';
   if(name==='PHASE LOCKED'){
@@ -672,7 +708,7 @@ function commandSkillState(u,id,status){
     if(SeasonActives.current(u,'bind'))return '속박 중';
     return '사용 대기';
   }
-  if(name==='READY')return state.phase==='command'?'예약 가능':'즉시 시전';
+  if(name==='READY')return state.phase==='command'?'탭·끌어 예약':'탭·끌어 시전';
   return '';
 }
 function activeDescription(u,id){
@@ -856,7 +892,7 @@ function renderCaptain(){
       const aiming=cp.mode==='skill'&&cp.targetSkillId===id;
       cp.mode=aiming?null:'skill';cp.targetSkillId=aiming?null:id;
       if(!aiming){modal.className='';popup=''}
-      $('aimCancel').dataset.skill=id;$('aimCancel').hidden=!cp.mode;$('aimCancel').textContent=skillAimLabel(s);pointer.preview=null;if(cp.mode)uiSound('select');
+      delete $('aimCancel').dataset.forecast;$('aimCancel').dataset.skill=id;$('aimCancel').hidden=!cp.mode;$('aimCancel').textContent=skillAimLabel(s);pointer.preview=null;if(cp.mode)uiSound('select');
     }
   };
   for(const b of modal.querySelectorAll('[data-mode]')){
@@ -875,6 +911,121 @@ function renderCaptain(){
   }
   syncCaptain();
 }
+(function skillGestures(){
+  let contact=null,suppress=null;
+  const surface=document.documentElement;
+  const cancel=$('aimCancel');
+  const available=g=>state===g.scene&&state.round===g.round&&state.phase===g.phase&&state.winner===null&&
+    !state.pause&&!state.settlingCommand&&!LandscapeGate.blocked()&&g.unit===selection&&g.unit.live&&
+    g.unit.deployment===g.deployment&&!g.unit.side&&state.captains.includes(g.unit)&&$('main').classList.contains('hide')&&
+    (!g.planning||canPlan(g.unit));
+  const owns=g=>g.unit===selection&&g.unit.mode==='skill'&&g.unit.targetSkillId===g.id;
+
+  function end(g,restore=true){
+    contact=null;
+    if(!g?.dragging)return;
+    pointer.preview=null;
+    delete cancel.dataset.drag;
+    delete cancel.dataset.forecast;
+    if(surface.hasPointerCapture?.(g.pointer))surface.releasePointerCapture(g.pointer);
+    if(!owns(g))return;
+    g.unit.mode=null;g.unit.targetSkillId=null;
+    cancel.hidden=true;
+    if(restore&&state===g.scene&&g.unit.live&&state.winner===null&&$('main').classList.contains('hide')){
+      popup='captain';renderCaptain();updateSlots();
+    }
+  }
+  function clear(){end(contact)}
+  function press(e){
+    if(contact&&e.pointerId!==contact.pointer){
+      suppress=contact.button;clear();
+      // The second finger must never click the field itself.
+      if(e.pointerType==='touch'){e.preventDefault();e.stopPropagation()}
+      return;
+    }
+    suppress=null;
+    const b=e.target.closest?.('#modal.open.eliteDock [data-skills]');
+    if(!b||!e.isPrimary||e.button!==0||!selection?.live||selection.side||!state||
+        state.matchMode==='tutorial'||!canManageField())return;
+    const unit=selection,id=b.dataset.skills,skill=FieldAbilities.skillFor(unit,id);
+    const planning=state.phase==='command';
+    const status=FieldAbilities.status(unit,id,planning).name;
+    if(!skill||!['READY','QUEUED'].includes(status)||skill.target==='self'&&status==='QUEUED')return;
+    contact={button:b,scene:state,pointer:e.pointerId,x:e.clientX,y:e.clientY,unit,id,skill,planning,
+      phase:state.phase,round:state.round,deployment:unit.deployment,editing:status==='QUEUED',dragging:false};
+  }
+  function point(g,e){
+    if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<18)return null;
+    const at=document.elementFromPoint(e.clientX,e.clientY);
+    if(!at||at.closest?.('button,dialog,#modal,#left,#hud,#drawer'))return null;
+    const {x,y}=pixel(e.clientX,e.clientY);
+    if(x<0||x>=W||y<0||y>=H)return null;
+    if(g.skill.target==='self'){
+      const p=g.planning?plannedOrigin(g.unit,'skill/'+g.id):g.unit;
+      return !dist(p,localPoint(x,y))||fieldBodyAt(x,y)===g.unit?g.unit:null;
+    }
+    return previewPoint(x,y);
+  }
+  function move(e){
+    const g=contact;
+    if(!g||g.pointer!==e.pointerId)return;
+    if(!available(g)){suppress=g.button;clear();return}
+    if(!g.dragging){
+      if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<=9)return;
+      suppress=g.button;
+      if(!g.button.isConnected||popup!=='captain')return clear();
+      const status=FieldAbilities.status(g.unit,g.id,g.planning).name;
+      if(status!==(g.editing?'QUEUED':'READY'))return clear();
+      try{surface.setPointerCapture(e.pointerId)}catch{return clear()}
+      g.dragging=true;
+      closeEliteInfo();
+      g.unit.mode='skill';g.unit.targetSkillId=g.id;
+      $('modal').className='';popup='';
+      cancel.dataset.skill=g.id;cancel.dataset.drag=g.editing?'edit':'cast';
+      cancel.textContent=skillAimLabel(g.skill);cancel.hidden=false;
+      uiSound('select');
+    }
+    if(!owns(g))return clear();
+    pointer.preview=point(g,e);
+    e.preventDefault();
+  }
+  function release(e){
+    const g=contact;
+    if(!g||g.pointer!==e.pointerId)return;
+    if(!g.dragging){contact=null;return}
+    e.preventDefault();e.stopPropagation();
+    if(!available(g)||!owns(g))return clear();
+    const tile=point(g,e);
+    const t=tile&&SeasonActives.targetAt(g.unit,g.skill,tile,tile.focus);
+    if(!t||!FieldAbilities.canAim(0,g.unit,t,g.id,g.planning))return clear();
+    // Clear ownership before the game can rebuild the dock or end the battle.
+    end(g,false);
+    let removed=null;
+    const ok=g.editing?(removed=FieldAbilities.retarget(g.unit,t,g.id))!==null:
+      FieldAbilities.playerSkill(0,g.unit,t,g.id);
+    if(state===g.scene&&state.winner===null&&g.unit.live){
+      if(ok)finishTargeting(g.unit);
+      else showCaptain(g.unit);
+      if(removed?.length)toast('연결된 명령 '+removed.length+'개 취소','error');
+      else if(ok&&g.editing)toast(g.skill.name+' · 예약 변경');
+    }
+  }
+  document.addEventListener('pointerdown',press,true);
+  document.addEventListener('pointermove',move,{capture:true,passive:false});
+  document.addEventListener('pointerup',release,{capture:true,passive:false});
+  document.addEventListener('click',e=>{
+    if(suppress&&e.detail&&e.target.closest?.('[data-skills]')===suppress){
+      e.preventDefault();e.stopImmediatePropagation();suppress=null;
+    }
+  },true);
+  for(const type of ['pointercancel','lostpointercapture'])document.addEventListener(type,e=>{
+    if(e.pointerId===contact?.pointer&&(type==='pointercancel'||e.target===surface))clear();
+  },true);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&contact?.dragging){e.stopImmediatePropagation();clear()}},true);
+  window.addEventListener('blur',clear);
+  window.addEventListener('resize',clear);
+})();
 $('drawerClose').onclick=hidePanels;$('manifestBtn').onclick=showManifest;
 $('aimCancel').setAttribute('aria-description','조준 취소');
 $('aimCancel').onclick=()=>{if(selection?.live&&selection.mode)finishTargeting(selection);else hidePanels()};

@@ -762,6 +762,7 @@ function holdForAlly(cp,partners,opponents){
 function orderEliteAI(cp,interdict=false,plan=null){
   const range=FieldAbilities.stat(cp,'rng');
   const strategy=state.strategies[cp.faction];
+  const press=cp.faction==='monarch'&&(!campaignSeat(cp.side)||!!state.rival);
   const opponents=state.captains.filter(u=>u.live&&u.side!==cp.side);
   const miners=state.troops.filter(t=>t.hp>0&&t.side!==cp.side&&!baseImmune(t));
   const allies=activeTroops(cp.side);
@@ -785,6 +786,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
       const priority=({지원:2.6,저격:2.3,화력:2,제어:1.1})[foe.role]||0;
       return priority+(!lineOfSight(at,foe,false,null,cp)?1:0)+(foe.curhp<=cp.atk?1.3:0)+(1-foe.curhp/foe.hp);
     }
+    if(press&&foe.id)return roleValue(foe)+2*(1-foe.curhp/foe.hp)+Number(foe.curhp<=cp.atk);
     const value=roleValue(foe);
     if(cp.role==='돌격'&&foe.curhp<cp.atk)return value+1;
     if(cp.role==='화력'&&crowds.get(foe)&&!opponents.concat(miners).some(t=>t!==foe&&attackDistance(foe,t)<=1&&lineOfSight(foe,t)&&lineOfSight(at,t,false,null,cp)))return 0;
@@ -854,6 +856,17 @@ function orderEliteAI(cp,interdict=false,plan=null){
       if(score>best){best=score;chosen={path,attack:null}}
       continue;
     }
+    // One attack order: score a valid hull shot on its own, retaining
+    // terrain, exposure and route costs. Do not add a second target's
+    // value or the cost of pursuing it when we will fire on the hull.
+    if(press){
+      const hull=carrierAim(cp,1-cp.side,at);
+      if(hull){
+        score+=state.carrierHP[1-cp.side]<2*cp.atk?13:9;
+        if(score>best){best=score;chosen={path,attack:{kind:'carrier',to:hull}}}
+        continue;
+      }
+    }
     let attack=null;
     if(opponents.length){
       const ordered=opponents.slice().sort((a,b)=>attackDistance(a,at)-attackDistance(b,at)||a.curhp-b.curhp||a.id.localeCompare(b.id));
@@ -864,7 +877,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
       if(reachable){score+=8+gap*.12+(cp.role==='저격'?Math.min(1.25,targetValue(foe,at)*.4):roleValue(foe));attack={kind:'attack',target:foe}}
     }
     const target=miners.filter(t=>basicAttackInRange(at,t,range)&&basicAttackSight(at,t,false,null,cp)).sort((a,b)=>b.carry-a.carry||roleValue(b)-roleValue(a)||a.hp-b.hp||a.lane-b.lane)[0];
-    if(target && (plan?.pressure || !attack || (interdict||strategy.cargo||cp.faction==='monarch')&&target.carry)){
+    if(target && (plan?.pressure || !attack || (!press||!attack?.target?.id)&&(interdict||strategy.cargo||cp.faction==='monarch')&&target.carry)){
       score+=plan?.pressure?(target.carry?16:12):target.carry?4+(strategy.cargo||0):2;
       attack={kind:'suppress',to:{x:target.x,y:target.y}};
     }
@@ -982,7 +995,10 @@ function campaignOrders(interdict){
     const spot=border(state.site[1]).find(p=>deploymentCell(1,p));
     if(!spot||!affordable.length||!deployElite(1,affordable[0],spot))break;
   }
-  for(const [index,cp] of active().sort((a,b)=>a.id.localeCompare(b.id)).entries())
+  if(state.rival){
+    screenOrders(1,active().sort((a,b)=>a.id.localeCompare(b.id)),dockAlarm(1),
+      interdict||mode==='contest'&&plan.target!==null,profile.level,plan);
+  }else for(const [index,cp] of active().sort((a,b)=>a.id.localeCompare(b.id)).entries())
     orderEliteAI(cp,interdict||mode==='contest'&&plan.target!==null,StoryOrders.forUnit(plan,index));
   if(!save){
     const waiting=active().length<slots?hand():[];
@@ -1007,6 +1023,35 @@ function campaignOrders(interdict){
 
 // Preserve the standard LAB policy for both seats outside a campaign and
 // for the reference controller playing the human seat in comparative runs.
+function dockAlarm(side){
+  const home=border(state.site[side]),fleet=state.teams[side];
+  const threats=[];
+  for(const enemy of state.captains){
+    if(!enemy.live||enemy.side===side||inHomeBerth(enemy))continue;
+    const aim=home.reduce((a,b)=>attackDistance(enemy,b)<attackDistance(enemy,a)?b:a);
+    const gap=attackDistance(enemy,aim);
+    if(gap>1)continue;
+    threats.push({x:enemy.x,y:enemy.y,hp:enemy.curhp,aim,aboard:gap===0});
+  }
+  const landed=threats.filter(u=>u.aboard).length;
+  if(!landed&&!(fleet==='monarch'&&threats.length&&state.carrierHP[side]<=state.carrierMaxHP*.55))return null;
+  // Don't commit the entire field or abandon a nearly secured ore win.
+  const urgent=state.carrierHP[side]<=state.carrierMaxHP*.35;
+  if(!urgent&&state.corium[side]>=CFG.goal*.94)return null;
+  return {threats,slots:Math.min(2,Math.max(1,landed)+Number(urgent)),home};
+}
+function screenOrders(side,units,alarm,interdict,level,fallback=null){
+  const picks=new Set();
+  if(alarm){
+    const response=u=>Math.min(...alarm.home.map(p=>attackDistance(p,u)))-u.rng-Math.min(2,u.mov)*.25;
+    const nearest=units.filter(u=>!isBaseCell(1-side,u)).sort((a,b)=>response(a)-response(b));
+    for(const u of nearest.slice(0,alarm.slots))picks.add(u);
+  }
+  for(const cp of units){
+    const plan=picks.has(cp)?{mode:'screen',route:[],profile:{level},dockWatch:alarm.threats}:fallback;
+    orderEliteAI(cp,interdict,plan);
+  }
+}
 function AIplan(side=1,interdict=false) {
   if(state.ready[side])return;
   if(campaignSeat(side))return campaignOrders(interdict);
@@ -1031,13 +1076,14 @@ function AIplan(side=1,interdict=false) {
     for(let i=0;i<steps.length;i++)setMineRoute(side,i,i===active||i===closest);
   }
   const slots=Math.min(3,1+Math.floor(level/3)),crewGoal=15;
+  const alarm=dockAlarm(side);
   const bank=state.round>=20&&state.corium[side]>=1100;
-  while(alive().length<slots&&(!bank||!alive().length&&state.corium[side]<1500)){
+  while(alive().length<slots&&(!bank||!alive().length&&state.corium[side]<1500||alarm&&alive().length<alarm.slots)){
     const id=hand.find(key=>canRedeploy(side,key)&&deployCost(side,key)<=state.corium[side]);
     const spot=border(state.site[side]).find(p=>deploymentCell(side,p));
     if(!id||!spot||!deployElite(side,id,spot))break;
   }
-  for(const cp of alive().sort((a,b)=>a.id.localeCompare(b.id)))orderEliteAI(cp,interdict);
+  screenOrders(side,alive().sort((a,b)=>a.id.localeCompare(b.id)),alarm,interdict,level);
   const escorts=alive().length,count=activeTroops(side).length;
   // With an open berth, bank the actual cost of a legal hand token.
   // Emergency recruiting above still protects the mining loop.
@@ -1700,7 +1746,7 @@ function settleHits(hits){
         if(!contacts[kind]||contacts[kind].loss<actual){
           const pos=CombatArt.position(hit.source,state.elapsed);
           contacts[kind]={at:receipt.at,take:beat.take,result:kind,sx:pos.x,sy:pos.y,x:receipt.x,y:receipt.y,
-            lane:target.id?null:(target.lane??target.variant),loss:actual};
+            lane:target.id?null:(target.lane??target.variant),loss:actual,weaponId:hit.skill||hit.spread||hit.steelwing?null:hit.source.id,stroke:hit.source.strike?.take,serial:hit.source.deployment};
         }
         // All parts keep their VFX. One body plays the strongest reaction.
         target.impact=Object.values(contacts).reduce((a,b)=>rank[b.result]>rank[a.result]?b:a);
@@ -2495,7 +2541,7 @@ function previewPoint(x,y){
   const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
   if(!skill||skill.target==='tile'||skill.target==='area')return tile;
   const t=SeasonActives.targetAt(selection,skill,tile,fieldBodyAt(x,y));
-  return t?tilePosition(t):null;
+  return t?{...tilePosition(t),focus:t}:null;
 }
 function handleTap(x,y) {
   if (!state || LandscapeGate.blocked() || state.winner!==null || selectedTag) return;

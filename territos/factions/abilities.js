@@ -70,7 +70,7 @@ const FieldAbilities = (() => {
     const s=activeList(u).find(s=>!requested||requested===s.id);
     return s?.effect?SeasonActives.configured(s):s;
   }
-  function impact(source,target,base,hit){
+  function impact(source,target,base,hit,preview=false){
     if(!state?.captains)return base;
     let damage=base;
     const available=target.id?target.curhp:Math.max(0,target.hp);
@@ -81,7 +81,7 @@ const FieldAbilities = (() => {
       if(hit&&(owner===source||multiplier>1))hit.potential*=multiplier;
       if(next!==damage){
         const amount=Math.abs(Math.min(available,next)-Math.min(available,damage));
-        if(amount>0)FieldAbilities.cue(id,owner,amount,target);
+        if(!preview&&amount>0)FieldAbilities.cue(id,owner,amount,target);
         damage=next;
       }
     }
@@ -90,7 +90,7 @@ const FieldAbilities = (() => {
     // Only one allied screen covers a target, including a trooper sharing the provider's tile.
     let screen;
     for(const ally of state.captains){
-      if(!ally.live||ally===target||ally.side!==target.side||attackDistance(ally,target)>1)continue;
+      if(!ally.live||ally===target||preview&&ally===target.planningUnit||ally.side!==target.side||attackDistance(ally,target)>1)continue;
       if(ally.personalPassives?.includes('screen')&&(!screen||ally.id<screen.id))screen=ally;
     }
     if(screen)apply(screen,'screen',passives.get('screen').cover);
@@ -121,9 +121,9 @@ const FieldAbilities = (() => {
     if(state.castQueue.some(r=>r.unit===u&&r.id===s.id))return {name:'CASTING'};
     return {name:u.mode==='skill'&&u.targetSkillId===s.id?'TARGETING':'READY'};
   }
-  function valid(side,u,target,id,planning=false){
+  function valid(side,u,target,id,planning=false,aim=false){
     const s=skillFor(u,id);
-    if(!s||side!==u.side||!u.live||!state.captains.includes(u)||!['READY','TARGETING'].includes(status(u,id,planning).name))return false;
+    if(!s||side!==u.side||!u.live||!state.captains.includes(u)||!(aim&&planning?['READY','TARGETING','QUEUED']:['READY','TARGETING']).includes(status(u,id,planning).name))return false;
     const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
     const caster=origin===u?u:{...u,x:origin.x,y:origin.y,planningUnit:u};
     const at=target===u?caster:target;
@@ -134,6 +134,22 @@ const FieldAbilities = (() => {
         !(target.id?target.live:target.hp>0)||(target.side===side)!==(s.target==='ally'))return false;
     }else if(!target||!Number.isInteger(target.x)||!Number.isInteger(target.y)||target.x<0||target.y<0||target.x>7||target.y>7)return false;
     return attackDistance(caster,at)<=(s.range??Infinity)&&(!s.condition||s.condition(caster,at));
+  }
+  function canAim(side,u,target,id,planning=false){
+    return valid(side,u,target,id,planning,true);
+  }
+  function retarget(u,target,id){
+    const command='skill/'+id,index=u.commands?.indexOf(command)??-1;
+    if(index<0||u.side!==0||!canPlan(u)||!canAim(0,u,target,id,true))return null;
+    const s=skillFor(u,id);
+    if(s.target==='self'||!u.skillTargets?.[command])return null;
+    u.skillTargets[command]=s.target==='tile'||s.target==='area'?tilePosition(target):target;
+    recordCommand(u,command);
+    const boarding=u.commands.includes('withdraw');
+    const dropped=changesPlannedPosition(s.effect)?reviewFollowingOrders(u,index+1):[];
+    revalidateWithdrawal(u);
+    if(boarding&&!u.commands.includes('withdraw'))dropped.push('withdraw');
+    return dropped;
   }
   function request(side,u,target,id){
     if(!valid(side,u,target,id))return false;
@@ -185,7 +201,7 @@ const FieldAbilities = (() => {
     }
   }
   function definitions(kind){return Array.from(kind==='active'?skills.values():passives.values(),s=>({...s}))}
-  return {definitions,hasPassive:id=>passives.has(id),list,settings,recoveryAmount,stat,defenseOnHit,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,orderSkill,playerSkill,request,flush};
+  return {definitions,hasPassive:id=>passives.has(id),list,settings,recoveryAmount,stat,defenseOnHit,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,canAim,retarget,orderSkill,playerSkill,request,flush};
 })();
 
 // Personal traits alter settled attacks or issue one clamped recovery at an action boundary.
@@ -210,7 +226,7 @@ const EliteTraits=(()=>{
       FieldAbilities.cue(id,u,actual,t);
     }}});
   }
-  const neighborsOf=u=>state.captains.filter(t=>t!==u&&t.side===u.side&&t.live&&attackDistance(u,t)<=1);
+  const neighborsOf=u=>state.captains.filter(t=>t!==u&&t!==u.planningUnit&&t.side===u.side&&t.live&&attackDistance(u,t)<=1);
   const teamCrew=u=>state.troops.filter(t=>t.side===u.side&&attackDistance(t,u)<=2);
   const nearMine=u=>state.mines.some(([x,y])=>attackDistance(u,{x,y})<=1);
   trait('screen','엄호막','guard','주변 1칸 아군이 받는 피해를 12% 줄입니다 엄호막끼리는 중첩되지 않습니다',{cover:()=>.88});

@@ -1,14 +1,14 @@
-import {secondary,shadeCloth} from './battle-life.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
-import {isolateFootWeights} from './elite-performance.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+import {secondary,shadeCloth} from './battle-life.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61';
+import {isolateFootWeights} from './elite-performance.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61';
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
-import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
-import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
-import {loadMercerArt} from './mercer-glb-v1314.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
-import {createUnitArt} from './unit-art-v1313.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61';
+import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61';
+import {loadMercerArt} from './mercer-glb-v1314.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61';
+import {createUnitArt} from './unit-art-v1313.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
-import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
-import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61';
+import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61';
 // One restrained enamel accent per approved ID. Only the cool, painted
 // surfaces of the original diffuse map are tinted. Faces keep their albedo.
 const trim=Object.freeze({
@@ -59,18 +59,25 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  // Project the existing contact plane onto the fixed key-light axis.
  // One shared draw, independent of model heading, with a short soft penumbra.
  const shadowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,
-   vertexShader:`varying vec2 q;
+   uniforms:{soleL:{value:new T.Vector3()},soleR:{value:new T.Vector3()},slope:{value:new T.Vector2()}},
+   vertexShader:`varying vec2 q,solePos;uniform vec2 slope;
      void main(){
+       solePos=position.xz;
        vec3 delta=mat3(modelMatrix)*position;
        q=delta.xz/max(.0001,length(modelMatrix[0].xyz));
-       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(position+vec3(0.,dot(slope,solePos),0.),1.);
      }`,
-   fragmentShader:`varying vec2 q;
+   fragmentShader:`varying vec2 q,solePos;uniform vec3 soleL,soleR;
+     float underBoot(vec3 p){
+       vec2 d=(solePos-p.xy)*vec2(1.,.72);
+       return p.z*(1.-smoothstep(.016,.114,length(d)));
+     }
      void main(){
        float contact=1.-smoothstep(.046,.279,length(q));
        vec2 a=vec2(dot(q,vec2(.989,-.148))-.086,dot(q,vec2(.148,.989)));
        float penumbra=1.-smoothstep(.12,1.,length(a/vec2(.293,.199)));
-       gl_FragColor=vec4(.025,.033,.045,.232*contact+.137*penumbra);
+       float weight=max(underBoot(soleL),underBoot(soleR));
+       gl_FragColor=vec4(.025,.033,.045,.232*contact+.137*penumbra+.34*weight);
      }`});
  function releaseAsset(a){
    const geos=new Set(),mats=new Set(),tex=new Set(),skins=new Set();
@@ -111,11 +118,11 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    base.disposeRow?.(row);row.mercer=null;
    for(const child of [...row.body.children])if(child!==row.cargo)row.body.remove(child);
    row.body.scale.set(1,1,1);row.body.add(scene);row.head=head;
-   const shadow=new T.Mesh(geometry,shadowMat);shadow.position.y=.012;shadow.renderOrder=1;row.g.add(shadow);
+   const shadow=new T.Mesh(geometry,row.art.trooper?shadowMat:shadowMat.clone());shadow.position.y=.012;shadow.renderOrder=1;row.g.add(shadow);
    // A screen-door fade keeps the low-resolution depth buffer accurate.
    // Compile it with the rig so the first elimination has no shader stall.
    // Never edit the cached GLB material or another deployment's uniforms.
-   const dissolve={value:0},bounce={value:new T.Vector3()},drift={value:new T.Vector2()},materials=new Map();
+   const ore={value:new T.Vector4(0,0,0,0)},dissolve={value:0},bounce={value:new T.Vector3()},drift={value:new T.Vector2()},materials=new Map();
    const enamel={value:new T.Color(insignia(id)??0xffffff)};
    const enamelBand={value:({수호:.62,돌격:.54,저격:.75,화력:.51,제어:.68,지원:.73})[row.art.u.role]??.6};
    function owned(src){
@@ -123,14 +130,24 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
      const m=src.clone();
      m.onBeforeCompile=shader=>{
        shadeCloth(shader,drift);
+       shader.uniforms.ore=ore;
        shader.uniforms.groundBounce=bounce;
        shader.uniforms.enamel=enamel;
        shader.uniforms.enamelBand=enamelBand;
-       shader.vertexShader='varying float groundMask,crHeight;\n'+shader.vertexShader.replace(
+       shader.vertexShader='uniform vec4 ore;varying float veinGlow,groundMask,crHeight;\n'+shader.vertexShader.replace(
          '#include <project_vertex>',
          `crHeight=position.y;groundMask=1.-smoothstep(.04,.48,transformed.y);
+          veinGlow=0.;
+          if(ore.w>0.){
+            #if defined(STANDARD) || defined(LAMBERT) || defined(PHONG)
+              float faced=dot(normalize(transformedNormal),mat3(viewMatrix)*ore.xyz);
+            #else
+              float faced=dot(normalize(mat3(modelMatrix)*normal),ore.xyz);
+            #endif
+            veinGlow=ore.w*max(0.,faced)*(.24+.76*(1.-smoothstep(.08,.92,transformed.y)));
+          }
           #include <project_vertex>`);
-       shader.fragmentShader='uniform vec3 groundBounce,enamel;uniform float enamelBand;\nvarying float groundMask,crHeight;\n'+shader.fragmentShader.replace(
+       shader.fragmentShader='varying float veinGlow;uniform vec3 groundBounce,enamel;uniform float enamelBand;\nvarying float groundMask,crHeight;\n'+shader.fragmentShader.replace(
          '#include <color_fragment>',
          `#include <color_fragment>
           diffuseColor.rgb*=vec3(1.)+groundMask*groundBounce;
@@ -141,7 +158,8 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
           float enamelValue=dot(originalPigment,vec3(.26,.60,.14));
           diffuseColor.rgb+=enamel*mask*(.026+.22*enamelValue)*(.42+panel);
           // Narrow rim at the armour seam, never a flat horizontal stripe.
-          diffuseColor.rgb+=enamel*mask*smoothstep(.62,.98,panel)*.042;`);
+          diffuseColor.rgb+=enamel*mask*smoothstep(.62,.98,panel)*.042;
+          diffuseColor.rgb+=veinGlow*(vec3(.077,.025,.158)+vec3(.31,.09,.46)*originalPigment);`);
        shader.uniforms.collapseFade=dissolve;
        shader.fragmentShader='uniform float collapseFade;\n'+shader.fragmentShader.replace(
          '#include <alphatest_fragment>',
@@ -158,7 +176,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    if(!row.art.trooper)scene.traverse(x=>{
      if(x.isMesh)x.material=Array.isArray(x.material)?x.material.map(owned):owned(x.material);
    });
-   row.external={scene,skins,shadow,dissolve,bounce,drift,materials,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
+   row.external={scene,skins,shadow,dissolve,bounce,ore,drift,materials,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
    row.external.polish=makePoseRig(T,scene,rec.motions,id);
    row.g.userData.unitArt=meta(id);
  }
@@ -254,6 +272,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    row.external.regalia?.forEach(material=>material.dispose());
    const x=row.external;x.mixer.stopAllAction();x.mixer.uncacheRoot(x.scene);for(const s of new Set(x.skins))s.dispose();
    for(const material of x.materials.values())material.dispose();
+   if(x.shadow.material!==shadowMat)x.shadow.material.dispose();
    x.shadow.removeFromParent();row.external=null;
  }
  function dispose(){ended=true;for(const r of records.values())if(r.asset)releaseAsset(r.asset);geometry.dispose();shadowMat.dispose();base.dispose();}

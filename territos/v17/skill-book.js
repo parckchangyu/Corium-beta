@@ -52,10 +52,11 @@ function actionPanel(s){
     .map(([k,v])=>'<div><dt>'+esc(labels[k]||k)+'</dt><dd>'+esc(value(k,v))+'</dd></div>').join('');
   const notes=[s.description,SkillCatalog.conditions[s.effect],s.target!=='self'?'시야가 닿는 곳만 지정 가능':'',
     s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)?'아군 베이스에서 공격 시전 불가':''].filter(Boolean);
+  const combo=s.chainText?'<div class="actionChain"><b>'+esc(s.chainName)+'</b> '+esc(s.chainText)+'</div>':'';
   return '<div class="actionTitle"><h2>'+icon(s.icon||'spark')+esc(s.name)+'</h2><small>'+esc(FactionRegistry.get(s.factionId)?.n||s.category)+'</small></div>'+
     '<p class="actionLine">'+esc(s.brief||s.description)+'</p><dl>'+info+'</dl>'+
     '<details class="actionMore"><summary><span>상세 규칙</span><small>'+(evade?'즉시 전용 · 예약 불가':'예약 · 즉시 시전')+'</small></summary>'+
-    notes.map(t=>'<p>'+esc(descriptionLines(t))+'</p>').join('')+'</details>';
+    combo+notes.map(t=>'<p>'+esc(descriptionLines(t))+'</p>').join('')+'</details>';
 }
   function detail(entry){
     const matching=sourceUnit?entry.holders:SkillCatalog.matchingHolders(entry,filters).holders;

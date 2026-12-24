@@ -383,16 +383,21 @@ globalThis.CoriumTreasury=(()=>{
   }
   function bind(base){
     for(const b of base.querySelectorAll('[data-vault-go]'))b.onclick=()=>open(b.dataset.vaultGo,b.dataset.at);
+    for(const b of base.querySelectorAll('[data-mastery]'))b.onclick=()=>open(unitById(b.dataset.mastery).faction,'roster',b.dataset.mastery);
   }
   function report(r){
     if(!r||r.fragmentsOnly||profileData.master||state?.attempt?.profile!==activeProfile||
         state.attempt.epoch!==profileData.rewardBook.epoch)return '';
     const f=r.faction,free=r.mode==='campaign'&&available(f);
-    const ids=state.winner===0?
-      [...new Set((state.captains||[]).filter(u=>u.side===0&&have(u.id)).map(u=>u.id))]:[];
+    const ids=state.winner===0?B.deployed(state).filter(id=>profileData.owned[f].includes(id)):[];
+    const awards=ids.map(id=>{
+      const {wins,rank}=B.mastery(profileData,id);
+      if(!rank||wins!==B.thresholds[rank])return '';
+      return `<button type="button" class="vaultEntry" data-mastery="${id}" aria-haspopup="dialog">${unitById(id).name} · ${B.finishes[rank]} 해금 ›</button>`;
+    }).join('');
     const win=ids.length?'출격 숙련 +1 · '+ids.length+'명':'';
     if(!free&&!setReady(f)&&!win)return '';
-    return `<div class="vaultReport">${entry(f,'report')}<small>${win}</small></div>`;
+    return `<div class="vaultReport">${entry(f,'report')}<small>${win}</small>${awards}</div>`;
   }
   function promote(u){
     if(Feedback.reduced())return;
@@ -423,6 +428,40 @@ globalThis.CoriumTreasury=(()=>{
       <path fill="currentColor" d="M274 24l6-7 6 7-6 7zM274 272l6-7 6 7-6 7zM149 148l7-6 7 6-7 6zM397 148l7-6 7 6-7 6z"/>
     </svg>`;
   }
+  // The inspection light only moves while the player is touching the token
+  // or moving a mouse over it. The ring shows lifetime wins to the next finish.
+  function inspectFinish(plinth){
+    const tilt=e=>{
+      const box=plinth.getBoundingClientRect();
+      const clamp=x=>Math.max(-1,Math.min(1,x));
+      const x=clamp((e.clientX-box.left)/box.width*2-1),y=clamp((e.clientY-box.top)/box.height*2-1);
+      plinth.style.setProperty('--tilt',`rotateY(${x*18}deg) rotateX(${y*-12}deg)`);
+      plinth.style.setProperty('--shine',(50-x*44)+'%');
+      plinth.dataset.inspect='';
+    };
+    const rest=()=>{
+      plinth.style.removeProperty('--tilt');
+      plinth.style.removeProperty('--shine');
+      delete plinth.dataset.inspect;
+    };
+    plinth.onpointerdown=plinth.onpointermove=tilt;
+    plinth.onpointercancel=plinth.onpointerleave=plinth.onpointerup=rest;
+  }
+  function ring(f,progress){
+    const crest=Expedition.supplySeal(f);
+    const sigil=x=>`<path d="${crest}" transform="translate(${x} -9) scale(.28)" fill="currentColor" fill-rule="evenodd"/>`;
+    return `<svg class="vaultRing" viewBox="-64 -64 128 128" fill="none" aria-hidden="true">
+      <g class="vaultWings" opacity=".5">${sigil(-93)}${sigil(75)}</g>
+      <g stroke="currentColor" opacity=".38">
+        <circle r="56" stroke-dasharray="1 5.28" stroke-width="3"/>
+        <circle r="60" stroke-width="1.5"/>
+        <path class="vaultWings" d="M-70 -14h-26l-7 7h-45M70 -14h26l7 7h45M-70 14h-26l-7-7h-45M70 14h26l7-7h45"/>
+      </g>
+      <circle r="60" stroke="currentColor" pathLength="100" transform="rotate(-90)" stroke-width="2.5" stroke-dasharray="${progress*100} 100"/>
+      <path fill="currentColor" d="M0-64l4 4-4 4-4-4zM0 64l4-4-4-4-4 4z"/>
+    </svg>`;
+  }
+  const lock='<svg aria-hidden="true" viewBox="0 0 12 14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="6" width="9" height="7" rx="1.5"/><path d="M3 6V4a3 3 0 0 1 6 0v2M6 9v2"/></svg>';
   function open(team,tab='roster',id){
     if(!teams().includes(team)||!Object.hasOwn(labels,tab)||supplyPending||SupplyReveal.busy||
       globalThis.Training?.claiming?.()||document.querySelector('.vaultDialog[open]'))return;
@@ -431,7 +470,7 @@ globalThis.CoriumTreasury=(()=>{
     const panel=document.createElement('dialog');
     panel.className='vaultDialog';panel.setAttribute('aria-label','엘리트 수집');
     const find=q=>panel.querySelector(q);
-    let working=false,filter=false,note='';
+    let working=false,filter=false,byWins=false,note='',preview=null;
     function redraw(key=null){
       panel.style.setProperty('--alloy',SupplyReveal.tone(team));
       const buttons=teams().map(f=>`<button type="button" data-team="${f}" aria-pressed="${f===team}" aria-label="${tag(f)} 보유 ${tally(f)}">${mark(f)}${tag(f)}<small>${tally(f)}</small></button>`).join('');
@@ -440,6 +479,7 @@ globalThis.CoriumTreasury=(()=>{
       panel.innerHTML=`<header>${buttons}<button type="button" data-close aria-label="닫기">×</button></header>
         <nav>${tabs}<output aria-live="polite">${note||tag(team)+' · '+tally(team)}</output></nav>
         <div class="vaultStage" data-page="${tab}">${content}</div>`;
+      if(tab==='roster'&&!Feedback.reduced())inspectFinish(find('.vaultPlinth'));
       if(tab==='pair'){
         const scene=scenes[team],unit=unitById(scene.cast[0]);
         SkillBook.mountPreview({holder:unit.id,id:'pair',name:scene.title,kind:'pair',template:'pair'},unit,find('iframe'),find('.vaultMetric'));
@@ -473,23 +513,43 @@ globalThis.CoriumTreasury=(()=>{
     function roster(){
       const pool=FactionRegistry.roster(team),wishes=pool.filter(u=>wish(u.id));
       if(!wishes.length)filter=false;
-      const all=filter?wishes:pool;
+      const all=filter?wishes:pool.slice();
+      if(byWins)all.sort((a,b)=>(row().wins[b.id]||0)-(row().wins[a.id]||0)||Number(have(b.id))-Number(have(a.id)));
       if(!all.some(u=>u.id===id))id=all[0].id;
-      const u=unitById(id),n=row().wins[id]||0,owned=have(id),finish=row().finish[id]||0;
-      const foil=B.finishes.map((title,i)=>`<button type="button" data-finish="${i}" aria-pressed="${finish===i}" ${i>B.unlocked(owner,id)||owner.master?'disabled':''}>${title}${i>B.unlocked(owner,id)?(i===1?' 3승':' 10승'):''}</button>`).join('');
+      const u=unitById(id),owned=have(id),finish=row().finish[id]||0;
+      const {wins,rank,goal,remaining}=B.mastery(owner,id);
+      const progress=owned?(goal?wins/goal:1):0;
+      if(!note&&owned){
+        if(preview!==null)note=B.finishes[preview]+' 미리보기'+(preview>rank?' · '+B.thresholds[preview]+'승 해금':'');
+        else note=goal?B.finishes[rank+1]+'까지 '+remaining+'승':'모든 외형 해금';
+      }
+      const foil=B.finishes.map((title,i)=>{
+        const locked=i>rank;
+        const label=locked?title+' 미리보기 · 출격 '+B.thresholds[i]+'승 해금':title+(owner.master?' 미리보기':finish===i?' 적용 중':' 적용');
+        return `<button type="button" data-finish="${i}" aria-pressed="${(preview??finish)===i}"
+          aria-label="${label}" ${preview===i?'data-preview':''}>${locked?lock:''}${title}</button>`;
+      }).join('');
       const source=CampaignRewards.policy.get(id),ticket=Recruitment.status(owner,team);
       const rule=source.kind==='campaign'?missionTitle(source.stage)+' 첫 승리':ticket.available?'세력 선택권 '+ticket.available+'장':tag(team)+' 상자 · 선택권 '+ticket.progress+'/10';
-      const panels=all.map(v=>`<button type="button" data-focus="${v.id}" aria-pressed="${id===v.id}" class="${have(v.id)?'':'vacant'}" aria-label="${v.name} ${have(v.id)?'보유':wish(v.id)?'영입 희망':'미보유'}">
-          ${portrait(v.id)}${wish(v.id)?'<strong>★</strong>':''}<small>${v.id}</small></button>`).join('');
-      return `<article class="vaultDisplay">${RankInsignia.token(u)}<h2>${u.name}</h2>
-        <small>${u.role} · ◆ ${u.cost}　${owned?'출격 '+n+'승':'미보유'}</small>
-        ${owned?'<div class="vaultCoats">'+foil+'</div>':'<small>'+rule+'</small>'}
+      const panels=all.map(v=>{
+        const m=B.mastery(owner,v.id);
+        const label=have(v.id)?'보유 · 출격 '+m.wins+'승'+(m.rank?' · '+B.finishes[m.rank]+' 해금':''):wish(v.id)?'영입 희망':'미보유';
+        const badge=m.rank?`<i aria-hidden="true" data-rank="${m.rank}">${'<i></i>'.repeat(m.rank)}</i>`:'';
+        return `<button type="button" data-focus="${v.id}" aria-pressed="${id===v.id}" class="${have(v.id)?'':'vacant'}" aria-label="${v.name} ${label}">
+          ${portrait(v.id)}${wish(v.id)?'<strong>★</strong>':''}${badge}<small>${v.id}</small></button>`;
+      }).join('');
+      return `<article class="vaultDisplay">
+        <div class="vaultPlinth" data-rank="${rank}">${ring(team,progress)}
+          <div class="vaultLens">${RankInsignia.token(u,{preview})}</div></div>
+        <h2>${u.name}</h2>
+        <small>${owned?'Lv.'+EliteGrowth.status(owner,id).level+' · ':''}${u.role} · ◆ ${u.cost}　${owned?'출격 '+wins+'승':'미보유'}</small>
+        ${owned?'<div class="vaultCoats" role="group" aria-label="토큰 외형">'+foil+'</div>':'<small>'+rule+'</small>'}
         <div class="vaultActions"><button type="button" data-unit="${id}">상세</button>
         ${owned?'<button type="button" data-board-unit="'+id+'">편성</button>':
           '<button type="button" data-wish="'+id+'" aria-pressed="'+wish(id)+'" '+(owner.master?'disabled':'')+'>'+(wish(id)?'★ 희망':'☆ 희망')+'</button>'}
         ${!owned?'<button type="button" data-source="'+id+'">획득처</button>':''}</div></article>
         <article class="vaultGrid"><div><button type="button" data-filter aria-pressed="${filter}" ${wishes.length?'':'disabled'}>★ 영입 희망 ${wishes.length}</button>
-          <small>${owned?'출격 승리로 토큰 외형 해금':'★ 표시로 영입 목표 저장'}</small></div>
+          <button type="button" data-sort aria-pressed="${byWins}" ${filter?'disabled':''}>숙련순 ↓</button></div>
           <section>${panels}</section></article>`;
     }
     function sets(){
@@ -518,6 +578,11 @@ globalThis.CoriumTreasury=(()=>{
       if(!current())return panel.close();
       const a=button.dataset;
       note='';
+      if('finish' in a&&(+a.finish>B.unlocked(owner,id)||owner.master)){
+        preview=preview===+a.finish?null:+a.finish;
+        return redraw('[data-finish="'+a.finish+'"]');
+      }
+      preview=null;
       if('close' in a)return panel.close();
       if(a.team||a.tab){
         team=a.team||team;tab=a.tab||tab;filter=false;id=null;
@@ -529,6 +594,7 @@ globalThis.CoriumTreasury=(()=>{
         return redraw('[data-focus="'+id+'"]');
       }
       if('filter' in a){filter=!filter;return redraw('[data-filter]')}
+      if('sort' in a){byWins=!byWins;return redraw('[data-sort]')}
       if('order' in a){
         const frame=find('iframe');
         frame.dataset.reverse=a.order;
@@ -578,7 +644,7 @@ globalThis.CoriumTreasury=(()=>{
           note=gold?'◇ '+gold+' 수령':'이미 받았거나 저장할 수 없습니다';
         }
         if(current()){
-          redraw();
+          redraw('finish' in a?'[data-finish="'+a.finish+'"]':a.wish?'[data-wish]':null);
           if(a.bonus)for(const b of pane.querySelectorAll('[data-vault-go]')){
             const holder=b.parentElement;
             if(b.closest('.supplyBay'))b.outerHTML=entry(prefFaction,'shop');
@@ -1378,31 +1444,31 @@ $('menuShop').onclick=()=>showMenu('shop');
 $('homeLink').onclick=()=>showMenu('home');
 const formationSwitch = $('formationSwitch');
 const squadNames=['알파','베타','시에라'],squadCodes=['A','B','C'];
-// Read-only formation projections. Every combination is a sequencing hint,
-// never an extra combat bonus. Both cost and skills come from the live roster.
+// Formation is a read-only projection of the live roster. Only the four
+// highlighted follow-ups have additional combat rules, resolved at cast time.
 const FormationTactics=(()=>{
   const themes={
     union:[['십자 화망','FU01','FU03','저격','수호','지원'],['엄호 전진','FU02','FU04','돌격','FU05','지원']],
     black_comet:[['고철 덫','SB02','FB01','지원','돌격','FB05'],['수송대 습격','FB03','FB04','제어','돌격','지원']],
     astra:[['순환 회복','FA01','SA02','수호','저격','FA05'],['생명 분배','FA04','FA03','수호','화력','돌격']],
-    monarch:[['왕실 선봉','FM01','FM02','수호','지원','화력'],['연쇄 계승','FM03','FM04','FM05','지원','화력']]
+    monarch:[['기사 교대','FM05','FM02','FM01','지원','화력'],['연쇄 계승','FM03','FM04','FM05','지원','화력']]
   };
   // Require two different actors, even if one hero has both actions.
   const sequences=[
     ['FU05','돌격','섬광 돌입','경계 중인 적에게 섬광탄을 터뜨린 뒤 돌입'],
     ['FB05','FB01','불붙은 미끼','도화선이 붙은 적을 무리로 끌어오기'],
     ['FA05','C04','가시 몰이','적 뒤에 덫을 깔고 넉백으로 밀어 넣기'],
-    ['FM05','FM02','기사 교대','퇴로 각인으로 비운 칸에 즉시 돌파'],
+    ['FM05','FM02','기사 교대','각인에 돌파해 인접한 적 한 기 추가 타격'],
     ['FM05','FM04','연속 참격','선봉이 비운 칸에서 계승 후 왕로 개척'],
-    ['FU01','FU03','십자 화망','아군 둘의 사거리가 겹친 적에게 표식 후 협공'],
+    ['FU01','FU03','십자 화망','표식 적을 협공해 옆 적 한 기에도 표식'],
     ['FU02','FU04','엄호 전진','위험한 아군을 엄호 범위로 당기기'],
     ['FB03','C05','수송대 습격','운반병 속박 후 퇴로를 비우고 화물 약탈'],
     ['FB03','FB04','약탈 분담','운반병의 화물과 호위병의 보호막을 동시에 탈취'],
     ['FB04','C01','장갑 탈취','보호막을 뜯은 적에게 강타'],
     ['FA04','FA03','생명 분배','체력을 나눈 대원을 이슬 정화로 회복'],
     ['FM03','FM04','연쇄 계승','계승 후 왕로 개척 · 다음 라운드에 같은 칸 진입'],
-    ['SB02','FB01','한 칸의 함정','지뢰를 설치한 칸으로 적을 당기기'],
-    ['FA01','SA02','순환 회복','씨앗 위에서 부상자와 자리 교환'],
+    ['SB02','FB01','한 칸의 함정','아군 지뢰로 끌어와 폭발 후 2초 속박'],
+    ['FA01','SA02','순환 회복','씨앗 위로 부상자 교대 · 즉시 추가 회복'],
     ['FM01','FM02','왕실 선봉','깃발을 세운 뒤 빈 직선으로 돌파'],
     ['FM01','C03','기동 계승','직선상에 깃발 설치 후 다른 기사로 돌진'],
     ['FM02','SM01','돌파 호위','돌파한 기사에게 왕실 호위 · 보호막 ×1.5'],
@@ -1420,6 +1486,13 @@ const FormationTactics=(()=>{
   const skills=u=>FieldAbilities.activeList(u).filter(s=>s.id!=='C09');
   const action=(u,key)=>skills(u).find(s=>s.id===key)?.name||key;
   const fits=(u,key)=>u.role===key||skills(u).some(s=>s.id===key);
+  const followUps={'FU01/FU03':'표식 전파','SB02/FB01':'지뢰 속박','FA01/SA02':'즉시 개화','FM05/FM02':'교대 참격'};
+  const coverage={
+    '기동':u=>u.mov>=4||['C03','SA02','FM02','FM05'].some(k=>fits(u,k)),
+    '원거리':u=>u.rng>=2,
+    '제어':u=>u.role==='제어'||['C04','C05','FU05','FA02','FA05','FB01'].some(k=>fits(u,k)),
+    '보호':u=>['지원','수호'].includes(u.role)||['SM01','FU04','FU02','FA03','FA04','FA01','SU02'].some(k=>fits(u,k))
+  };
   function combos(units){
     const result=[];
     for(const [key,second,title,tip] of sequences){
@@ -1427,10 +1500,11 @@ const FormationTactics=(()=>{
         if(!fits(a,key))continue;
         const b=units.find(u=>u.id!==a.id&&fits(u,second));
         if(!b)continue;
-        result.push({a,b,title,tip,first:action(a,key),second:action(b,second)});break;
+        const extra=followUps[key+'/'+second]||'';
+        result.push({a,b,title,tip,extra,first:action(a,key),second:action(b,second)});break;
       }
     }
-    return result;
+    return result.sort((a,b)=>Number(!!b.extra)-Number(!!a.extra));
   }
   function analyze(ids){
     const units=ids.map(unitById),pairs=[];
@@ -1446,23 +1520,67 @@ const FormationTactics=(()=>{
     const close=units.length-ranged,reach=Math.max(0,...units.map(u=>u.rng));
     const guard=units.some(u=>u.role==='수호'),aid=units.some(u=>u.role==='지원');
     const links=combos(units);
-    let strength='',weakness='';
-    if(units.length){
-      strength=ready?'시작 자원으로 두 명을 함께 보낼 조합이 '+ready+'가지예요':
-        swift>=2?'이동 4칸 이상이 '+swift+'명이라 두 광산에 빠르게 접근해요':
-        reach===3?'사거리 3칸의 저격으로 후열을 견제해요':
-        guard&&aid?'수호와 지원을 붙여 전선을 오래 지켜요':
-        ranged&&close?'근접과 원거리를 나눠 교대로 압박해요':
-        aid?'부상한 아군과 지원병을 붙여 회복을 노려요':
-        close?'근거리 승부에 집중해 적의 길목을 막아요':'거리를 벌려 여러 방향에서 사선을 만들어요';
-      weakness=!ranged?'원거리 공격이 없어요 · 엄폐물을 따라 접근하세요':
-        !guard?'수호병이 없어요 · 넓은 곳에서 집중 공격을 피하세요':
-        !swift?'이동 4칸 이상이 없어요 · 가까운 광산부터 지키세요':
-        !aid?'지원병이 없어요 · 부상자는 미리 철수시키세요':
-        !ready&&pairs.length?'동시 출격에 최소 ◆'+pairs[0].gap+' 부족해요 · 첫 대원을 먼저 정하세요':
-        '병력을 나누면 서로 엄호하기 어려워요';
+    const counts=Object.fromEntries(Object.entries(coverage).map(([k,test])=>[k,units.filter(test).length]));
+    const strength=links.find(v=>v.extra)?.extra||(guard&&aid?'수호·지원 전선':swift>=2?'광산 선점':reach===3?'후열 저격':close&&ranged?'근접·원거리 엄호':close?'근접 압박':'원거리 화망');
+    const weakness=!ranged?'원거리 부재 · 엄폐물로 접근':
+      !counts.보호?'보호 수단 부족 · 조기 철수':
+      !counts.기동?'낮은 기동성 · 근처 광산 사수':
+      !counts.제어?'제어 부재 · 퇴로 선점':
+      !ready&&pairs.length?'첫 동시 출격에 ◆'+pairs[0].gap+' 부족':
+      !guard?'수호 부재 · 집중 공격 주의':'분산 시 고립 주의';
+    return {units,pairs,ready,ranged,swift,reach,links,counts,strength:units.length?strength:'',weakness:units.length?weakness:''};
+  }
+  function differences(before,after){
+    const fresh=(a,b)=>a.links.filter(l=>!b.links.some(x=>x.title===l.title));
+    return {gained:fresh(after,before),lost:fresh(before,after)};
+  }
+  // Complete a real two-cast link while leaving the captain and any
+  // existing cast holder in place. Never save the proposed seats here.
+  function complete(ids,team,owned){
+    if(!valid(ids,team))return null;
+    const keys=themes[team][0].slice(1,3);
+    const pair=keys.map(k=>{
+      const here=ids.find(id=>fits(unitById(id),k));
+      if(here)return here;
+      return FactionRegistry.roster(team).filter(u=>fits(u,k))
+        .sort((a,b)=>Number(owned.includes(b.id))-Number(owned.includes(a.id))||a.cost-b.cost)[0].id;
+    });
+    const missing=pair.filter(id=>!ids.includes(id));
+    if(!missing.length)return null;
+    const base=analyze(ids),options=[];
+    function fill(list,n){
+      if(n<missing.length){
+        for(let i=1;i<list.length;i++){
+          if(pair.includes(list[i]))continue;
+          const next=list.slice();next[i]=missing[n];fill(next,n+1);
+        }
+        return;
+      }
+      const after=analyze(list);
+      const gaps=Object.keys(coverage).filter(k=>base.counts[k]&&!after.counts[k]).length;
+      options.push({ids:list,gaps,lost:differences(base,after).lost.length,ready:after.ready});
     }
-    return {units,pairs,ready,ranged,swift,reach,links,strength,weakness};
+    fill(ids,0);
+    return options.sort((a,b)=>a.gaps-b.gaps||a.lost-b.lost||b.ready-a.ready)[0];
+  }
+  // Do not change captain or mutate a preset when exploring a missing role.
+  function reinforce(ids,team,owned,need){
+    if(!Object.hasOwn(coverage,need)||!ids.length)return null;
+    const base=analyze(ids),available=FactionRegistry.roster(team).filter(u=>!ids.includes(u.id)&&coverage[need](u));
+    const options=[];
+    for(const u of available){
+      const start=ids.length<DECK_SIZE?ids.length:1;
+      for(let seat=start;seat<=Math.min(ids.length,DECK_SIZE-1);seat++){
+        const copy=ids.slice();copy[seat]=u.id;
+        const next=analyze(copy);
+        if(next.counts[need]<=base.counts[need])continue;
+        const {gained,lost}=differences(base,next);
+        const count=links=>links.reduce((n,l)=>n+(l.extra?4:1),0);
+        const gaps=Object.keys(coverage).filter(k=>base.counts[k]&&!next.counts[k]).length;
+        options.push({seat,id:u.id,owned:owned.includes(u.id),gaps,delta:count(gained)-count(lost),ready:next.ready,cost:u.cost});
+      }
+    }
+    return options.sort((a,b)=>Number(b.owned)-Number(a.owned)||a.gaps-b.gaps||b.delta-a.delta||b.ready-a.ready||a.cost-b.cost)[0]||null;
   }
   function suggestions(team,owned){
     const roster=FactionRegistry.roster(team);
@@ -1486,7 +1604,7 @@ const FormationTactics=(()=>{
         alternatives.sort((a,b)=>Number(b.role===role)-Number(a.role===role)||a.cost-b.cost);
         filled[i]=alternatives[0]?.id;
       }
-      return {name,ids,filled:filled.every(Boolean)?filled:null};
+      return {name,ids,filled:filled.every(Boolean)?filled:null,extra:followUps[slots[0]+'/'+slots[1]]};
     });
   }
   // Only the roster and seat order travel. No player names, progression
@@ -1505,11 +1623,11 @@ const FormationTactics=(()=>{
     const team=FactionRegistry.active().find(f=>valid(ids,f.id))?.id;
     return team?{team,ids}:null;
   }
-  return {analyze,suggestions,skills,encode,decode,valid};
+  return {analyze,differences,reinforce,complete,suggestions,skills,encode,decode,valid};
 })();
 
 const Hangar=(()=>{
-  const {analyze,skills,suggestions,valid,encode,decode}=FormationTactics;
+  const {analyze,differences,reinforce,skills,suggestions,valid,encode,decode}=FormationTactics;
   const pages={study:'전술 조합',swap:'교체 비교',hand:'첫 손패',share:'이름·공유'};
   const meta=(f=prefFaction,n=activePreset)=>profileData?.master?{}:profileData?.rewardBook?.hangar?.[f+'|'+n]||{};
   const label=(f=prefFaction,n=activePreset)=>meta(f,n).name||squadNames[n-1];
@@ -1590,23 +1708,29 @@ const Hangar=(()=>{
       const counts=new Map();
       for(const u of r.units)for(const key of tags(u))counts.set(key,(counts.get(key)||0)+1);
       const tagsLabel=[...counts].sort((a,b)=>b[1]-a[1]).map(([key,count])=>`<button data-tag="${key}">#${key} ${count}</button>`).join('');
-      const links=r.links.map(({a,b,title,tip,first,second})=>`<article><h4>${title} <small>${first} × ${second}</small></h4>
-        <b>${a.name} × ${b.name}</b><p>${tip}</p></article>`).join('');
+      const links=r.links.map(({a,b,title,extra,tip,first,second})=>`<article class="${extra?'fgChain':''}">
+        <h4>${extra?'<em>연계</em> '+extra:title}</h4>
+        <b>${first} → ${second}</b><small>${a.name} · ${b.name}</small><p>${tip}</p></article>`).join('');
+      const balance=Object.entries(r.counts).map(([k,n])=>`<button type="button" data-need="${k}" class="${n?'':'fgGap'}"
+        aria-label="${k} ${n}명 · 보강 후보 비교" ${!ids.length||n===DECK_SIZE?'disabled':''}><span>${k} <b>${n}</b></span>
+        <span aria-hidden="true">${Array.from({length:DECK_SIZE},(_,i)=>i<n?'<i class="on"></i>':'<i></i>').join('')}</span></button>`).join('');
       const examples=starters.map(({ids,filled,name},i)=>`<article class="fgTheme">
         <h4>${name}</h4><div>${ids.map(id=>face(id,owned().includes(id)?'':'fgLocked')).join('')}</div>
         <button data-theme="${i}">${missing(ids).length?'미보유 '+missing(ids).length+'명 포함':'추천 편성'} 보기</button>
-        ${filled&&missing(ids).length?`<button data-fit="${i}">보유 대원으로 맞추기</button>`:''}</article>`).join('');
-      return `<section class="fgStudy"><div><h3>연계 전술 <small>${r.links.length}가지</small></h3>
-        ${links||'<p>추천 스쿼드에서 편성을 골라 연계를 확인하세요</p>'}</div>
-        <div><h3>전력 분석</h3><div class="fgTags">${tagsLabel}</div>
+        ${filled&&missing(ids).length?`<button data-fit="${i}">보유 대원으로</button>`:''}</article>`).join('');
+      const addLink=ids.length===DECK_SIZE&&!r.links.some(l=>l.extra)?
+        `<button data-complete aria-label="${starters[0].extra} 조합 미리 보기">＋ ${starters[0].extra}</button>`:'';
+      return `<section class="fgStudy"><div><h3>연계 전술 ${addLink||'<small>'+r.links.length+'가지</small>'}</h3>
+        ${links||'<p>추천 편성에서 연계 확인</p>'}</div>
+        <div><h3>전력 분석 <small>눌러서 보강</small></h3><div class="fgBalance">${balance}</div>
           ${r.units.length?`<p><b>강점</b> ${r.strength}</p><p><b>주의</b> ${r.weakness}</p>`:''}
-          ${leadTip(ids[0])}
+          <div class="fgTags">${tagsLabel}</div>${leadTip(ids[0])}
           <h3>추천 스쿼드</h3><div class="fgThemes">${examples}</div>
         </div></section>`;
     }
     function hand(ids){
       const {pairs,ready}=analyze(ids);
-      if(ids.length!==DECK_SIZE)return `<p>${DECK_SIZE}명을 편성하면 모든 첫 손패 조합을 볼 수 있어요</p>`;
+      if(ids.length!==DECK_SIZE)return `<p>${DECK_SIZE}명 편성 후 확인 가능</p>`;
       return `<section><h3>첫 손패 동시 출격 <strong>${ready} / ${pairs.length}</strong><small>시작 ◆${CFG.openingCorium} · 교환 전</small></h3>
         <div class="fgPairs">${pairs.map(({a,b,cost,gap},i)=>`<button data-pair="${i}" ${gap?'':'data-ready'}>
           <span>${a.name} · ${b.name}</span><b>◆${cost}</b><small>${gap?'−'+gap:'가능'}</small></button>`).join('')}</div></section>`;
@@ -1614,8 +1738,8 @@ const Hangar=(()=>{
     function comparison(){
       const out=work[seat],to=candidate;
       if(!to)return `<h3>${out?name(out)+' 교체':'대원 추가'}</h3>
-        <p>위에서 바꿀 자리를 누르고 왼쪽에서 대원을 고르세요</p>
-        <p>보유하지 않은 대원도 자유롭게 조합해 볼 수 있어요</p>${seat===0?leadTip(out):''}`;
+        <p>교체할 자리 → 후보 선택</p>
+        <p>미보유 대원도 비교 가능</p>${seat===0?leadTip(out):''}`;
       const stats=id=>id&&EliteGrowth.stats(unitById(id),equal?{level:1}:EliteGrowth.status(profile,id));
       const level=id=>equal?1:EliteGrowth.status(profile,id).level;
       const a=stats(out),b=stats(to),base=analyze(work),next=analyze(preview());
@@ -1627,17 +1751,20 @@ const Hangar=(()=>{
         const diff=a&&(b[key]-a[key])*(key==='cost'?-1:1);
         return `<div><small>${label}</small>${a?'<span>'+scale(a[key])+'</span>':''}<b class="${diff>0?'gain':diff<0?'loss':''}">${scale(b[key])}</b></div>`;
       };
-      const change=next.links.find(c=>!base.links.some(x=>x.title===c.title));
-      const loss=base.links.find(c=>!next.links.some(x=>x.title===c.title));
+      const {gained,lost}=differences(base,next);
+      const diff=(items,add)=>items.map(({extra,title,tip})=>
+        `<p class="fgDelta ${add?'gain':'loss'}"><b>${add?'＋':'−'} ${extra||title}</b>${add?' · '+tip:''}</p>`).join('');
+      const shifts=Object.keys(base.counts).filter(k=>base.counts[k]!==next.counts[k]).map(k=>
+        `<span class="${base.counts[k]<next.counts[k]?'gain':'loss'}">${k} ${base.counts[k]}→${next.counts[k]}</span>`).join('');
       return `<div class="fgControls"><button data-equal aria-pressed="${equal}">${equal?'동일 Lv.1':'현재 레벨'}</button>
         ${want?`<button data-wish="${to}" aria-pressed="${wanted}">${wanted?'★ 찜 해제':'☆ 찜하기'}</button>`:''}
         ${out?'<button data-undo>교체 취소</button>':''}</div>
         <p>${a?`${a.name} Lv.${level(out)} → `:''}<b>${b.name} Lv.${level(to)}</b></p>
+        <div class="fgShifts">${shifts}</div>
+        ${diff(gained,true)}${diff(lost,false)}
         <div class="fgStats">${[['체력','hp'],['공격','atk'],['방어','defense'],['이동','mov'],['사거리','rng'],['비용','cost']].map(x=>stat(...x)).join('')}</div>
         <p>${a?actions(a)+' → ':''}<b>${actions(b)}</b></p>
         ${next.units.length===DECK_SIZE&&base.units.length===DECK_SIZE?`<p>첫 손패 동시 출격　${base.ready} → <b>${next.ready} / ${next.pairs.length}</b></p>`:''}
-        ${change?`<p><b>＋ ${change.title}</b> ${change.tip}</p>`:''}
-        ${loss?`<p class="loss">− ${loss.title}</p>`:''}
         ${seat===0?leadTip(to):''}`;
     }
     function swap(){
@@ -1662,7 +1789,7 @@ const Hangar=(()=>{
         <div><h3>${sameData(ids,baseline)?'내 편성':'미리 보는 편성'} 코드</h3>
           ${code?`<div class="fgControls"><input readonly data-code aria-label="편성 코드" value="${code}"><button data-copy>복사</button></div>`:`<p>${DECK_SIZE}명을 먼저 편성하세요</p>`}
           <div class="fgControls"><input type="text" aria-label="받은 코드" data-input maxlength="40" placeholder="받은 코드 붙여넣기" autocomplete="off" spellcheck="false"><button data-load>읽기</button></div>
-          <p>캡틴과 탑승 순서만 공유해요</p>
+          <p>캡틴과 탑승 순서만 공유</p>
         </div></section>`;
     }
 
@@ -1676,6 +1803,7 @@ const Hangar=(()=>{
       const scroll=q('.fgOptions')?.scrollTop||0;
       modal.innerHTML=tabBar()+lineup(ids)+`<div class="fgContent">${content}</div>
         <footer><span role="status" aria-live="polite"></span>
+        ${count?'<button data-replace-missing>미보유 교체 ›</button>':''}
         ${dirty?'<button data-reset>원래 편성</button>':''}
         <button data-apply ${!dirty||count||!valid(ids,team)?'disabled':''}>${candidate&&sameData(work,baseline)&&work[seat]?'한 명 교체':'편성 적용'}</button></footer>`;
       if(tab==='share'){
@@ -1691,7 +1819,7 @@ const Hangar=(()=>{
         }
       }
       if(focus)q(focus)?.focus({preventScroll:true});
-      message(notice||(tab==='hand'&&ids.length===DECK_SIZE?'두 명을 눌러 무료 교환 효과 확인 · −는 부족한 코리움':summary));notice='';
+      message(notice||(tab==='hand'&&ids.length===DECK_SIZE?'조합 선택 · 무료 교환 확인':summary));notice='';
     }
     async function locked(action){
       busy=true;modal.setAttribute('aria-busy','true');
@@ -1775,6 +1903,20 @@ const Hangar=(()=>{
         const on=await locked(()=>globalThis.CoriumTreasury.toggle(d.wish));
         if(stale())return;
         notice=on===null?'찜 목록을 확인하세요':on?'찜 목록에 추가했습니다':'찜을 해제했습니다';
+      }else if('complete' in d){
+        const option=FormationTactics.complete(preview(),team,owned());
+        if(option)choose(option.ids);
+      }else if('need' in d){
+        const next=preview(),choice=reinforce(next,team,owned(),d.need);
+        if(!choice)return message(d.need+' 인원을 늘릴 후보 없음');
+        work=next;seat=choice.seat;candidate=choice.id;tab='swap';mineOnly=false;filter='';
+        notice=d.need+' 보강 · '+name(choice.id)+(choice.owned?'':' · 미보유');
+      }else if('replaceMissing' in d){
+        // Preserve the imported order and any tentative replacement. Never write until Apply.
+        const ids=preview(),first=ids.findIndex(id=>!owned().includes(id));
+        if(first<0)return;
+        choose(ids);seat=first;tab='swap';mineOnly=true;
+        return render('[data-seat="'+seat+'"]');
       }else if('seat' in d){
         seat=+d.seat;tab='swap';
       }else if('tag' in d){

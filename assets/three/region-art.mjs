@@ -297,7 +297,7 @@ export function grovePlants(surface){
   return {positions,colors,bend,indices,shadows};
 }
 
-import {grassGLSL} from './field-weather.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+import {grassGLSL} from './field-weather.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61';
 function mountUnderstory(T,ground,surface,t,ownMesh,wind){
   const p=grovePlants(surface),g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(p.positions,3));

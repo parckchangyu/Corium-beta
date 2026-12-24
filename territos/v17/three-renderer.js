@@ -485,6 +485,51 @@ globalThis.CoriumBattleArt=(()=>{
       mark(0,.023*s,0,.25*s,.087);
     }
   }
+function weaponEdges(actors,paint,time){
+  let budget=5;
+  for(const [u,row] of actors){
+    const e=u.impact;
+    if(!e?.weaponId||u.hidden||!row.g.visible||row.exit||e.result==='intercept')continue;
+    const r=row.g.userData.unitArt?.motionPolish?.response;
+    if(r?.kind!=='contact'||r.at!==e.at)continue;
+    const t=(time-e.at)/(e.result==='predicted'?.264:.186);
+    if(!(t>=0&&t<1))continue;
+    const dx=e.sx-e.x,dz=e.sy-e.y,len=Math.hypot(dx,dz);
+    if(!(len>.01&&Number.isFinite(len)))continue;
+    const ax=dx/len,az=dz/len,q=1-(1-t)**2;
+    const tint=e.result==='graze'?resultTints.graze:e.result==='predicted'?0xffa9df:0xffdda2;
+    const alpha=.89*(1-t*t),w=.052*(1-.55*t);
+    const root=paint.point(e.x,e.y,.465);
+    const at=(along,across,lift)=>shift(root,ax*along+az*across,lift,az*along-ax*across);
+    const line=(a,b,size=1,rise=0,bend=0,ink=tint)=>
+      stroke(paint.ribbon,a,b,w*size,ink,alpha,rise,ax*bend,az*bend);
+    const side=r.edge,kind=r.weapon;
+    if(kind==='sweep'){
+      line(at(.17,side*(q*.30-.31),-.19+.13*q),at(.20,side*(.11+.32*q),.06+.16*q),1.15,.038,.11);
+      line(at(.20,side*(q*.35-.19),-.22+.17*q),at(.20,side*(.12+.25*q),.09*q),.55,.024,.066);
+    }else if(kind==='slam'||kind==='lob'){
+      for(const s of sides){
+        line(at(.12,s*.081,-.36),at(.096,s*(.22+.25*q),-.36-.018*q),1.18,.066*(1-q),.062);
+      }
+    }else if(kind==='thrust'||kind==='pole'){
+      line(at(.16+.12*q,0,0),at(.34+.25*q,0,.066*q),1.16,.014);
+      line(at(.18+.15*q,.04*side,.014),at(.24+.25*q,.089*side,.14*q),.64);
+    }else if(kind==='spell'){
+      for(const s of sides){
+        line(at(.18,s*(.25-.08*q),-.22+.37*q),at(.26,s*.22,.01+.35*q),.88,.041,.083,0x89ffdb);
+      }
+    }else if(kind==='shield'||kind==='close'){
+      const d=kind==='shield'?.31:.2;
+      line(at(.17,-d,-.08+.12*q),at(.17,d,-.08+.12*q),1.23,.12,.14*q);
+    }else{
+      const span=kind==='aim'?.38:kind==='bow'?.19:.265;
+      for(const s of sides){
+        line(at(.19,s*.046,.045),at(.25+q*span*.5,s*(.068+span*q),s*side*.23*q+.075),.84,.031);
+      }
+    }
+    if(!--budget)return;
+  }
+}
   function field(state,time,paint,actors){
     if(!paint.ribbon||state.phase!=='action'||state.winner!=null)return;
     for(const [u,row] of actors){
@@ -507,7 +552,7 @@ globalThis.CoriumBattleArt=(()=>{
       }
     }
   }
-  return Object.freeze({articulate,pose,shot,props,field});
+  return Object.freeze({articulate,pose,shot,props,field,weaponEdges});
 })();
 
 // CORIUM Three.js 3D presentation. The shipped JS simulation remains authoritative.
@@ -551,7 +596,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('strike-art.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('skill-objects.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('battle-life.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('field-weather.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('field-light.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('strike-art.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('skill-objects.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('battle-life.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('field-weather.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('field-light.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -559,7 +604,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -573,7 +618,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('region-scenery.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('coast-relief.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('region-scenery.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href),import(new URL('coast-relief.js?rev=43b7860e927c2c5ced007fedf40ced84d82f0d61',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -672,6 +717,60 @@ globalThis.CoriumThree=(()=>{
     const a=(e.rotation||0)*Math.PI/2,c=Math.cos(a),s=Math.sin(a),vx=dx/(42*e.scale),vy=dy/(23*e.scale);
     return {x:((c+s)*vx+(c-s)*vy)/2,y:((s-c)*vx+(c+s)*vy)/2};
   }
+function bindSoles(r){
+  const soles=[];
+  for(const name of ['left_foot','right_foot']){
+    const node=r.nodes.get(name);
+    for(const {mesh,bounds} of r.feet){
+      const b=bounds?.[name],index=mesh.skeleton.bones.indexOf(node);
+      if(index<0||!Number.isFinite(b?.ground))continue;
+      const at=new T.Vector3((b.x0+b.x1)*.5,b.ground,(b.z0+b.z1)*.5);
+      at.applyMatrix4(mesh.bindMatrix).applyMatrix4(mesh.skeleton.boneInverses[index]);
+      soles.push({node,at,left:name==='left_foot'});
+      break;
+    }
+  }
+  return soles;
+}
+function groundActor(row,e,u,current,showcase,p){
+  const {shadow,polish:r,ore}=row.external;
+  if(!r||!ore)return;
+  const {soleL,soleR,slope}=shadow.material.uniforms;
+  soleL.value.z=0;soleR.value.z=0;slope.value.set(0,0);
+  shadow.position.y=.012;ore.value.set(0,0,0,0);
+  if(!shadow.visible||showcase||e.preview||!row.g.visible||u.hidden||row.exit||
+    globalThis.CORIUM_VIEW?.quality==='low'||!(row.g.scale.y>.01&&shadow.scale.x>.1))return;
+  // The tangent plane follows the standing surface through turns. Reuse
+  // the walk solve if available. Do not change the actor's contact height.
+  const relief=e.surface?.standingHeight?p.footRelief||footRelief(e,row.g):null;
+  const dx=relief?clamp((relief(.15,0)-relief(-.15,0))/.30,-.42,.42):0;
+  const dz=relief?clamp((relief(0,.15)-relief(0,-.15))/.30,-.42,.42):0;
+  slope.value.set(dx*shadow.scale.x/shadow.scale.y,dz*shadow.scale.z/shadow.scale.y);
+  shadow.position.y+=dx*shadow.position.x+dz*shadow.position.z;
+  const soles=r.contactSoles??=bindSoles(r);
+  r.inverse.copy(row.g.matrixWorld).invert();
+  for(const {node,at,left} of soles){
+    const v=r.v.copy(at).applyMatrix4(node.matrixWorld).applyMatrix4(r.inverse);
+    const lift=v.y-dx*v.x-dz*v.z;
+    const pressure=1-smooth((lift-.014)/.111);
+    const contact=left?soleL.value:soleR.value;
+    contact.set((v.x-shadow.position.x)/shadow.scale.x,(v.z-shadow.position.z)/shadow.scale.z,pressure);
+  }
+  // Weight all nearby crystals to avoid a visible flip at the bisector.
+  // This is local reflected colour, independent of combat and camera yaw.
+  let x=0,z=0,total=0;
+  for(const m of current.mines||[]){
+    const a=m[0]-3.5-row.g.position.x,b=m[1]-3.5-row.g.position.z;
+    const d2=a*a+b*b;
+    if(!(d2<4))continue;
+    const energy=(1-smooth((d2-.56)/3.44));
+    x+=a*energy;z+=b*energy;total+=energy;
+  }
+  if(total>0){
+    const down=-.29*total,len=Math.hypot(x,down,z);
+    ore.value.set(x/len,down/len,z/len,Math.min(1,total));
+  }
+}
 
 function skillTravel(age){
   const u=clamp(age/.28),r=.09;
@@ -1804,6 +1903,7 @@ function skillBank(id,v){
         row.body.rotation.z=row.appearance.bank;
       }
       if(row.external?.shadow)row.external.shadow.visible=!(row.g.userData.dropHeight>.08||row.appearance?.size<.3);
+      if(row.external?.polish)groundActor(row,e,u,current,showcase,p);
     }
     if(!showcase&&!e.preview)crewAwareness(current,time,i.actorsByUnit,e.reduced,i.ships,globalThis.CORIUM_VIEW?.quality==='low');
   }
@@ -2368,6 +2468,8 @@ function createReadImpact(){
     }
     if(!e.preview&&!showcase)regionalDetails(i,e,current,time,paint);
     i.readImpact.draw(i,paint,time);
+    if(!e.preview&&!showcase&&!low&&!e.reduced&&paint.particles&&paint.ribbon&&current.phase==='action')
+      globalThis.CoriumBattleArt?.weaponEdges(i.actorsByUnit,paint,time);
     i.trails.end();
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }

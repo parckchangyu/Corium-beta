@@ -645,7 +645,7 @@ async function settleMatch(match){
   if(!attempt?.result||!(match.carrierHP.some(hp=>hp<=0)||match.corium.some(ore=>ore>=CFG.goal)||match.round>=CFG.roundLimit)||!attempt||attempt.test||!['campaign','arena'].includes(attempt.mode)||match.settling||match.receipt)return;
   if(match.missionStats)attempt.objectiveMet=MissionHonors.qualified(match);
   if(attempt.result==='win'&&!attempt.fragmentsOnly)
-    attempt.participants=[...new Set((match.captains||[]).filter(u=>u.side===0&&match.squadIds?.[0]?.includes(u.id)).map(u=>u.id))];
+    attempt.participants=TreasuryBook.deployed(match);
   match.settling=true;if(match.encounter&&!attempt.fragmentsOnly)attempt.engagement=RivalRecord.snapshot(match);
   cachePending(attempt);
   try{

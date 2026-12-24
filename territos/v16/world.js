@@ -854,64 +854,195 @@ function predictionBrackets(g,e,tile){
     if(!showcase&&scene)globalThis.CoriumDirection?.advance(scene,time,!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion,typeof BattleCinema!=="undefined"&&!!BattleCinema.at(scene));
     paintWorld(input,w,h,scene,number,cam,time,showcase,presentation,ratio);
   }
-  function drawSkillAim(g,e,skill,unit,origin,planning,aim,tiles){
-  const {effect}=skill;
-  const helper={
-    rescue:'구조할 아군 · 2~3칸',heist:'화물 탈취 또는 이탈 사격',
-    flash:'0.6초 뒤 실명',fuse:'이동해도 추적 · 1.5초',
-    snare:'첫 진입자 속박 · 흡수',backstep:'출발 칸 주변 타격'
-  }[effect];
-  if(!helper)return;
-  const project=p=>e.point(p.x,p.y);
-  const future=origin===unit?unit:{...unit,...tilePosition(origin),planningUnit:unit};
-  const destination=t=>SeasonActives.landing(effect,future,t);
-  const arrow=(a,b,hot)=>{
-    const from=project(a),to=project(b);
-    const angle=Math.atan2(to.y-from.y,to.x-from.x),length=Math.hypot(to.x-from.x,to.y-from.y);
-    const k=Math.min(1.25,Math.max(.68,e.scale)),width=4.6*k;
-    if(length<width*2)return;
-    g.save();g.translate(from.x,from.y);g.rotate(angle);
-    g.lineWidth=hot?2.6:1.65;g.lineCap='round';g.lineJoin='round';
-    g.strokeStyle=hot?'#fff4b0':'#8fe9ee';g.fillStyle=g.strokeStyle;
-    g.beginPath();g.moveTo(length*.24,0);g.lineTo(length-width*1.6,0);g.stroke();
-    g.beginPath();g.moveTo(length,0);g.lineTo(length-width*2,width);g.lineTo(length-width*1.6,0);
-    g.lineTo(length-width*2,-width);g.closePath();g.fill();g.restore();
-  };
-  const target=aim&&SeasonActives.targetAt(unit,skill,aim);
-  const active=target&&FieldAbilities.valid(unit.side,unit,target,skill.id,planning);
-  let text=helper;
-  if(effect==='rescue'||effect==='heist'){
-    const aims=[];
-    for(const p of tiles){
-      const t=SeasonActives.targetAt(unit,skill,p);
-      if(!t||!FieldAbilities.valid(unit.side,unit,t,skill.id,planning))continue;
-      aims.push(t);
-    }
-    if(!aims.length)text=effect==='rescue'?'구조 경로 없음':'대상 또는 퇴로 없음';
-    const choices=active?[target]:aims;
-    const seen=new Set();
-    for(const t of choices){
-      const dest=destination(t),key=cellKey(dest);
-      if(seen.has(key))continue;
-      seen.add(key);
-      tileLine(g,e,dest.x,dest.y,active?'#fff3a7':'#84e6ed',active?'#ffcf5966':'#7fe8ef35');
-      arrow(effect==='rescue'?t:origin,dest,!!active);
-    }
-    const t=active?target:aims.length===1?aims[0]:null;
-    if(t)text=effect==='rescue'?(SeasonActives.current(t,'bind')?'속박 해제 · 구조':'1칸 구조 · 보호막'):
-      t.id?'사격 후 1칸 후퇴':'약탈 +'+t.carry+' · 1칸 후퇴';
-  }else if(effect==='backstep'){
-    for(const p of attackCells(origin,skill.radius))tileLine(g,e,p.x,p.y,'#ffc47d','#ffab503a');
-    if(active){arrow(origin,target,true);text='다음 라운드까지 계승'}
-  }else if(active&&(effect==='flash'||effect==='fuse')){
-    const n=state.captains.filter(v=>v.live&&v.side!==unit.side&&
-      attackDistance(target,v)<=skill.radius&&lineOfSight(target,v)).length;
-    text=effect==='flash'?'실명 · 현재 적 '+n+'명':n===1?'단독 · 피해 절반':'밀집 · '+n+'명 타격';
+  function forecastSkill(u,origin,t,s){
+  const A=SeasonActives,F=FieldAbilities,fx=s.effect;
+  const int=n=>Math.round(n);
+  const health=v=>v.id?v.curhp:v.hp;
+  const strength=(v,key)=>A.current(v,key)?.strength||0;
+  const shield=v=>strength(v,'shield');
+  const source=origin===u?u:{...u,...tilePosition(origin),planningUnit:u};
+  // Evaluate ordinary modifiers on the real roster member, including the
+  // commander bonus. Only Union formation needs the projected neighbors.
+  function projected(v,stat){
+    const body=v.planningUnit||v;
+    const n=stat==='atk'?F.stat(body,stat):F.defenseOnHit(body);
+    if(!n||body.faction!=='union'||!dist(body,v))return n;
+    const rules=F.settings(body);
+    const adjacent=state.captains.filter(c=>c!==body&&c.live&&c.side===v.side&&formationNeighbors(c,v));
+    const delta=Math.min(adjacent.length*rules.perAlly,rules.maxBonus)-cooperationBonus(body);
+    return stat==='atk'?n+body.atk*delta*(1+strength(body,'boost')):Math.min(1,n+body.defense*delta);
   }
-  const cancel=$('aimCancel');
-  if(cancel&&!cancel.hidden&&cancel.dataset.skill===skill.id){
-    const label=skill.name+' · '+text;
-    if(cancel.textContent!==label)cancel.textContent=label;
+  const atk=projected(source,'atk'),raw=atk*s.power;
+  const follow=A.chainTarget(source,t,s);
+  const chain=follow?s.chainName:'';
+  const center=fx==='backstep'?source:fx==='cover'||fx==='sap'?origin:tilePosition(t);
+  const area=s.radius?[...state.captains,...state.troops].map(v=>v===u?source:v).filter(v=>targetAlive(v)&&
+    attackDistance(center,v)<=s.radius&&lineOfSight(center,v)):[];
+  const friends=area.filter(v=>v.side===u.side);
+  const enemies=area.filter(v=>v.side!==u.side&&
+    (fx==='flash'?v.id:!baseImmune(v)&&(fx!=='fuse'||v.id)));
+  const stolen=fx==='strip'?Math.min(raw,shield(t)):0;
+  const damage=(v,multiplier=1,actor=source,power=raw)=>{
+    if(baseImmune(v))return 0;
+    const armor=v.id?projected(v,'defense'):Math.min(.6,state.upgrades[v.side][0]*.02);
+    const base=power*multiplier*(1-armor)*(v.id?1:state.economy.trooperCombat.eliteDamageTakenPercent/100);
+    let amount=F.impact(actor,v,base,null,true);
+    if(v.id&&berthProtection(v))amount*=.5;
+    amount*=(1+strength(v,'mark'))*(1-strength(v,'cover'));
+    return Math.min(health(v),Math.max(0,amount-Math.max(0,shield(v)-stolen)));
+  };
+  const hpLoss=n=>'예상 피해 '+int(n);
+  const links=[],go=(a,b,dual=false)=>{if(b&&dist(a,b))links.push({a,b,dual})};
+  let effect='';
+  switch(fx){
+    case 'push':case 'pull':{
+      const arrival=A.shiftCell(source,t,fx==='pull');
+      go(t,arrival);
+      effect=fx==='push'?'1칸 밀기':'1칸 당기기';
+      if(follow){
+        const moved=Object.assign(Object.create(t),tilePosition(arrival),{planningUnit:t});
+        const blast=F.stat(follow.source,'atk')*follow.s.power;
+        effect=hpLoss(damage(moved,1,follow.source,blast));
+      }
+      break;
+    }
+    case 'evac':go(t,A.dock(t));effect='베이스 후송';break;
+    case 'swap':
+      go(origin,t,true);
+      effect=follow?'회복 '+int(F.recoveryAmount(t,F.stat(follow.source,'atk')*follow.s.power)):'자리 교환';
+      break;
+    case 'rescue':
+      go(t,A.landing(fx,source,t));
+      effect=(A.current(t,'bind')?'속박 해제':'1칸 구조')+' · 보호막 '+int(Math.max(raw,shield(t)));break;
+    case 'heist':
+      go(origin,A.landing(fx,source,t));
+      effect=(t.id?hpLoss(damage(t)):'약탈 +'+t.carry)+' · 1칸 후퇴';break;
+    case 'crossfire':{
+      const marked=!!A.current(t,'mark');
+      const other=A.spotter(source,t);
+      if(other)go(other,t);
+      effect=hpLoss(damage(t,marked?1.5:1))+(marked&&!chain?' · 표식 ×1.5':'');
+      break;
+    }
+    case 'damage':effect=hpLoss(damage(t));break;
+    case 'cleave':effect=hpLoss(damage(t,Succession.speed(u)?1.5:1))+' · 기동 기록';break;
+    case 'strip':effect=hpLoss(damage(t))+(stolen?' · 탈취 '+int(stolen):'');break;
+    case 'drain':{
+      const n=damage(t);
+      effect=hpLoss(n)+' · 회복 '+int(F.recoveryAmount(u,n/2));break;
+    }
+    case 'bloom':effect=(A.current(t,'bind')||A.current(t,'mark')?'정화 · ':'')+'회복 '+int(F.recoveryAmount(t,raw));break;
+    case 'sap':{
+      const group=A.patients(source,s);
+      for(const v of group)go(origin,v);
+      effect='내 HP −'+int(u.hp*.1)+' · 총 회복 '+int(group.reduce((n,v)=>n+F.recoveryAmount(v,raw),0));break;
+    }
+    case 'shield':effect='보호막 '+int(Math.max(raw,shield(u)))+' · '+s.duration+'초';break;
+    case 'oath':effect='보호막 '+int(raw*(Succession.speed(t)?1.5:1))+' · 반격 1회';break;
+    case 'boost':effect='공격력 +'+int(s.power*100)+'% · 이번 라운드';break;
+    case 'overdrive':effect='내 HP −'+int(u.hp*.12)+' · 공격력 +'+int(s.power*100)+'%';break;
+    case 'cover':effect='아군 '+friends.length+'기 · 피해 −'+int(100*s.power)+'%';break;
+    case 'mark':effect='피해 +'+int(s.power*100)+'% · '+s.duration+'초';break;
+    case 'bind':effect='이동 봉쇄 '+s.duration+'초';break;
+    case 'relay':effect='계승 속도 +'+(F.settings(t).inherit-Succession.speed(t));break;
+    case 'standard':effect='후속 기사 계승';break;
+    case 'wall':effect='통행 차단 '+s.duration+'라운드';break;
+    case 'snare':effect='속박 3초 · 피해 흡수';break;
+    case 'trap':effect='지뢰 설치 · '+s.duration+'초';break;
+    case 'grove':
+      effect='아군 '+friends.length+'기 · 매초 최대 '+int(raw)+' 회복';break;
+    case 'flash':effect='적 '+enemies.length+'기 · '+s.duration+'초 뒤 실명';break;
+    case 'evade':case 'dash':case 'breakthrough':
+      go(origin,t);
+      effect=fx==='evade'?'즉시 회피':attackDistance(origin,t)+'칸 '+(fx==='dash'?'돌진':'돌파 · 계승');
+      if(follow?.enemy)effect=hpLoss(damage(follow.enemy,.5,{...u,...tilePosition(t),planningUnit:u},atk));
+      break;
+    case 'backstep':case 'bell':case 'bomb':case 'orbital':case 'fuse':{
+      if(fx==='backstep')go(origin,t);
+      const n=enemies.reduce((a,v)=>a+damage(v,fx==='bell'&&!dist(center,v)?1.5:fx==='fuse'&&enemies.length===1?0.5:1),0);
+      effect='적 '+enemies.length+'기 · '+hpLoss(n);
+      if(fx==='fuse'&&enemies.length===1)effect='단독 · '+hpLoss(n);
+      break;
+    }
+    default:effect=s.brief||s.name;
+  }
+  const extra=fx==='crossfire'?follow:follow?.enemy;
+  return {effect,links,chain,center,extra};
+}
+  function drawSkillAim(g,e,skill,unit,origin,planning,aim,available){
+  const f=FieldAbilities,a=SeasonActives,cancel=$('aimCancel'),fx=skill.effect;
+  const dragging=cancel.dataset.drag,editing=dragging==='edit';
+  const target=aim&&a.targetAt(unit,skill,aim,aim.focus);
+  const valid=target&&f.canAim(unit.side,unit,target,skill.id,planning);
+  const direct=skill.target==='ally'||skill.target==='enemy';
+  const single=!aim&&!dragging&&direct&&available.length===1;
+  const focus=valid?target:single?available[0]:null;
+  const k=Math.max(.72,Math.min(1.34,e.scale));
+  const project=p=>e.gridPoint(p.x,p.y);
+  function arrow(a,b,color,offset=0,dashed=false){
+    const from=project(a),to=project(b);
+    const len=Math.hypot(to.x-from.x,to.y-from.y),width=4.6*k;
+    if(len<width*2)return;
+    g.save();g.translate(from.x,from.y);g.rotate(Math.atan2(to.y-from.y,to.x-from.x));
+    g.translate(0,offset);g.lineCap='round';g.lineJoin='round';
+    const tip=len-3*k;
+    g.beginPath();g.moveTo(4*k,0);g.lineTo(tip-width*1.1,0);
+    if(dashed)g.setLineDash([4*k,4*k]);
+    g.strokeStyle='#0c2435bd';g.lineWidth=4*k;g.stroke();
+    g.strokeStyle=color;g.lineWidth=1.9*k;g.stroke();
+    g.setLineDash([]);g.fillStyle=color;g.beginPath();
+    g.moveTo(tip,0);g.lineTo(tip-width*2,width);g.lineTo(tip-width*1.6,0);
+    g.lineTo(tip-width*2,-width);g.closePath();g.fill();g.restore();
+  }
+  function area(center){
+    for(const p of attackCells(center,skill.radius)){
+      tileLine(g,e,p.x,p.y,'#ffc47d','#ffab5030');
+    }
+  }
+  let text=skillAimLabel(skill),tone='';
+  if(fx==='backstep'){
+    area(origin);
+    // Keep the projected succession tile distinct from the escape destination.
+    tileLine(g,e,origin.x,origin.y,'#8fe9ee','#7fe8ef55');
+    text=skill.name+' · 출발 칸에 계승 표식';
+  }
+  if(focus){
+    const view=forecastSkill(unit,origin,focus,skill);
+    tone=view.chain?'combo':'valid';
+    const ink=view.chain?'#fff1a0':'#dbffa4';
+    const main=skill.target==='self'?origin:focus;
+    if(skill.radius&&fx!=='backstep')area(view.center);
+    tileLine(g,e,main.x,main.y,ink,'#d2ff7135');
+    if(!['dash','evade','swap','breakthrough','backstep'].includes(fx)&&dist(origin,main))
+      arrow(origin,main,ink,0,true);
+    for(const {a,b,dual} of view.links){
+      tileLine(g,e,b.x,b.y,'#83eaff','#78eefa45');
+      arrow(a,b,'#aff9ff',dual?4*k:0);
+      if(dual)arrow(b,a,ink,4*k);
+    }
+    if(view.extra){
+      tileLine(g,e,view.extra.x,view.extra.y,'#ffe397','#ffb23957');
+      arrow(main,view.extra,'#ffe397');
+    }
+    text=(editing?'예약 변경':skill.name)+' · '+view.effect;
+    if(fx==='backstep')text+=' · 출발 칸에서 다른 기사 계승';
+    if(view.chain)text+=' · '+view.chain;
+  }else if(!available.length){
+    text=skill.name+' · '+({heist:'대상 또는 퇴로 없음',rescue:'구조 경로 없음',sap:'체력·부상 아군 확인',
+      overdrive:'체력 12% 초과 필요',breakthrough:'돌파 경로 없음',crossfire:'겹치는 사거리 없음'}[fx]||'유효 대상 없음');
+  }else if(dragging&&(!aim||!valid)){
+    text=(editing?'예약 유지':skill.name)+' · '+(skill.target==='self'?'자신에게 놓기':'밝은 칸에 놓기');
+  }else if(['rescue','heist','pull','push'].includes(fx)){
+    // With several candidates, show the separate legal landings before touch.
+    for(const t of available){
+      const p=fx==='rescue'||fx==='heist'?a.landing(fx,origin,t):a.shiftCell(origin,t,fx==='pull');
+      tileLine(g,e,p.x,p.y,'#7ae6eb','#71e8ee29');
+      arrow(fx==='heist'?origin:t,p,'#8ce9f2');
+    }
+  }
+  if(!cancel.hidden&&cancel.dataset.skill===skill.id){
+    if(cancel.textContent!==text)cancel.textContent=text;
+    if(cancel.dataset.forecast!==tone)cancel.dataset.forecast=tone;
   }
 }
   function paintWorld(input,w,h,scene,number,cam,time,showcase,presentation=null,ratio=1) {
@@ -954,11 +1085,12 @@ function predictionBrackets(g,e,tile){
       if(selection?.mode==='skill'){
         const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
         const origin=planning?plannedOrigin(selection,'skill/'+skill.id):selection;
-        const cells=skill.effect==='evade'?SeasonActives.evasionCells(origin):attackCells(origin,skill.range);
+        const available=[],cells=skill.effect==='evade'?SeasonActives.evasionCells(origin):attackCells(origin,skill.range);
         if(skill.effect==='evade')tileLine(g,e,origin.x,origin.y,'#fff2bc','#ffdc761a');
         for(const p of cells){
           const target=SeasonActives.targetAt(selection,skill,p);
-          const usable=target&&FieldAbilities.valid(selection.side,selection,target,skill.id,planning);
+          const usable=target&&FieldAbilities.canAim(selection.side,selection,target,skill.id,planning);
+          if(usable)available.push(target);
           tileLine(g,e,p.x,p.y,usable?'#bff1a3':'#8394a35c',usable?'#a5ce7940':'#7393ba0f');
           if(usable&&skill.effect==='evade'){
             const a=e.point(origin.x,origin.y),b=e.point(p.x,p.y),size=5*e.scale;
@@ -966,10 +1098,7 @@ function predictionBrackets(g,e,tile){
           }
         }
         const aim=pointer.preview;
-        drawSkillAim(g,e,skill,selection,origin,planning,aim,cells);
-        if(skill.effect!=='backstep'&&aim&&FieldAbilities.valid(selection.side,selection,SeasonActives.targetAt(selection,skill,aim),skill.id,planning)){
-          for(const p of attackCells(aim,skill.radius))tileLine(g,e,p.x,p.y,'#ffc47d','#ffab503a');
-        }
+        drawSkillAim(g,e,skill,selection,origin,planning,aim,available);
       }else if(planning&&selection.mode==='move'){
         const {routes}=moveHighlights(selection);
         for(const path of routes.values())if(path.length){

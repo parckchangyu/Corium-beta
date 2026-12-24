@@ -29,6 +29,45 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  const dot=(p,s=.06,col=white)=>{if(particles)spark(p,col,s,alpha*air)};
  const spoke=(p,d,h,j)=>off(p,d*Math.cos(j),h,d*Math.sin(j));
  const end=c.arrival?point(c.arrival.x,c.arrival.y,.085):b,middle=off(b,0,.34);
+ if(c.phase==='release'&&(c.link||c.bloom||c.snag)){
+   const target=c.link?point(c.link.x,c.link.y,.085):end;
+   if(reduced){
+     ring(target,.32,accent,.72);
+   }else if(c.link&&key==='FU03'&&t>.21){
+     const v=clamp((t-.21)*2.55),tip=off(target,0,.34);
+     const head=middle.clone().lerp(tip,v);
+     if(v<1){
+       line(middle.clone().lerp(tip,clamp(v-.39)),head,.031,accent);
+       dot(head,.089,white);
+     }
+     if(v>.67)for(let j=0;j<4;j++){
+       const z=j*TAU/4;
+       line(spoke(target,.49-.19*v,.014,z),spoke(target,.61-.19*v,.014,z),.042,red);
+     }
+   }else if(c.link&&key==='FM02'&&t>.18){
+     const v=clamp((t-.18)*1.67),yaw=Math.atan2(target.z-b.z,target.x-b.x);
+     const radius=Math.hypot(target.x-b.x,target.z-b.z);
+     const cut=f=>spoke(b,radius*(.87+.21*Math.sin(Math.PI*f)),.57-.37*f,yaw+(f-.5)*1.57);
+     if(v<1){
+       if(ribbon&&particles)ribbon(f=>cut(Math.max(0,v-.34*(1-f))),.11*air,gold,alpha*air);
+       line(cut(Math.max(0,v-.1)),cut(v),.036,white);
+       dot(cut(v),.095,gold);
+     }
+   }else if(c.bloom&&age>.21){
+     const v=clamp((age-.21)/.29);
+     for(let j=0;j<5;j++){
+       const z=j*TAU/5+.38*v,d=.21+.12*v;
+       line(spoke(target,d-.085,.024,z),spoke(target,d,.065+.25*v,z+.24),.028,mint);
+       dot(spoke(target,d,.095+.25*v,z+.24),.063,white);
+     }
+   }else if(c.snag&&t>.26){
+     const d=.27+.2*(1-t);
+     for(let j=0;j<6;j++){
+       const z=j*TAU/6;
+       line(spoke(target,d,j%2?.18:.06,z),spoke(target,d,j%2?.06:.18,z+TAU/6),.032,gold);
+     }
+   }
+ }
  // The 3D view supplies the physical prop, telegraph and impact. Keep only
  // complementary trails. The stand-alone line painter still supports replays.
  if(physical&&!cast&&!(key==='SM01'&&impact&&c.riposte)){

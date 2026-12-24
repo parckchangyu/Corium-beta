@@ -1734,6 +1734,16 @@ html:not(.reduceFx) #app:not(.fieldReel) #watchToggle[data-watch="2"]::after{ani
 #app #aimCancel[data-skill]::after{
   content:'취소 ×';margin-left:11px;padding-left:10px;border-left:1px solid #87b7b48c;color:#f4fffa;white-space:nowrap
 }
+#modal.open.eliteDock .commandActions [data-skills]{touch-action:none}
+#app #aimCancel[data-skill]{max-width:calc(100vw - 158px);width:max-content;word-break:keep-all;text-wrap:balance;font-size:clamp(11px,1.44vw,14px)}
+#app #aimCancel[data-skill][data-forecast=valid]{color:#e4ffb8;border-color:#bcf58d}
+#app #aimCancel[data-skill][data-forecast=combo]{color:#ffecab;border-color:#efca72;background:linear-gradient(110deg,#473c25fa,#142d38fa)}
+#app #aimCancel[data-drag]::after{content:'여기에 놓아 취소'}
+#app #aimCancel[data-drag=edit]::after{content:'놓아 취소'}
+@media(max-width:660px){
+  #app #aimCancel[data-skill]{padding:6px 8px;max-width:calc(100vw - 144px)}
+  #app #aimCancel[data-drag]::after{content:'취소 ×';margin-left:5px;padding-left:5px}
+}
 @media(max-width:850px){
   #modal.open.eliteDock .commandActions>button{min-width:40px;font-size:12px;padding-inline:5px}
   #modal.open.eliteDock .commandActions [data-info-elite]{min-width:34px}
@@ -1806,6 +1816,8 @@ html:not(.reduceFx) #app:not(.fieldReel) #watchToggle[data-watch="2"]::after{ani
 .actionMore summary::-webkit-details-marker{display:none}
 .actionMore summary span:after{content:' ＋'}
 .actionMore[open] summary span:after{content:' －'}
+#menuPanel .actionChain{padding:.55em .7em;border-left:2px solid var(--houseInk);background:#182f3b;line-height:1.55;word-break:keep-all}
+#menuPanel .actionChain b{color:var(--houseInk);margin-right:4px}
 #menuPanel .actionMore p{margin:5px 0;word-break:keep-all;font-size:inherit}
 #menuPanel .bookDetail[data-skill-type=active] .demoBox{border-color:#647e87;box-shadow:0 5px 20px #010c1733}
 #menuPanel .bookDetail[data-skill-type=active] output{color:var(--houseInk,#e0edf0);font-size:clamp(11px,1.4vw,15px);min-height:2.8em}
@@ -1826,6 +1838,7 @@ html:not(.reduceFx) #app:not(.fieldReel) #watchToggle[data-watch="2"]::after{ani
 }
 #menuPanel .vaultEntry[data-lit]{color:var(--lime);background:#213634;border-color:#8ea959}
 #menuPanel .houseFilters .vaultEntry{padding:3px .54em}
+#menuPanel .vaultEntry[data-mastery]{color:#ffe492;border-color:#bf8e46;background:linear-gradient(110deg,#554130,#32271f)}
 .vaultReport{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-block:5px}
 dialog.vaultDialog{
   --unit:clamp(12px,min(1.68vw,3.78dvh),20px);
@@ -1893,13 +1906,13 @@ dialog.vaultDialog{
   aspect-ratio:1;margin:auto;justify-self:center;filter:drop-shadow(0 .32em .28em #03080aab)
 }
 .vaultDialog .tokenFront img{display:block;width:100%;height:100%;object-fit:contain}
-.vaultChoices button[aria-pressed=true] .tokenFront,.vaultDisplay .tokenFront{animation:vault-light .33s ease-out both}
+.vaultChoices button[aria-pressed=true] .tokenFront{animation:vault-light .33s ease-out both}
 .vaultChoice,.vaultDone{display:flex;align-items:center;justify-content:space-between;gap:var(--space)}
 .vaultChoice small{color:var(--alloy)}
 .vaultChoice p{margin-top:.14em}
 .vaultActions{flex-shrink:0}
 .vaultDone{height:100%;justify-content:center;gap:4%}
-.vaultDone .tokenFront,.vaultDone svg{width:32%;height:auto;max-height:93%;margin:0;color:var(--alloy)}
+.vaultDone .tokenFront,.vaultDone>svg{width:32%;height:auto;max-height:93%;margin:0;color:var(--alloy)}
 .vaultDone button{display:inline-flex;margin-right:.3em}
 .vaultDone p{margin-block:1em;color:#c4d5dc}
 .vaultDisplay{
@@ -1907,9 +1920,28 @@ dialog.vaultDialog{
   align-items:center;justify-items:center;gap:.27em;padding-bottom:.2em
 }
 .vaultDisplay small{color:#d3e4ee}
-.vaultCoats{gap:.25em}
-.vaultCoats button,.vaultDisplay button{padding-inline:.68em}
-.vaultCoats button{font-size:.94em;min-height:clamp(26px,6.8dvh,42px)}
+.vaultPlinth{
+  position:relative;width:100%;height:100%;isolation:isolate;overflow:hidden;touch-action:none;container-type:size;
+  display:grid;grid-template-rows:minmax(0,1fr);place-items:center;
+  background:radial-gradient(ellipse closest-side,var(--line),transparent)
+}
+.vaultRing{
+  position:absolute;inset:0;width:100%;height:100%;color:var(--alloy);pointer-events:none;
+  mask-image:linear-gradient(90deg,transparent,#000 12% 88%,transparent)
+}
+@container (max-aspect-ratio: 8/5){.vaultRing .vaultWings{display:none}}
+.vaultPlinth[data-rank="3"] .vaultRing{color:#ffdc89}
+.vaultLens{width:100%;height:96%;transform:perspective(620px) var(--tilt,rotateY(0));pointer-events:none}
+.vaultCoats{gap:.22em;width:100%;max-width:20em;justify-content:center}
+.vaultDisplay button{padding-inline:.68em}
+.vaultDisplay .vaultCoats button{padding-inline:.42em;gap:.2em;font-size:.92em;min-height:clamp(28px,6.8dvh,42px)}
+.vaultCoats svg{width:.74em;height:.88em;color:#a9bfc7}
+.vaultCoats button[data-preview]{border-style:dashed;color:#ffe6af;border-color:#e2bd75;background:#413620}
+.vaultGrid button[data-sort]{background:transparent}
+.vaultGrid [data-rank]{position:absolute;top:0;right:0;display:flex;gap:.15em;padding:.28em .38em;background:#06131fdb;color:#d6e9fb;border-bottom-left-radius:3px}
+.vaultGrid [data-rank="2"]{color:#8afcdc}
+.vaultGrid [data-rank="3"]{color:#ffda82}
+.vaultGrid [data-rank] i{width:.4em;height:.52em;background:currentColor;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);filter:drop-shadow(0 0 1px currentColor)}
 .vaultGrid{flex:1;display:flex;flex-direction:column;gap:var(--space)}
 .vaultGrid>div,.vaultGroups article>div,.vaultGoals>div{
   display:flex;align-items:center;justify-content:space-between;gap:.4em
@@ -1964,8 +1996,49 @@ dialog.vaultDialog{
   background-size:270% 100%;background-position:43%;animation:vault-foil 4.7s ease-in-out infinite
 }
 .tokenFront[data-coat="2"]::after{
-  background-image:linear-gradient(116deg,#4779dc55 20%,#80fecd60 32%,#f99ee790 39%,#fff7bb80 43%,#fff7 46%,#71e6fb70 50%,#b673ff5c 54%,#498be750 61%,#43dd9c60)
+  background-image:linear-gradient(116deg,#4779dc26 20%,#80fecd60 32%,#f99ee790 39%,#fff7bb80 43%,#fff7 46%,#71e6fb70 50%,#b673ff5c 54%,#498be75c 61%,#43dd9c29)
 }
+.tokenFront .vaultEtch{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  -webkit-mask:var(--cut) center/contain no-repeat;mask:var(--cut) center/contain no-repeat
+}
+.tokenFront[data-coat="3"]::after{
+  background-image:linear-gradient(116deg,#f09a2317 19%,#faad3c4a 33%,#fff6c788 41%,#ffe9aa66 42%,#fff6 44%,#ffce6633 53%,#bb80171c 61%),
+    radial-gradient(ellipse at center,#823f0000 23%,#ffa52633 55%,#fff6ac50 70%);
+  background-size:270% 100%,100% 100%
+}
+.vaultPlinth[data-inspect] .tokenFront[data-coat]::after{animation:none;background-position:var(--shine) 0,center;background-size:270% 100%,100% 100%}
+.tokenFront[data-material="union"]{--vault-motion:vault-tag}
+.tokenFront[data-material="black_comet"]{--vault-motion:vault-doubloon}
+.tokenFront[data-material="astra"]{--vault-motion:vault-leaf}
+.tokenFront[data-material="monarch"]{--vault-motion:vault-shield}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) .vaultDisplay .tokenFront{animation:var(--vault-motion,vault-light) .38s ease-out backwards}
+  html:not(.reduceFx) .vaultLens{transition:transform .16s ease-out}
+  html:not(.reduceFx) .vaultPlinth[data-inspect] .vaultLens{transition-duration:.055s}
+  html:not(.reduceFx) #supplyReveal[data-phase=token]:not(.still) .supplyTile[data-result=new] .tokenFront{
+    animation:var(--vault-motion,vault-light) .62s cubic-bezier(.22,.64,.29,1) backwards
+  }
+}
+@keyframes vault-tag{
+  from{transform:translateY(-24%) rotate(-12deg);opacity:.15}
+  55%{transform:translateY(2%) rotate(4deg);opacity:1}
+  82%{transform:rotate(-2deg)}
+}
+@keyframes vault-doubloon{
+  from{transform:perspective(480px) rotateY(-82deg) rotate(-40deg) scale(.8);opacity:.3}
+  70%{transform:perspective(480px) rotateY(15deg) rotate(6deg) scale(1.05)}
+}
+@keyframes vault-leaf{
+  from{transform:translate(-17%,16%) rotate(-26deg) scale(.68);opacity:0}
+  66%{transform:translate(2%,-3%) rotate(5deg) scale(1.03);opacity:1}
+}
+@keyframes vault-shield{
+  from{transform:perspective(540px) rotateX(25deg) scale(1.4);opacity:.1}
+  56%{transform:scale(.94);opacity:1}
+  78%{transform:scale(1.038)}
+}
+.inHand .tokenFront[data-coat]::after{animation-iteration-count:1}
 @keyframes vault-light{from{opacity:.5;transform:translateY(3%) rotateY(34deg)}to{opacity:1;transform:none}}
 @keyframes vault-foil{0%,60%{background-position:100% 0}92%,100%{background-position:0 0}}
 @keyframes vault-halo{from{transform:scale(.6);opacity:0}25%{opacity:.72}to{transform:scale(1.5);opacity:0}}
@@ -1978,6 +2051,7 @@ dialog.vaultDialog{
   .vaultDialog nav button,.vaultDialog nav button[aria-pressed=true]{padding-inline:.78em}
   .vaultDialog .vaultGroups button small{font-size:10px}
   .vaultDisplay button{padding-inline:.45em}
+  .vaultDisplay .vaultCoats button{padding-inline:.36em}
   .vaultDialog .vaultNotes{padding:0}
   .vaultDialog .vaultGroups article{padding:.4em}
   #menuPanel .houseFilters .vaultEntry{padding-inline:.35em}
@@ -2156,6 +2230,25 @@ html.portrait-locked .hangar,html.portrait-locked .hangar::backdrop{visibility:h
   .hangar .fgContent>section:has(.fgPairs){padding-block:3px}
   .hangar .fgLineup button{min-height:48px}
 }
+
+/* Counts, not tier grades. Each segment represents one elite. */
+.hangar .fgBalance{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:3px 0 5px}
+.hangar .fgBalance button{padding:.45em;min-height:36px;background:linear-gradient(140deg,rgba(var(--fgGlow),.12),#102634)}
+.hangar .fgBalance button span{display:flex;align-items:center;justify-content:space-between;gap:2px;font-size:.91em}
+.hangar .fgBalance i{height:4px;background:#38505e;flex:1;margin-top:5px;border-radius:1px}
+.hangar .fgBalance i.on{background:var(--fg)}
+.hangar .fgBalance .fgGap{border-color:#d2a36e88;color:#ffcd95}
+.hangar .fgBalance .fgGap b{color:inherit}
+.hangar .fgStudy .fgChain{background:linear-gradient(110deg,rgba(var(--fgGlow),.14),transparent);border-left-color:var(--fg)}
+.hangar .fgChain em{font-size:.8em;border:1px solid currentColor;border-radius:3px;padding:1px 3px;color:var(--fg)}
+.hangar .fgShifts{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.93em;font-weight:650}
+.hangar .fgDelta{line-height:1.3}
+.hangar .fgDelta b{color:inherit}
+.hangar .fgStats{margin-top:5px}
+.hangar .fgStudy .fgTags{margin:5px 0}
+.hangar .fgStudy [data-complete]{margin-left:auto;color:var(--fg);min-height:29px;font-size:.94em}
+.hangar .fgCompare{padding-right:3px}
+@media(max-width:600px){.hangar .fgBalance button{padding:4px}.hangar .fgBalance button span{font-size:11px}}
 
 /* Rival dossiers and the account-only season ledger share the district art. */
 .rvStamp{width:22px;height:22px;color:#8aa6b0;flex:none}

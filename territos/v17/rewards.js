@@ -370,7 +370,8 @@ const TreasuryBook=(()=>{
     monarch:{picks:['M01','M15','M20'],sets:[['계승의 서약','M02','M06','M01'],['침묵의 종','M15','M16','M12']]}
   };
   const milestones=[[8,40],[12,60],[16,80],[20,120]];
-  const finishes=['기본','은박','오로라'];
+  const finishes=['기본','은박','오로라','각인'];
+  const thresholds=[0,3,10,25];
   const has=(d,id)=>d.owned[unitById(id)?.faction]?.includes(id)===true;
   const regular=id=>CampaignRewards.policy.get(id)?.kind==='pack';
   const book=d=>d.rewardBook.treasury;
@@ -415,6 +416,10 @@ const TreasuryBook=(()=>{
     if(value)row.wishes.push(id);else removeWish(d,id);
     return true;
   }
+  function deployed(match){
+    const squad=match.squadIds?.[0]||[];
+    return [...new Set((match.captains||[]).filter(u=>u.side===0&&squad.includes(u.id)).map(u=>u.id))].slice(0,DECK_SIZE);
+  }
   function win(d,a){
     if(d.master||a.result!=='win'||!Array.isArray(a.participants))return;
     const row=book(d);
@@ -425,10 +430,14 @@ const TreasuryBook=(()=>{
     }
     row.wishes=row.wishes.filter(id=>!has(d,id));
   }
-  function unlocked(d,id){
-    const n=book(d).wins[id]||0;
-    return n>=10?2:n>=3?1:0;
+  function mastery(d,id){
+    const wins=has(d,id)?book(d).wins[id]||0:0;
+    let rank=0;
+    while(rank+1<thresholds.length&&wins>=thresholds[rank+1])rank++;
+    const goal=thresholds[rank+1];
+    return {wins,rank,goal,remaining:goal?goal-wins:0};
   }
+  const unlocked=(d,id)=>mastery(d,id).rank;
   function coating(d,id,value){
     if(d.master||!has(d,id)||!Number.isInteger(value)||value<0||value>unlocked(d,id))return false;
     if(value)book(d).finish[id]=value;else delete book(d).finish[id];
@@ -449,9 +458,9 @@ const TreasuryBook=(()=>{
         const n=old.wins?.[id];
         if(Number.isSafeInteger(n)&&n>0)row.wins[id]=Math.min(999999,n);
         const finish=old.finish?.[id];
-        if(Number.isInteger(finish)&&finish>0&&finish<=unlocked(d,id))row.finish[id]=finish;
+        if(Number.isSafeInteger(n)&&n<=999999&&Number.isInteger(finish)&&finish>0&&finish<=unlocked(d,id))row.finish[id]=finish;
       }
     }
   }
-  return {offers,ready,choose,claim,rewards,has,wish,removeWish,win,restore,finishes,coating,unlocked};
+  return {offers,ready,choose,claim,rewards,has,wish,removeWish,deployed,win,restore,finishes,thresholds,mastery,coating,unlocked};
 })();
