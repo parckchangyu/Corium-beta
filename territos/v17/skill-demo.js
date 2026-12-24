@@ -557,6 +557,13 @@ function drawCaptainDemo(g,e,project,badge){
     if(!spec||!cycle||phase==='unavailable')return null;
     if(action==='rate')rate=rate===1?.5:1;
     if(action==='pause')paused=!paused;
+    // Two ordinary engine ticks, including events and hit settlement. Hold the
+    // last frame at the end instead of silently looping while studying a hit.
+    if(action==='advance'){
+      paused=true;remainder=0;
+      for(let n=0;n<2&&phase==='playing';n++)step();
+      paint();
+    }
     if(action==='replay'){paused=false;play()}
     previous=0;
     if(!paused)wake();

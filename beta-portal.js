@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.661',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.671',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -995,11 +995,11 @@ globalThis.TrainingProfile=(()=>{
       ['#squadCaptain,.boardedGrid > :first-child','캡틴 지정','첫 번째 탑승석의 이름을 눌러 캡틴을 정하세요\n출격한 캡틴은 11라운드부터 특수 명령을 쓸 수 있어요'],
       ['#autoFill','자동 편성','조합이 고민될 때 추천 명단을 먼저 확인하세요\n적용해야 현재 편성이 바뀌어요']],
     elites:[
-      ['.houseTabs [aria-pressed=true],.eliteFactionLine','세력과 엘리트','세력별 명단에서 원하는 엘리트를 고르면 능력치와 보유 스킬을 볼 수 있어요'],
+      ['.houseTabs [aria-pressed=true],.eliteFactionLine','세력과 엘리트','엘리트를 고르고 스킬을 눌러 시연을 보세요'],
       ['#eliteQuery,#sheetInfo','모집과 성장','이름이나 스킬로 찾아보세요\n엘리트 정보에서 획득 경로를 확인하고 전용 조각으로 레벨을 올리세요']],
     skills:[
       ['.bookTabs [aria-pressed=true],.bookDetail h2','스킬 분류','자동으로 발동하는 패시브, 직접 쓰는 액티브, 캡틴의 특수 명령을 살펴보세요'],
-      ['#skillSearch,.demoBox','시연 보기','스킬이나 엘리트 이름으로 검색한 뒤 스킬을 선택하면 발동 조건과 전장 시연을 볼 수 있어요']],
+      ['#skillSearch,.demoBox','시연 보기','스킬을 골라 시연을 보세요\n+0.1초로 한 장면씩 살펴볼 수 있어요']],
     shop:[
       ['[data-pack="mixed"][data-count="1"]','통합 상자','여러 세력에서 한 명을 모집해요\n열기 전에 횟수와 골드 비용을 확인하세요'],
       ['.packs section:nth-child(2) h3','세력 상자','원하는 세력의 상자를 골라 모집할 수 있어요\n상품 목록은 옆으로 밀어 보세요'],
@@ -1030,8 +1030,8 @@ globalThis.TrainingProfile=(()=>{
   function offer(onChosen){
     if(active()||!activeProfile||!profileData)return;
     const {dialog}=panel('튜토리얼 선택',
-      '<small>CORIUM　/　첫 작전</small><h2>튜토리얼을 진행하시겠습니까?</h2>'+
-      '<p>훈련에서 출격과 전투를 직접 익혀 보세요<br>언제든 훈련 목록에서 다시 시작할 수 있어요</p><label class="guideOption"><input type="checkbox" data-skip-tips>건너뛰어도 메뉴와 첫 전투 안내 받기</label>'+
+      '<small>CORIUM　/　첫 작전</small><h2>첫 작전을 준비할까요?</h2>'+
+      '<p>채굴부터 출격까지 직접 해 보세요<br>훈련은 언제든 이어서 할 수 있어요</p><label class="guideOption"><input type="checkbox" data-skip-tips>메뉴와 첫 전투 안내는 받기</label>'+
       '<footer><button data-guide-skip>건너뛰기</button><button data-guide-start autofocus>훈련 시작</button></footer>',()=>choose(false));
     async function choose(start){
       if(dialog.hasAttribute('aria-busy'))return;
@@ -2319,8 +2319,9 @@ globalThis.Training=(()=>{
     const crate=globalThis.SupplyReveal.preview('mixed');
     pane.innerHTML=`<section class="trainHub">
       <header><h2>훈련</h2><button type="button" data-convoy>첫 작전 체험</button><button type="button" data-challenge>한 수 도전</button><button type="button" data-district-trial>지역 도전</button><strong>${completed.length} / ${ids.length}</strong>
+      ${enrolled==='pending'&&!complete?`<button type="button" class="cadetNext" data-resume-lesson="${next}">${completed.length||cursor?'이어서':'첫 훈련'} · ${all.find(i=>i.id===next).title} ›</button>`:''}
       <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
-      ${enrolled?'<span class="cadetAward">'+(claimed?'수료 완료':'수료 후 세력 선택 · 5기')+'</span>':`<button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button>`}</header>
+      ${enrolled?'<span class="cadetAward">'+(claimed?'수료 완료':'수료 보상 · 첫 부대 5기')+'</span>':`<button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button>`}</header>
       <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
       ${topics.map(t=>{
         const done=t.items.filter(i=>completed.includes(i.id)).length,active=!complete&&next.startsWith(t.key);
@@ -2339,7 +2340,7 @@ globalThis.Training=(()=>{
       }).join('')}</div></article></div></section>`;
     const box=pane.querySelector('.trainHub'),list=box.querySelector('.trainTopics');
     if(enrolled==='pending'){
-      box.querySelector('article p').insertAdjacentHTML('afterend','<small class="cadetNote">대원 대여 · 수료 후 전장·친선전 개방</small>');
+      box.querySelector('article p').insertAdjacentHTML('afterend','<small class="cadetNote">빌린 대원으로 연습해요 · 수료하면 내 세력을 골라요</small>');
     }
     const current=list.querySelector('[aria-pressed=true]');
     const top=current.offsetTop,bottom=top+current.offsetHeight;
@@ -2351,6 +2352,10 @@ globalThis.Training=(()=>{
     box.onclick=e=>{
       const b=e.target.closest('button');
       if(!b||claiming)return;
+      if(b.dataset.resumeLesson===next){
+        selected=next.slice(0,2);
+        start(next);return;
+      }
       if(b.dataset.topic&&b.dataset.topic!==selected){selected=b.dataset.topic;hub()}
       if(b.hasAttribute('data-convoy'))preview();
       if(b.hasAttribute('data-challenge'))start('D1',false,true,()=>showMenu('training'));
@@ -4098,6 +4103,10 @@ globalThis.FriendField=(()=>{
   const orders=u=>[...(u?.commands||[]),!!u?.ultimatePlan,u?.isSquadCaptain,u?.live].join('|');
   const leg=s=>s.events.find(e=>e.type==='carrier'&&!e.side)?.site;
   const series=r=>r?.bestOf===3?r.score[r.seat]+' : '+r.score[1-r.seat]:'';
+  function connection(late){
+    if(late&&active()&&!ended)$('fieldName').textContent='친선전 · 연결 지연';
+    // Each accepted snapshot restores the normal header through labels().
+  }
   function labels(){
     $('fieldName').textContent=(series(FriendLink.room())||'친선전')+' · '+(scene.phase==='command'?
       (scene.ready[1]?'상대 준비 완료':'상대 준비 중'):sectorFor(scene.stageId).name);
@@ -4252,7 +4261,7 @@ globalThis.FriendField=(()=>{
     if(button.id==='readyBtn'&&canToggleReady())send({type:'ready'});
     if(button.id==='lobbyBtn')surrender();
   },true);
-  return {receive,result,updateResult,reset,active,send,order,skill,target,sail,interpolate,surrender};
+  return {receive,result,updateResult,reset,connection,active,send,order,skill,target,sail,interpolate,surrender};
 })();
 
 ;
@@ -4285,6 +4294,28 @@ globalThis.FriendLink=(()=>{
   let sequence=0,counter=0,attempts=0,waiting=false,finished=false,leaving=false;
   let resuming=false;
   let latest=null,openedHash='',initialized=false,warming=null;
+  // Keep packet age separate from the interpolation clock. Two accepted
+  // orders can produce snapshots at the exact same simulation tick.
+  let seenAt=0,elapsed=0,watchAt=0;
+  const delayed=()=>!!latest&&!finished&&!leaving&&
+    (waiting||resuming||performance.now()-seenAt>=1250);
+  function watch(){
+    if(!latest||finished||leaving||!FriendField.active())return;
+    if(document.hidden){watchAt=0;return}
+    const late=delayed();
+    FriendField.connection?.(late);
+    // Open sockets can go silent after a mobile network change. Reuse the
+    // seat handshake, without submitting any unacknowledged operations.
+    // A throttled timer alone is not evidence of a stalled link. Require
+    // consecutive foreground polls, allowing queued snapshots to run first.
+    const now=performance.now(),previous=watchAt;
+    watchAt=late?now:0;
+    if(late&&!waiting&&resume&&ws?.readyState===WebSocket.OPEN&&
+       now-seenAt>=8000&&previous>0&&now-previous>=350&&now-previous<=2100){
+      watchAt=0;
+      ws.close();
+    }
+  }
   const pending=new Map();
   function problem(message){
     if(FriendField.active())toast(message,'error');
@@ -4372,11 +4403,17 @@ globalThis.FriendLink=(()=>{
       if(!room||room.seat==null||finished||leaving||msg.match!=null&&msg.match!==room.match)return;
       if(state&&state.winner===null&&state.matchMode!=='friend')return;
       const next=FriendCodec.decode(msg.data);
+      if(next?.matchMode!=='friend'||!Number.isInteger(next.round)||
+        !['command','action','ended'].includes(next.phase)||!Number.isFinite(next.elapsed))return;
+      if(latest&&(next.elapsed<elapsed||next.round<latest.round||
+        next.round===latest.round&&latest.phase==='action'&&next.phase==='command'))return;
       if(!latest)globalThis.CoriumFeed?.reset?.();
+      seenAt=performance.now();watchAt=0;elapsed=next.elapsed;
       latest={phase:next.phase,round:next.round};
       if(room.status!=='playing'){room={...room,status:'playing'};refresh()}
-      FriendField.receive(next,resuming);
+      const silent=resuming;
       resuming=false;
+      FriendField.receive(next,silent);
       globalThis.CoriumFeed?.observe?.(state);
     }else if(msg.type==='result'){
       if(leaving||finished||!room||msg.match!=null&&msg.match!==room.match)return;
@@ -4506,6 +4543,9 @@ globalThis.FriendLink=(()=>{
     if(!latest||finished||leaving||!allowed()||waiting||ws?.readyState!==WebSocket.OPEN){
       problem('재연결 대기 중');return false;
     }
+    if(delayed()||latest.phase==='ended'){
+      problem('전장 동기화 중');return false;
+    }
     transmit(ws,'act',{match:room.match,op:{...op,...latest},seq:++sequence}).catch(()=>{});
     return true;
   }
@@ -4565,7 +4605,7 @@ globalThis.FriendLink=(()=>{
   },true);
   window.addEventListener('hashchange',visit);
   window.addEventListener('online',()=>{if(resume&&!ws){clearTimeout(retry);retry=null;restore()}});
-  setInterval(visit,700);
+  setInterval(()=>{visit();watch()},700);
   setTimeout(visit,0);
   return Object.freeze({
     available:allowed,room:()=>room,code:()=>invite,

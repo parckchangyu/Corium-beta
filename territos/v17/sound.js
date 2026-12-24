@@ -706,10 +706,25 @@ const FieldSound = (() => {
   };
   const dips=new Map();
   let mixFrame=null,pressure=0;
-  let alarmPressure=0;
+function combatDensity(voices,at){
+  let recent=0,layers=0;
+  for(const voice of voices){
+    if(!voice.battle)continue;
+    layers+=Math.max(1,voice.layers.size);
+    recent+=Math.max(0,1-(at-voice.started)/.45);
+  }
+  return Math.max(0,Math.min(1,(layers+recent-6)/12));
+}
+function crowdGain(voice,density){
+  if(!voice.battle||voice.rank>=3||!density)return 1;
+  const depth=voice.kind.startsWith('weapon/')?.18:voice.kind.startsWith('receive/')?.24:
+    voice.rank===0?.64:voice.rank===1?.42:.30;
+  return 1-depth*density;
+}
+  let alarmPressure=0,density=0;
   function gainFor(voice){
     if(warning(voice.kind))return 1;
-    const gain=programGain(voice);
+    const gain=programGain(voice)*crowdGain(voice,density);
     if(!alarmPressure||!voice.battle||phaseSwitch(voice.kind))return gain;
     const depth=voice.kind.startsWith('ultimate/')?.29:voice.rank>=4?.10:voice.rank>=2?.38:.71;
     return gain*(1-depth*alarmPressure);
@@ -738,7 +753,10 @@ const FieldSound = (() => {
       const k=clamp(t<0?(t+.33)/.25:1-(t-.105)/.505);
       peak=Math.max(peak,k*k*(3-2*k));
     }
-    if(pressure!==peak||alarmPressure!==alarm){
+    const target=combatDensity(active,at);
+    const level=target>density?target:Math.max(target,density-.035);
+    if(pressure!==peak||alarmPressure!==alarm||density!==level){
+      density=level;
       if(alarmPressure!==alarm){
         alarmPressure=alarm;
         FieldAmbience.refreshLevels();
@@ -751,7 +769,7 @@ const FieldSound = (() => {
         for(const l of v.layers)l.howl.volume(clamp(l.level*volume()*gain),l.id);
       }
     }
-    if(dips.size)mixFrame=requestAnimationFrame(mixTick);
+    if(dips.size||density>0)mixFrame=requestAnimationFrame(mixTick);
   }
   function focusSound(kind,at){
     const lead=approaches[kind],tag=lead?.[0]??kind.slice(9);
@@ -762,7 +780,7 @@ const FieldSound = (() => {
   }
   function silence(){
     if(mixFrame!==null)cancelAnimationFrame(mixFrame);
-    mixFrame=null;pressure=0;dips.clear();
+    mixFrame=null;pressure=density=0;dips.clear();
     if(alarmPressure){alarmPressure=0;FieldAmbience.refreshLevels()}
     for(const voice of [...active])voice.stop();
     last.clear();lastStep=null;lastFire=lastFar=-Infinity;
@@ -822,7 +840,7 @@ const FieldSound = (() => {
     }
     if(kind==='step')lastStep=walking?{deployment:actor.deployment,at:actor.stepAt}:null;
     lastSpatial={kind,...sp};
-    const voice={battle,work,kind,rank,sp,layers:new Set(),timers:new Set(),pending:0,stop(){
+    const voice={battle,work,kind,rank,sp,started:at,layers:new Set(),timers:new Set(),pending:0,stop(){
       if(!active.delete(voice))return;
       for(const timer of voice.timers)clearTimeout(timer);
       voice.timers.clear();
@@ -846,6 +864,7 @@ const FieldSound = (() => {
     }
     voice.gain=gainFor(voice);
     active.add(voice);
+    if(battle&&inMatch&&active.size>=4&&mixFrame===null)mixFrame=requestAnimationFrame(mixTick);
     function doneIfIdle(){if(!voice.layers.size&&!voice.pending)voice.stop()}
     function layer(howl,sprite,speed,level,custom=false){
       if(!active.has(voice)||mute||audioUnavailable()||howl.state()!=='loaded'){doneIfIdle();return}
@@ -895,7 +914,7 @@ const FieldSound = (() => {
         if(fresh.weapon&&inMatch&&typeof state!=='undefined'&&state?.phase==='action'&&!globalThis.CORIUM_SKILL_PREVIEW){
           // The far lane is a short reflection of a busy exchange. Own it
           // under this voice so pause, focus changes and silence stop it.
-          if(at-lastFire<=.72&&at-lastFar>=2.42&&layerCount()<MAX_LAYERS-6){
+          if(at-lastFire<=.72&&at-lastFar>=2.42&&density<.54&&layerCount()<MAX_LAYERS-6){
             layer(engagementBank,'far'+farPlayed%3,1,.134);
             lastFar=at;farPlayed++;
           }
@@ -914,7 +933,7 @@ const FieldSound = (() => {
     for(const voice of active)for(const layer of voice.layers)layer.howl.volume(clamp(layer.level*volume()*voice.gain),layer.id);
     FieldMusic.refreshLevels();FieldAmbience.refreshLevels();
   }
-  function status(){return {engine:'howler',version:'2.2.4',alarm:alarmPressure,available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,focus:pressure,
+  function status(){return {engine:'howler',version:'2.2.4',alarm:alarmPressure,density,available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,focus:pressure,
     context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',fieldBank:fieldBank?.state()||'unloaded',engagementBank:engagementBank?.state()||'unloaded',engagementPlayed,farPlayed,
     activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
   function stopAlarms(){

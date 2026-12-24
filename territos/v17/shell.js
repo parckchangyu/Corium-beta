@@ -245,7 +245,8 @@ globalThis.CoriumFieldUX=(()=>{
     bubble.style.transform='translate3d('+Math.round(best.l)+'px,'+Math.round(best.t)+'px,0)';
     bubble.dataset.place=best.name;
   }
-  return {credit,struggle,debrief,role,mark,delivered,clearArrival:()=>clearDelivery?.(),recruitHint,offer,track,end,forecast};
+  const healed=(s,side,id)=>scenes.get(s)?.rows.get(side+'/'+id)?.healed||0;
+  return {credit,struggle,debrief,role,healed,mark,delivered,clearArrival:()=>clearDelivery?.(),recruitHint,offer,track,end,forecast};
 })();
 
 // The existing policy chooses its opening before we build the opponent.
@@ -1484,6 +1485,19 @@ globalThis.SupplyReveal=(()=>{
     if(item.duplicate)return '조각 +'+item.fragments;
     return item.practice?'마스터 체험':'신규 영입';
   }
+function arrivalPanel(item){
+  if(item.practice)return '';
+  const u=unitById(item.id),g=EliteGrowth.status(profileData,u.id);
+  // Ten draws settle as a single purchase. The amount shown is the total in
+  // the account, never the result of incrementing the profile during reveal.
+  const title=item.duplicate?'보유 조각':'출격 비용';
+  const value=item.duplicate?(g.cost?g.fragments+' / '+g.cost:g.fragments+'개'):'◆ '+u.cost;
+  const note=item.duplicate?(g.ready?'성장 가능':g.cost?'Lv.'+g.level:g.promoted?'승급 완료':'승급 가능'):u.specialty;
+  return `<aside class="arrivalPanel" style="--house:${FactionRegistry.get(u.faction).color}">
+    <div><img alt="" src="${PortraitArt.url(u.id)}"><b>${u.id}</b></div>
+    <div><span>${title}</span><b>${value}</b><small>${note||u.role}</small></div>
+  </aside>`;
+}
   function tile(item,index){
     const u=unitById(item.id),team=FactionRegistry.get(u.faction);
     const kind=item.duplicate?'shards':item.practice?'practice':'new';
@@ -1516,7 +1530,7 @@ globalThis.SupplyReveal=(()=>{
     dialog.style.setProperty('--alloy',SupplyChest.tone(id));
     if(reduced)dialog.classList.add('still');
     dialog.innerHTML=`<section class="supplyReceipt">
-      <header><span></span><h2 id="supplyTitle">${title}</h2><span class="supplyCount"></span></header>
+      <header><span class="receiptHint"></span><h2 id="supplyTitle">${title}</h2><span class="supplyCount"></span></header>
       <div class="supplyStage" aria-live="polite" aria-atomic="true"></div>
       <footer><button type="button" data-skip>건너뛰기</button><button type="button" data-arrival hidden></button><button type="button" data-next hidden>다음</button></footer>
     </section>`;
@@ -1567,6 +1581,9 @@ globalThis.SupplyReveal=(()=>{
       }else{
         panel.innerHTML=summary?items.map(tile).join(''):tile(items[index],0);
       }
+      receipt.querySelector('.receiptHint').textContent='토큰을 눌러 상세 보기';
+      panel.querySelector('.arrivalPanel')?.remove();
+      if(!summary)panel.insertAdjacentHTML('beforeend',arrivalPanel(items[index]));
       const arrival=receipt.querySelector('[data-arrival]');
       const item=!summary&&items[index];
       arrival.hidden=!item||item.practice||typeof ExpeditionProgress==='undefined';
@@ -2237,7 +2254,7 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !formationPicker.hidden) closeFormation(true);
 });
 function homeScreen(){
-  pane.innerHTML=`<section class="heroWords"><div class="homeCopy"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>하나의 광맥, 네 세력의 전쟁</p></div><div class="homeActions"><button class="primary launchMain" id="homeStart">${icon('play')}${Expedition.nav[0][2]}<i class="endSlashes"></i></button><div class="homeLinks">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></div></section>`;
+  pane.innerHTML=`<section class="heroWords"><div class="homeCopy"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>하나의 광맥, 네 세력의 전쟁</p></div><div class="homeActions"><button class="primary launchMain" id="homeStart">${icon('play')}${Expedition.nav[0][2]}<i class="endSlashes"></i></button><div class="homeLinks" role="group" aria-label="바로 가기">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></div></section>`;
   $('homeStart').onclick=()=>showMenu('stages');
   pane.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showMenu(b.dataset.page));
 }
@@ -2481,7 +2498,7 @@ function openMissionBrief(){
   dialog.innerHTML=`<header><div><small>${missionTitle(stage)}</small><h2 id="missionCardTitle">${intel.title}</h2></div>
       <button type="button" aria-label="작전 정보 닫기" autofocus>닫기 ×</button></header>
     ${missionSurvey(stage)}
-    <div class="missionRosterTitle"><b>적군 · ${rival}</b><span>캡틴 필살기 · ${CaptainOrders.specials[foe].name}</span></div>
+    <div class="missionRosterTitle"><b>적군 · ${rival}　${StageTactics.label(stage)}</b><span>캡틴 필살기 · ${CaptainOrders.specials[foe].name}</span></div>
     <ol>${roster.map((u,i)=>`<li data-role="${u.role}"><img alt="" src="${PortraitArt.url(u.id)}">
       <b>${u.name}</b><span>${i===0?'캡틴 · ':''}${u.role}</span></li>`).join('')}</ol>
     <p class="missionAdvice">${hint}.${missionNumber(stage)===1?' 계속 기지에 머물면 적이 10라운드부터 선체를 노릴 수 있습니다.':''}</p>
@@ -2805,6 +2822,61 @@ function updateCreditReadout(){
   }
   creditFrame=requestAnimationFrame(count);
 }
+// A view over the finished match. Ignore unobserved support actions, reserve
+// slots, overkill and raw incoming damage. Keep the squad order intact.
+const BattleMerit=(()=>{
+  const n=value=>Math.round(value).toLocaleString('ko-KR');
+  function select(match,team){
+    let best=null;
+    for(const row of team.roster){
+      if(!row.count)continue;
+      const healed=globalThis.CoriumFieldUX?.healed?.(match,team.side,row.id)||0;
+      const metrics=[['준 피해',row.dealt],['막은 피해',row.blocked],['아군 회복',healed]];
+      const total=metrics.reduce((sum,[,amount])=>sum+amount,0);
+      if(total<=0||best&&(best.total>total||best.total===total&&best.kills>=row.kills))continue;
+      const [label,value]=metrics.sort((a,b)=>b[1]-a[1])[0];
+      best={id:row.id,total,kills:row.kills,label,value};
+    }
+    return best;
+  }
+  function banner(match,team){
+    const best=select(match,team);
+    if(!best)return '';
+    return '<div class="meritBanner" title="준 피해와 막은 피해, 기록된 아군 회복의 합산 1위">'+
+      '<strong>MVP</strong><img alt="" src="'+PortraitArt.url(best.id)+'"><b>'+unitById(best.id).name+'</b>'+
+      '<span>'+best.label+' '+(best.value<.5?'1 미만':n(best.value))+'</span></div>';
+  }
+  function note(match,report){
+    const [home,away]=report.sides;
+    if(match.endReason==='both-carriers-lost')return '동시 격침 · 선체 공격 전에 적의 기지 진입을 막아 보세요';
+    if(match.endReason==='carrier-destroyed'){
+      if(report.win)return '적 캐리어 격침 · 아군 선체 체력 '+n(home.hull);
+      return '아군 선체 파괴 · 정박지 앞에서 경계로 적의 진입을 막아 보세요';
+    }
+    if(report.tie)return '양측 코리움 '+n(home.ore)+' 동률 · 마지막 수송을 호위해 보세요';
+    const gap=n(Math.abs(away.ore-home.ore));
+    const winner=report.win?home:away,loser=report.win?away:home;
+    const amount=(key,side)=>match[key]?.[side]||0;
+    const destroyed=side=>match.commanders?.[side]?.destroyed||0;
+    const deposited=amount('deposits',winner.side)-amount('deposits',loser.side);
+    const center=winner.rich-loser.rich;
+    // Report the largest measured disadvantage. Central deliveries are
+    // included in total income and never count as a second loss.
+    const factors=[
+      [loser.spent-winner.spent,'지출','많음','적음','후반에는 추가 출격 비용을 아껴 보세요'],
+      [deposited,'입고','부족','우세',center>0&&center>=deposited/2?
+        '중앙 광산에서 돌아오는 트루퍼를 호위하세요':'광산 경로를 켜고 귀환로에 경계를 세우세요'],
+      [amount('plundered',winner.side)-amount('plundered',loser.side),'약탈 수입','부족','우세','짐을 실은 트루퍼 곁에서 경계하세요'],
+      [destroyed(winner.side)-destroyed(loser.side),'필살기 손실','많음','적음','필살기가 열리는 11라운드 전에 적 캡틴을 집중 공격하세요']
+    ];
+    const [value,label,comparison,advantage,action]=factors.sort((a,b)=>b[0]-a[0])[0];
+    if(report.win)return '코리움 '+gap+' 우세'+(value>0?' · '+label+' '+n(value)+' '+advantage:'');
+    const difference=value>0?label+' '+n(value)+' '+comparison+'\n'+action:'마지막 수송을 호위해 보세요';
+    return '코리움 '+gap+' 열세 · '+difference;
+  }
+  return {select,banner,note};
+})();
+
 function battleSummary(match,viewSide=match.viewSide||0){
   const sides=[viewSide,1-viewSide].map(side=>{
     const roster=match.squadIds[side].map(id=>{
@@ -2821,7 +2893,7 @@ function battleSummary(match,viewSide=match.viewSide||0){
   });
   const win=match.winner===viewSide,tie=match.winner===2,duel=match.matchMode==='duel';
   const title=tie?'무승부':duel||match.rival?(win?'대전 승리':'대전 패배'):(win?'미션 성공':'미션 실패');
-  const reason=match.endReason==='both-carriers-lost'?'양측 캐리어 동시 격침':match.endReason==='carrier-destroyed'?(win?'적 캐리어 격침':'아군 캐리어 격침'):match.endReason?.startsWith('round-score')?'라운드 종료 · 보유 코리움 판정':'목표 코리움 도달';
+  const reason=match.endReason==='both-carriers-lost'?'양측 캐리어 동시 격침':match.endReason==='carrier-destroyed'?(win?'적 캐리어 격침':'아군 캐리어 격침'):match.endReason?.startsWith('round-score')?'라운드 종료 · 보유 코리움 판정':(tie?'양측':win?'아군':'적군')+' 목표 코리움 도달';
   return {sides,win,tie,duel,title,reason};
 }
 function showOutcomePopup(){
@@ -2849,16 +2921,7 @@ function showBattleReport(pane){
   const report=battleSummary(state),[home,away]=report.sides;
   const number=n=>Math.round(n).toLocaleString('ko-KR');
   const duration=Math.floor(state.elapsed-(state.compressedSeconds||0)+1e-8);
-  const gap=Math.abs(home.ore-away.ore);
-  const saving=away.spent-home.spent,centre=home.rich-away.rich;
-  const closing=!report.duel&&!report.tie&&state.endReason==='ore-goal'&&(
-    home.earned===away.earned&&saving&&Math.sign(saving)===Math.sign(home.ore-away.ore)?
-      '양측 수입 '+number(home.earned)+' 동일 · '+(saving>0?'아군':'적군')+' 지출이 '+number(Math.abs(saving))+' 적었어요':
-    centre&&Math.sign(centre)===Math.sign(home.ore-away.ore)?
-      (centre>0?'아군':'적군')+'이 중앙 광산에서 '+number(Math.abs(centre))+' 더 운송했어요'+(centre<0?' · 중앙 수송로를 견제해 보세요':''):'');
-  const note=closing|| (report.tie?'최종 보유량과 캐리어 상태를 확인하세요':
-    state.endReason==='carrier-destroyed'?(report.win?'적 캐리어 격침으로 승리':'캐리어가 격침됐어요. 다음에는 기지 앞에 경계를 배치해 보세요.'):
-    `${report.win?'아군':'적군'}이 코리움 ${number(gap)} 우세`+(report.win?'':home.rich<away.rich?' · 중앙 광산 수송로를 확보해 보세요.':home.spent>away.spent?' · 후반 출격 비용을 아껴 보세요.':' · 적 수송로를 견제해 보세요.'));
+  const note=BattleMerit.note(state,report);
   const rows=[['확보한 코리움','earned'],['그중 중앙 광산','rich'],['사용한 코리움','spent'],['최종 코리움','ore'],['캐리어 체력','hull'],['출격 엘리트','deployed'],['전사','lost']];
   pane.dataset.outcome=report.tie?'draw':report.win?'win':'loss';
   const metric=([label,key])=>`<tr><td>${number(home[key])}</td><th scope="row">${label}</th><td>${number(away[key])}</td></tr>`;
@@ -2871,7 +2934,9 @@ function showBattleReport(pane){
     const entries=report.sides[side].roster;
     for(const b of pane.querySelectorAll('[data-report-side]'))b.setAttribute('aria-pressed',String(+b.dataset.reportSide===side));
     const row=r=>`<tr data-unit-state="${r.state}"><th scope="row"><img alt="" src="${PortraitArt.url(r.id)}"><span>${unitById(r.id).name}<small>${statuses[r.state]}${r.count>1?' · 출격 '+r.count+'회':''}${r.count?' · <span aria-label="출격 비용 '+number(r.cost)+' 코리움">◆'+number(r.cost)+'</span>':''}</small>${globalThis.CoriumFieldUX?.role(state,report.sides[side].side,r.id)||''}</span></th>${[r.dealt,r.taken,r.blocked,r.kills].map(v=>`<td>${r.count?number(v):'—'}</td>`).join('')}</tr>`;
-    pane.querySelector('.reportRoster').innerHTML=`<table><thead><tr><th scope="col">엘리트</th><th scope="col">준 피해</th><th scope="col">받은 피해</th><th scope="col">막은 피해</th><th scope="col" title="엘리트 처치">처치</th></tr></thead><tbody>${entries.map(row).join('')}</tbody></table>`;
+    const host=pane.querySelector('.reportRoster');
+    host.scrollTop=0;
+    host.innerHTML=BattleMerit.banner(state,report.sides[side])+`<table><thead><tr><th scope="col">엘리트</th><th scope="col">준 피해</th><th scope="col">받은 피해</th><th scope="col">막은 피해</th><th scope="col" title="엘리트 처치">처치</th></tr></thead><tbody>${entries.map(row).join('')}</tbody></table>`;
   }
   for(const b of pane.querySelectorAll('[data-report-side]'))b.onclick=()=>roster(+b.dataset.reportSide);
   roster(0);ExpeditionProgress.bindReport(pane);
@@ -2887,6 +2952,12 @@ function showBattleReport(pane){
   }
   MissionHonors.bindResult(pane,state);
   RivalDesk.report(pane,state,away);
+  if(!report.win&&!report.tie&&!state.rewardFailed){
+    const advice=pane.querySelector('.reportNote');
+    advice.parentElement.prepend(advice);
+    const delivery=advice.querySelector('.fieldReturn');
+    if(delivery)advice.append(delivery);
+  }
   if($('againAI')){
     const match=state,button=$('againAI');
     if(RivalDirector.canRepeat(match))button.textContent='재대결';

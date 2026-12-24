@@ -1,14 +1,14 @@
-import {secondary,shadeCloth} from './battle-life.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536';
-import {isolateFootWeights} from './elite-performance.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536';
+import {secondary,shadeCloth} from './battle-life.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
+import {isolateFootWeights} from './elite-performance.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
-import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536';
-import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536';
-import {loadMercerArt} from './mercer-glb-v1314.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536';
-import {createUnitArt} from './unit-art-v1313.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536';
+import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
+import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
+import {loadMercerArt} from './mercer-glb-v1314.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
+import {createUnitArt} from './unit-art-v1313.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
-import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536';
-import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536';
+import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
+import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
 // One restrained enamel accent per approved ID. Only the cool, painted
 // surfaces of the original diffuse map are tinted. Faces keep their albedo.
 const trim=Object.freeze({
@@ -17,6 +17,9 @@ const trim=Object.freeze({
  A:[0x99ead1,0x77e8cd,0x92d5ad,0x6ed98d,0x8add93,0x8fc8df,0x8ad795,0xc0e799,0x56dfca,0x8fe1c6,0xcfe79c,0x78e9da,0x85cbb8,0x9ee6b3,0x78dbc2,0x68d4bb,0x7ddba6,0x8fdbc8,0x7bdaca,0xc4d99b],
  M:[0xcad7ff,0xb9d3ff,0xa9c0f1,0xc6d3e4,0xaabddd,0xcddfff,0xc2b4f9,0xbec8e8,0xbecbff,0xacc0e6,0xd2d6ef,0xadbbfb,0xc3ccff,0xdbdff8,0xc7bdf5,0xa4c6ef,0xd2d0fc,0xacc4ea,0xa5c9ec,0xd2c9fa]
 });
+function gradeInlay(level,promoted){
+  return promoted?4:level>=30?3:level>=20?2:level>=10?1:0;
+}
 export function insignia(id){return trim[id[0]]?.[Number(id.slice(1))-1]}
 const clipTime=(t,d)=>Math.min(Math.max(0,t),Math.max(0,d-.00001));
 const safeId=id=>/^[UBA](0[1-9]|1[0-9]|20)$/.test(id);
@@ -124,6 +127,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    // Never edit the cached GLB material or another deployment's uniforms.
    const ore={value:new T.Vector4(0,0,0,0)},dissolve={value:0},bounce={value:new T.Vector3()},drift={value:new T.Vector2()},materials=new Map();
    const enamel={value:new T.Color(insignia(id)??0xffffff)};
+   const inlay={value:0};
    const enamelBand={value:({수호:.62,돌격:.54,저격:.75,화력:.51,제어:.68,지원:.73})[row.art.u.role]??.6};
    function owned(src){
      if(materials.has(src))return materials.get(src);
@@ -133,7 +137,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
        shader.uniforms.ore=ore;
        shader.uniforms.groundBounce=bounce;
        shader.uniforms.enamel=enamel;
-       shader.uniforms.enamelBand=enamelBand;
+       shader.uniforms.enamelBand=enamelBand;shader.uniforms.inlay=inlay;
        shader.vertexShader='uniform vec4 ore;varying float veinGlow,groundMask,crHeight;\n'+shader.vertexShader.replace(
          '#include <project_vertex>',
          `crHeight=position.y;groundMask=1.-smoothstep(.04,.48,transformed.y);
@@ -147,7 +151,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
             veinGlow=ore.w*max(0.,faced)*(.24+.76*(1.-smoothstep(.08,.92,transformed.y)));
           }
           #include <project_vertex>`);
-       shader.fragmentShader='varying float veinGlow;uniform vec3 groundBounce,enamel;uniform float enamelBand;\nvarying float groundMask,crHeight;\n'+shader.fragmentShader.replace(
+       shader.fragmentShader='varying float veinGlow;uniform vec3 groundBounce,enamel;uniform float enamelBand,inlay;\nvarying float groundMask,crHeight;\n'+shader.fragmentShader.replace(
          '#include <color_fragment>',
          `#include <color_fragment>
           diffuseColor.rgb*=vec3(1.)+groundMask*groundBounce;
@@ -159,6 +163,15 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
           diffuseColor.rgb+=enamel*mask*(.026+.22*enamelValue)*(.42+panel);
           // Narrow rim at the armour seam, never a flat horizontal stripe.
           diffuseColor.rgb+=enamel*mask*smoothstep(.62,.98,panel)*.042;
+          if(inlay>.5){
+            float seam=crHeight-enamelBand;
+            float line=abs(seam);
+            if(inlay>1.5)line=min(line,abs(seam-.046));
+            if(inlay>2.5)line=min(line,abs(seam+.046));
+            float stitch=1.-smoothstep(.009,.017,line);
+            vec3 thread=inlay>3.5?vec3(1.26,.76,.21):vec3(.18)+enamel*.94;
+            diffuseColor.rgb=mix(diffuseColor.rgb,thread,mask*stitch*.69);
+          }
           diffuseColor.rgb+=veinGlow*(vec3(.077,.025,.158)+vec3(.31,.09,.46)*originalPigment);`);
        shader.uniforms.collapseFade=dissolve;
        shader.fragmentShader='uniform float collapseFade;\n'+shader.fragmentShader.replace(
@@ -176,7 +189,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    if(!row.art.trooper)scene.traverse(x=>{
      if(x.isMesh)x.material=Array.isArray(x.material)?x.material.map(owned):owned(x.material);
    });
-   row.external={scene,skins,shadow,dissolve,bounce,ore,drift,materials,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
+   row.external={scene,skins,shadow,dissolve,bounce,ore,drift,materials,inlay,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
    row.external.polish=makePoseRig(T,scene,rec.motions,id);
    row.g.userData.unitArt=meta(id);
  }
@@ -254,6 +267,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
      row.awaitingExternal=false;row.g.visible=true;
      return;
    }
+   row.external.inlay.value=gradeInlay(u.uniformLevel,u.promoted);
    if(u.promoted&&!row.external.regalia)dressUniform(row,u.id);
    const drift=row.external.drift.value;
    if(reduced||showcase||terminal||!p.field)drift.set(0,0);

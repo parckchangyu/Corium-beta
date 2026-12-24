@@ -24,8 +24,13 @@ const SkillBook=(()=>{
     };
     $('skillRows').innerHTML=[...groups].filter(([,skills])=>skills.length).map(([category,skills])=>
       `<section class="skillGroup" aria-label="${esc(category)}"><h3>${esc(category)}</h3><div class="skillGroupCards">${skills.map(card).join('')}</div></section>`
-    ).join('')||'<p>검색 결과가 없습니다</p>';
-    $('skillRows').onclick=e=>{const b=e.target.closest('[data-skill-key]');if(!b)return;listScroll=pane.scrollTop;open(b.dataset.skillKey)};
+    ).join('')||'<div class="clearSearch">검색 결과가 없어요 <button type="button" data-reset-book>조건 해제</button></div>';
+    $('skillRows').onclick=e=>{
+      if(e.target.closest('[data-reset-book]')){
+        Object.assign(filters,{category:'',query:'',faction:'',role:'',effect:''});
+        render();$('skillSearch').focus({preventScroll:true});return;
+      }
+      const b=e.target.closest('[data-skill-key]');if(!b)return;listScroll=pane.scrollTop;open(b.dataset.skillKey)};
   }
   function open(id,back=null,unit=null,all=false){const s=get(id);if(!s)return;sourceUnit=unit;showAll=all;selected=id;returnTo=back;mark(s);uiSound('open');showMenu('skills')}
   function listBack(){const back=returnTo;returnTo=null;sourceUnit=null;selected=null;if(back){back();return}render();pane.scrollTop=listScroll}
@@ -58,6 +63,18 @@ function actionPanel(s){
     '<details class="actionMore"><summary><span>상세 규칙</span><small>'+(autoCast?'액션 전용 · 자동 지정':'예약 · 즉시 시전')+'</small></summary>'+
     combo+notes.map(t=>'<p>'+esc(descriptionLines(t))+'</p>').join('')+'</details>';
 }
+function castChoice(s,caster){
+  const captions={active:'액티브',passive:'패시브',ultimate:'특수 명령'};
+  if(!sourceUnit||!caster)return '<span>'+captions[s.kind]+' 시연</span>';
+  const published=new Map(data().filter(row=>row.holders.some(u=>u.id===caster.id)).map(row=>[key(row),row]));
+  const assigned=SkillCatalog.unitSkills(caster);
+  const options=['passive','active'].flatMap(kind=>assigned[kind]
+    .map(skill=>published.get(kind+'/'+skill.id)).filter(Boolean));
+  if(!options.some(row=>key(row)===key(s)))return '<span>'+captions[s.kind]+' 시연</span>';
+  return '<select id="castChoice" aria-label="'+esc(caster.name)+'의 다른 스킬 시연">'+options.map(row=>
+    '<option value="'+esc(key(row))+'"'+(key(s)===key(row)?' selected':'')+'>'+
+    esc(caster.name)+' · '+esc(row.name)+'</option>').join('')+'</select>';
+}
   function detail(entry){
     const matching=sourceUnit?entry.holders:SkillCatalog.matchingHolders(entry,filters).holders;
     const holders=showAll?entry.holders:matching;
@@ -65,9 +82,10 @@ function actionPanel(s){
     const s=caster&&entry.kind==='passive'?{...entry,description:entry.describeFor(caster)}:entry;
     const toggle=matching.length<s.holders.length?`<button class="holderToggle" type="button" id="holderToggle">${showAll?'검색 조건만':'전체 '+s.holders.length+'명'}</button>`:'';
 
-    pane.innerHTML=`<div class="bookTrail"><button id="bookBack">‹ 뒤로</button><span>${s.kind==='ultimate'?'CAPTAIN':s.kind==='active'?'ACTIVE':'PASSIVE'} SKILLS</span><div class="castTransport" role="group" aria-label="스킬 시연 제어">
+    pane.innerHTML=`<div class="bookTrail"><button id="bookBack">‹ 뒤로</button>${castChoice(s,caster)}<div class="castTransport" role="group" aria-label="스킬 시연 제어">
         <button type="button" data-cast="replay" aria-label="처음부터 다시 보기" disabled>↺</button>
         <button type="button" data-cast="pause" aria-label="일시 정지" disabled>Ⅱ</button>
+        <button type="button" data-advance aria-label="시연을 0.1초 진행하고 정지" disabled>+0.1초</button>
         <button type="button" data-cast="rate" aria-label="절반 속도로 재생" disabled>1×</button>
       </div></div>
       <section class="bookDetail" data-skill-type="${s.kind}" data-house="${esc(s.factionId)}"><article>${s.kind==="active"?actionPanel(s):`<small class="sectionCode">${esc(s.english)}</small><h2>${icon(s.icon||'spark')}${esc(s.name)}</h2><small>${esc(origin(s))}</small>
@@ -79,6 +97,11 @@ function actionPanel(s){
       <h3 class="subhead">${s.kind==='ultimate'?'캡틴 지정 시 사용 가능':'사용 가능 엘리트'} <small>${holders.length}</small> ${toggle}</h3><div class="bookHolders">${holders.map(u=>`<button data-holder="${esc(u.id)}" class="crewTile ${own(u)?'':'unowned'}" aria-label="${esc(u.name)} · ${own(u)?'보유':'미보유'}"><img loading="lazy" alt="" src="${esc(PortraitArt.url(u.id))}"><span><b>${esc(u.name)}</b><small>${esc(FactionRegistry.get(u.faction).n)} · ${esc(u.role)} · ◆${u.cost}</small></span>${own(u)?'':icon('lock')}</button>`).join('')||'<p>현재 배정된 엘리트가 없습니다</p>'}</div>
       ${s.history.length?`<details><summary>변경 이력</summary>${s.history.map(h=>`<p>${esc(h.version)}　${esc(h.text)}</p>`).join('')}</details>`:''}`;
     $('bookBack').onclick=listBack;
+    const switcher=$('castChoice');
+    if(switcher)switcher.onchange=()=>{
+      open(switcher.value,returnTo,sourceUnit,showAll);
+      $('castChoice')?.focus({preventScroll:true});
+    };
     if(toggle)$('holderToggle').onclick=()=>{const top=pane.scrollTop;showAll=!showAll;detail(entry);pane.scrollTop=top};
     for(const b of pane.querySelectorAll('[data-holder]'))b.onclick=()=>{
       const scroll=pane.scrollTop,back=returnTo,source=sourceUnit,all=showAll;
@@ -104,13 +127,16 @@ function actionPanel(s){
         frame.dataset.phase=phase;
         if(frame.id==='skillFrame'){
           const controls=frame.closest('.bookDetail')?.previousElementSibling;
-          for(const button of controls?.querySelectorAll('[data-cast]')||[]){
+          for(const button of controls?.querySelectorAll('[data-cast],[data-advance]')||[]){
             button.disabled=!['playing','done'].includes(phase);
             button.onclick=()=>{
-              const status=demo.playback(button.dataset.cast);
+              const status=demo.playback(button.dataset.cast||'advance');
               if(!status)return;
               const pause=controls.querySelector('[data-cast="pause"]');
               const rate=controls.querySelector('[data-cast="rate"]');
+              pause.setAttribute('aria-pressed',String(status.paused));
+              rate.setAttribute('aria-pressed',String(status.rate!==1));
+              frame.closest('.demoBox').classList.toggle('stillFrame',status.paused);
               pause.textContent=status.paused?'▶':'Ⅱ';
               pause.setAttribute('aria-label',status.paused?'계속 재생':'일시 정지');
               rate.textContent=status.rate+'×';

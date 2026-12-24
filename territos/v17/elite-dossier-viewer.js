@@ -1,13 +1,13 @@
 // Elite dossier: actual field models, never a second character mesh.
 import * as T from '../../assets/three/three.module.min.js';
-import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536';
-import {finishActor} from '../../assets/three/field-light.js?rev=5a9ed697244bd13690b4ec812b307d0bb74cd536';
+import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
+import {finishActor} from '../../assets/three/field-light.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
 const root=new URL('../../assets/three/',import.meta.url);
 let current=null;
 const tau=2*Math.PI,initial=.32;
 function release(v){
  if(!v||v.closed)return;v.closed=true;
- cancelAnimationFrame(v.raf||0);v.observer?.disconnect();v.resize?.disconnect();
+ cancelAnimationFrame(v.raf||0);v.observer?.disconnect();v.resize?.disconnect();v.uniform?.disconnect();
  if(v.row){v.art?.disposeRow(v.row);v.row.g.removeFromParent();v.row.g.traverse(o=>{if(o.userData.ownMaterial)o.material?.dispose();});}
  v.pixel?.dispose();v.art?.dispose();v.renderer?.dispose();v.renderer?.forceContextLoss();
  v.canvas?.remove();if(current===v)current=null;
@@ -73,7 +73,7 @@ export async function mount(host,id){
   const row=art.instantiate(id,0);v.row=row;
   if(row.outline)row.outline.visible=false;if(row.cargo)row.cargo.visible=false;
   if(row.external?.shadow)row.external.shadow.visible=false;
-  row.g.scale.setScalar(1);art.animate(row,{id,promoted:host.dataset.promoted==='true',side:0,serial:0,carry:0,mode:'to'},{moving:false},0,true,true);
+  row.g.scale.setScalar(1);const uniformPose=()=>art.animate(row,{id,uniformLevel:Number(host.dataset.uniformLevel),promoted:host.dataset.promoted==='true',side:0,serial:0,carry:0,mode:'to'},{moving:false},0,true,true);uniformPose();
   finishActor(row.g,({U:'union',B:'black_comet',A:'astra',M:'monarch'})[id[0]]);
   row.g.updateMatrixWorld(true);
   const b=new T.Box3().setFromObject(row.body,true),center=b.getCenter(new T.Vector3()),size=b.getSize(new T.Vector3());
@@ -102,6 +102,8 @@ export async function mount(host,id){
     camera.lookAt(center);v.pixel.draw(scene,camera);
    });
   }
+  v.uniform=new MutationObserver(()=>{if(!v.closed){uniformPose();requestDraw()}});
+  v.uniform.observe(host,{attributeFilter:['data-uniform-level']});
   v.resize=new ResizeObserver(resize);v.resize.observe(stage);resize();
   let drag=null;
   const canvas=v.canvas;
