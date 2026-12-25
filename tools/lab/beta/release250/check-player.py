@@ -45,6 +45,29 @@ with sync_playwright() as pw:
    assert p.evaluate("initial250===JSON.stringify([profileData.growth,deck])")
    p.locator('#sheetBack').tap()
    print('selection growth OK',w,flush=True)
+   p.evaluate("showMenu('home')")
+   p.locator('#homeStart').tap()
+   p.locator('[data-stage="1"]').first.tap()
+   p.locator('#go').tap()
+   p.evaluate("BattleCinema.finish();updateHUD()")
+   p.wait_for_function("CoriumThree.state().stage===1 && CoriumThree.state().frames>3 && state?.phase==='command'")
+   p.wait_for_function("CoriumThree.actorInfo().filter(u=>u.visible && u.side===0).length>=2")
+   p.evaluate("""()=>{
+    const original=state,view=globalThis.CORIUM_VIEW;
+    try{
+      globalThis.CORIUM_VIEW={...view,particles:true,reduceMotion:false,quality:'auto'};
+      const max=state.carrierMaxHP;
+      state={...original,hullHits:[],carrierHP:[max,max]};
+      for(const [pct,minimum,tier] of [[76,0,0],[75,2,0],[51,2,0],[50,3,1],[25,3,2],[10,3,3],[100,0,0]]){
+        state.carrierHP[0]=pct*max/100;
+        TerritosWorld.render(c,W,H,state,stage,cam,state.elapsed,false,DPR);
+        const a=CoriumThree.finaleInfo();
+        if(!(a.armourCount>=minimum)||(!minimum&&a.armourCount)||a.tiers[0]!==tier||Boolean(a.count)!==Boolean(tier))
+          throw Error('Carrier '+pct+' '+JSON.stringify(a));
+      }
+    }finally{state=original;globalThis.CORIUM_VIEW=view}
+   }""")
+   print('armour thresholds OK',w,flush=True)
    stats=p.evaluate("""()=>{stage=2;startBase({mode:'campaign',campaignMission:true,test:true,teams:['union','black_comet'],campaignDifficulty:true,skillSides:[],enemyDeck:SQUAD_STARTERS.black_comet.slice(),environmentSeed:17});
     BattleCinema.finish(); state.pause=false;
     for(let k=0;k<6000&&state.winner===null&&state.round<5;k++){

@@ -35,10 +35,23 @@ export async function installArts250(read,write){
      extraBudget+'\n  function fx(i,e,current,time,shots,showcase,low){'],
     ['i.trails.begin(i.camera);','i.trails.begin(i.camera,extraBudget(i.pacing,globalThis.CORIUM_VIEW));'],
     ['function createFinaleCarriers(T){',brokenPlate+'\nfunction createFinaleCarriers(T){'],
-    ['if(!fresh&&!tier||tier===4&&(!sunk||age>=1.15))continue;',
-     'if(!fresh&&!tier&&!(hp>0&&hp<=max*.75)||tier===4&&(!sunk||age>=1.15))continue;'],
-    ['      if(fresh)scorchedDeck(row,points,hit,time,block,low||i.pacing?.step>0);',
-     '      if(fresh)scorchedDeck(row,points,hit,time,block,low||i.pacing?.step>0);\n      if(!sunk)brokenPlate(points,row.faction,side,tier,hp/max,time,block,low||i.pacing?.step>0);']
+    // Keep all damage/escape slots available to both sides. Armour is
+    // structural detail, not an active danger or sinking effect.
+    ['  let sceneryCount=0;', '  let sceneryCount=0,armourCount=0;'],
+    ['    const hullCount=count;\n    ship=null;', `    const hullCount=count;
+    if(enabled)for(let side=0;side<2;side++){
+      const row=i.ships[side],hp=current.carrierHP?.[side];
+      if(!row||!(hp>0&&hp<=max*.75))continue;
+      if(!batch)mount(i.fx);
+      ship=row.g;ship.updateWorldMatrix(true,false);
+      const points=ship.userData.externalCarrier?sockets[row.faction]||legacy:legacy;
+      brokenPlate(points,row.faction,side,tiers[side],hp/max,time,block,low||i.pacing?.step>0);
+    }
+    armourCount=count-hullCount;
+    ship=null;`],
+    ['sceneryCount=count-hullCount;', 'sceneryCount=count-hullCount-armourCount;'],
+    ['count=sceneryCount=0;tiers.fill(0);', 'count=sceneryCount=armourCount=0;tiers.fill(0);'],
+    ['count:count-sceneryCount,sceneryCount,tiers:tiers.slice()', 'count:count-sceneryCount-armourCount,armourCount,sceneryCount,tiers:tiers.slice()']
   ]);
   mount('territos/v16/world.js',[
     ['  function envFor(w,h,scene,number,showcase,cam,time=scene.elapsed||0) {',
