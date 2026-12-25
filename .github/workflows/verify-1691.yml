@@ -1,0 +1,52 @@
+name: CORIUM campaign verification · 500000 pairs
+on:
+  push:
+    branches: ['lab/1691-1m-validation']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/lab/beta/release250
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 89af250fb1ce990353473d1548105993e1047f62
+          path: original
+          persist-credentials: false
+          sparse-checkout: field
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Collect all 50 original samples
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 51840599992 --repo "$GITHUB_REPOSITORY" -p 'sample-*' -D samples
+      - name: Replay 80 pairs on the underrepresented sites and verify every result
+        env:
+          CORIUM_SHARDS: 50
+          CORIUM_MERGE: samples
+          CORIUM_SITE_AUDIT: site-audit.json
+        run: |
+          node --max-old-space-size=5500 tools/lab/beta/release250/study.mjs original/field field-1691.json 1000000 4
+          jq -e '.original|length==160' site-audit.json
+          jq -e '.changes|length==160' site-audit.json
+          jq '.summary | {all,union,black_comet,astra,monarch,"site/0","site/1","site/2","site/3"}' field-1691.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: CORIUM-1691-1M
+          path: field-1691.json
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: CORIUM-1691-site-audit
+          path: site-audit.json
+          retention-days: 30
+          if-no-files-found: error
