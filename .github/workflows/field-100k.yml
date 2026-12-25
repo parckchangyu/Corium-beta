@@ -1,0 +1,66 @@
+name: BETA 1.681 campaign study
+on:
+  push:
+    branches: ['lab/1681-100k']
+permissions:
+  contents: read
+  actions: read
+env:
+  CORIUM_SHARDS: 20
+jobs:
+  field:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            field
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Play paired matches
+        env:
+          CORIUM_SHARD: ${{ matrix.shard }}
+        run: node study.mjs field result.json 100000 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sample-${{ matrix.shard }}
+          path: result.json
+          retention-days: 5
+          if-no-files-found: error
+  aggregate:
+    needs: field
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            field
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Confirm all pairs and summarize
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORIUM_MERGE: samples
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -p 'sample-*' -D samples
+          node study.mjs field field-1681.json 100000 4
+          jq 'del(.rows)' field-1681.json > summary.json
+          cat summary.json >> "$GITHUB_STEP_SUMMARY"
+          jq -c '.summary|to_entries[]|[.key,.value]' field-1681.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: CORIUM-1681-100k
+          path: |
+            field-1681.json
+            summary.json
+          retention-days: 30
