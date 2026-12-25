@@ -39,6 +39,20 @@ test('241–242 · day and week turn over at 09:00 KST and all four weekly rules
     assert.equal(api.snapshot({...battle,winner:1},{...attempt,result:'loss'}).weekly,false);
   }
 });
+test('242 · only the active weekly field reuses its opening on retry',()=>{
+  const {api,plan,battle}=setup();
+  assert.deepEqual(api.weeklyKeys({...battle,winner:1},plan),plan.keys);
+  assert.deepEqual(api.weeklyKeys(battle,plan),plan.keys);
+  const later=api.schedule(start+7*day);
+  assert.equal(api.weeklyKeys({...battle,stageId:later.special},later),undefined);
+  const {home,terrain,hands}=plan.keys;
+  for(const change of [{home:(home+1)%4},{terrain:terrain+1},{hands:[hands[0]+1,hands[1]]},
+    {hands:[hands[0],hands[1]+1]},{hands:null},{hands:[]}]){
+    assert.equal(api.weeklyKeys({...battle,encounter:{keys:{...plan.keys,...change}}},plan),undefined);
+  }
+  for(const change of [{rival:{}},{encounter:null},{matchMode:'duel'},{stageId:plan.special+1}])
+    assert.equal(api.weeklyKeys({...battle,...change},plan),undefined);
+});
 test('243–246 · only fielded units count, multiple sorties are a single match and a draw ends a streak',()=>{
   const {api,attempt,battle,plan}=setup();
   battle.stageId=attempt.stageId=plan.today;

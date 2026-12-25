@@ -48,7 +48,25 @@ with sync_playwright() as pw:
         p.locator('#homeLink').tap()
         open_log()
         p.locator('[data-sortie=week]').tap()
+        def opening():
+            return p.evaluate("""()=>{
+              BattleCinema.finish();
+              return {stage:state.stageId,keys:state.encounter.keys,sites:state.site,
+                hand:state.hand,enemy:state.enemyHand,attempt:state.attempt.id};
+            }""")
+        first=opening()
         assert p.evaluate("()=>state.stageId===CoriumLog250.schedule().special&&state.encounter.keys.terrain===CoriumLog250.schedule().keys.terrain")
+        attempts={first.pop('attempt')}
+        def check_retry():
+            again=opening()
+            attempt=again.pop('attempt')
+            assert attempt not in attempts and again==first,(again,first)
+            attempts.add(attempt)
+        # A lost weekly mission can be retried directly from the result.
+        p.evaluate("async()=>{state.corium[1]=CFG.goal;await end();BattleCinema.finish()}")
+        p.locator('#openBattleReport').tap()
+        p.locator('#retryStage').tap()
+        check_retry()
         p.evaluate("""async()=>{
           BattleCinema.finish();
           const id=state.hand[0],cell=border(state.site[0]).find(v=>deploymentCell(0,v));
@@ -58,9 +76,21 @@ with sync_playwright() as pw:
           state.corium[0]=CFG.goal;
           await end();
           BattleCinema.finish();
+        }""")
+        assert p.evaluate("""async()=>{
+          const rows=await CoriumLog250.read(CoriumLog250.owner());
+          return rows.length===2&&rows[0].out==='loss'&&!rows[0].weekly&&
+            rows[1].weekly&&rows[1].u.length===1;
+        }""")
+        # After a win only the round viewer has a retry control.
+        p.locator('#openBattleReport').tap()
+        p.locator('#viewRounds').tap()
+        p.locator('.rrRetry').tap()
+        check_retry()
+        p.evaluate("""async()=>{
+          state.corium[1]=CFG.goal;await end();BattleCinema.finish();
           $('outcomeLayer').close();showMenu('home');
         }""")
-        assert p.evaluate("async()=>{const rows=await CoriumLog250.read(CoriumLog250.owner());return rows.length===1&&rows[0].weekly&&rows[0].u.length===1}")
         open_log()
         for i in [1,2,3]:
             p.locator('[data-tab250="%d"]'%i).tap()
@@ -73,9 +103,9 @@ with sync_playwright() as pw:
         p.locator('#s250Desk [data-close]').tap()
         assert p.evaluate("""async()=>{
           const owner=CoriumLog250.owner(),rows=await CoriumLog250.read(owner);
-          const a={...state.attempt,result:'win'};
-          CoriumLog250.record(a,state.receipt,rows[0]);
-          const idem=(await CoriumLog250.read(owner)).length===1;
+          const a={...state.attempt,result:'loss'};
+          CoriumLog250.record(a,state.receipt,rows[2]);
+          const idem=rows.length===3&&rows[2].id===a.id&&(await CoriumLog250.read(owner)).length===3;
           profileData.master=true;const denied=CoriumLog250.owner()===null;profileData.master=false;
           profileData.rewardBook.epoch='changed';const fresh=(await CoriumLog250.read(CoriumLog250.owner())).length===0;
           activeProfile=':beta:second';profileData.rewardBook.epoch=a.epoch;

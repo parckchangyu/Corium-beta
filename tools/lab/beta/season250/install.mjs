@@ -9,7 +9,11 @@ export async function installSeason250(read,write){
   let shell=read(menu),driver=read(cmd),friend=read(portal);
   // Keep the public no-argument entry and the LAB extraction boundary intact.
   shell=at(shell,'function launchCampaign(){',
-    'function launchCampaign(){return launchScheduledCampaign()}\nfunction launchScheduledCampaign(keys){');
+    `function launchCampaign(){
+  const retry=menu==='result'&&state?.stageId===stage&&RivalDirector.current(state);
+  return launchScheduledCampaign(retry?CoriumLog250.weeklyKeys(state):undefined);
+}
+function launchScheduledCampaign(keys){`);
   const begin="RivalDirector.begin({mode:'campaign',teams:[prefFaction,enemy],enemyDeck:mission.deck,campaignMission:true});";
   shell=at(shell,begin,begin.slice(0,-2)+',keys);');
   shell=at(shell,'stageControls(true);Expedition.bindModes();','stageControls(true);Expedition.bindModes();SeasonDesk.mark();');
