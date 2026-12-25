@@ -1,5 +1,5 @@
 // CORIUM: approved U01 face-detail GLB pilot, presentation only.
-import {createUnitArt as createLegacyUnitArt} from './unit-art-v1313.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';
+import {createUnitArt as createLegacyUnitArt} from './unit-art-v1313.js?rev=ffebdb179ef9e1b2e6d1aca3fef8c73d0f568ef0';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
 const SIGNATURE='cac8e01ca31020bd', SHA='cac8e01ca31020bdd33b852cf6199a493390ad72faf07a2ffb04790bfbedf17d';

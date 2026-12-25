@@ -25,22 +25,28 @@ globalThis.CoriumLog250=(()=>{
       teams.includes(a.faction)&&Number.isInteger(a.stageId)&&a.stageId>=1&&a.stageId<=20&&
       typeof a.id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(a.id));
   }
+  // Retries and settlement must agree on the current weekly field. Stage
+  // alone is insufficient: the ordinary campaign can use the same stage.
+  function weeklyKeys(s,plan=schedule()){
+    const seed=s?.encounter?.keys,k=plan.keys;
+    if(s?.matchMode==='campaign'&&!s.rival&&s.stageId===plan.special&&
+       seed?.home===k.home&&seed.terrain===k.terrain&&Array.isArray(seed.hands)&&
+       seed.hands.length===k.hands.length&&k.hands.every((v,i)=>v===seed.hands[i]))return k;
+  }
   function snapshot(s,a){
     try{
       if(!eligible(a)||s.matchMode!=='campaign'||s.viewSide||s.teams[0]!==a.faction||
         s.stageId!==a.stageId||!!s.rival!==(a.mode==='arena')||s.attempt?.id!==a.id||
         a.result!==['win','loss','draw'][s.winner])return;
-      const at=s.recordEndedAt??Date.now(),plan=schedule(at),seed=s.encounter?.keys;
+      const at=s.recordEndedAt??Date.now(),plan=schedule(at);
       const u=battleSummary(s,0).sides[0].roster.filter(r=>r.count)
         .map(r=>[r.id,r.count,Math.round(r.dealt),r.kills]);
-      const listed=seed?.home===plan.keys.home&&seed.terrain===plan.keys.terrain&&
-        plan.keys.hands.every((v,i)=>v===seed.hands?.[i]);
       const mission=!s.rival&&s.missionStats&&CampaignMissions.progress(s);
       const victory=!!mission&&s.winner===0;
       return {at,u,stage:a.stageId,team:a.faction,mode:a.mode,out:a.result,round:s.round,
         value:mission?.value??0,met:!!mission?.done,hull:s.endReason==='carrier-destroyed',
         daily:victory&&a.stageId===plan.today,
-        weekly:victory&&a.stageId===plan.special&&listed&&plan.clear(s,u)};
+        weekly:victory&&!!weeklyKeys(s,plan)&&plan.clear(s,u)};
     }catch{return}
   }
   // Each account + reset epoch gets a different partition. The receipt ID is
@@ -116,7 +122,7 @@ globalThis.CoriumLog250=(()=>{
       ['길잡이','일일 작전 완료',days.size,3],['특무대장','주간 전장 완료',weeks.size,1],['원정의 별','승리',wins,30]];
     return {byTeam,units,months,days,weeks,streak,best,wins,draws,honors};
   }
-  return {owner,record,read,snapshot,schedule,summarize,failed};
+  return {owner,record,read,snapshot,schedule,weeklyKeys,summarize,failed};
 })();
 
 // Device-only diagnostics. No identifiers, recording, network traffic or storage.

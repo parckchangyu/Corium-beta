@@ -2610,7 +2610,10 @@ const CampaignMissions=(()=>{
   return {plan,progress,result,counter};
 })();
 
-function launchCampaign(){return launchScheduledCampaign()}
+function launchCampaign(){
+  const retry=menu==='result'&&state?.stageId===stage&&RivalDirector.current(state);
+  return launchScheduledCampaign(retry?CoriumLog250.weeklyKeys(state):undefined);
+}
 function launchScheduledCampaign(keys){
   if(!accessStage(stage)||!canLaunch())return;
   const previous=state,enemy=CampaignRewards.opponent(prefFaction,stage);
