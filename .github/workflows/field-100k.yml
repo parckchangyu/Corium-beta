@@ -1,20 +1,21 @@
-name: BETA 1.681 campaign study
+name: BETA 1.691 campaign study
 on:
   push:
-    branches: ['lab/1681-100k']
+    branches: ['lab/1691-1m']
 permissions:
   contents: read
   actions: read
 env:
-  CORIUM_SHARDS: 20
+  CORIUM_SHARDS: 50
 jobs:
   field:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 115
     strategy:
       fail-fast: false
+      max-parallel: 18
       matrix:
-        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -27,14 +28,15 @@ jobs:
       - name: Play paired matches
         env:
           CORIUM_SHARD: ${{ matrix.shard }}
-        run: node study.mjs field result.json 100000 4
+        run: node study.mjs field result.json 1000000 4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: sample-${{ matrix.shard }}
           path: result.json
-          retention-days: 5
+          retention-days: 7
           if-no-files-found: error
   aggregate:
+    if: ${{ !cancelled() && needs.field.result == 'success' }}
     needs: field
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -53,14 +55,14 @@ jobs:
           CORIUM_MERGE: samples
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -p 'sample-*' -D samples
-          node study.mjs field field-1681.json 100000 4
-          jq 'del(.rows)' field-1681.json > summary.json
+          node --max-old-space-size=5500 study.mjs field field-1691.json 1000000 4
+          jq 'del(.rows)' field-1691.json > summary.json
           cat summary.json >> "$GITHUB_STEP_SUMMARY"
-          jq -c '.summary|to_entries[]|[.key,.value]' field-1681.json
+          jq -c '.summary|to_entries[]|[.key,.value]' field-1691.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: CORIUM-1681-100k
+          name: CORIUM-1691-1M
           path: |
-            field-1681.json
+            field-1691.json
             summary.json
           retention-days: 30

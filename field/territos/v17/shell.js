@@ -1462,6 +1462,21 @@ const SupplyChest=(()=>{
 // A receipt is immutable input. Neither advancing, skipping nor reopening the
 // unit dossier performs another draw or modifies the account.
 globalThis.SupplyReveal=(()=>{
+function supplyChoice(items,profile,unit,status){
+  if(!profile||profile.master)return null;
+  const seen=new Set();
+  let first=null;
+  for(const item of items){
+    if(item.practice||seen.has(item.id))continue;
+    const u=unit(item.id);
+    if(!u||!profile.owned?.[u.faction]?.includes(u.id))continue;
+    seen.add(u.id);
+    const g=status(profile,u.id);
+    if(g.ready)return {id:u.id,action:'growth'};
+    if(!item.duplicate&&!first)first={id:u.id,action:'new'};
+  }
+  return first;
+}
   const clips=new Map();
   let current=null;
   function preload(){
@@ -1585,15 +1600,38 @@ function arrivalPanel(item){
       panel.querySelector('.arrivalPanel')?.remove();
       if(!summary)panel.insertAdjacentHTML('beforeend',arrivalPanel(items[index]));
       const arrival=receipt.querySelector('[data-arrival]');
-      const item=!summary&&items[index];
-      arrival.hidden=!item||item.practice||typeof ExpeditionProgress==='undefined';
-      if(!arrival.hidden){
-        arrival.textContent=item.duplicate?'성장 보기':'편성하기';
-        arrival.onclick=()=>{
-          finish(false);
-          if(item.duplicate)Expedition.openElite(item.id,()=>showMenu('shop'));
-          else ExpeditionProgress.formation(item.id);
-        };
+      if(summary){
+        const owner=profileData;
+        const choose=()=>supplyChoice(items,owner,unitById,EliteGrowth.status);
+        const pick=choose();
+        arrival.hidden=!pick;
+        arrival.onclick=null;
+        if(pick){
+          const u=unitById(pick.id);
+          const compare=()=>pick.action==='new'&&prefFaction===u.faction&&
+            !deck.includes(u.id)&&deck.length===DECK_SIZE;
+          const preview=compare();
+          arrival.textContent=u.name+' · '+(pick.action==='growth'?'성장 보기':preview?'교체 비교':'신규 보기')+' ›';
+          arrival.onclick=()=>{
+            if(!dialog.open||receipt.inert||owner!==profileData)return;
+            const again=choose();
+            if(again?.id!==pick.id||again.action!==pick.action||compare()!==preview)return;
+            finish(false);
+            if(preview)ExpeditionProgress.formation(u.id,true);
+            else Expedition.openElite(u.id,()=>showMenu('shop'));
+          };
+        }
+      }else{
+        const item=!summary&&items[index];
+        arrival.hidden=!item||item.practice||typeof ExpeditionProgress==='undefined';
+        if(!arrival.hidden){
+          arrival.textContent=item.duplicate?'성장 보기':'편성하기';
+          arrival.onclick=()=>{
+            finish(false);
+            if(item.duplicate)Expedition.openElite(item.id,()=>showMenu('shop'));
+            else ExpeditionProgress.formation(item.id);
+          };
+        }
       }
       next.hidden=false;skip.hidden=summary||!many;
       const last=index===items.length-1;
@@ -2329,25 +2367,25 @@ const CampaignMissions=(()=>{
   // first-clear record, equipment drop or access to the following mission.
   const objectives=[
     ['첫 수송선','중앙 입고 60','중앙 대형 광산에서 코리움 60을 운반하세요','캐리어에서 1번 광산 경로를 켜고 채굴 칸 옆에 엘리트를 세우세요',60,s=>s.richDeposits[0]],
-    ['호송 작전','경계 타격 3회','경계로 적에게 3회 피해를 주세요','7라운드부터 중앙을 비우면 적이 캐리어를 노립니다. 짐을 실은 아군 곁에서 경계하세요',3,(_,m)=>m.guard],
+    ['호송 작전','경계 타격 3회','경계로 적에게 3회 피해를 주세요','6라운드부터 짐을 실은 아군 곁에서 경계하세요. 9라운드부터 중앙이 비면 적이 캐리어를 노릴 수 있어요',3,(_,m)=>m.guard],
     ['두 갈래 전선','전방 집결 2기','아군 엘리트 2기가 함께 기지 밖에서 액션을 마치세요','중앙 광산의 두 채굴 칸을 나눠 지키고 기지로 돌아갈 길을 남겨 두세요',2,(_,m)=>m.front],
     ['사선 돌파','적 선체 피해 120','적 캐리어에 피해 120을 누적하세요','저격수와 같은 줄을 벗어나 적 정박지에 진입한 뒤 선체를 공격하세요',120,s=>s.carrierMaxHP-s.carrierHP[1]],
     ['마지막 부두','선체 600 이상','전투가 끝날 때 아군 캐리어 체력을 600 이상 남기세요','7라운드부터 기습에 대비하세요. 적이 선체에 붙기 전에 기지 앞에서 길을 막으세요',600,s=>s.carrierHP[0]],
 
     ['낙석 지대','암석 1개 파괴','아군이 암석 1개를 직접 파괴하세요','3라운드마다 낙석이 생깁니다. 암석을 한 번 공격해 수송로를 여세요',1,(_,m)=>m.rocks],
-    ['우회 수송','광산 2곳 입고','서로 다른 광산 2곳에서 캐리어까지 운반하세요','7라운드 전에 중앙을 지키세요. 경로를 바꾸면 채굴이 다시 시작되니 짐을 실은 뒤 바꾸세요',2,(_,m)=>m.origins.size],
+    ['우회 수송','광산 2곳 입고','서로 다른 광산 2곳에서 캐리어까지 운반하세요','6라운드부터 중앙 수송대를 지키세요. 짐을 실은 뒤 경로를 바꾸고 9라운드부터 기습에 대비하세요',2,(_,m)=>m.origins.size],
     ['깨진 엄폐물','적 엘리트 1기 처치','적 엘리트 1기를 처치하세요','적 캡틴은 저격수입니다. 암석 뒤에서도 같은 가로줄과 세로줄은 피하세요',1,s=>kills(s)],
     ['골짜기 매복','적중 1회','적 엘리트의 이동을 예측해 적중 피해를 주세요','길이 좁아지는 곳을 찾고 적이 들어올 빈칸에 공격을 예약하세요',1,(_,m)=>m.predictions],
     ['채석장 돌파','필살기 1회','아군 캡틴의 필살기를 사용하세요','9라운드부터 기습에 대비하세요. 캡틴을 지켜 11라운드에 필살기로 받아치세요',1,s=>Number(!!s.commanders?.[0]?.spent)],
 
     ['공명의 시작','공명 채굴 2곳','서로 다른 광산 2곳에서 공명 중에 채굴을 마치세요','공명 광산은 더 빨리 캘 수 있습니다. 다음 공명 광산으로 이동할 시간을 계산하세요',2,(_,m)=>m.resonance.size],
-    ['수송로 차단','적 수송 2회 차단','코리움을 운반 중인 적 트루퍼 2기를 처치하세요','7라운드부터 중앙을 호위하고 짐을 실은 적이 지나갈 길목을 노리세요',2,(_,m)=>m.convoy],
+    ['수송로 차단','적 수송 2회 차단','코리움을 운반 중인 적 트루퍼 2기를 처치하세요','6라운드부터 중앙을 호위하며 적의 수송로를 끊으세요. 9라운드부터 기습에 대비하세요',2,(_,m)=>m.convoy],
     ['숲의 눈','중앙 입고 240','중앙 대형 광산에서 코리움 240을 운반하세요','적 저격수는 장애물 너머를 노립니다. 중앙 두 채굴 칸 중 사선 밖에 있는 쪽을 엄호하세요',240,s=>s.richDeposits[0]],
     ['빈틈을 찾아','적 엘리트 2기 처치','적 엘리트 2기를 처치하세요','공명 광산에 적이 몰리기 전에 뒤처진 적 하나에 공격을 집중하세요',2,s=>kills(s)],
     ['세 갈래 광맥','광산 3곳 입고','세 광산에서 각각 한 번 이상 코리움을 운반하세요','10라운드부터 기습에 대비하세요. 공명 순서를 따라 수송로를 번갈아 여세요',3,(_,m)=>m.origins.size],
 
     ['맥동의 경계','맥동 대응 3회','전방에 아군을 두고 아군 엘리트 전원이 맥동을 피하는 라운드를 3회 만드세요','기지 밖에 엘리트가 한 기 이상 있어야 합니다. 경보가 울리면 액션 종료 전에 위험 칸을 벗어나세요',3,(_,m)=>m.safe],
-    ['이동 기지','캐리어 이동 1회','캐리어를 다른 정박지로 한 번 이동하세요','7라운드 전에 중앙을 엄호하세요. 예상 진입로가 위험하면 빈 정박지로 기지를 옮기세요',1,(_,m)=>m.sails],
+    ['이동 기지','캐리어 이동 1회','캐리어를 다른 정박지로 한 번 이동하세요','6라운드부터 중앙을 엄호하세요. 9라운드부터 기습이 예상되면 빈 정박지로 이동하세요',1,(_,m)=>m.sails],
     ['삼각 포위','전방 집결 3기','아군 엘리트 3기가 함께 기지 밖에서 액션을 마치세요','저격 사선을 피해 서로 다른 줄로 진입하세요. 맥동 직후가 집결 기회입니다',3,(_,m)=>m.front],
     ['돌파구','적 선체 피해 400','적 캐리어에 피해 400을 누적하세요','적이 경보 지역을 우회할 때 측면으로 파고드세요. 선체는 정박지 네 칸에서만 공격할 수 있습니다',400,s=>s.carrierMaxHP-s.carrierHP[1]],
     ['핵심부 공방','적 캐리어 격침','적 캐리어를 격침하세요','7라운드부터 기습에 대비하세요. 기지를 지킬 한 기를 남기고 나머지 두 기로 적 선체를 공략하세요',1,s=>Number(s.carrierHP[1]<=0)]
@@ -2428,21 +2466,21 @@ function storyBrief(zone){
   const m=missionNumber(stage);
   if(m===1)return regionBrief(zone);
   const tips={
-    none:['7라운드부터 중앙 채굴 칸 옆을 지켜 기습을 막으세요',
+    none:['6R 중앙 수송대 호위 · 9R 기습 대비',
       '중앙을 두고 교전할 때 캐리어를 비우지 마세요',
-      '적 기지를 압박해 수비를 끌어내고 중앙을 차지하세요',
+      '중앙을 압박하고 12R부터 기지 옆을 지키세요',
       '7라운드부터 6라운드마다 캐리어 기습에 대비하세요'],
-    rockfall:['낙석을 피해 7라운드 전까지 중앙 채굴 칸 옆을 지키세요',
+    rockfall:['6R 낙석을 피해 중앙 호위 · 9R 기습 대비',
       '낙석 직후 적이 노리는 열린 길을 경계하세요',
-      '바위로 길이 좁아지면 수송대를 두 길로 나누세요',
+      '수송대를 나누고 12R부터 빈 기지를 경계하세요',
       '9라운드부터 낙석 두 번마다 기습에 대비하세요'],
-    vein:['7라운드부터 공명이 옮겨 가도 중앙 수송대 곁을 지키세요',
+    vein:['6R 공명이 옮겨 가도 중앙 호위 · 9R 기습 대비',
       '공명 광산에 적이 몰리면 다른 광산을 확보하세요',
-      '적이 공명을 따라올 때 빈 수송로를 노리세요',
+      '공명을 쫓아도 12R부터 기지에 한 기를 남기세요',
       '10라운드부터 기습과 다음 공명 광산 선점에 대비하세요'],
-    pulse:['맥동을 피해 7라운드부터 중앙 수송대 곁을 지키세요',
+    pulse:['6R 맥동을 피해 중앙 호위 · 9R 기습 대비',
       '맥동 경보가 뜨면 안전한 광산 입구를 먼저 지키세요',
-      '맥동을 피해 우회하는 적의 수송로를 끊으세요',
+      '우회로를 끊고 12R부터 기지 측면을 지키세요',
       '7라운드부터 맥동 두 번마다 기습에 대비하세요']
   };
   const notes=SECTORS.map(s=>s.rule);
@@ -2917,6 +2955,38 @@ function openBattleReport(){
 $('outcomeLayer').onclick=openBattleReport;
 $('outcomeLayer').oncancel=event=>{event.preventDefault();openBattleReport()};
 
+function defeatChoice(match,report,profile,team,ids,unit,stats){
+  if(!match?.missionStats||match.matchMode!=='campaign'||match.rival||match.winner!==1||
+    report.win||report.tie||report.duel||match.viewSide||match.rewardFailed||profile?.master||
+    match.teams[0]!==team||ids.length!==5||match.squadIds[0].length!==ids.length)return null;
+  const owned=profile?.owned?.[team]||[];
+  if(!ids.every((id,i)=>match.squadIds[0][i]===id&&owned.includes(id)))return null;
+  const [home,away]=report.sides;
+  const hull=match.endReason==='carrier-destroyed';
+  const spending=home.spent-away.spent;
+  const income=away.earned-home.earned;
+  const economy=!hull&&spending>0&&spending>=income;
+  if(!hull&&!economy&&!(income>0))return null;
+  const members=ids.map(unit);
+  let best=null;
+  for(const id of owned){
+    if(ids.includes(id))continue;
+    const candidate=unit(id);
+    if(!candidate||candidate.faction!==team)continue;
+    // Mirror the hangar's same-role seat, falling back to the final seat.
+    // Only recommend an improvement that survives the actual one-for-one swap.
+    const same=members.findIndex((u,i)=>i>0&&u.role===candidate.role);
+    const seat=same>0?same:ids.length-1;
+    const old=members[seat];
+    const gain=hull?stats(candidate).hp-stats(old).hp:economy?
+      old.cost-candidate.cost:candidate.mov-old.mov;
+    if(!(gain>0))continue;
+    const label=hull?'선체 방어 · 체력 +'+gain:economy?'출격 비용 −'+gain:'수송 호위 · 이동 +'+gain;
+    if(!best||gain>best.gain||gain===best.gain&&candidate.cost<best.cost)
+      best={id,seat,gain,cost:candidate.cost,label};
+  }
+  return best;
+}
 function showBattleReport(pane){
   const report=battleSummary(state),[home,away]=report.sides;
   const number=n=>Math.round(n).toLocaleString('ko-KR');
@@ -2957,6 +3027,21 @@ function showBattleReport(pane){
     advice.parentElement.prepend(advice);
     const delivery=advice.querySelector('.fieldReturn');
     if(delivery)advice.append(delivery);
+    const owner=profileData,match=state;
+    const candidate=()=>defeatChoice(match,report,owner,prefFaction,deck,unitById,
+      u=>EliteGrowth.stats(u,EliteGrowth.status(owner,u.id)));
+    const pick=candidate();
+    if(pick){
+      const compare=document.createElement('button');
+      compare.type='button';compare.dataset.compareLoss=pick.id;
+      compare.textContent=pick.label+' · '+unitById(pick.id).name+' 비교 ›';
+      compare.onclick=()=>{
+        if(state!==match||menu!=='result'||profileData!==owner||match.settling||!compare.isConnected)return;
+        const again=candidate();
+        if(again?.id===pick.id&&again.seat===pick.seat)ExpeditionProgress.formation(pick.id,true);
+      };
+      advice.append(compare);
+    }
   }
   if($('againAI')){
     const match=state,button=$('againAI');
