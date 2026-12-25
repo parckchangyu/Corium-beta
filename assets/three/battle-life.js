@@ -385,9 +385,9 @@ export function shadeCloth(shader,drift){
   `);
 }
 
-export {forcedFrame} from './forced-motion.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
-export {recordStatusStart,recordShieldBreak} from './status-motion.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
-export {recordVolley} from './volley-motion.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
-export {recordCombatBeat} from './combat-rest.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
-export {commandTurn,fieldPivot,fieldPositions,faceNearest} from './field-direction.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
-export {retreatStep} from './walk-cycle.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
+export {forcedFrame} from './forced-motion.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';
+export {recordStatusStart,recordShieldBreak} from './status-motion.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';
+export {recordVolley} from './volley-motion.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';
+export {recordCombatBeat} from './combat-rest.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';
+export {commandTurn,fieldPivot,fieldPositions,faceNearest} from './field-direction.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';
+export {retreatStep} from './walk-cycle.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';

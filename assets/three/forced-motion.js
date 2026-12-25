@@ -1,4 +1,4 @@
-import {fitting,joinedArms} from './armament.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
+import {fitting,joinedArms} from './armament.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';
 
 const clamp=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>clamp(t)**2*(3-2*clamp(t));

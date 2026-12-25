@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.681',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.691',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -3271,12 +3271,100 @@ globalThis.DockWatch=(()=>{
 // The open round belongs to the local campaign checkpoint so restoring it discards
 // partial orders and their effects, just as the original battle does.
 globalThis.CoriumReview=(()=>{
+function createFilm(snapshot){
+  const clips=new WeakMap();
+  function recordClip(s){
+    if(!s?.fieldRecord||s.matchMode!=='campaign'||s.viewSide!==0||s.winner!=null||s.pause)return;
+    if(!clips.has(s))clips.set(s,new Map());
+    const tape=clips.get(s);
+    if(!tape.has(s.round))tape.set(s.round,[]);
+    const samples=tape.get(s.round),last=samples.at(-1);
+    const action=s.phase==='action';
+    if(samples.length>=32||last?.phase===s.phase&&s.elapsed-last.t<(action?.48:6))return;
+    if(last?.t===s.elapsed)return;
+    samples.push({t:s.elapsed,phase:s.phase,frame:snapshot(s)});
+  }
+  function roll(s,n){return clips.get(s)?.get(n)||[]}
+  return {recordClip,roll};
+}
+function replayController({panel,q,board,range,pause,draw,resetView,format}){
+  const button=q('.rrMoment'),bar=q('.rrSeek'),slider=q('.rrSeek input'),time=q('.rrSeek time');
+  let frames=[],id=null,i=-1,round;
+  const stats=q('.rrState250');
+  function metric(key,a,b,max){
+    const parts=[];
+    for(const side of [0,1]){
+      const value=side?b:a;
+      const cell=document.createElement('span');
+      cell.textContent=format(value);
+      if(max>0)cell.style.setProperty('--meter',Math.max(0,Math.min(100,100*value/max))+'%');
+      parts.push(cell);
+    }
+    const row=document.createElement('div'),title=document.createElement('strong');
+    title.textContent=key;row.append(parts[0],title,parts[1]);stats.append(row);
+  }
+  function stop(){
+    clearInterval(id);id=null;
+    button.textContent='▶ 장면';button.setAttribute('aria-pressed','false');
+  }
+  function paint(k){
+    i=Math.max(0,Math.min(k,frames.length-1));
+    const {t,phase,frame}=frames[i];
+    slider.value=i;
+    time.textContent=(phase==='action'?'교전':phase==='end'?'종료':'명령')+' '+(t-frames[0].t).toFixed(1)+'초';
+    slider.setAttribute('aria-valuetext',time.textContent);
+    q('.rrGrid').replaceChildren();
+    board(frame,frame);
+    q('.rrKey').lastChild.textContent='◆ 광산 · 기록 시점';
+    q('.rrTitle').textContent='R'+String(round).padStart(2,'0')+' · 전장 재생';
+    stats.replaceChildren();
+    const count=(list,key)=>[0,1].map(side=>list.filter(a=>a[key]===side).length);
+    metric('캐리어 체력',...frame.hull,Math.max(1,...frames[0].frame.hull));
+    metric('보유 코리움',...frame.ore,Math.max(1,...frame.ore));
+    metric('출격 엘리트',...count(frame.people,1));
+    metric('운반 중',...count(frame.crew.filter(a=>a[2]),0));
+    q('.rrGoal').textContent=frame.goal||'';
+    panel.dataset.scene='on';
+    bar.hidden=false;
+  }
+  button.onclick=()=>{
+    if(id!==null){stop();return}
+    if(!frames.length)return;
+    pause();resetView();
+    button.textContent='Ⅱ 정지';button.setAttribute('aria-pressed','true');
+    paint(i<0||i>=frames.length-1?0:i);
+    id=setInterval(()=>{
+      if(!panel.open||document.hidden||!panel.isConnected){stop();return}
+      paint(i+1);
+      if(i>=frames.length-1)stop();
+    },330);
+  };
+  slider.oninput=()=>{stop();paint(+slider.value)};
+  slider.onkeydown=e=>e.stopPropagation();
+  const visibility=()=>{if(document.hidden)stop()};
+  document.addEventListener('visibilitychange',visibility);
+  panel.addEventListener('close',()=>{
+    stop();document.removeEventListener('visibilitychange',visibility);
+  },{once:true});
+  panel.addEventListener('click',e=>{
+    if(button.contains(e.target)||bar.contains(e.target))return;
+    stop();
+    if(panel.dataset.scene==='on'&&e.target.closest('.rrGraph'))draw(+range.value-1);
+  },true);
+  return (samples,r)=>{
+    stop();i=-1;round=r.round;bar.hidden=true;delete panel.dataset.scene;
+    frames=samples.length?[...samples,{t:Math.max(r.stamp||0,samples.at(-1).t),phase:'end',frame:r.after}]:[];
+    button.hidden=!frames.length;slider.max=String(Math.max(0,frames.length-1));
+  };
+}
+  const {recordClip,roll}=createFilm(frame);
   const fmt=n=>Math.round(n).toLocaleString('ko-KR');
   const tag=n=>'R'+String(n).padStart(2,'0');
   const cell=p=>Math.round(p.y)*8+Math.round(p.x);
   function frame(s){
     const vector=a=>[0,1].map(i=>Math.round(a?.[i]||0));
     return {
+      costs:(s.spending250||[[0,0,0,0],[0,0,0,0]]).map(a=>a.slice()),
       goal:s.missionStats?CampaignMissions.counter(s)?.text:null,
       ore:vector(s.corium),hull:vector(s.carrierHP),rich:vector(s.richDeposits),
       deposit:vector(s.deposits),cost:vector(s.coriumSpent),loot:vector(s.plundered),
@@ -3303,7 +3391,9 @@ globalThis.CoriumReview=(()=>{
     const delta=k=>[0,1].map(i=>after[k][i]-before[k][i]);
     const shift=delta('ore'),lost=delta('lost'),rich=delta('rich'),spend=delta('cost');
     const hit=log.fire.map(Math.round),hits=log.breaches.slice();
-    log.rounds.push({round:s.round,after,shift,hit,hits,lost,rich,spend,deposit:delta('deposit'),loot:delta('loot')});
+    const costs=before.costs&&after.costs.map((a,j)=>a.map((v,i)=>v-before.costs[j][i]));
+    const crewLoss=log.crewLoss;delete log.crewLoss;
+    log.rounds.push({round:s.round,after,stamp:s.elapsed,crewLoss,costs,shift,hit,hits,lost,rich,spend,deposit:delta('deposit'),loot:delta('loot')});
     log.fire=[0,0];log.breaches=[0,0];
   }
   function pivotal(log){
@@ -3385,9 +3475,10 @@ globalThis.CoriumReview=(()=>{
       <div class="rrKey"><b>아군</b><b>적군</b>◆ 광산 · 선은 시작·끝 요약</div>
     </section>
     <section class="rrData">
-      <div class="rrHead"><b class="rrTitle" aria-live="polite"></b><button type="button" class="rrFocus"></button></div>
+      <div class="rrHead"><b class="rrTitle" aria-live="polite"></b><button class="rrMoment" type="button" aria-label="선택한 라운드 장면 재생 또는 일시 정지" hidden>▶ 장면</button><button type="button" class="rrFocus"></button></div>
       <button type="button" class="rrGraph"><svg viewBox="0 0 500 60" preserveAspectRatio="none" aria-hidden="true"></svg><span></span></button>
-      <div class="rrScroll" tabindex="0"><table aria-label="라운드별 양측 결산"><tbody></tbody></table>
+      <div class="rrSeek" hidden><time></time><input type="range" aria-label="라운드 안에서 장면 이동" step="1" min="0"></div>
+      <div class="rrState250"></div><div class="rrScroll" tabindex="0"><table aria-label="라운드별 양측 결산"><tbody></tbody></table>
       <div class="rrInfo"></div></div>
     </section></div>
     <footer><button type="button" class="rrPlay" aria-pressed="false">▶ 재생</button><button type="button" data-step="-1" aria-label="이전 라운드">‹</button><b class="rrRound"></b>
@@ -3407,7 +3498,7 @@ globalThis.CoriumReview=(()=>{
         else if(canRepeat()){panel.close();stage=s.stageId;launchCampaign()}
       };
     }
-    const grid=q('.rrGrid'),range=q('input'),graph=q('.rrGraph svg'),focus=q('.rrFocus'),compare=q('.rrCompare');
+    const grid=q('.rrGrid'),range=q('footer input'),graph=q('.rrGraph svg'),focus=q('.rrFocus'),compare=q('.rrCompare');
     const prev=q('[data-step="-1"]'),next=q('[data-step="1"]');
     let pos=peak,opening=false,watching=null;
     q('.rrLocation').textContent=(s.rival?'AI 대전':missionTitle(s.stageId))+' · '+rounds.length+'라운드';
@@ -3498,8 +3589,12 @@ globalThis.CoriumReview=(()=>{
         if(watching===token)q('.rrInfo').textContent=label;
       }
     }
+    const clip=replayController({panel,q,board,range,pause,draw,format:fmt,resetView(){
+      if(opening){opening=false;draw(pos)}
+    }});
     function draw(n){
       pos=Math.max(0,Math.min(last,n));const r=rounds[pos];
+      clip(roll(s,r.round),r);
       const from=history[pos],show=opening?from:r.after;
       range.value=String(pos+1);range.disabled=!last;
       range.setAttribute('aria-valuetext',r.round+'라운드');
@@ -3530,6 +3625,10 @@ globalThis.CoriumReview=(()=>{
         if(r.loot.some(Boolean))metric('약탈',r.loot.map(fmt));
         metric('선체 / 피해',r.after.hull.map((v,i)=>fmt(v)+' / '+fmt(r.hit[i])),true);
         metric('전사',r.lost.map(v=>v+'기'));
+        if(r.crewLoss)metric('트루퍼 / 화물 손실',r.crewLoss.map(([n,t])=>n+'기 / '+fmt(t)));
+        if(r.costs)for(const [k,title] of ['트루퍼 생산','엘리트 출격','손패 교체','트루퍼 강화'].entries()){
+          if(r.costs.some(row=>row[k]))metric(title,r.costs.map(row=>fmt(row[k])));
+        }
       }
       q('.rrInfo').textContent=show.people.length?'초상을 누르면 남은 체력을 볼 수 있어요':'생존한 엘리트가 없어요';
       grid.replaceChildren();board(show,from);
@@ -3544,7 +3643,7 @@ globalThis.CoriumReview=(()=>{
     panel.onclose=()=>{pause();document.removeEventListener('visibilitychange',pauseHidden);panel.remove();$('viewRounds')?.focus({preventScroll:true})};
     draw(pos);panel.showModal();q('.rrBack').focus({preventScroll:true});
   }
-  return Object.freeze({init,record,shot,pivotal,turningPoint,explain,bind});
+  return Object.freeze({init,record,shot,pivotal,turningPoint,explain,bind,recordClip});
 })();
 
 ;// Resolve the choice against storage inside the same lock as campaign rewards.
@@ -4245,7 +4344,7 @@ globalThis.FriendField=(()=>{
         button.disabled=true;
         try{await action()}
         catch{if(dialog===panel)dialog.querySelector('.flVote').textContent='연결 확인 후 재시도'}
-        finally{button.disabled=false}
+        finally{button.disabled=false;if(dialog===panel&&button.hasAttribute('data-rematch'))updateResult()}
       };
       dialog.querySelector('footer').append(button);
     }
@@ -4267,11 +4366,14 @@ globalThis.FriendField=(()=>{
     if(!button)return;
     const r=FriendLink.room(),mine=r?.votes?.[r.seat],other=r?.votes?.[1-r.seat];
     const action=r?.bestOf!==3?'재대결':r.score.includes(2)?'새 시리즈':'다음 경기';
-    const waiting=FriendLink.waiting();
-    panel.querySelector('.flVote').textContent=!r?.votes?'재대결 종료':waiting?'재연결 중':
-      mine?'상대 수락 대기 중':other?'상대가 요청했어요':'같은 편성 · 양쪽 수락 시 시작';
+    const waiting=FriendLink.waiting(),away=r?.connected?.[1-r.seat]===false;
+    const note=panel.querySelector('.flVote');
+    note.textContent=!r?.votes?'재대결 종료':waiting?'재연결 중':away?'상대 재접속 대기 중':
+      mine&&other?'양쪽 수락 · 전장 준비 중':mine?'내가 수락 · 상대 대기 중':other?'상대 요청 도착 · 같은 편성으로 시작':'같은 편성 · 양쪽 수락 시 시작';
+    note.dataset.accepted=String(Number(!!mine)+Number(!!other));
+    button.setAttribute('aria-pressed',String(!!mine));
     if(!r?.votes){button.remove();return}
-    button.disabled=waiting;
+    button.disabled=waiting||away&&!mine||!!(mine&&other);
     button.textContent=mine?'요청 취소':other?action+' 수락':action;
   }
   function outcome(winner,reason,endReason){

@@ -1,3 +1,174 @@
+const SeasonDesk=(()=>{
+  const api=globalThis.CoriumLog250;
+  const tabs=['작전','전적','숙련도','업적'];
+  const labels={win:'승',draw:'무',loss:'패'};
+  const missions=n=>CampaignMissions.plan(n,CampaignRewards.opponent(prefFaction,n));
+  const titleKey=scope=>'corium:season-badge:'+scope;
+  const titleIndex=scope=>{try{return Number(localStorage.getItem(titleKey(scope))??-1)}catch{return -1}};
+  const stamp=(t)=>new Date(t).toISOString().slice(5,10).replace('-','/');
+  const caps=n=>String(n).padStart(2,'0');
+  const nfmt=n=>n.toLocaleString('ko-KR');
+  const name=f=>FactionRegistry.get(f).n;
+  const zone=n=>sectorFor(n).name;
+  function mount(){
+    const area=$('homeFooter').querySelector('.seasonTrack'),scope=api.owner();
+    if(!area)return;
+    const label=area.querySelector('small');
+    if(!scope){
+      label.textContent='시즌 작전';area.onclick=area.onkeydown=null;
+      for(const attr of ['tabindex','role','aria-haspopup','aria-label'])area.removeAttribute(attr);
+      return;
+    }
+    area.tabIndex=0;area.setAttribute('role','button');area.setAttribute('aria-haspopup','dialog');
+    area.setAttribute('aria-label','시즌 기록 · 일일 작전과 주간 특수 전장');
+    label.textContent='시즌 기록  ›';
+    area.onclick=()=>{if(scope===api.owner()&&menu==='home')open(scope)};
+    area.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();area.click()}};
+  }
+  function mark(){
+    if(!api.owner()||arenaOpen)return;
+    const plan=api.schedule();
+    for(const n of new Set([plan.today,plan.special])){
+      const button=pane.querySelector('[data-stage="'+n+'"]');
+      if(!button)continue;
+      const kind=n===plan.today?(n===plan.special?'일일 · 주간':'일일'):'주간';
+      button.dataset.challenge=kind;
+      button.setAttribute('aria-label',button.getAttribute('aria-label')+' · '+kind+' 작전');
+    }
+  }
+  function intel(dialog,n){
+    const scope=api.owner(),f=prefFaction;
+    if(!scope)return;
+    const plan=api.schedule();
+    const area=dialog.querySelector('dl');
+    if(!area)return;
+    const meta=document.createElement('p');meta.className='s250Intel';area.after(meta);
+    const linked=plan.today===n||plan.special===n;
+    if(linked){
+      const btn=document.createElement('button');
+      btn.type='button';btn.textContent=(plan.today===n?'일일 작전':'주간 특수 전장')+' ›';
+      btn.onclick=()=>{if(scope===api.owner()&&menu==='stages'){dialog.close();open(scope)}};
+      meta.append(btn);
+    }
+    api.read(scope).then(rows=>{
+      if(!dialog.open||scope!==api.owner()||f!==prefFaction)return;
+      const played=rows.filter(g=>g.mode==='campaign'&&g.team===f&&g.stage===n);
+      if(!played.length)return;
+      const high=played.reduce((m,r)=>Math.max(m,r.value),0);
+      meta.prepend('선택 목표 최고 '+high+' / '+missions(n).required+'　·　'+played.filter(r=>r.met).length+'회 달성 ');
+    }).catch(()=>{});
+  }
+  function operation(log,plan,rows){
+    const card=weekly=>{
+      const id=weekly?plan.special:plan.today;
+      const done=weekly?log.weeks.has(plan.week):log.days.has(plan.date);
+      const art=['quay','quarry','grove','core'][Math.floor((id-1)/5)];
+      const step=weekly?'주간 특수 전장':'일일 작전';
+      const objective=weekly?plan.rule:'작전 승리';
+      const title=weekly?plan.title:missions(id).title;
+      return '<article data-zone-art="'+art+'"><div><b>'+step+'</b><em>'+(done?'✓ 달성':weekly?'월요일 갱신':'매일 갱신')+'</em></div>'+
+        '<h3>'+title+'</h3><small>'+zone(id)+' · 1</small><p>'+objective+'</p>'+
+        '<button type="button" data-sortie="'+(weekly?'week':'day')+'">'+(done?'다시 출격':weekly?'고정 전장 출격':'작전 출격')+' ›</button></article>';
+    };
+    const list=Array.from({length:20},(_,i)=>{
+      const n=i+1,medal=CampaignRewards.medal(profileData,prefFaction,n);
+      const local=rows.filter(g=>g.mode==='campaign'&&g.stage===n&&g.team===prefFaction);
+      const best=local.reduce((v,g)=>Math.max(v,g.value),0),m=missions(n);
+      const locked=!accessStage(n);
+      return '<button type="button" data-review-stage="'+n+'" '+(locked?'disabled':'')+'><span>'+zone(n)+' '+missionNumber(n)+'</span><b>'+m.short+'</b>'+
+        '<strong>'+(medal?'★ 획득':locked?'미개방':local.length?'최고 '+best+' / '+m.required:'도전 전')+'</strong></button>';
+    }).join('');
+    return '<div class="s250Cards">'+card(false)+card(true)+'</div>'+
+      '<p>한국 시간 오전 9시 갱신 · 주간 전장은 같은 편성에서 시작 위치와 첫 패 순서 고정</p>'+
+      '<h3>'+name(prefFaction)+' · 선택 목표 '+CampaignRewards.medalCount(profileData,prefFaction)+'/20</h3>'+
+      '<div class="s250Goals">'+list+'</div>';
+  }
+  function history(log,rows){
+    const history=rows.slice(-40).reverse().map(g=>
+      '<div class="s250Game"><strong data-result="'+g.out+'">'+labels[g.out]+'</strong><span>'+stamp(g.at)+'</span><span>'+
+      name(g.team)+'</span><b>'+(g.mode==='arena'?'AI 대전 · '+zone(g.stage):missions(g.stage).title)+'</b><span>'+g.round+'R</span></div>').join('');
+    const months=[...log.months.entries()].reverse().map(([month,[w,d,l]])=>
+      '<div class="s250Line"><b>'+month+'</b><span>'+w+'승　'+d+'무　'+l+'패</span></div>').join('');
+    return '<div class="s250Line s250Score"><b>'+log.wins+'승　'+log.draws+'무　'+(rows.length-log.wins-log.draws)+'패</b><strong>현재 '+log.streak+'연승 · 최고 '+log.best+'연승</strong></div>'+
+      (history?'<h3>시즌 01 · 월별 기록</h3>'+months+'<h3>최근 40경기</h3>'+history:'<p>캠페인과 AI 대전이 끝나면 기록이 표시돼요</p>');
+  }
+  function mastery(log){
+    const tiers=[0,5,15,30,60],medals=['신병','선발대','정예','선봉장','사령관'];
+    const cards=Object.entries(log.byTeam).map(([f,t])=>{
+      const xp=t.games+t.wins*2,i=tiers.filter(x=>xp>=x).length-1;
+      const hi=tiers[i+1];
+      return '<section><div class="s250Line"><b>'+name(f)+'</b><strong>'+medals[i]+'</strong></div>'+
+        '<progress max="'+(hi||60)+'" value="'+Math.min(xp,60)+'" aria-label="'+name(f)+' 숙련도"></progress>'+
+        '<small>'+t.games+'전　'+t.wins+'승　·　'+xp+(hi?' / '+hi:'')+'점</small></section>';
+    }).join('');
+    const units=[...log.units.values()].sort((a,b)=>b.games-a.games||b.kills-a.kills||a.id.localeCompare(b.id)).map(u=>
+      '<div class="s250Unit"><img src="'+PortraitArt.url(u.id)+'" alt=""><b>'+unitById(u.id).name+'</b><span>'+u.games+'전 '+u.wins+'승</span><span>출격 '+u.count+'</span><span>처치 '+u.kills+'</span><span>피해 '+nfmt(u.damage)+'</span></div>').join('');
+    return '<div class="s250Teams">'+cards+'</div><p>전투당 숙련도 1점 · 승리 시 2점 추가</p><h3>실제 출격한 엘리트</h3>'+
+      (units||'<p>미출격 엘리트는 제외해요</p>');
+  }
+  function achievements(log,active){
+    return '<div class="s250Badges">'+log.honors.map(([badge,text,v,goal],i)=>
+      '<button type="button" data-title250="'+i+'" aria-pressed="'+(active===i)+'" '+(v>=goal?'':'disabled')+'>'+
+      '<b>'+badge+'</b><span>'+text+' · '+Math.min(v,goal)+'/'+goal+'</span><strong>'+(active===i?'장착 중':v>=goal?'장착':'잠김')+'</strong></button>').join('')+
+      '</div><p>장착한 칭호는 이 기기의 시즌 기록에 표시돼요</p>';
+  }
+  async function open(scope){
+    if(!scope||scope!==api.owner()||document.querySelector('dialog[open]'))return;
+    document.querySelector('#s250Desk:not([open])')?.remove();
+    const panel=document.createElement('dialog');panel.id='s250Desk';
+    panel.setAttribute('aria-labelledby','s250Heading');
+    panel.innerHTML='<header><h2 id="s250Heading">시즌 기록</h2><span>01　/　테리토스 원정</span><b></b><button type="button" data-close aria-label="시즌 기록 닫기">닫기 ×</button></header>'+
+      '<nav aria-label="시즌 기록 메뉴">'+tabs.map((t,i)=>'<button type="button" data-tab250="'+i+'">'+t+'</button>').join('')+'</nav>'+
+      '<div class="s250Scroll" tabindex="0">기록 불러오는 중</div><footer role="status"></footer>';
+    const body=panel.querySelector('.s250Scroll'),foot=panel.querySelector('footer');
+    panel.onkeydown=e=>e.stopPropagation();
+    panel.onclose=()=>panel.remove();panel.querySelector('[data-close]').onclick=()=>panel.close();
+    document.body.append(panel);panel.showModal();
+    const valid=()=>panel.open&&api.owner()===scope&&['home','stages'].includes(menu);
+    let rows=[],failed=false;
+    try{rows=await api.read(scope)}catch{failed=true}
+    if(!valid()){panel.close();return}
+    let active=titleIndex(scope),plan=api.schedule();
+    const log=api.summarize(rows);
+    if(!log.honors.some(([, ,v,goal],i)=>i===active&&v>=goal))active=-1;
+    function render(tab,keep=false){
+      const pos=keep?body.scrollTop:0;
+      panel.querySelector('header b').textContent=log.honors[active]?.[0]||'';
+      for(const btn of panel.querySelectorAll('[data-tab250]'))btn.setAttribute('aria-pressed',String(+btn.dataset.tab250===tab));
+      body.innerHTML=[()=>operation(log,plan,rows),()=>history(log,rows),()=>mastery(log),()=>achievements(log,active)][tab]();
+      body.scrollTop=pos;
+      foot.textContent=failed||api.failed.has(scope)?'이 기기의 기록 저장소를 확인해 주세요':
+        '이 기기에서 집계 · 캠페인과 AI 대전 · 별도 보상 없음';
+    }
+    panel.onclick=e=>{
+      const btn=e.target.closest('button');if(!btn||btn.disabled)return;
+      if(!valid()){panel.close();return}
+      const d=btn.dataset;
+      if('tab250'in d){plan=api.schedule();render(+d.tab250)}
+      if('title250'in d){
+        const index=+d.title250,r=log.honors[index];if(!r||r[2]<r[3])return;
+        active=active===index?-1:index;
+        try{localStorage.setItem(titleKey(scope),String(active))}catch{foot.textContent='칭호 저장 실패';return}
+        render(3,true);panel.querySelector('[data-title250="'+index+'"]').focus({preventScroll:true});
+      }
+      if(!('sortie'in d||'reviewStage'in d))return;
+      if(api.schedule().date!==plan.date){plan=api.schedule();render(0);foot.textContent='작전 갱신 · 목표를 다시 확인하세요';return}
+      const weekly=d.sortie==='week',n=+d.reviewStage||(weekly?plan.special:plan.today);
+      if(!accessStage(n))return;
+      const room=globalThis.FriendLink?.room?.();
+      if(room?.seat!=null&&(room.ready?.[room.seat]||room.status!=='lobby')||state?.winner===null){
+        foot.textContent='현재 대전이나 친선전 준비를 먼저 종료하세요';return;
+      }
+      if(!d.reviewStage&&!canLaunch()){foot.textContent='출격 가능한 엘리트 5명을 먼저 편성하세요';return}
+      panel.close();stage=n;arenaOpen=false;showMenu('stages');
+      if(d.reviewStage)openMissionBrief();
+      else launchScheduledCampaign(weekly?plan.keys:undefined);
+    };
+    render(0);
+  }
+  return {mount,intel,mark};
+})();
+
 // Player-only observations. No campaign state, unit, worker or reward mutations.
 globalThis.CoriumFieldUX=(()=>{
   const scenes=new WeakMap();
@@ -1596,7 +1767,16 @@ function arrivalPanel(item){
       }else{
         panel.innerHTML=summary?items.map(tile).join(''):tile(items[index],0);
       }
-      receipt.querySelector('.receiptHint').textContent='토큰을 눌러 상세 보기';
+      const eligible=new Set();
+      if(summary&&!profileData.master){
+        for(const tile of panel.querySelectorAll('[data-detail][data-result=shards]')){
+          const id=tile.dataset.detail;
+          if(items.some(item=>item.id===id&&item.practice)||!EliteGrowth.status(profileData,id).ready)continue;
+          eligible.add(id);tile.classList.add('canGrow250');
+          tile.setAttribute('aria-label',tile.getAttribute('aria-label')+' · 성장 가능');
+        }
+      }
+      receipt.querySelector('.receiptHint').textContent=eligible.size?'성장 가능 '+eligible.size+'명':'토큰을 눌러 상세 보기';
       panel.querySelector('.arrivalPanel')?.remove();
       if(!summary)panel.insertAdjacentHTML('beforeend',arrivalPanel(items[index]));
       const arrival=receipt.querySelector('[data-arrival]');
@@ -2430,12 +2610,13 @@ const CampaignMissions=(()=>{
   return {plan,progress,result,counter};
 })();
 
-function launchCampaign(){
+function launchCampaign(){return launchScheduledCampaign()}
+function launchScheduledCampaign(keys){
   if(!accessStage(stage)||!canLaunch())return;
   const previous=state,enemy=CampaignRewards.opponent(prefFaction,stage);
   arenaOpen=false;
   const mission=CampaignMissions.plan(stage,enemy);
-  RivalDirector.begin({mode:'campaign',teams:[prefFaction,enemy],enemyDeck:mission.deck,campaignMission:true});
+  RivalDirector.begin({mode:'campaign',teams:[prefFaction,enemy],enemyDeck:mission.deck,campaignMission:true},keys);
   if(!state||state===previous)return;
   BattleCinema.begin('launch');$('fieldName').textContent=missionTitle(stage);
 }
@@ -2468,19 +2649,19 @@ function storyBrief(zone){
   const tips={
     none:['6R 중앙 수송대 호위 · 9R 기습 대비',
       '중앙을 두고 교전할 때 캐리어를 비우지 마세요',
-      '적 기지를 압박해 수비를 끌어내고 중앙을 차지하세요',
+      '중앙을 압박하고 12R부터 기지 옆을 지키세요',
       '7라운드부터 6라운드마다 캐리어 기습에 대비하세요'],
     rockfall:['6R 낙석을 피해 중앙 호위 · 9R 기습 대비',
       '낙석 직후 적이 노리는 열린 길을 경계하세요',
-      '바위로 길이 좁아지면 수송대를 두 길로 나누세요',
+      '수송대를 나누고 12R부터 빈 기지를 경계하세요',
       '9라운드부터 낙석 두 번마다 기습에 대비하세요'],
     vein:['6R 공명이 옮겨 가도 중앙 호위 · 9R 기습 대비',
       '공명 광산에 적이 몰리면 다른 광산을 확보하세요',
-      '적이 공명을 따라올 때 빈 수송로를 노리세요',
+      '공명을 쫓아도 12R부터 기지에 한 기를 남기세요',
       '10라운드부터 기습과 다음 공명 광산 선점에 대비하세요'],
     pulse:['6R 맥동을 피해 중앙 호위 · 9R 기습 대비',
       '맥동 경보가 뜨면 안전한 광산 입구를 먼저 지키세요',
-      '맥동을 피해 우회하는 적의 수송로를 끊으세요',
+      '우회로를 끊고 12R부터 기지 측면을 지키세요',
       '7라운드부터 맥동 두 번마다 기습에 대비하세요']
   };
   const notes=SECTORS.map(s=>s.rule);
@@ -2561,6 +2742,7 @@ function openMissionBrief(){
     if(zone?Training.district(zone,back):Training.start('D1',false,true,back))dialog.close();
   };
   MissionHonors.bindPrep(dialog);
+  SeasonDesk.intel(dialog,stage);
   RivalDesk.chip(dialog,dialog.dataset.region);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   dialog.showModal();
@@ -2589,7 +2771,7 @@ function stageScreen(){
         return `<button data-stage="${id}" ${medal?'data-medal ':''}aria-label="${missionTitle(id)}${locked?' 잠김':done?' 완료':''}${medal?' 훈장 획득':''}" aria-pressed="${id===stage}" class="${locked?'lockedMission':done?'clearedMission':''}">${missionNumber(id)}${locked?icon('lock'):''}</button>`;
       }).join('')}</div></div>`).join('')}</div>`)+
       (canLaunch()?'':'<small>엘리트 5기 필요</small>');
-  stageControls(true);Expedition.bindModes();
+  stageControls(true);Expedition.bindModes();SeasonDesk.mark();
   if(arenaOpen){
     RivalDesk.chip(pane,zone.terrain);
     $('go').textContent='AI 대전 시작';$('go').onclick=launchArena;
@@ -2616,7 +2798,25 @@ function reportReward(r){
 
 // The opening two cards are shuffled. Evaluate every possible pair, including
 // pairs without the captain. At most C(20,5) squads and no battle simulation.
-function recommendSquad(faction,owned,current,budget){
+function matchup250(team,foes){
+  const sniper=foes.some(u=>u.role==='저격');
+  const want={
+    union:['전선 우회',u=>u.mov>=4,u=>u.role==='제어'||u.rng>=3],
+    black_comet:['귀환로 엄호',u=>u.role==='수호',u=>u.role==='제어'||u.role==='지원'],
+    astra:['지원선 돌파',u=>u.role==='돌격',u=>u.rng>=3||u.role==='화력'],
+    monarch:['돌격 차단',u=>u.role==='제어',u=>u.role==='수호'||u.role==='지원']
+  }[team];
+  if(!want)return null;
+  return {title:want[0],score:members=>{
+    let value=0;
+    for(const a of members){
+      if(want[1](a))value=Math.max(value,members.some(b=>a!==b&&want[2](b))?4:2);
+      if(want[2](a))value=Math.max(value,1);
+    }
+    return value+Number(sniper&&members.some(u=>u.mov>=4));
+  }};
+}
+function recommendSquad(faction,owned,current,budget,counter=null){
   const available=FactionRegistry.roster(faction).filter(u=>owned.includes(u.id));
   if(available.length<DECK_SIZE)return null;
   const captain=available.find(u=>u.id===current[0]);
@@ -2651,7 +2851,7 @@ function recommendSquad(faction,owned,current,budget){
     // Cover both engagement distances and as many roles as possible. Then
     // prefer flexible opening hands, retaining current seats when tied.
     const kept=members.filter(u=>current.includes(u.id)).length;
-    const rank=[Number(melee>0&&ranged>0),roles,ranges,Math.min(melee,ranged),
+    const rank=[Number(melee>0&&ranged>0),Number(singles>0),counter?.score(members)||0,roles,ranges,Math.min(melee,ranged),
       singles,pairs,-cheapest,kept,-total];
     if(!best||compare(rank,best.rank)>0)
       best={rank,ids:members.map(u=>u.id),roles,melee,ranged,cheapest};
@@ -2665,11 +2865,18 @@ function recommendSquad(faction,owned,current,budget){
   });
   return best;
 }
-function previewSquad(){
-  const proposal=recommendSquad(prefFaction,usableRoster(prefFaction),deck,CFG.openingCorium);
+function previewSquad(target=''){
+  const teams=FactionRegistry.active().filter(t=>t.id!==prefFaction);
+  const selected=teams.find(t=>t.id===target);
+  const mission=accessStage(stage)?stage:1;
+  const foe=CampaignRewards.opponent(prefFaction,mission);
+  const counter=selected&&matchup250(target,CampaignMissions.plan(mission,target).deck.map(unitById));
+  const proposal=recommendSquad(prefFaction,usableRoster(prefFaction),deck,CFG.openingCorium,counter);
   if(!proposal)return rejectAction('편성할 수 있는 엘리트가 부족합니다');
   const {ids,roles,melee,ranged,cheapest}=proposal;
   const additions=ids.filter(id=>!deck.includes(id)).length;
+  const link=FormationTactics.analyze(ids).links[0];
+  const response=link?link.a.name+' → '+link.b.name+' · '+link.title:FormationTactics.analyze(ids).strength;
   const dialog=document.createElement('dialog');
   dialog.className='squadPreview';
   dialog.setAttribute('aria-labelledby','squadPreviewTitle');
@@ -2679,14 +2886,24 @@ function previewSquad(){
     return `<li data-member="${id}">${RankInsignia.portrait(id,`<img src="${PortraitArt.url(id)}" alt="">`)}${badge}<b>${u.name}</b>
       <small>${u.role} · 사거리 ${u.rng}</small><strong aria-label="출격 비용 ${u.cost} 코리움">◆${u.cost}</strong></li>`;
   };
-  dialog.innerHTML=`<header><h2 id="squadPreviewTitle">자동 편성</h2><b>${FactionRegistry.get(prefFaction).n} · ${Hangar.label()} 스쿼드</b></header>
+  dialog.innerHTML=`<header><h2 id="squadPreviewTitle">자동 편성</h2><label class="counter250">대응할 적
+      <select aria-label="상대 세력별 추천"><option value="">균형 편성</option>
+      ${teams.map(t=>'<option value="'+t.id+'" '+(selected===t?'selected':'')+'>'+t.n+(foe===t.id?' · 작전 '+mission:'')+'</option>').join('')}</select>
+    </label></header>
     <ol>${ids.map(row).join('')}</ol>
+    <div class="link250"><strong>${counter?counter.title:'연계'}</strong><span>${response}</span></div>
     <div class="squadFigures"><span>병과 ${roles}종 · 근접 ${melee}명 · 원거리 ${ranged}명</span><span>2인 출격 최소 ◆${cheapest} · 시작 ◆${CFG.openingCorium}</span></div>
     <footer><span>${additions?'새로 탑승할 엘리트 '+additions+'명':'현재 편성과 같습니다'}</span>
       <button type="button" id="cancelSquad" autofocus>${additions?'취소':'닫기'}</button>
       ${additions?'<button type="button" id="applySquad" class="primary">편성 적용</button>':''}</footer>`;
   pane.append(dialog);
   dialog.onclose=()=>dialog.remove();
+  const selector=dialog.querySelector('.counter250 select');
+  selector.onchange=()=>{
+    if(!dialog.open||profile!==profileData||!sameData(previous,deck)||key!==prefFaction+'|'+activePreset)return;
+    dialog.close();previewSquad(selector.value);
+  };
+
   const cancel=dialog.querySelector('#cancelSquad'),apply=dialog.querySelector('#applySquad');
   cancel.onclick=()=>dialog.close();
   const profile=profileData,presets=profile.presets,key=prefFaction+'|'+activePreset,previous=deck.slice();
@@ -2696,7 +2913,7 @@ function previewSquad(){
       !ids.every(id=>usableRoster(prefFaction).includes(id))){
       dialog.close();return rejectAction('편성이 변경됐습니다 다시 확인하세요');
     }
-    cancel.disabled=apply.disabled=true;
+    selector.disabled=cancel.disabled=apply.disabled=true;
     dialog.oncancel=event=>event.preventDefault();
     const stored=profile.presets[key];
     deck=ids.slice();
@@ -2725,6 +2942,7 @@ function previewSquad(){
     else rejectAction('편성을 저장할 수 없습니다');
   };
   dialog.showModal();
+  if(selected)selector.focus({preventScroll:true});
 }
 
 function deckScreen(){
@@ -2766,7 +2984,7 @@ function deckScreen(){
         pane.querySelector('[data-unit="'+id+'"]')?.focus({preventScroll:true});
       })});
   $('formationCollection').onclick=()=>Expedition.collectionFor(prefFaction);
-  $('autoFill').onclick=previewSquad;
+  $('autoFill').onclick=()=>previewSquad();
   Hangar.bind();
 }
 let lastSupplyOffset=0;
@@ -2863,6 +3081,18 @@ function updateCreditReadout(){
 // A view over the finished match. Ignore unobserved support actions, reserve
 // slots, overkill and raw incoming damage. Keep the squad order intact.
 const BattleMerit=(()=>{
+function costDifference250(s){
+  const ledger=s.spending250;
+  if(!Array.isArray(ledger)||ledger.length!==2||!ledger.every((row,i)=>
+    row?.length===4&&row.every(n=>Number.isFinite(n)&&n>=0)&&row.reduce((a,b)=>a+b,0)===s.coriumSpent?.[i]))return null;
+  const names=['트루퍼 생산','엘리트 출격','손패 교체','트루퍼 강화'];
+  const advice=['생산 전에 귀환로에 경계를 세워 보세요','후반에는 추가 출격 비용을 아껴 보세요',
+    '조합이 맞지 않으면 먼저 무료 교체를 활용하세요','승리 목표가 가까우면 강화를 한 턴 늦춰 보세요'];
+  const gaps=ledger[0].map((n,i)=>n-ledger[1][i]);
+  const index=gaps.indexOf(Math.max(...gaps));
+  return {index,gap:gaps[index],name:names[index],advice:advice[index]};
+}
+
   const n=value=>Math.round(value).toLocaleString('ko-KR');
   function select(match,team){
     let best=null;
@@ -2907,12 +3137,18 @@ const BattleMerit=(()=>{
       [amount('plundered',winner.side)-amount('plundered',loser.side),'약탈 수입','부족','우세','짐을 실은 트루퍼 곁에서 경계하세요'],
       [destroyed(winner.side)-destroyed(loser.side),'필살기 손실','많음','적음','필살기가 열리는 11라운드 전에 적 캡틴을 집중 공격하세요']
     ];
+    if(!report.win){
+      const item=costDifference250(match);
+      if(item&&item.gap>0&&loser.spent>winner.spent)
+        factors[0]=[item.gap,item.name,'추가 지출','절감',item.advice];
+      else factors[0][4]='복기에서 출격·생산·강화 지출을 확인하세요';
+    }
     const [value,label,comparison,advantage,action]=factors.sort((a,b)=>b[0]-a[0])[0];
     if(report.win)return '코리움 '+gap+' 우세'+(value>0?' · '+label+' '+n(value)+' '+advantage:'');
     const difference=value>0?label+' '+n(value)+' '+comparison+'\n'+action:'마지막 수송을 호위해 보세요';
     return '코리움 '+gap+' 열세 · '+difference;
   }
-  return {select,banner,note};
+  return {select,banner,note,costDifference250};
 })();
 
 function battleSummary(match,viewSide=match.viewSide||0){
@@ -2965,7 +3201,8 @@ function defeatChoice(match,report,profile,team,ids,unit,stats){
   const hull=match.endReason==='carrier-destroyed';
   const spending=home.spent-away.spent;
   const income=away.earned-home.earned;
-  const economy=!hull&&spending>0&&spending>=income;
+  const category=BattleMerit.costDifference250(match);
+  const economy=!hull&&spending>0&&category?.index===1&&category.gap>0&&category.gap>=income;
   if(!hull&&!economy&&!(income>0))return null;
   const members=ids.map(unit);
   let best=null;
@@ -3083,6 +3320,7 @@ function renderMenu(keepDeckPosition=false){
   musicButton.setAttribute('aria-label',FieldMusic.enabled?'배경음 끄기':'배경음 켜기');
   const missionCount=Expedition.season().chapters.reduce((n,c)=>n+c.missions.length,0);
   $('routeProgress').textContent=padded(Array.from({length:missionCount},(_,i)=>i+1).filter(completedStage).length)+' / '+missionCount+' 작전 완료';
+  SeasonDesk.mount();
   $('homeFooter').querySelector('.ticks').innerHTML=Array.from({length:missionCount},(_,i)=>`<i class="${completedStage(i+1)?'lit':''}"></i>`).join('');
   closeFormation();
   $('factionReadout').textContent=FactionRegistry.get(prefFaction).n+' · '+Hangar.label()+' 스쿼드 · '+deck.length+'/'+DECK_SIZE;

@@ -477,6 +477,23 @@ const FieldSound = (() => {
   sp.reflection=.085+.060*depth;
   sp.reflectedPan=-sp.pan*(.57-.27*depth);
 }
+function laneMix(voices,at,sp,kind,rank){
+  if(!sp.world||rank>=3||!(kind.startsWith('weapon/')||kind.startsWith('guard/')||
+    kind==='step'||kind==='mineHit'))return;
+  let competing=0;
+  for(const voice of voices){
+    if(!voice.sp?.world||!voice.battle)continue;
+    const elapsed=at-voice.started;
+    if(!(elapsed>=0&&elapsed<.27)||!voice.layers?.size)continue;
+    const strength=voice.kind.startsWith('ultimate/')||voice.kind==='read/impact'?1:
+      voice.kind.startsWith('receive/')?.74:voice.kind.startsWith('weapon/')?.58:0;
+    const lane=Math.max(0,1-Math.abs(voice.sp.pan-sp.pan)*1.8);
+    competing=Math.max(competing,strength*lane*(1-elapsed/.27));
+  }
+  if(!competing)return;
+  sp.gain*=1-competing*(kind==='step'||kind==='mineHit'?.55:.28);
+  if(sp.reflection!=null)sp.reflection*=1-.66*competing;
+}
   function spatial(position,rank=1){
     if(typeof position==='number')return {pan:Math.max(-.7,Math.min(.7,Number.isFinite(position)?position:0)),distance:0,gain:1,world:false};
     const {x,y,width,height}=position||{};
@@ -850,6 +867,7 @@ function crowdGain(voice,density){
     }
     if(kind==='step')lastStep=walking?{deployment:actor.deployment,at:actor.stepAt}:null;
     if(!override&&battle&&inMatch&&!globalThis.CORIUM_SKILL_PREVIEW)depthMix(sp,kind,rank,density);
+    if(!override&&battle&&inMatch&&!globalThis.CORIUM_SKILL_PREVIEW)laneMix(active,at,sp,kind,rank);
     lastSpatial={kind,...sp};
     const voice={battle,work,kind,rank,sp,started:at,layers:new Set(),timers:new Set(),pending:0,stop(){
       if(!active.delete(voice))return;

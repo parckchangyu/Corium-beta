@@ -1,5 +1,5 @@
-import {attackFitting,attackPose,stowedTips} from './armament.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
-import {PERFORMANCE} from './elite-performance.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
+import {attackFitting,attackPose,stowedTips} from './armament.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';
+import {PERFORMANCE} from './elite-performance.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';
 
 // One reusable, depth-tested strip batch per battlefield. Separate from
 // the existing tactical cues so a busy volley cannot starve delayed warnings.
@@ -25,13 +25,14 @@ export function createTrails(T,parent){
    for(let j=0;j<=steps;j++){
      const f=j/steps;
      tangent.subVectors(b,prev);normal.crossVectors(eye,tangent).normalize();
-     const shape=Math.pow(Math.sin(f*Math.PI),.62)*(.54+.68*f);
+     const ridge=path.tracer?tracerWake(path.tracer,path.age,f):0;
+     const shape=Math.pow(Math.sin(f*Math.PI),.62)*(.54+.68*f)*(1+ridge);
      for(let k=0;k<lanes;k++){
        const idx=used*stride+j*lanes+k;
        sample.copy(a).addScaledVector(normal,cross[k]*width*shape);
        position.setXYZ(idx,sample.x,sample.y,sample.z);
        if(k===2)color.setXYZW(idx,tint.r+(1-tint.r)*core,tint.g+(.985-tint.g)*core,tint.b+(.91-tint.b)*core,opacity);
-       else color.setXYZW(idx,tint.r,tint.g,tint.b,alpha[k]*opacity);
+       else color.setXYZW(idx,tint.r,tint.g,tint.b,Math.min(1,alpha[k]*opacity*(1+.27*ridge)));
      }
      prev=a;a=b;if(j+2<=steps)b=path((j+2)/steps);
    }
@@ -46,8 +47,8 @@ export function createTrails(T,parent){
  let remaining=0;
  ribbon.face=(p,x,y,lift=0)=>p.clone().addScaledVector(right,x).addScaledVector(up,y).addScaledVector(eye,-lift);
  return {
-   begin(camera){
-     remaining=22;volleys.clear();used=0;camera.getWorldDirection(eye);
+   begin(camera,secondary=22){
+     remaining=secondary;volleys.clear();used=0;camera.getWorldDirection(eye);
      right.setFromMatrixColumn(camera.matrixWorld,0).normalize();
      up.setFromMatrixColumn(camera.matrixWorld,1).normalize();
    },
@@ -128,6 +129,13 @@ const clamp=t=>Math.min(1,Math.max(0,t));
 const wakes={
  U:[0x59d8ff,.76], B:[0xff7336,.54], A:[0x5bf3b0,.33], M:[0xffcd69,.57]
 };
+function tracerWake(kind,t,f){
+  const thin=kind==='aim'||kind==='bow',arc=kind==='lob'||kind==='spell';
+  const extent=thin?.17:arc?.33:.23;
+  const center=.12+.76*(1-(1-t)**(thin?3:arc?1.35:2));
+  const dist=Math.min(1,Math.abs(f-center)/extent);
+  return (1-dist*dist)**2*(arc?1.21:thin?1.5:.9)*(1-t*t);
+}
 function salvoSpacing(id){
   if(id==='U10'||id==='U14')return .055;
   if(id==='U04'||id==='U13'||id==='B19')return .074;
@@ -308,6 +316,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,bay,low,ribbon:strip,spark,
      return offset(start.clone().lerp(b,u),0,sway*wave(u),height*wave(u));
    };
    const path=f=>track(t*.88+(1-t*.88)*f);
+   if(detailed&&!block&&sh.result!=="graze"){path.tracer=fit.kind;path.age=t}
    ribbon(path,thick*(sh.bypass?.74:aim?.48:bow?.54:.74),accent,fade*(spacing?.58:1));
    if(detailed)drawSalvo(sh,t,fit,start,b,flip,accent,offset,track,spacing,strip.extra);
    if(faction==='A'||faction==='M'||style==='brace'||style==='scan')

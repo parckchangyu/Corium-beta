@@ -327,6 +327,46 @@ function createFieldSignals(landing){
     const progress=launchProgress(sequence,reduced);
     return progress===1?{x:fit.x,y:fit.y}:{x:fit.wideX+(fit.x-fit.wideX)*progress,y:fit.wideY+(fit.y-fit.wideY)*progress};
   }
+function ultimatePan(scene,time,center,rotation,scale,w,h){
+  if(scene?.phase!=='action'||scene.winner!=null||scene.matchMode==='tutorial'||
+     !scene.ultimateCues?.length||globalThis.CORIUM_SKILL_PREVIEW)return;
+  const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+  const inside=p=>p?.x>=0&&p.x<=7&&p.y>=0&&p.y<=7;
+  let x=0,y=0,total=0;
+  for(const cue of scene.ultimateCues){
+    const age=time-cue.at,wing=cue.faction==='union',gate=cue.faction==='astra';
+    const end=wing?2.69:1.38;
+    if(!(age>0&&age<end)||!inside(cue))continue;
+    const peak=wing?1.8:gate?.65:cue.faction==='monarch'?.49:.37;
+    const beat=ease(age/peak)*(1-ease((age-peak)/(end-peak)));
+    let a=cue.x,b=cue.y;
+    if(wing||gate){
+      if(!cue.tiles?.length)continue;
+      let dx=0,dy=0,n=0;
+      for(const tile of cue.tiles){
+        const t=gate?tile.to:tile;
+        if(inside(t)){dx+=t.x;dy+=t.y;n++}
+      }
+      if(!n)continue;
+      const r=wing?1:ease(age/.85);
+      a+=(dx/n-a)*r;b+=(dy/n-b)*r;
+    }else if(cue.faction==='black_comet'){
+      if(inside(cue.bank)){
+        const r=ease((age-.24)/.92);
+        a=cue.bank.x+(a-cue.bank.x)*r;b=cue.bank.y+(b-cue.bank.y)*r;
+      }
+    }else if(cue.faction!=='monarch')continue;
+    x+=(a-3.5)*beat;y+=(b-3.5)*beat;total+=beat;
+  }
+  if(!total)return;
+  const angle=rotation*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle);
+  const k=scale/Math.max(1,total);
+  const dx=-5*k*(x*(c+s)+y*(s-c)),dy=-3.7*k*(x*(c-s)+y*(c+s));
+  const length=Math.hypot(dx,dy);
+  const limit=Math.min(15,w*.021,h*.033);
+  const gain=limit/Math.max(length,limit,.001);
+  center.x+=dx*gain;center.y+=dy*gain;
+}
   function envFor(w,h,scene,number,showcase,cam,time=scene.elapsed||0) {
     const fit=camera(w,h,showcase),leg=scene.voyages?.[0],age=leg?time-leg.at:Infinity;
     let rotation=(4-scene.site[0])%4;
@@ -347,10 +387,11 @@ function createFieldSignals(landing){
       const [x,y]=[[18,-8],[-30,9],[25,11],[0,-24]][Math.floor((number-1)/5)]||[0,0];
       center.x+=x*arc;center.y+=y*arc;
     }
-    const ox=snap(center.x+(showcase?0:cam.dx)),oy=snap(center.y+(showcase?0:cam.dy));
     const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumThree?.surfaceAPI;
     rotation=masterAPI?.resolveRotation(number,rotation,scene,time,reduced,showcase)??rotation;
     if(!showcase&&Number.isFinite(cam.orbit))rotation+=cam.orbit;
+    if(!showcase&&!reduced&&!sequence&&age>=1.2)ultimatePan(scene,time,center,rotation,scale,w,h);
+    const ox=snap(center.x+(showcase?0:cam.dx)),oy=snap(center.y+(showcase?0:cam.dy));
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const master=!!masterAPI?.modeFor(number,rotation,scene,time,reduced,showcase);
     const surface=master?masterAPI.surface(number):TerrainRelief.visualSurface?.(number)||null;

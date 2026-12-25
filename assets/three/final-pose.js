@@ -1,4 +1,4 @@
-import {fitting,joinedArms} from './armament.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
+import {fitting,joinedArms} from './armament.js?rev=1a67cd60964dfbe19b010c3b4d1667865fd8ead8';
 // Authored in local rig space, degrees. +Z is forward. Sample the simulation
 // clock directly, including holds, dropped frames and replays.
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -12,6 +12,39 @@ const arms=['left_','right_'];
 const endings={
  U:['salute','stoop'],B:['cheer','shrug'],A:['bloom','bow'],M:['oath','standby']
 };
+function formationClose(f,u,p,battle,t,win,effort,add){
+  const leader=battle.captains?.find(a=>a.live&&a.curhp>0&&!a.hidden&&a.side===u.side&&a.isSquadCaptain);
+  const self=leader===u;
+  const dx=leader?leader.x-u.x:0,dz=leader?leader.y-u.y:0;
+  const gap=Math.hypot(dx,dz);
+  const at=t-(self?.27:.36+Math.min(.19,.04*gap));
+  if(!(at>0)||!Number.isFinite(effort))return;
+  const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v);
+  const a=ease(at/.18),b=ease((at-.22)/.21),lift=(a-.56*b)*effort;
+  const side=gap?Math.sign(dx*Math.cos(p.yaw||0)-dz*Math.sin(p.yaw||0))||1:u.side?-1:1;
+  const look=gap?side*lift:0;
+  if(win){
+    // The captain gives the signal. Close ranks, laugh, look skyward,
+    // or engage two mechanical locks in quick succession.
+    if(f==='U'){
+      add('head',(self?-7:11)*lift,19*look);add('chest',-4*lift,7*look);
+    }else if(f==='B'){
+      add('pelvis',0,-6*side*lift,4*side*lift);
+      add('head',-11*lift+5*b*effort,17*look,7*side*lift);
+    }else if(f==='A'){
+      add('chest',-7*lift,6*look);add('head',-8*lift,16*look,8*side*lift);
+    }else{
+      add('head',-9*(a-b)*effort,16*side*a*effort);
+      add('chest',-5*b*effort,-6*side*b*effort);
+    }
+  }else{
+    // Losing squads try to regroup, hesitate, bow, or power down in order.
+    if(f==='U'){add('head',8*lift,22*look);add('chest',3*lift,8*look)}
+    else if(f==='B'){add('chest',4*lift,-11*side*lift);add('head',12*lift,20*look,-8*side*lift)}
+    else if(f==='A'){add('pelvis',5*lift);add('head',6*lift,11*look,7*side*lift)}
+    else{add('pelvis',8*b*effort);add('head',8*(a-b)*effort,0,-7*side*a*effort)}
+  }
+}
 export function outcomePose(id,plan,u,p,now,battle,options={}){
  if(battle?.phase!=='ended'||![0,1,2].includes(battle.winner)||!battle.endReason||
     options.reduced||options.showcase||options.terminal||u.live===false||u.curhp<=0||u.hidden||
@@ -94,6 +127,7 @@ export function outcomePose(id,plan,u,p,now,battle,options={}){
    add('head',18*ramp(t,.19,.33));add('chest',14*ramp(t,.44,.63));
    arm(13*hold,16*hold,0);
  }
+ if(!draw&&p.field)formationClose(f,u,p,battle,t,win,effort,add);
 }
 
 export function fallStyle(id,u,yaw){
