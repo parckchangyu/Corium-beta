@@ -48,13 +48,14 @@ function accumulate(out,version,legs){
   const {main,other,stage,site,campaign}=legs[0];
   const kind=campaign?'campaign':'equal',summary=out[version];
   const group=(key,side,rows=legs)=>{
-    const g=summary[kind+'/'+key]??={n:0,w:0,d:0,hw:0,hl:0,early:0,ore:0,lateOre:0,round:0,free:0,paid:0,spent:0,earned:0,flips:0,squares:0};
+    const g=summary[kind+'/'+key]??={n:0,w:0,d:0,hw:0,hl:0,early:0,ore:0,lateOre:0,round:0,free:0,paid:0,spent:0,earned:0,rivalFree:0,rivalPaid:0,flips:0,squares:0};
     let won=0;
     for(const r of rows){
       const w=r.win===side,l=r.win===1-side;
       g.n++;g.w+=+w;won+=+w;g.d+=+(r.win===2);g.hw+=+(w&&r.hull);g.hl+=+(l&&r.hull);
       g.early+=+(l&&r.hull&&r.round<=12);g.ore+=+(w&&r.ore);g.lateOre+=+(w&&r.ore&&r.round>=20);
       g.round+=r.round;g.free+=+(r.ex[side]>0);g.paid+=Math.max(0,r.ex[side]-1);
+      g.rivalFree+=+(r.ex[1-side]>0);g.rivalPaid+=Math.max(0,r.ex[1-side]-1);
       g.spent+=r.spent[side];g.earned+=r.earned[side];
     }
     g.squares+=won*won;
@@ -77,19 +78,29 @@ function accumulate(out,version,legs){
   for(const i of [0,1])group('first'+i,0,[legs[i]]);
 }
 function add(out,part){
-  for(const version of ['before','after','differences'])for(const [k,v] of Object.entries(part[version])){
+  for(const version of Object.keys(out))for(const [k,v] of Object.entries(part[version])){
     const dest=out[version][k]??={};
     for(const [field,n] of Object.entries(v)){
       assert(Number.isSafeInteger(n));dest[field]=(dest[field]||0)+n;
     }
   }
 }
-const stats={before:{},after:{},differences:{}};
+// Optional second pass reuses the archived baseline on exactly the
+// same seeds. Its files never claim to contain the earlier matches.
+const only=process.env.CORIUM_REPLAY==='candidate';
+const stats=only?{after:{}}:{before:{},after:{},differences:{}};
 if(!isMainThread){
   const {sources,from,to}=workerData;
   const [before,after]=sources.map(src=>new Function('self','setTimeout','Math',src+'\n;return ('+match.toString()+')')({},()=>{},Object.create(Math)));
   for(let i=from;i<to;i++){
-    const a=[before(i,0),before(i,1)],b=[after(i,0),after(i,1)];
+    const b=[after(i,0),after(i,1)];
+    if(only){
+      for(const k of ['main','other','stage','site','decks'])assert.deepEqual(b[0][k],b[1][k]);
+      accumulate(stats,'after',b);
+      if((i-from+1)%500===0)console.log('replayed',from,i+1,to);
+      continue;
+    }
+    const a=[before(i,0),before(i,1)];
     for(const r of [a[1],...b])assert.deepEqual([r.main,r.other,r.stage,r.site,r.decks],[a[0].main,a[0].other,a[0].stage,a[0].site,a[0].decks]);
     accumulate(stats,'before',a);accumulate(stats,'after',b);
     const kind=a[0].campaign?'campaign':'equal';
@@ -115,6 +126,7 @@ if(!isMainThread){
     const idx=new Set();
     for(const file of readdirSync(merge,{recursive:true}).filter(f=>f.endsWith('.json'))){
       const part=JSON.parse(readFileSync(join(merge,file),'utf8'));
+      assert.equal(!!part.replay,only);assert.equal(part.played,only?size*2:size*4);
       assert.deepEqual(part.digest,digest);assert.equal(shards,part.shards);assert.equal(count,part.count);
       assert(Number.isInteger(part.shard)&&part.shard>=0&&part.shard<shards&&!idx.has(part.shard));
       idx.add(part.shard);add(stats,part);
@@ -128,7 +140,7 @@ if(!isMainThread){
     })));
   }
   const total=merge?count:count/shards;
-  for(const table of [stats.before,stats.after]){
+  for(const table of only?[stats.after]:[stats.before,stats.after]){
     assert.equal(table['campaign/all'].n,total*.4);assert.equal(table['equal/all'].n,total*.1);
     if(total===1000000){
       for(const f of teams)for(let s=1;s<=20;s++)assert.equal(table['campaign/'+f+'/'+s].n,5000);
@@ -137,6 +149,7 @@ if(!isMainThread){
       assert.equal(units.length,80);assert.equal(units.reduce((n,k)=>n+table[k].offers,0),1000000);
     }
   }
-  writeFileSync(dest,JSON.stringify({digest,count,shards,shard:merge?null:shard,...stats}));
-  console.log(total,digest,stats.after['campaign/all']);
+  const played=only?total/2:total;
+  writeFileSync(dest,JSON.stringify({digest,count,played,replay:only,shards,shard:merge?null:shard,...stats}));
+  console.log('matches',played,digest,stats.after['campaign/all']);
 }

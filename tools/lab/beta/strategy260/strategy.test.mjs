@@ -36,6 +36,9 @@ for(const worker of [false,true]){
     assert.equal(watch260(1),true);assert.equal(dockAlarm(1).slots,1);
     s.round=13;assert.equal(watch260(1),false);
     s.teams[1]='black_comet';assert.equal(watch260(1),true);
+    s.campaignDifficulty=false;assert.equal(watch260(1),false);
+    s.carrierHP[1]=s.carrierMaxHP*.65;assert.equal(watch260(1),true);
+    s.campaignDifficulty=true;
     s.teams[1]='union';s.corium[1]=2700;
     s.troops.push({...s.troops.find(u=>u.side===1)});
     assert.equal(bank260(1),false);s.round=16;assert.equal(bank260(1),true);
@@ -59,6 +62,11 @@ for(const worker of [false,true]){
     trade260(1);assert.equal(s.handExchanges[1],2);
     s.handExchanges[1]=0;const cash=s.corium[1];trade260(1);
     assert.equal(s.handExchanges[1],1);assert.equal(s.corium[1],cash);
+  }));
+  test(engine+' · orders use the adjusted mission threshold in the actual decision',()=>runtime(worker,()=>{
+    battle(13);
+    assert.match(orderEliteAI.toString(),/roll\(17\).*plan\.profile\.accuracy/);
+    assert.equal(pace260(StoryOrders.orders(assessCampaign())).profile.accuracy,.66);
   }));
   test(engine+' · 258–259 cover, roster variety and all local curves',()=>runtime(worker,()=>{
     for(let i=1;i<=20;i++){
