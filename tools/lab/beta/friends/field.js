@@ -227,15 +227,27 @@ globalThis.FriendField=(()=>{
     button.disabled=waiting;
     button.textContent=mine?'요청 취소':other?action+' 수락':action;
   }
-  function result({winner,reason}){
+  function outcome(winner,reason,endReason){
+    if(reason!=='battle')return ({surrender:'기권으로 종료',forfeit:'기권으로 종료',disconnect:'연결 종료',
+      timeout:'시간 초과',expired:'초대 만료',void:'경기 취소'})[reason];
+    return ({
+      'carrier-destroyed':winner===0?'적 캐리어 격침':'아군 캐리어 격침',
+      'both-carriers-lost':'캐리어 동시 격침',
+      'ore-goal':winner===0?'코리움 목표 달성':'상대 코리움 목표 달성',
+      'simultaneous-equal-goal':'목표 동시 달성 · 동점',
+      'round-score':'라운드 종료 · 코리움 판정',
+      'round-score-tie':'라운드 종료 · 동점'
+    })[endReason];
+  }
+  function result({winner,reason,endReason,corium}){
     if(ended)return;
     ended=true;
     if(active())shots=[];
     if(active()){hidePanels();closeToken();$('battleTools').hidden=true}
     const title=winner===0?'승리':winner===1?'패배':winner===2?'무승부':'경기 무효';
-    const details=({surrender:'기권으로 종료',forfeit:'기권으로 종료',disconnect:'연결 종료',
-      timeout:'시간 초과',expired:'초대 만료',void:'경기 취소'})[reason];
-    const score=scene&&winner!=null?'코리움  '+scene.corium.map(v=>Math.floor(v).toLocaleString('ko-KR')).join('  /  '):'';
+    const details=outcome(winner,reason,endReason??scene?.endReason);
+    const totals=corium??scene?.corium;
+    const score=totals&&winner!=null?'코리움  '+totals.map(v=>Math.floor(v).toLocaleString('ko-KR')).join('  /  '):'';
     const r=FriendLink.room(),tally=series(r);
     if(active()&&tally)$('fieldName').textContent='친선전 · '+tally;
     const note=[details,tally&&'나  '+tally+'  상대',score,'랭킹·보상 제외'].filter(Boolean).join('\n');

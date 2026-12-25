@@ -26,6 +26,7 @@ export function normalizeRoomCode(input){
   return /^[A-HJKMNP-Z2-9]{8}$/i.test(short)?short.toUpperCase():null;
 }
 const send=(ws,m)=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))};
+const connected=p=>p?.ws?.readyState===1;
 class Fault extends Error {}
 const check=(valid,message='요청을 확인하세요')=>{if(!valid)throw new Fault(message)};
 const settings=(m,current=1)=>{
@@ -66,7 +67,7 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
     // the winner in a result packet are relative to the receiving player.
     return {code:r.code,stage:r.stage,rule:r.rule,revision:r.rev,seat,status:r.status,
       bestOf:r.bestOf,match:r.match,score:r.score,votes:r.votes,
-      occupied:r.slots.map(Boolean),ready:r.slots.map(p=>!!p?.player)};
+      occupied:r.slots.map(Boolean),connected:r.slots.map(connected),ready:r.slots.map(p=>!!p?.player)};
   }
   function notice(r,sender,req){
     r.slots.forEach((p,i)=>{
@@ -79,12 +80,17 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
     if(ws?.readyState===1&&ws.bufferedAmount<128*1024)send(ws,{type:'state',match:r.match,data:project(r.game.state(),i)});
   }
   function result(r,i){
-    const {winner,reason}=r.end;
-    send(r.slots[i]?.ws,{type:'result',match:r.match,winner:winner===0||winner===1?winner^i:winner,reason});
+    const {winner,reason,endReason,corium}=r.end;
+    send(r.slots[i]?.ws,{type:'result',match:r.match,winner:winner===0||winner===1?winner^i:winner,reason,
+      endReason,corium:corium&&[corium[i],corium[i^1]]});
   }
   function finish(r,winner,reason){
     if(r.end)return;
-    r.status='finished';r.end={winner,reason};r.expires=Date.now()+120000;
+    // Retain only public end-of-battle facts. A returning player may have
+    // missed the final snapshot, even though both seats received the result.
+    const final=r.game?.state();
+    r.status='finished';r.end={winner,reason,endReason:reason==='battle'?final?.endReason:undefined,
+      corium:final?.corium.slice()};r.expires=Date.now()+120000;
     if(winner===0||winner===1)r.score[winner]++;
     r.votes=reason==='battle'||reason==='surrender'?[false,false]:null;
     r.game=null;notice(r);
@@ -178,7 +184,8 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
         for(const s of r.slots)if(s)s.player=null;
       }else if(type==='unready')p.player=null;
       else{
-        check(type==='ready'&&m.revision===r.rev&&!p.player,'규칙을 다시 확인하세요');
+        check(r.slots.every(s=>!s||connected(s)),'상대 재접속 중');
+        check(type==='ready'&&m.revision===r.rev&&!p.player,'준비 상태를 확인하세요');
         check(isValidSquad(source,m.player),'편성 오류');
         const {faction,captain,squad}=m.player;
         p.player={faction,captain,squad:squad.map(({id,level})=>{
@@ -187,7 +194,7 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
           check(r.rule==='equal'||owned===level,'레벨 동기화 후 재입장');
           return {id,level:r.rule==='equal'?1:owned};
         })};
-        if(r.slots.every(s=>s?.player))return start(r,ws,req);
+        if(r.slots.every(s=>connected(s)&&s.player))return start(r,ws,req);
       }
       notice(r,ws,req);
       return;
@@ -216,6 +223,12 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
       const r=ws.room,p=r?.slots[ws.seat];
       if(p?.ws===ws){
         p.ws=null;p.lost=Date.now();
+        if(r.status==='lobby'){
+          // Keep both seats reserved, but invalidate any in-flight Ready.
+          r.rev++;
+          for(const seat of r.slots)if(seat)seat.player=null;
+          notice(r);
+        }
         // An absent player must confirm again before another battle begins.
         if(r.votes?.[ws.seat]){r.votes[ws.seat]=false;notice(r)}
       }

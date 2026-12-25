@@ -210,11 +210,13 @@ globalThis.CoriumLobby=(()=>{
     const {rule,stage:map,faction,ids,captain,teams,bestOf,slot,edited}=draft;
     const counts=presets.map(i=>roster(faction,i).length);
     const levels=ids.map(id=>confirmed&&draft.submitted?.[id]||level(id));
+    const absent=i=>r?.occupied[i]&&r.connected?.[i]===false;
+    const away=joined&&open&&absent(1-r.seat);
     const eligible=valid(),can=available&&!busy&&!reconnecting&&eligible;
     const canFill=mine(faction).length>ids.length;
     // Repeated state broadcasts must not dismiss a local editor, steal focus,
     // or restart image loading when nothing visible has changed.
-    const fingerprint=JSON.stringify([r?.code,r?.status,r?.seat,r?.occupied,r?.ready,pending,
+    const fingerprint=JSON.stringify([r?.code,r?.status,r?.seat,r?.occupied,r?.connected,r?.ready,pending,
       available,!!busy,reconnecting,eligible,canFill,rule,map,faction,slot,counts,edited,ids,captain,levels,bestOf,starting]);
     if(last===fingerprint)return;
     last=fingerprint;
@@ -224,14 +226,14 @@ globalThis.CoriumLobby=(()=>{
     const setup=!r&&!pending&&!starting;
     const status=pending?'초대 확인 중':!r?'친선전':!open?(r.status==='playing'?'대전 중':'대전 종료'):
       guest?(full?'입장 마감':'초대 코드'):host?'방장':'참가자';
-    const seats=r?[0,1].map(i=>`<span data-on="${!!r.ready[i]}">${r.seat===i?'나':i?'참가자':'방장'} · ${r.ready[i]?'준비 완료':r.occupied[i]?'편성 중':'대기 중'}</span>`).join(''):'';
-    const hint=!available?'서버 연결 확인':!eligible?(canFill?'+ 대원 추가':'보유 대원 5명 필요'):pending?'초대 확인 중':guest&&full?'입장 마감':
+    const seats=r?[0,1].map(i=>`<span data-on="${!!r.ready[i]}">${r.seat===i?'나':i?'참가자':'방장'} · ${absent(i)?'재접속 중':r.ready[i]?'준비 완료':r.occupied[i]?'편성 중':'대기 중'}</span>`).join(''):'';
+    const hint=!available?'서버 연결 확인':away?'상대 복귀 후 다시 준비':!eligible?(canFill?'+ 대원 추가':'보유 대원 5명 필요'):pending?'초대 확인 중':guest&&full?'입장 마감':
       confirmed?'상대 준비 대기':edited?'임시 편성 · 프리셋 선택 시 복원':
       host&&r?.ready?.some(Boolean)?'설정 변경 시 준비 해제':r&&!full?'친구 대기 중':'보상 · 각인 제외';
     const cta=(key,label,ok)=>`<button type="button" class="flGo" data-${key}${enabled(ok)}>${label}</button>`;
     const action=reconnecting?cta('restore','재연결 중',false):starting?cta('cancel','연결 취소',true):pending?cta('join','확인 중',false):
       !open?cta('closed',status,false):guest?cta('join','입장',can&&!full):
-      confirmed?cta('unready','준비 취소',available&&!busy):cta('ready','준비 완료',can);
+      away?cta('ready','상대 대기',false):confirmed?cta('unready','준비 취소',available&&!busy):cta('ready','준비 완료',can);
     const code=String(r?.code||'').replace(/[^a-zA-Z0-9_-]/g,'');
     const display=code.length===8?code.slice(0,4)+' '+code.slice(4):code;
     root.innerHTML=`
