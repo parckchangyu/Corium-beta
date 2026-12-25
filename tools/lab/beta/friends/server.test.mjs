@@ -253,3 +253,41 @@ test('Disconnect in results expires consent without awarding a second point',asy
   assert.deepEqual(restored.room.score,[1,0]);assert.equal(restored.room.votes,null);
   assert.equal((await c.call('rematch',{match:1,accept:true})).type,'error');
 });
+
+test('Ready then disconnect in the lobby keeps the seat and requires two fresh confirmations',async t=>{
+  const {a,b,c,token,code}=await setup(t);
+  const ready={revision:1,player:squad(18)};
+  await a.call('ready',ready);
+  await b.read(m=>m.type==='room'&&m.room.ready[0]);
+  a.ws.terminate();
+  const away=(await b.read(m=>m.type==='room'&&m.room.occupied[0]&&!m.room.connected[0])).room;
+  assert.deepEqual(away.ready,[false,false]);
+  assert.deepEqual(away.connected,[false,true]);
+  assert.equal(away.status,'lobby');
+  assert.notEqual(away.revision,ready.revision);
+  assert.equal((await b.call('ready',{...ready,revision:away.revision})).type,'error');
+  const resumed=(await c.call('resume',{code,token})).room;
+  assert.deepEqual(resumed.ready,[false,false]);
+  assert.deepEqual(resumed.connected,[true,true]);
+  assert.equal((await b.call('ready',ready)).type,'error');
+  const fresh={...ready,revision:resumed.revision};
+  assert.equal((await b.call('ready',fresh)).room.status,'lobby');
+  assert.equal((await c.call('ready',fresh)).room.status,'playing');
+  assert.equal((await c.state()).left,50);
+});
+
+test('Final totals use the recipient’s seat and survive resuming a result',async t=>{
+  const {a,b,c,token,code}=await setup(t);
+  const ready={revision:1,player:squad(18)};
+  await a.call('ready',ready);await b.call('ready',ready);
+  await a.state();
+  const action={round:1,phase:'command',type:'shuffle'};
+  for(let i=0;i<2;i++)assert.equal((await a.call('act',{seq:1+i,op:{...action,drawCount:i}})).type,'ok');
+  await b.call('surrender');
+  const first=await a.read(m=>m.type==='result'),second=await b.read(m=>m.type==='result');
+  assert.ok(first.corium[0]<first.corium[1]);
+  assert.deepEqual(second.corium,first.corium.slice().reverse());
+  assert.equal(first.reason,'surrender');
+  await c.call('resume',{code,token});
+  assert.deepEqual(await c.read(m=>m.type==='result'),first);
+});
