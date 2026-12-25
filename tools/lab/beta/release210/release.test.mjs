@@ -68,3 +68,16 @@ test('210 · turning off the local preset restores independent limits, without m
   md.endurance(limited,false);assert.equal(limited.fps,30);assert.equal(limited.quality,'auto');
   assert(!md.save('endurance',1));assert.equal(account.fps,60);
 });
+
+test('187 · convoy briefings match the pressure and raid windows in all four regions',()=>{
+  const ui=read('territos/v17/shell.js');
+  const part=(a,b)=>ui.slice(ui.indexOf(a),ui.indexOf(b,ui.indexOf(a)));
+  const missions=runInNewContext(part('const CampaignMissions=', 'function launchCampaign()')+'CampaignMissions');
+  assert.equal((part('function storyBrief(zone)','function missionStrip(').match(/6R [^']+9R 기습 대비/g)||[]).length,4);
+  for(const stage of [2,7,12,17]){
+    const plan=missions.plan(stage,'astra');
+    assert.match(plan.hint,/6라운드.*9라운드/);
+    assert.equal(new Set(plan.deck).size,5);
+  }
+  assert.match(missions.plan(5,'astra').hint,/7라운드부터/);
+});

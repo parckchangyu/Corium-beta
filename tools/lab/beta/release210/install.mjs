@@ -1,3 +1,4 @@
+import {installBriefing} from './briefing.mjs';
 import {installOrders210} from "../orders210/install.mjs";
 import {installReward210} from "../reward210/install.mjs";
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -20,5 +21,6 @@ export async function installRelease210(root){
   installDisplay(read,write);
   installOrders210(read,write);
   installReward210(read,write);
+  installBriefing(read,write);
   for(const [file,content] of edits)writeFileSync(join(root,file),content);
 }
