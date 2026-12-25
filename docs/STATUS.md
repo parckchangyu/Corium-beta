@@ -9,7 +9,7 @@
 ## Three.js BETA v1.691 · 211~250차
 
 - [변경 내역과 검증 범위](beta-1691.md) · 작전 난이도, 교전 연출, 라운드 장면, 편성 추천, 일일·주간 작전과 기기별 시즌 기록
-- [100만 판 검증 실행 기록](https://github.com/parckchangyu/Corium-beta/actions/runs/51840599992) · 명령 순서를 교차한 50만 쌍
+- [100만 판 최종 검증](https://github.com/parckchangyu/Corium-beta/actions/runs/51857294873) · 명령 순서를 교차한 50만 쌍에서 기본 편성 AI가 724,578승, 12무를 기록했다. 정박지별 25만 판, 세력·작전 조합별 12,500판이다.
 
 ## Three.js BETA v1.681 · 181~210차
 

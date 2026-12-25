@@ -13,9 +13,17 @@ function engine(root){
   assert(a>0&&b>a&&source.includes('const SeasonRoutes=FieldRoutes;')&&source.includes('function storyBudget('));
   return source+'\n;'+ui.slice(a,b);
 }
-function match(index){
+// A full rotation takes 4 sites × 80 campaign lineups. The million-game
+// run ends with just two 80-pair blocks. Split those across opposite sites
+// by stage and faction parity, independent of either leg's outcome.
+function siteFor(pair,count){
+  const site=Math.floor(pair/80)%4;
+  if(count/2%320===160&&pair>=count/2-160&&(pair+Math.floor(pair/20))%2)return site+2;
+  return site;
+}
+function match(index,site){
   const pair=Math.floor(index/2),firstSide=index%2,stageId=pair%20+1,
-    faction=Math.floor(pair/20)%4,site=Math.floor(pair/80)%4,seed=26910000+pair*3;
+    faction=Math.floor(pair/20)%4,seed=26910000+pair*3;
   const main=Object.keys(SQUAD_STARTERS)[faction],enemy=seasonOpponent(main,stageId);
   const result=driveMatch({stage:stageId,teams:[main,enemy],seed,sites:[site,(site+2)%4],
     decks:[SQUAD_STARTERS[main].slice(),CampaignMissions.plan(stageId,enemy).deck],
@@ -53,9 +61,12 @@ function summarize(rows){
   return groups;
 }
 if(!isMainThread){
-  const {source,from,to}=workerData;
+  const {source,from,to,count}=workerData;
   const play=new Function('self','setTimeout','Math',source+'\n;return ('+match.toString()+')')({},()=>{},Object.create(Math));
-  for(let i=from;i<to;i+=2)parentPort.postMessage([play(i),play(i+1)]);
+  for(let i=from;i<to;i+=2){
+    const site=siteFor(i/2,count);
+    parentPort.postMessage([play(i,site),play(i+1,site)]);
+  }
 }else{
   const [dir,dest,n='1000000',workers='4']=process.argv.slice(2);
   const count=Number(n),threads=Number(workers),shards=Number(process.env.CORIUM_SHARDS||1),shard=Number(process.env.CORIUM_SHARD||0);
@@ -69,12 +80,14 @@ if(!isMainThread){
     for(const f of files){
       const data=JSON.parse(readFileSync(join(merge,f),'utf8'));
       assert.equal(data.digest,digest);assert.equal(data.rows.length,size);
+      assert.equal(data.shards,shards);assert.equal(data.count,count);
+      assert.equal(data.rows[0].index,data.shard*size);
       rows.push(...data.rows);
     }
   }else{
     const at=i=>size*shard+2*Math.floor(size*i/(2*threads));
     await Promise.all(Array.from({length:threads},(_,i)=>new Promise((ok,fail)=>{
-      const w=new Worker(new URL(import.meta.url),{workerData:{source,from:at(i),to:at(i+1)}});
+      const w=new Worker(new URL(import.meta.url),{workerData:{source,from:at(i),to:at(i+1),count}});
       w.on('message',pair=>{rows.push(...pair);if(rows.length%200===0)console.log('completed',rows.length,'/',size)});
       w.on('error',fail);w.on('exit',n=>n?fail(Error('worker '+n)):ok());
     })));
@@ -83,11 +96,16 @@ if(!isMainThread){
   rows.sort((a,b)=>a.index-b.index);
   rows.forEach((r,i)=>{
     assert.equal(r.index,i+(merge?0:shard*size));assert(teams.includes(r.main)&&r.main!==r.enemy);
+    const pair=Math.floor(r.index/2);
+    assert.equal(r.stage,pair%20+1);assert.equal(r.seed,26910000+pair*3);
+    assert.equal(r.main,teams[Math.floor(pair/20)%4]);
+    assert.equal(r.site,siteFor(pair,count));
+    assert.equal(r.costs.length,4);assert.equal(r.spent,r.costs.reduce((a,b)=>a+b,0));
     assert.equal(r.firstSide,i%2);assert([0,1,2].includes(r.winner));
     if(i%2)for(const k of ['stage','seed','site','main','enemy'])assert.equal(r[k],rows[i-1][k]);
   });
   const summary=summarize(rows);
-  if(merge&&count===1000000){
+  if((merge||shards===1)&&count===1000000){
     for(const f of teams) for(let k=1;k<=20;k++)assert.equal(summary[f+'/'+k].n,12500);
     for(let i=0;i<4;i++)assert.equal(summary['site/'+i].n,250000);
     assert.equal(summary['first/0'].n,500000);assert.equal(summary['first/1'].n,500000);
