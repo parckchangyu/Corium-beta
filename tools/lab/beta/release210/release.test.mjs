@@ -81,3 +81,25 @@ test('187 · convoy briefings match the pressure and raid windows in all four re
   }
   assert.match(missions.plan(5,'astra').hint,/7라운드부터/);
 });
+
+test('210 · a death or retreat across a command boundary must never be queried for orders',()=>{
+  const renderer=read('territos/v17/three-renderer.js');
+  const hudSource=renderer.slice(renderer.indexOf('function buildUnitHud('),renderer.indexOf('function bodyHit('));
+  const game=read('territos/battle-v15.js');
+  const orders=game.slice(game.indexOf('function hasFieldOrder('),game.indexOf('function attackDistance('));
+  const live={id:'U01',side:0,live:true,route:[{x:2,y:1}]};
+  const dead={id:live.id,side:0,at:30},boarder={id:'U04',side:0,boardAt:30},miner={side:0};
+  const exit=name=>({exit:{name,at:30},g:{visible:true}});
+  const i={actorsByUnit:new Map([[dead,exit('death')],[boarder,exit('retreat')],[miner,exit('death')],
+    [live,{g:{visible:true}}]]),w:568,h:320,camera:{}};
+  const build=runInNewContext(orders+hudSource+';buildUnitHud',{
+    T:{Matrix4:class{multiplyMatrices(){return this}}},
+    actorScreenBounds:()=>({left:40,right:60,top:80,bottom:120}),
+    protectFaces(){},placeCommandIcons(){}});
+  for(const phase of ['action','command']){
+    build(i,{scale:1},{phase,round:13},30.1,false);
+    assert.deepEqual([...i.unitHud.keys()],[live]);
+    const command=i.unitHud.get(live).icons.find(x=>x.kind==='command');
+    assert.equal(command?.text,phase==='command'?'✓':undefined);
+  }
+});

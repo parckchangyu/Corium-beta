@@ -37,6 +37,12 @@ export function installDisplay(read,write){
     }
     write(file,text);
   }
+  // An exit rig can outlive the action phase by up to 1.2s. Its snapshot
+  // has no route or command list, even when the same elite redeploys.
+  edits('territos/v17/three-renderer.js',[
+    ['if(u.id?u.live===false:u.hp<=0)continue;',
+     'if(row.exit||(u.id?u.live===false:u.hp<=0))continue;']
+  ]);
   const start='globalThis.CoriumDisplayReport=(()=>{';
   edits('territos/commander.js',[
     [start,start+'\n  '+actionPacing.toString()+'\n  const action=actionPacing();'],
