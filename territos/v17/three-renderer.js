@@ -156,9 +156,64 @@ globalThis.CoriumBattleArt=(()=>{
   }
   // Take the shoulders through a curve while the feet and the torso turn
   // on their existing clocks. No angle integration or pose drift on pause.
+  function witness(plan,u,p,time,battle,rotate){
+  if(plan.name!=='idle'||plan.phase!=='idle'||!p.field||p.moving||p.lookAhead||
+     p.pivot||p.watch?.turning||plan.forced||plan.status||plan.reaction||
+     plan.company||plan.combatRest||plan.alert||plan.inertia||plan.duel||
+     plan.response?.kind==='flinch'||plan.plantAge!=null||plan.accent&&plan.accent!=='watch'||
+     battle.phase!=='action'||battle.winner!=null||u.hidden||!u.live)return;
+  const since=Math.max(u.entryAt??-Infinity,u.stepAt??-Infinity,u.strike?.at??-Infinity,u.impact?.at??-Infinity);
+  let priority=0,turn=0,dip=0;
+  function observe(point,dead){
+    if(!point||point.hidden||point.at<since)return;
+    const dx=point.x-p.x,dz=point.y-p.y,d=Math.hypot(dx,dz);
+    if(!(d>.08&&d<(dead?2.7:1.9)))return;
+    const t=(time-point.at-.043*d)/(dead?.72:.36);
+    if(!(t>0&&t<1))return;
+    const weight=Math.sin(Math.PI*Math.sqrt(t))**2*(1-.24*d);
+    const score=weight*(dead?2:1);
+    if(score<=priority)return;
+    const bearing=Math.atan2(dx,dz)-(p.yaw||0);
+    priority=score;
+    turn=Math.atan2(Math.sin(bearing),Math.cos(bearing));
+    turn=Math.max(-1,Math.min(1,turn))*weight*(dead?24:-8);
+    dip=(dead?9:13)*weight;
+  }
+  for(const f of battle.fallen||[])if(f.id&&f.side===u.side&&!f.id.startsWith('T-'))observe(f,true);
+  for(const other of battle.captains||[]){
+    const h=other.impact;
+    if(other!==u&&other.live&&!other.hidden&&h?.loss>0&&
+       (h.result==='predicted'||h.result==='hit'))observe(h,false);
+  }
+  if(!priority)return;
+  rotate(plan,'head',dip*.65,turn,-.12*turn);
+  rotate(plan,'chest',dip*.54,.34*turn,.13*turn);
+}
+function carryBeat(row,u,p,time,reduced){
+  if(reduced||u.id||!p.moving||!(u.carry>0)||!row.cargo?.visible||
+     row.g.userData.unitArt?.motion!=='haul'||time-u.loadedAt<.44||
+     !Number.isFinite(u.stepAt)||!(u.stepDuration>0))return;
+  const t=(time-u.stepAt)/u.stepDuration;
+  if(!(t>0&&t<1))return;
+  const envelope=Math.sin(Math.PI*t)**2*Math.min(1,u.carry/20);
+  const shift=Math.sin(2*Math.PI*t-.57)*envelope;
+  if(row.squire){
+    row.body.rotation.z+=.066*shift;
+    row.cargo.position.y-=.024*envelope;
+    return;
+  }
+  const chest=row.external?.joints?.get('chest');
+  if(!chest||!row.external.crewBase?.length)return;
+  const settle=envelope*(.5+.5*Math.cos(Math.PI*4*t-.55));
+  chest.rotation.x+=.061*settle;
+  chest.rotation.z+=.026*shift;
+  row.cargo.position.y-=.053*settle;
+  row.cargo.rotation.z-=.082*shift;
+}
   function articulate(plan,u,p,time,battle){
     if(battle?.phase!=='action'||battle.winner!=null||!alive(u)||
        p.forced||p.miss||p.relock||p.backStep||plan.forced||plan.delivery?.skill)return;
+    witness(plan,u,p,time,battle,rotate);
     const v=plan.delivery;
     if(plan.name==='walk'&&plan.gait&&p.moving&&!plan.reaction){
       const g=plan.gait,t=clamp(p.progress??g.f);
@@ -220,6 +275,7 @@ globalThis.CoriumBattleArt=(()=>{
     }
     // The crew sampler restores the saved joints before each pose. Transfer,
     // healing and stagger clips own their arms; no changes to their timing.
+    carryBeat(row,u,p,time,reduced);
     const rig=row.external;
     if(reduced||!u.carry||!p.moving||!row.cargo?.visible||!rig?.crewBase?.length||
        row.g.userData.unitArt.motion!=='haul'||!alive(u)||!Number.isFinite(u.stepAt))return;
@@ -602,7 +658,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href),import(new URL('strike-art.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href),import(new URL('skill-objects.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href),import(new URL('battle-life.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href),import(new URL('field-weather.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href),import(new URL('field-light.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href),import(new URL('strike-art.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href),import(new URL('skill-objects.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href),import(new URL('battle-life.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href),import(new URL('field-weather.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href),import(new URL('field-light.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -610,7 +666,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -624,7 +680,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href),import(new URL('region-scenery.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href),import(new URL('coast-relief.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href),import(new URL('region-scenery.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href),import(new URL('coast-relief.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -812,8 +868,12 @@ function skillBank(id,v){
   function makeInstance(input){
     const canvas=document.createElement('canvas');canvas.className='corium-three-world';canvas.dataset.renderer='three';canvas.setAttribute('aria-hidden','true');
     const css=getComputedStyle(input);canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:'+(css.zIndex==='auto'?'0':css.zIndex)+';';
-    input.parentNode.insertBefore(canvas,input);input.style.background='transparent';input.style.position=css.position==='static'?'relative':css.position;input.style.zIndex=css.zIndex==='auto'?'0':css.zIndex;
-    const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+    input.style.background='transparent';input.style.position=css.position==='static'?'relative':css.position;input.style.zIndex=css.zIndex==='auto'?'0':css.zIndex;
+    let renderer;
+    try{renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})}
+    catch(error){throw new Error('WebGL 2 initialization failed',{cause:error})}
+    input.parentNode.insertBefore(canvas,input);
+    renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
     renderer.shadowMap.enabled=false; // geometry stays readable on mobile without expensive shadow-map passes
     const scene=new T.Scene();scene.background=new T.Color(0x152b34);
     const hemi=new T.HemisphereLight(0xc7e8ff,0x6b6859,2.05);scene.add(hemi);
@@ -825,7 +885,10 @@ function skillBank(id,v){
     i.wind=climate.grassUniforms(T);
     scene.add(i.ground,i.actors,i.props,i.fx);i.trails=createTrails(T,i.fx);i.skillObjects=createSkillObjects(T,i.fx);
     canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();if(i.disposed)return;i.lost=true;problem='WebGL context lost';});
-    canvas.addEventListener('webglcontextrestored',()=>{i.lost=false;problem='';});
+    canvas.addEventListener('webglcontextrestored',()=>{
+      if(i.disposed||instances.get(input)!==i)return;
+      i.lost=false;i.frames=0;problem='';
+    });
     instances.set(input,i);return i;
   }
   // Use the real Blender mesh and preserve every position and triangle.
@@ -3590,7 +3653,7 @@ function selectionWindow(i,pp){
     const vp=new T.Matrix4().multiplyMatrices(i.camera.projectionMatrix,i.camera.matrixWorldInverse),items=[];
     const clampPx=(n,a,b)=>Math.max(a,Math.min(b,n));
     for(const [u,row] of i.actorsByUnit){
-      if(u.id?u.live===false:u.hp<=0)continue;
+      if(row.exit||(u.id?u.live===false:u.hp<=0))continue;
       if(!row.g.visible){hud.set(u,{hidden:true});continue}
       const body=actorScreenBounds(i,row,vp,true);if(!body){hud.set(u,{hidden:true});continue}
       if(body.right<0||body.left>i.w||body.bottom<0||body.top>i.h){hud.set(u,{hidden:true});continue}
@@ -3688,6 +3751,94 @@ function selectionWindow(i,pp){
 // Installed in the Three renderer. Coordinates are in the normalized hull
 // frame (+Z bow); sockets sampled on the four approved v1.413 GLB decks.
 // A single instanced batch shares terrain/ship depth with other pixel FX.
+function scorchedDeck(row,sockets,hit,time,block,low){
+  const t=time-hit?.at;
+  if(!(t>=0&&t<4.8&&hit.amount>0)||!hit.from)return;
+  const g=row.g;
+  if(row.scorch?.event!==hit){
+    const dx=hit.from.x-3.5-g.position.x,dz=hit.from.y-3.5-g.position.z;
+    if(!Number.isFinite(dx+dz))return;
+    const a=Math.atan2(dx,dz)-g.rotation.y;
+    const x=Math.sin(a),z=Math.cos(a);
+    let mark=sockets[0],best=-Infinity;
+    for(const point of sockets){
+      const proximity=x*point[0]+z*point[2];
+      if(proximity>best){best=proximity;mark=point}
+    }
+    row.scorch={event:hit,mark,a,x,z};
+  }
+  const {mark:[x,y,z],a,x:dx,z:dz}=row.scorch;
+  const r=(.67+.33*Math.min(1,hit.amount/65))*Math.min(1,4.8-t);
+  block(x,y+.034,z,.15*r,.051*r,.38*r,0x302536,a);
+  block(x-.055*dz,y+.04,z+.055*dx,.105*r,.049*r,.24*r,0x55434a,a-.33);
+  const glow=Math.max(0,1-t/1.32);
+  block(x,y+.068,z,.054*glow,.027*glow,.23*glow,t<.19?0xffdf95:0xff612c,a,0,1.73);
+  if(low)return;
+  for(let j=0;j<6;j++){
+    const f=(t-.125*j)/.92;
+    if(!(f>0&&f<1))continue;
+    const size=(.105+.065*f)*(1-f*f);
+    block(x+dx*.14*f+.19*f*f,y+.083+.64*f,z+dz*.11*f-.185*f*f,
+      size,size*1.21,size,f<.07?0xffaa57:f<.5?0x514652:0x968887,a+f*2,.16*f);
+  }
+}
+function rimMotion(stage,time,block){
+  const region=Math.floor((stage-1)/5),tau=2*Math.PI;
+  if(!(region>=0&&region<4&&Number.isFinite(time)))return;
+  const {sin,cos}=Math;
+  const speed=[.35,.62,.21,.47][region];
+  for(let j=0;j<12;j++){
+    const edge=j%4,lane=j%3;
+    const clock=.618034*j+.163*stage+time*speed;
+    const t=clock-Math.floor(clock),rise=sin(Math.PI*t);
+    const along=(edge%2?-1:1)*(2.05+lane*.63);
+    const x=edge===0?4.25:edge===2?-4.25:along;
+    const z=edge===1?4.25:edge===3?-4.25:along;
+    const dx=edge===0?1:edge===2?-1:0,dz=edge===1?1:edge===3?-1:0;
+    const a=j*2.4+t*tau,light=1.16+rise*.44;
+    if(region===0){
+      // A breaking wave rises and fans out as two droplets.
+      const arc=4*t*(1-t),k=.12+.44*t;
+      const u=x+dx*k,v=z+dz*k,h=-.42+arc*(.78+.057*lane);
+      block(u,h,v,.083*rise,.118*rise,.08*rise,0xacedea,a,.7,light);
+      block(u+dz*.17*t,h+.24*arc,v-dx*.17*t,.056*rise,.06*rise,.056*rise,0xe0fff7,a,.35,light);
+    }else if(region===1){
+      // Dust and a tumbling shale chip slide down the outside face.
+      const s=.095*rise,k=t*.4;
+      const u=x+dx*k,v=z+dz*k;
+      block(u,.82-1.31*t*t,v,s,s*.68,s*1.58,0xaf7554,a,t*8,1.23);
+      block(u+.24*t,.22+rise*.18,v-.11*t,.13*rise,.065*rise,.09*rise,0xce9968,a,.11,1.1);
+    }else if(region===2){
+      // Pairs of leaves roll around a drifting violet spore.
+      const u=x+.15*sin(a),v=z+.16*cos(a),h=1.34-1.23*t+.075*sin(a*2);
+      block(u,h,v,.094*rise,.026*rise,.19*rise,j%2?0x91db96:0x5ec3ad,a,.83*sin(a),light);
+      block(u+.11,h+.065,v,.045*rise,.06*rise,.045*rise,0xdfacff,a,0,2);
+    }else{
+      // Thermal drafts accelerate orange flecks away from the fissure.
+      const u=x+.14*sin(a)*t,v=z+.12*cos(a)*t,h=.04+.48*t+.76*t*t;
+      block(u,h,v,.056*rise,.14*rise,.049*rise,t<.42?0xffdc77:0xe46538,a,.18,2);
+      block(u,h-.103*t,v,.036*rise,.072*rise,.033*rise,0xff8042,a,.11,1.47);
+    }
+  }
+}
+function packFill(u,row,time,elapsed,point,block,low){
+  if(u.id||u.mode!=='mining'||u.carry||u.hidden||!(u.hp>0)||!row.g.visible||
+     row.exit||row.cargo?.visible||!Number.isFinite(u.progress))return;
+  const work=u.progress+Math.min(.05,Math.max(0,time-elapsed))*(u.workRate||0);
+  const fraction=Math.min(1,work/5);
+  if(!(fraction>.08))return;
+  const slots=low?1:u.mine===0?3:2;
+  const home=row.squire?point.set(0,.16,-.14):point.copy(row.cargo.position);
+  row.body.localToWorld(home);
+  const yaw=row.g.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
+  for(let n=0;n<slots;n++){
+    const k=Math.min(1,Math.max(0,(fraction-.25*n)*2));
+    const offset=(n===0?0:n===1?1:-1)*.068;
+    const size=.064*k*(u.mine===0?1.2:1);
+    block(home.x+offset*c,home.y+size*.55,home.z-offset*s,
+      size,size*(1.24+fraction),size,n===0?0xe1a9ff:0xa079fa,yaw+.67,n===1?-.31:.19,1.61);
+  }
+}
 function createFinaleCarriers(T){
   const sockets={
     union:      [[-.4,.47,-1],[.2,.42,.8],[0,.62,0]],
@@ -3696,6 +3847,8 @@ function createFinaleCarriers(T){
     monarch:    [[-.4,.24,-.9],[.4,.10,.6],[0,.15,.1]]
   };
   const legacy=[[0,.42,-.85],[0,.37,.7],[0,.48,0]];
+  const holdPoint=new T.Vector3();
+  let sceneryCount=0;
   const limit=112,tiers=[0,0],tints=[null,null],tau=2*Math.PI;
   const pose=new T.Object3D(),world=new T.Matrix4(),ink=new T.Color();
   let batch=null,count=0,ship,low=false;
@@ -3719,8 +3872,8 @@ function createFinaleCarriers(T){
   function block(x,y,z,w,h,l,color,spin=0,tilt=0,light=1){
     if(count>=limit||Math.min(w,h,l)<.006)return;
     pose.position.set(x,y,z);pose.scale.set(w,h,l);pose.rotation.set(tilt,spin,tilt*.59);
-    pose.updateMatrix();world.multiplyMatrices(ship.matrixWorld,pose.matrix);
-    batch.setMatrixAt(count,world);
+    pose.updateMatrix();
+    batch.setMatrixAt(count,ship?world.multiplyMatrices(ship.matrixWorld,pose.matrix):pose.matrix);
     batch.setColorAt(count++,ink.setHex(color).multiplyScalar(light));
   }
   // GLB instances share a material, even across two separate canvases.
@@ -3904,16 +4057,36 @@ function fractureComet(g,tint,t){
         row.g.updateWorldMatrix(true,true);
         fractureComet(row.g,tints[side],age);
       }else releaseWreck(tints[side]);
-      if(!tier||tier===4&&(!sunk||age>=1.15))continue;
+      const hit=current.hullHits?.[side];
+      const fresh=enabled&&hp>0&&hp<max&&time>=hit?.at&&time-hit.at<4.8&&current.phase!=='ended';
+      if(!fresh&&!tier||tier===4&&(!sunk||age>=1.15))continue;
       if(!batch)mount(i.fx);
       ship=row.g;ship.updateWorldMatrix(true,false);
       const points=ship.userData.externalCarrier?sockets[row.faction]||legacy:legacy;
+      if(fresh)scorchedDeck(row,points,hit,time,block,low||i.pacing?.step>0);
+      if(!tier)continue;
       if(!sunk)damage(points,time+side*.37,tier,row.faction);
       else if(row.faction==='black_comet')salvage(points,age);
       else if(row.faction==='astra')shed(age);
       else if(row.faction==='monarch')lock(age);
       else blackout(age);
     }
+    const hullCount=count;
+    ship=null;
+    if(enabled&&i.input?.id==='stage'&&!e.sequence&&current.winner==null&&
+       current.matchMode!=='tutorial'&&(current.phase==='command'||current.phase==='action')){
+      const economy=low||i.pacing?.step>0||i.used>=120;
+      if(!batch)mount(i.fx);
+      const ceiling=Math.min(limit,count+(economy?12:42));
+      for(const u of current.troops||[]){
+        if(count>=ceiling)break;
+        if(u.mode!=='mining')continue;
+        const row=i.actorsByUnit.get(u);
+        if(row)packFill(u,row,time,current.elapsed,holdPoint,block,economy);
+      }
+      if(!economy&&count+24<=limit)rimMotion(e.stage,time,block);
+    }
+    sceneryCount=count-hullCount;
     if(!batch)return;
     batch.count=count;batch.visible=count>0;
     if(count)batch.instanceMatrix.needsUpdate=batch.instanceColor.needsUpdate=true;
@@ -3922,9 +4095,9 @@ function fractureComet(g,tint,t){
   function dispose(){
     restore(0);restore(1);
     if(batch){batch.removeFromParent();batch.dispose();batch.geometry.dispose();batch.material.dispose();batch=null;}
-    count=0;tiers.fill(0);
+    count=sceneryCount=0;tiers.fill(0);
   }
-  return {update,dispose,info:()=>({count,tiers:tiers.slice(),split:tints.map(t=>!!t?.breakup)})};
+  return {update,dispose,info:()=>({count:count-sceneryCount,sceneryCount,tiers:tiers.slice(),split:tints.map(t=>!!t?.breakup)})};
 }
 
 // Use the visible troop pose (including lane/rig offsets), then the exact
@@ -4090,5 +4263,5 @@ function drawFinaleCargo(i,e,current,time,showcase){
     recordCombatBeat:(...args)=>movement?.recordCombatBeat(...args),
     recordShieldBreak:(...args)=>movement?.recordShieldBreak(...args),
     recordStatusStart:(...args)=>movement?.recordStatusStart(...args),
-    fieldAvailability,retryField,begin,state,projected,release,dispose,readImpactInfo:()=>last?.readImpact?.info(),firstRead:(unit,at)=>last?.readImpact?.first(unit,at),finaleInfo:()=>({...last?.finaleCarriers?.info(),cargo:last?.finaleCargo??0}),surfaceAPI,get load(){return requestField()},gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,bodyHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
+    fieldAvailability,retryField,graphicsFailure:()=>/webgl|context lost/i.test(problem),begin,state,projected,release,dispose,readImpactInfo:()=>last?.readImpact?.info(),firstRead:(unit,at)=>last?.readImpact?.first(unit,at),finaleInfo:()=>({...last?.finaleCarriers?.info(),cargo:last?.finaleCargo??0}),surfaceAPI,get load(){return requestField()},gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,bodyHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
 })();

@@ -3214,3 +3214,88 @@ dialog:is(.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabl
 @media(prefers-reduced-motion:no-preference){
   html:not(.reduceFx) #menuPanel .meritBanner{animation:meritArrival .24s ease-out backwards}
 }
+
+/* Two paths over the existing training ledger. Both stay reachable on short phones. */
+#main.cadet .trainingRail{display:grid;grid-template-rows:auto minmax(0,1fr);width:34%;min-height:0;gap:5px}
+#main.cadet .trainingRail .trainTopics{box-sizing:border-box;width:100%;padding-right:0}
+#main.cadet .trainingGroups{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#main.cadet .trainingGroups [data-path]{
+  justify-content:center;gap:.45em;padding:0 2px;min-height:clamp(34px,8.4vh,54px);
+  font-size:clamp(11px,1.46vw,18px);background:#132f4080;color:#cedee4;white-space:nowrap
+}
+#main.cadet .trainingGroups [data-path] span{font-size:.92em;font-variant-numeric:tabular-nums}
+#main.cadet .trainingGroups [aria-pressed=true]{background:#9feae4;color:#082835;border-color:#acf6ef}
+#main.cadet .trainLessons:has([data-convoy]){display:flex;flex-wrap:wrap;gap:6px}
+#main.cadet .trainLessons:has([data-convoy]) button{justify-content:center;flex:auto}
+#main.cadet .trainLessons:has([data-convoy]) b{margin:0}
+#main.cadet .trainingRail .trainTopics b{word-break:keep-all}
+#main.cadet .trainHub header .cadetNext{white-space:normal;line-height:1.2}
+@media (max-width:670px){
+  #main.cadet .trainingRail .trainTopics button{min-height:34px;padding-inline:5px;gap:5px}
+  #main.cadet .trainBody article p{max-width:98%}
+  #main.cadet .trainBody .cadetNote{margin-top:3px}
+  #main.cadet .trainBody [data-chapter="01"] .trainLessons{margin-top:1.6vh}
+}
+@media (max-width:540px){
+  #main.cadet .trainingRail .trainTopics svg{display:none}
+  #main.cadet .trainingGroups [data-path]{gap:2px;font-size:10px}
+}
+.fieldRecovery .fieldLoading+button{flex-basis:100%}
+@media (max-height:410px) and (orientation:landscape){
+  #main.cadet .trainingRail .trainTopics button{min-height:clamp(33px,9.1dvh,37px)}
+  #main.cadet .trainBody [data-chapter="09"]{padding-block:3px}
+  #main.cadet .trainBody [data-chapter="09"]>small:first-child{display:none}
+  #main.cadet .trainBody [data-chapter="09"] h3{display:inline;margin-right:.45em;font-size:1.1em}
+  #main.cadet .trainBody [data-chapter="09"] p{display:inline;font-size:clamp(10px,1.4vw,13px)}
+  #main.cadet .trainBody [data-chapter="09"] .trainLessons{margin-top:2px;gap:2px}
+}
+@media (max-height:350px) and (orientation:landscape){
+  #main.cadet .trainingRail{gap:2px}
+  #main.cadet .trainingRail .trainTopics button{min-height:31px}
+  #main.cadet .trainingRail .trainingGroups [data-path]{min-height:31px}
+  #main.cadet .trainBody [data-chapter="09"] h3{font-size:15px}
+  #main.cadet .trainBody [data-chapter="09"]{padding-block:1px}
+}
+
+/* Float above the existing dock. Its .8 scale, button grid, touch rectangles
+   and the layout of the map overlays are deliberately unchanged. */
+#app #modal.open.eliteDock .orderStrip{
+  display:flex;align-items:center;justify-content:center;position:absolute;left:50%;
+  bottom:calc(100% + 7px);transform:translateX(-50%);box-sizing:border-box;
+  width:max-content;max-width:min(68vw,96%);pointer-events:none;user-select:none;
+  gap:clamp(4px,.85vw,10px);padding:4px 10px;border-radius:3px;
+  background:linear-gradient(90deg,#051727cd,#071e31f5 26%,#071e31f5 74%,#051727cd);
+  color:#edf8ff;font:700 clamp(13px,1.6vw,15px)/1.18 system-ui;
+  text-shadow:0 1px 2px #04131e;letter-spacing:-.025em;white-space:nowrap
+}
+#app #modal.open.eliteDock .orderStrip span{display:block;min-width:0;text-overflow:ellipsis;overflow:hidden}
+#app .orderStrip [data-step=move]{color:#e5f5b4}
+#app .orderStrip [data-step=attack]{color:#ffb38a}
+#app .orderStrip [data-step=skill]{color:#a5f8f1}
+#app .orderStrip [data-step=guard]{color:#9cdaff}
+#app .orderStrip i{flex:none;color:#abc8d6;font-style:normal}
+#app #modal.open.eliteDock .orderStrip [data-step=move]{flex:none}
+#app:is([data-training],.draggingToken,.fieldReel) #modal.open.eliteDock .orderStrip,
+#app:has(#elitePopover,#heldSkillTip:not([hidden]),#aimCancel:not([hidden]),#drawer.open,#battleTools:not([hidden]),#outcomeLayer[open]) #modal.open.eliteDock .orderStrip{display:none}
+@media(max-width:500px){
+  /* The narrow layout has two rows of buttons. Retain the bottom safe
+     area and let the dock grow up to contain both complete hit boxes. */
+  #app #modal.open.actionDock.eliteDock{max-height:none}
+  #app #modal.open.eliteDock .orderStrip{gap:3px;padding-inline:5px;max-width:62vw;bottom:calc(100% + 15px)}
+}
+
+#menuPanel .battleReport [data-compare-loss]{
+  display:block;width:100%;margin-top:.55em;padding:.5em .65em;min-height:34px;
+  border:1px solid #99e9e94d;border-radius:4px;color:#a3fff3;background:#12343d;
+  text-align:left;font-size:clamp(11px,1.28vw,16px);font-weight:700;white-space:normal;line-height:1.4
+}
+#menuPanel .eliteDossierProgress:has([data-next-growth])>div:first-child{
+  align-items:center;flex-wrap:wrap;gap:3px
+}
+#menuPanel .eliteDossierProgress [data-next-growth]{
+  background:transparent;color:#a3fff3;border:1px solid #8bead550;cursor:pointer;
+  padding:2px 6px;min-height:28px;font-size:clamp(10px,1.22vw,14px);font-weight:700;white-space:nowrap
+}
+#supplyReveal[data-phase=summary] .supplyReceipt>footer [data-arrival]{
+  max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}

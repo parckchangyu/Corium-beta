@@ -17,7 +17,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
     mute=true;prefFaction=options.teams[0];deck=options.decks[0].slice(0,typeof DECK_SIZE==='number'?DECK_SIZE:8);stage=options.stage;
     study=options.eliteStudy&&typeof settleHits==='function'&&typeof FieldAbilities!=='undefined'?installEliteObserver():null;
     const launch=typeof startBase==='function'?startBase:start;
-    launch({environmentSeed:options.seed,skillSides:[0,1],teams:options.teams,economy:options.economy,campaignDifficulty:options.campaignDifficulty??false,tacticalStudy:options.tacticalStudy,enemyDeck:options.decks[1],sites:options.sites,deckRandom:options.deckSeeds.map(seeded)});
+    launch({campaignMission:options.campaignDifficulty===true,environmentSeed:options.seed,skillSides:[0,1],teams:options.teams,economy:options.economy,campaignDifficulty:options.campaignDifficulty??false,tacticalStudy:options.tacticalStudy,enemyDeck:options.decks[1],sites:options.sites,deckRandom:options.deckSeeds.map(seeded)});
     if(options.studyOpening){
       // Controlled three-unit lineup. Keep the normal hand/library partition and pay live costs.
       for(const side of [0,1]){
@@ -180,7 +180,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":3},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3},"FU03":{"range":3,"radius":0,"power":0.85,"duration":0,"castTime":0.22,"cooldownRounds":2},"FU04":{"range":3,"radius":0,"power":0.54,"duration":3,"castTime":0.15,"cooldownRounds":3},"FB03":{"range":2,"radius":0,"power":0.5,"duration":0,"castTime":0.2,"cooldownRounds":3},"FB04":{"range":1,"radius":0,"power":0.68,"duration":4,"castTime":0.2,"cooldownRounds":2},"FA03":{"range":3,"radius":0,"power":0.56,"duration":0,"castTime":0.18,"cooldownRounds":2},"FA04":{"range":0,"radius":2,"power":0.68,"duration":0,"castTime":0.25,"cooldownRounds":3},"FM03":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.18,"cooldownRounds":3},"FM04":{"range":1,"radius":0,"power":0.76,"duration":0,"castTime":0.16,"cooldownRounds":2},"FU05":{"range":3,"radius":1,"power":0,"duration":0.6,"castTime":0.2,"cooldownRounds":3},"FB05":{"range":3,"radius":1,"power":0.6,"duration":1.5,"castTime":0.25,"cooldownRounds":3},"FA05":{"range":3,"radius":0,"power":0.65,"duration":8,"castTime":0.15,"cooldownRounds":3},"FM05":{"range":2,"radius":1,"power":0.55,"duration":0,"castTime":0.15,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":1,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.671","balanceVersion":"c5f1dd9c89d9eba168bce94a88c776c7296435fb95ec0de9051bd12613ae4b28"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":3},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3},"FU03":{"range":3,"radius":0,"power":0.85,"duration":0,"castTime":0.22,"cooldownRounds":2},"FU04":{"range":3,"radius":0,"power":0.54,"duration":3,"castTime":0.15,"cooldownRounds":3},"FB03":{"range":2,"radius":0,"power":0.5,"duration":0,"castTime":0.2,"cooldownRounds":3},"FB04":{"range":1,"radius":0,"power":0.68,"duration":4,"castTime":0.2,"cooldownRounds":2},"FA03":{"range":3,"radius":0,"power":0.56,"duration":0,"castTime":0.18,"cooldownRounds":2},"FA04":{"range":0,"radius":2,"power":0.68,"duration":0,"castTime":0.25,"cooldownRounds":3},"FM03":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.18,"cooldownRounds":3},"FM04":{"range":1,"radius":0,"power":0.76,"duration":0,"castTime":0.16,"cooldownRounds":2},"FU05":{"range":3,"radius":1,"power":0,"duration":0.6,"castTime":0.2,"cooldownRounds":3},"FB05":{"range":3,"radius":1,"power":0.6,"duration":1.5,"castTime":0.25,"cooldownRounds":3},"FA05":{"range":3,"radius":0,"power":0.65,"duration":8,"castTime":0.15,"cooldownRounds":3},"FM05":{"range":2,"radius":1,"power":0.55,"duration":0,"castTime":0.15,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":1,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.681","balanceVersion":"c5f1dd9c89d9eba168bce94a88c776c7296435fb95ec0de9051bd12613ae4b28"});
 const UNITS = [
   {
     "id": "U01",
@@ -3799,7 +3799,7 @@ const FieldRoutes={
   astra:{start:['A17','A02','A11','A15','A14'],boss:['A01','A13','A05','A09']},
   monarch:{start:['M06','M02','M13','M16','M10'],boss:['M07','M19','M05','M12']}
 };
-const SeasonRoutes=TrainingRoutes;
+const SeasonRoutes=FieldRoutes;
 
 // Offsets in season order exclude the player. Each region uses all three
 // rivals and consecutive stages never repeat, including across boundaries.
@@ -5343,7 +5343,8 @@ function orderEliteAI(cp,interdict=false,plan=null){
     if(retreat&&planMove(cp,retreat.at(-1))&&planWithdraw(cp))return;
   }
   const roll=(salt)=>rand(state.round*97+FactionRegistry.index(cp.id)*23+salt+31*cp.side);
-  if(campaignSeat(cp.side)&&roll(17)>campaignProfile().accuracy){
+  const hullUnderFire=storyBattle()&&state.carrierHP[1]<state.carrierMaxHP&&plan?.dockWatch?.some(u=>u.firing);
+  if(campaignSeat(cp.side)&&!hullUnderFire&&roll(17)>campaignProfile().accuracy){
     // Spend a turn repositioning or watching the dock; no free attacks or resources.
     if(chosen.path.length&&roll(31)<.65)planMove(cp,chosen.path[0]);else planGuard(cp);
     return;
@@ -5433,6 +5434,20 @@ function campaignFeatures(){
   ]);
   return [missionNumber(state.stageId)/5,...sides];
 }
+
+function storyBattle(){
+  return state.matchMode==='campaign'&&state.campaignDifficulty&&!!state.missionStats&&!state.rival;
+}
+function storyBudget(side){
+  if(!storyBattle())return null;
+  const balance=state.corium[side],income=state.deposits[side]/Math.max(1,state.round-1);
+  // Never count carried ore as a deposit. Bank when four average rounds could
+  // close the game, and keep paying for emergency cover at a threatened dock.
+  const bank=balance>=CFG.goal*.8||balance>=CFG.goal*.6&&balance+income*4>=CFG.goal;
+  const grow=!bank&&state.round<=19&&balance<CFG.goal*.65;
+  const overextended=state.round>=12&&balance<state.corium[1-side]&&state.deposits[side]<state.coriumSpent[side]+CFG.goal*.25;
+  return {bank,grow:grow&&!overextended,crew:overextended?7:grow?13:11,overextended};
+}
 function campaignOrders(interdict){
   if(state.round===4&&!state.aiSample){
     state.aiSample=campaignFeatures();
@@ -5447,7 +5462,7 @@ function campaignOrders(interdict){
   const lastReserve=!profile.mission&&profile.level===3&&!state.enemyLibrary.length&&state.enemyHand.length===1;
   const slots=(profile.level===1&&state.round<4?0:profile.escorts)+Number(lastReserve||profile.level===10&&mode==='raid');
   const hand=()=>state.enemyHand.filter(id=>canRedeploy(1,id));
-  const save=mode==='bank';
+  const save=mode==='bank'||(mode!=='defend'&&storyBudget(1)?.bank);
   while(active().length<slots&&(!save||!active().length&&state.corium[1]<CFG.goal*.8)){
     const affordable=hand().filter(id=>deployCost(1,id)<=state.corium[1]);
     // A threatened home lane needs a screen, otherwise avoid a duplicate role.
@@ -5542,16 +5557,25 @@ function AIplan(side=1,interdict=false) {
       return score;
     });
     const safest=Math.min(...risk);
-    for(const [i,r] of risk.entries())setMineRoute(side,i,r<=safest+1);
+    if(storyBudget(side)?.overextended){
+      // When stuck in a losing reinvestment loop, keep a short lane instead of
+      // distributing the whole crew across all three mines under pressure.
+      const steps=mineDistancesFromDock(side);
+      const nearest=steps.indexOf(Math.min(...steps.slice(1)),1);
+      const open=risk.map((r,i)=>Number.isFinite(steps[i])&&(i===nearest||r<=safest+1&&i===0));
+      if(!open.some(Boolean))open[risk.indexOf(safest)]=true;
+      for(const [i,on] of open.entries())setMineRoute(side,i,on);
+    }else for(const [i,r] of risk.entries())setMineRoute(side,i,r<=safest+1);
   }
   if(state.environment.kind==='vein'&&(state.round-1)%state.environment.rules.period===0&&state.round>1){
     const active=state.environment.current,steps=mineDistancesFromDock(side);
     const closest=steps.indexOf(Math.min(...steps));
     for(let i=0;i<steps.length;i++)setMineRoute(side,i,i===active||i===closest);
   }
-  const slots=Math.min(3,1+Math.floor(level/3)),crewGoal=15;
+  const policy=storyBudget(side);
+  const slots=Math.min(3,1+Math.floor(level/3)),crewGoal=policy?.crew??15;
   const alarm=dockAlarm(side);
-  const bank=state.round>=20&&state.corium[side]>=1100;
+  const bank=policy?.bank||state.round>=20&&state.corium[side]>=1100;
   while(alive().length<slots&&(!bank||!alive().length&&state.corium[side]<1500||alarm&&alive().length<alarm.slots)){
     const id=hand.find(key=>canRedeploy(side,key)&&deployCost(side,key)<=state.corium[side]);
     const spot=border(state.site[side]).find(p=>deploymentCell(side,p));
@@ -5564,11 +5588,11 @@ function AIplan(side=1,interdict=false) {
   const waiting=escorts<slots?hand.filter(id=>canRedeploy(side,id)):[];
   const reserve=waiting.length?Math.min(...waiting.map(id=>deployCost(side,id))):recruit;
   const budget=()=>state.corium[side]-reserve;
-  if(!bank&&count<crewGoal&&count>=troopCapacity(side)&&budget()>=(troopUpgradePrice(side,2)??Infinity)+recruit){
+  if(!bank&&(!policy||policy.grow)&&count<crewGoal&&count>=troopCapacity(side)&&budget()>=(troopUpgradePrice(side,2)??Infinity)+recruit){
     applyTrooperUpgrade(side,2);
   }
-  if(count<Math.min(troopCapacity(side),crewGoal)&&budget()>=recruit)produceTrooper(side);
-  if(!bank&&escorts&&count>=3){
+  if((!policy||count<3||(!policy.bank&&(!bank||count<7)))&&count<Math.min(troopCapacity(side),crewGoal)&&budget()>=recruit)produceTrooper(side);
+  if(!bank&&(!policy||policy.grow)&&escorts&&count>=3){
     const threatened=state.captains.some(c=>c.live&&c.side!==side&&activeTroops(side).some(t=>attackDistance(c,t)<=2));
     const index=threatened||state.upgrades[side][1]>state.upgrades[side][0]?0:1;
     const price=troopUpgradePrice(side,index);
@@ -7131,7 +7155,7 @@ const StoryOrders=(()=>{
   // belongs to this battle only. Normal schedules resume after it expires.
   function contestCenter(plan){
     const m=plan.profile.mission,round=state.round;
-    if(m<2||plan.mode==='bank'||plan.mode==='defend')return;
+    if(m<2||m===2&&storyBattle()&&round<6||plan.mode==='bank'||plan.mode==='defend')return;
     const miners=activeTroops(0).filter(t=>t.mode==='mining'&&t.mine===0);
     if(miners.length>=2)state.centralWatch=round+4;
     if(!state.centralWatch||state.centralWatch<round)return;
@@ -7152,7 +7176,7 @@ const StoryOrders=(()=>{
     if(state.round<3||plan.mode==='bank'||plan.mode==='defend'||plan.mode==='raid')return;
     const guards=state.captains.filter(u=>u.side===0&&u.live&&!inHomeBerth(u));
     const crew=activeTroops(0),visible=crew.filter(t=>!baseImmune(t));
-    // From round seven, an exposed group at the central crossing opens
+    // After the opening, an exposed group at the central crossing opens
     // the way to the carrier. A close escort on either face holds the
     // crossing; a lone scout elsewhere still screens its own mine.
     const atCenter=u=>state.mineFaces[0].some(p=>attackDistance(u,p)<=1);
@@ -7175,7 +7199,7 @@ const StoryOrders=(()=>{
     // responder. No extra income, free deployment, or forced withdrawal.
     // The target lane was already checked above. A guard on a different
     // lane cannot protect this one just by being alive.
-    if(state.round>=5&&crew.length>=5)plan.profile.escorts=2;
+    if(state.round>=(storyBattle()?9:5)&&crew.length>=5)plan.profile.escorts=2;
   }
   // Both garrisons are visible. A patrol pacing the first tile in front
   // of the AI berth still counts as a home guard. The player must actually
@@ -7204,10 +7228,11 @@ const StoryOrders=(()=>{
       if(!u.live||u.side!==0||inHomeBerth(u))continue;
       const aim=home.reduce((a,b)=>dist(u,b)<dist(u,a)?b:a);
       const gap=attackDistance(u,aim);
-      if(gap>2)continue;
-      threats.push({x:u.x,y:u.y,hp:u.curhp,aim,aboard:gap===0});
+      const firing=mission>1&&!!carrierAim(u,1,u);
+      if(gap>2&&!firing)continue;
+      threats.push({x:u.x,y:u.y,hp:u.curhp,aim:firing?tilePosition(u):aim,aboard:gap===0,firing});
     }
-    const landed=threats.filter(t=>t.aboard).length;
+    const landed=threats.filter(t=>t.aboard||t.firing&&state.carrierHP[1]<state.carrierMaxHP).length;
     // Keep the opening lesson forgiving: two actual landings are needed
     // and the ordinary first deployment time and cap still apply.
     if(mission===1?landed<2:!landed&&threats.length<2)return false;
@@ -7234,7 +7259,7 @@ const StoryOrders=(()=>{
       if(inOrderBerth(cp,at)||claimed.has(cellKey(at)))continue;
       for(const t of threats){
         const ready=canReserveAttack(cp,at,t.aim,false);
-        const score=(ready?18:0)+(t.aboard?13:0)-t.hp*.012-path.length*.17-
+        const score=(ready?18:0)+(t.firing?16:t.aboard?13:0)-t.hp*.012-path.length*.17-
           attackDistance(at,t.aim)*1.5-(RegionEnvironment.inside(at)?4:0);
         if(score<=best)continue;
         const to=ready?t.aim:canReserveAttack(cp,at,t,false)?{x:t.x,y:t.y}:null;
@@ -7262,8 +7287,8 @@ const StoryOrders=(()=>{
     contestCenter(plan);
     // Do not let the two opening missions reward unattended harvesting.
     if(mission<3){
-      const raidAt=mission===1?10:7;
-      if(mission===2)scoutConvoy(plan,raidAt);
+      const raidAt=mission===1?10:storyBattle()?9:7;
+      if(mission===2&&(!storyBattle()||state.round>=6))scoutConvoy(plan,raidAt);
       // A deployed starter prevents the automatic raid. A prolonged
       // losing standoff can still trigger the conditional sortie above.
       const guarded=state.captains.some(u=>u.side===0&&u.live&&(mission===1||!inHomeBerth(u)));

@@ -1140,6 +1140,18 @@ function royalCells(scene,walker){
   }
   // One shared movement preview for route lines and the native 3D ghost.
   // A saved command never contributes to the available-range tile fills.
+function orderChevron(g,a,b,s,attack){
+  const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+  if(!(length>10&&s>0))return;
+  const size=Math.min(length*.19,6.5,Math.max(3.1,4.2*s));
+  const at=attack?.57:.5;
+  g.save();g.translate(a.x+at*dx,a.y+at*dy);g.rotate(Math.atan2(dy,dx));
+  g.setLineDash([]);g.lineJoin='round';g.lineCap='round';g.globalAlpha=.98;
+  g.beginPath();g.moveTo(-size*.58,-size*.81);g.lineTo(size*.61,0);g.lineTo(-size*.58,size*.81);
+  g.strokeStyle='#081c26';g.lineWidth=Math.max(3.2,size*.98);g.stroke();
+  g.strokeStyle=attack?'#ffb38a':'#e5f5b4';g.lineWidth=Math.max(1.8,size*.52);g.stroke();
+  g.restore();
+}
   function plannedMoveVisuals(scene,showcase){
     const routes=new Map();if(showcase||scene.phase!=='command')return routes;
     const preview=scene===state&&selection?.live&&!selection.side&&selection.mode==='move'&&pointer.preview
@@ -1470,6 +1482,10 @@ function royalCells(scene,walker){
           const angle=Math.atan2(b.y-a.y,b.x-a.x);
           g.save();g.strokeStyle=focused?'#e5f5b4':'#a9c9b7';g.globalAlpha=focused?.96:.60;g.lineWidth=Math.max(1,1.45*s);
           g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
+          if(focused&&current.matchMode!=='tutorial'){
+            g.restore();orderChevron(g,a,b,s,false);
+            previous=tile;continue;
+          }
           g.translate((a.x+b.x)/2,(a.y+b.y)/2);g.rotate(angle);
           g.beginPath();g.moveTo(-3*s,-3*s);g.lineTo(s,0);g.lineTo(-3*s,3*s);g.stroke();g.restore();
           previous=tile;
@@ -1499,6 +1515,7 @@ function royalCells(scene,walker){
         commandVisualReport.attackLines.push({id:cp.id,side:cp.side,from:{x:from.x,y:from.y},to:{x:target.x,y:target.y},focused});
         g.save();g.strokeStyle='#ffac83';g.globalAlpha=focused?.96:.62;g.setLineDash([4*s,3*s]);g.lineWidth=Math.max(1,1.45*s);
         g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore();
+        if(focused&&current.matchMode!=='tutorial')orderChevron(g,a,b,s,true);
       }
     }
     if(!showcase){

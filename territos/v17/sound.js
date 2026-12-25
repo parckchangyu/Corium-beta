@@ -467,6 +467,16 @@ const FieldSound = (() => {
   // The listening point lies near the player's side of the projected screen.
   // Preserve stereo balance for numeric legacy calls and apply camera-relative
   // depth/distance attenuation only to actual world-positioned events.
+  function depthMix(sp,kind,rank,density){
+  if(!sp.world||rank>=3||!(kind.startsWith('weapon/')||kind.startsWith('guard/')||
+    kind.startsWith('receive/')||kind==='step'||kind==='mineHit'))return;
+  const distance=Math.min(1,sp.distance/1.45);
+  const depth=distance*distance*(3-2*distance);
+  const bed=kind==='step'||kind==='mineHit';
+  sp.gain*=1-(bed?.32:.13)*depth*(.42+.58*density);
+  sp.reflection=.085+.060*depth;
+  sp.reflectedPan=-sp.pan*(.57-.27*depth);
+}
   function spatial(position,rank=1){
     if(typeof position==='number')return {pan:Math.max(-.7,Math.min(.7,Number.isFinite(position)?position:0)),distance:0,gain:1,world:false};
     const {x,y,width,height}=position||{};
@@ -839,6 +849,7 @@ function crowdGain(voice,density){
       if(kind==='read/impact')last.set(key.replace('read/impact','receive/predicted'),at);
     }
     if(kind==='step')lastStep=walking?{deployment:actor.deployment,at:actor.stepAt}:null;
+    if(!override&&battle&&inMatch&&!globalThis.CORIUM_SKILL_PREVIEW)depthMix(sp,kind,rank,density);
     lastSpatial={kind,...sp};
     const voice={battle,work,kind,rank,sp,started:at,layers:new Set(),timers:new Set(),pending:0,stop(){
       if(!active.delete(voice))return;
@@ -880,7 +891,7 @@ function crowdGain(voice,density){
       voice.layers.add(record);
       howl.once('end',record.done,id);howl.once('playerror',record.done,id);
       howl.rate(speed,id);howl.volume(clamp(record.level*volume()*voice.gain),id);
-      howl.stereo?.(sp.pan,id);
+      howl.stereo?.(howl===engagementBank&&sprite.startsWith('far')?(sp.reflectedPan??sp.pan):sp.pan,id);
       played++;if(custom)customPlayed++;
     }
     const tail=field?(field[3]?field.slice(3):null):source===bank?tails[kind]:null,warm=[];
@@ -915,7 +926,7 @@ function crowdGain(voice,density){
           // The far lane is a short reflection of a busy exchange. Own it
           // under this voice so pause, focus changes and silence stop it.
           if(at-lastFire<=.72&&at-lastFar>=2.42&&density<.54&&layerCount()<MAX_LAYERS-6){
-            layer(engagementBank,'far'+farPlayed%3,1,.134);
+            layer(engagementBank,'far'+farPlayed%3,1,sp.reflection??.134);
             lastFar=at;farPlayed++;
           }
           lastFire=at;

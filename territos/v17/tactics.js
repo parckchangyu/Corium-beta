@@ -1133,6 +1133,47 @@ function bindEliteInfo(button){
   }
   button.onclick=()=>eliteInfo===kind?closeEliteInfo():openEliteInfo(kind,button);
 }
+function orderStrip(dock,unit,scene,resolveSkill){
+  let strip=dock.querySelector('.orderStrip');
+  const keys=scene.phase==='command'&&scene.winner==null&&scene.matchMode!=='tutorial'&&
+    unit.live&&unit.side===0&&!unit.mode?unit.commands:null;
+  if(!keys?.length){
+    strip?.remove();
+    return;
+  }
+  const steps=unit.route?.length||0;
+  const signature=[unit.id,steps,unit.order?.structure||'',...keys].join('|');
+  if(strip?.dataset.sequence===signature)return;
+  const doc=dock.ownerDocument;
+  if(!strip){
+    strip=doc.createElement('div');
+    strip.className='orderStrip';
+    strip.setAttribute('role','status');
+    strip.setAttribute('aria-atomic','true');
+    dock.append(strip);
+  }
+  const fragments=[],words=[];
+  for(const key of keys){
+    let label,kind=key;
+    if(key==='guard')label='경계';
+    else if(key==='move')label=steps?'이동 '+steps+'칸':'제자리';
+    else if(key==='withdraw')label='철수';
+    else if(key==='attack')label=unit.order?.structure==='carrier'?'캐리어 공격':
+      unit.order?.structure==='rock'?'바위 공격':'공격';
+    else if(key.startsWith('skill/')){
+      label=resolveSkill(unit,key.slice(6))?.name||'스킬';kind='skill';
+    }else continue;
+    if(words.length){
+      const arrow=doc.createElement('i');
+      arrow.setAttribute('aria-hidden','true');arrow.textContent='→';fragments.push(arrow);
+    }
+    const node=doc.createElement('span');
+    node.dataset.step=kind;node.textContent=label;fragments.push(node);words.push(label);
+  }
+  if(!words.length){strip.remove();return}
+  strip.replaceChildren(...fragments);strip.dataset.sequence=signature;
+  strip.setAttribute('aria-label','예약 순서 '+words.join(', '));
+}
 function syncCaptain(){
   const cp=selection;
   if(!cp?.live){hidePanels();return}
@@ -1156,6 +1197,7 @@ function syncCaptain(){
     }
   }
   CaptainHUD.sync(cp,m);
+  orderStrip(m,cp,state,(unit,id)=>FieldAbilities.skillFor(unit,id));
   if(!cp.side){
     for(const mode of ['attack','guard']){
       const button=m.querySelector('[data-mode="'+mode+'"]');

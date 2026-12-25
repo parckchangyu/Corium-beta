@@ -1,14 +1,14 @@
-import {secondary,shadeCloth} from './battle-life.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
-import {isolateFootWeights} from './elite-performance.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
+import {secondary,shadeCloth} from './battle-life.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
+import {isolateFootWeights} from './elite-performance.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
-import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
-import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
-import {loadMercerArt} from './mercer-glb-v1314.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
-import {createUnitArt} from './unit-art-v1313.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
+import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
+import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
+import {loadMercerArt} from './mercer-glb-v1314.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
+import {createUnitArt} from './unit-art-v1313.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
-import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
-import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=e8be7d49cf0670bb03aa9fdcd56264e41299f8a2';
+import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
+import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=431ca4be311867aae1e890568d9f9f4ff105a4fb';
 // One restrained enamel accent per approved ID. Only the cool, painted
 // surfaces of the original diffuse map are tinted. Faces keep their albedo.
 const trim=Object.freeze({
@@ -17,6 +17,26 @@ const trim=Object.freeze({
  A:[0x99ead1,0x77e8cd,0x92d5ad,0x6ed98d,0x8add93,0x8fc8df,0x8ad795,0xc0e799,0x56dfca,0x8fe1c6,0xcfe79c,0x78e9da,0x85cbb8,0x9ee6b3,0x78dbc2,0x68d4bb,0x7ddba6,0x8fdbc8,0x7bdaca,0xc4d99b],
  M:[0xcad7ff,0xb9d3ff,0xa9c0f1,0xc6d3e4,0xaabddd,0xcddfff,0xc2b4f9,0xbec8e8,0xbecbff,0xacc0e6,0xd2d6ef,0xadbbfb,0xc3ccff,0xdbdff8,0xc7bdf5,0xa4c6ef,0xd2d0fc,0xacc4ea,0xa5c9ec,0xd2c9fa]
 });
+function contactLight(axis,tint,unit,time,enabled){
+  axis.w=0;
+  if(!enabled)return;
+  const hit=unit.lastHit??unit.impact,age=time-hit?.at;
+  if(!(age>=0&&age<.205&&hit.loss>0)||hit.at<unit.entryAt)return;
+  const dx=hit.sx-(hit.x??unit.x),dz=hit.sy-(hit.y??unit.y);
+  const len=Math.hypot(dx,.24,dz);
+  if(!Number.isFinite(len))return;
+  let strength;
+  switch(hit.result){
+    case 'predicted':tint.setRGB(1,.22,.53);strength=.88;break;
+    case 'intercept':tint.setRGB(.19,.62,1);strength=.36;break;
+    case 'graze':tint.setRGB(1,.77,.17);strength=.31;break;
+    case 'hit':tint.setRGB(1,.26,.14);strength=.55;break;
+    default:return;
+  }
+  const t=age/(hit.result==='predicted'?.205:.143);
+  if(t>=1)return;
+  axis.set(dx/len,.24/len,dz/len,strength*(.62+.38*Math.min(1,hit.loss/40))*(1-t*t)**2);
+}
 function gradeInlay(level,promoted){
   return promoted?4:level>=30?3:level>=20?2:level>=10?1:0;
 }
@@ -128,6 +148,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    const ore={value:new T.Vector4(0,0,0,0)},dissolve={value:0},bounce={value:new T.Vector3()},drift={value:new T.Vector2()},materials=new Map();
    const enamel={value:new T.Color(insignia(id)??0xffffff)};
    const inlay={value:0};
+   const contactAxis={value:new T.Vector4(0,0,0,0)},contactTint={value:new T.Color()};
    const enamelBand={value:({수호:.62,돌격:.54,저격:.75,화력:.51,제어:.68,지원:.73})[row.art.u.role]??.6};
    function owned(src){
      if(materials.has(src))return materials.get(src);
@@ -135,13 +156,24 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
      m.onBeforeCompile=shader=>{
        shadeCloth(shader,drift);
        shader.uniforms.ore=ore;
+       shader.uniforms.contactAxis=contactAxis;
+       shader.uniforms.contactTint=contactTint;
        shader.uniforms.groundBounce=bounce;
        shader.uniforms.enamel=enamel;
        shader.uniforms.enamelBand=enamelBand;shader.uniforms.inlay=inlay;
-       shader.vertexShader='uniform vec4 ore;varying float veinGlow,groundMask,crHeight;\n'+shader.vertexShader.replace(
+       shader.vertexShader='varying float armourLight;uniform vec4 contactAxis,ore;varying float veinGlow,groundMask,crHeight;\n'+shader.vertexShader.replace(
          '#include <project_vertex>',
          `crHeight=position.y;groundMask=1.-smoothstep(.04,.48,transformed.y);
           veinGlow=0.;
+          armourLight=0.;
+          if(contactAxis.w>0.){
+            #if defined(STANDARD) || defined(LAMBERT) || defined(PHONG)
+              float alignment=dot(normalize(transformedNormal),mat3(viewMatrix)*contactAxis.xyz);
+            #else
+              float alignment=dot(normalize(mat3(modelMatrix)*normal),contactAxis.xyz);
+            #endif
+            armourLight=contactAxis.w*smoothstep(-.15,.68,alignment);
+          }
           if(ore.w>0.){
             #if defined(STANDARD) || defined(LAMBERT) || defined(PHONG)
               float faced=dot(normalize(transformedNormal),mat3(viewMatrix)*ore.xyz);
@@ -151,7 +183,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
             veinGlow=ore.w*max(0.,faced)*(.24+.76*(1.-smoothstep(.08,.92,transformed.y)));
           }
           #include <project_vertex>`);
-       shader.fragmentShader='varying float veinGlow;uniform vec3 groundBounce,enamel;uniform float enamelBand,inlay;\nvarying float groundMask,crHeight;\n'+shader.fragmentShader.replace(
+       shader.fragmentShader='varying float armourLight;uniform vec3 contactTint;varying float veinGlow;uniform vec3 groundBounce,enamel;uniform float enamelBand,inlay;\nvarying float groundMask,crHeight;\n'+shader.fragmentShader.replace(
          '#include <color_fragment>',
          `#include <color_fragment>
           diffuseColor.rgb*=vec3(1.)+groundMask*groundBounce;
@@ -172,6 +204,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
             vec3 thread=inlay>3.5?vec3(1.26,.76,.21):vec3(.18)+enamel*.94;
             diffuseColor.rgb=mix(diffuseColor.rgb,thread,mask*stitch*.69);
           }
+          diffuseColor.rgb+=contactTint*armourLight*(.23+.55*mask+.22*panel);
           diffuseColor.rgb+=veinGlow*(vec3(.077,.025,.158)+vec3(.31,.09,.46)*originalPigment);`);
        shader.uniforms.collapseFade=dissolve;
        shader.fragmentShader='uniform float collapseFade;\n'+shader.fragmentShader.replace(
@@ -189,7 +222,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    if(!row.art.trooper)scene.traverse(x=>{
      if(x.isMesh)x.material=Array.isArray(x.material)?x.material.map(owned):owned(x.material);
    });
-   row.external={scene,skins,shadow,dissolve,bounce,ore,drift,materials,inlay,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
+   row.external={scene,skins,shadow,dissolve,bounce,ore,drift,materials,inlay,contactAxis,contactTint,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
    row.external.polish=makePoseRig(T,scene,rec.motions,id);
    row.g.userData.unitArt=meta(id);
  }
@@ -267,6 +300,8 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
      row.awaitingExternal=false;row.g.visible=true;
      return;
    }
+   contactLight(row.external.contactAxis.value,row.external.contactTint.value,u,time,
+     !reduced&&!showcase&&(p.field||terminal?.name==='death')&&battle?.phase==='action'&&globalThis.CORIUM_VIEW?.particles!==false);
    row.external.inlay.value=gradeInlay(u.uniformLevel,u.promoted);
    if(u.promoted&&!row.external.regalia)dressUniform(row,u.id);
    const drift=row.external.drift.value;

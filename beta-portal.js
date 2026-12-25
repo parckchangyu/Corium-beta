@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.671',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.681',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -214,8 +214,8 @@
         if(form.hasAttribute('aria-busy'))return;
         const name=form.elements.login.value;
         dialog.close();form.reset();
-        const back=()=>{showMenu('home');signIn('',false,name)};
-        if(!Training.preview(back))back();
+        const back=action=>{showMenu('home');signIn('',action==='signup',name)};
+        if(!Training.preview(back,true))back();
       };
     }
     form.onsubmit=async e=>{
@@ -2299,6 +2299,17 @@ globalThis.Training=(()=>{
   });
   const all=topics.flatMap(t=>t.items),ids=Object.freeze(all.map(item=>item.id));
   const profile=()=>TrainingProfile.get();
+  const groups=[topics.slice(0,5),topics.slice(5)];
+  const names=['기본','심화'];
+  const groupFor=key=>groups[0].some(t=>t.key===key)?0:1;
+  function groupTabs(chapter,completed){
+    return '<div class="trainingGroups" role="group" aria-label="훈련 과정">'+groups.map((group,i)=>{
+      const items=group.flatMap(t=>t.items);
+      const done=items.filter(row=>completed.includes(row.id)).length;
+      return '<button type="button" data-path="'+i+'" aria-pressed="'+(groupFor(chapter)===i)+'">'+
+        names[i]+' <span>'+done+'/'+items.length+'</span></button>';
+    }).join('')+'</div>';
+  }
   function upcoming(){
     const {cursor,completed}=profile();
     return cursor&&ids.includes(cursor.id)&&!completed.includes(cursor.id)?cursor.id:ids.find(id=>!completed.includes(id))||'11';
@@ -2313,6 +2324,8 @@ globalThis.Training=(()=>{
     selected??=next.slice(0,2);
     const topic=topics.find(t=>t.key===selected),complete=completed.length===ids.length;
     const enrolled=profileData.rewardBook?.commission;
+    const guided=enrolled==='pending'&&!complete;
+    const chapters=guided?groups[groupFor(topic.key)]:topics;
     if(enrolled==='pending'&&complete&&TrainingLedger.graduated(profileData.rewardBook.training)){
       return AcademyReward.mount(pane);
     }
@@ -2322,15 +2335,15 @@ globalThis.Training=(()=>{
       ${enrolled==='pending'&&!complete?`<button type="button" class="cadetNext" data-resume-lesson="${next}">${completed.length||cursor?'이어서':'첫 훈련'} · ${all.find(i=>i.id===next).title} ›</button>`:''}
       <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
       ${enrolled?'<span class="cadetAward">'+(claimed?'수료 완료':'수료 보상 · 첫 부대 5기')+'</span>':`<button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button>`}</header>
-      <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
-      ${topics.map(t=>{
+      <div class="trainBody">${guided?'<div class="trainingRail">'+groupTabs(topic.key,completed):''}<div class="trainTopics" role="group" aria-label="훈련 과목">
+      ${chapters.map(t=>{
         const done=t.items.filter(i=>completed.includes(i.id)).length,active=!complete&&next.startsWith(t.key);
         const status=done===t.items.length?'<i aria-label="완료">✓</i>':
           active?'<i class="trainCount">다음</i>':t.items.length>1?`<i class="trainCount">${done}/${t.items.length}</i>`:'';
         return `<button type="button" data-topic="${t.key}" aria-pressed="${t===topic}"${active?' aria-current="step"':''}>
           <small>${t.key}</small>${icon(t.emblem)}<b>${t.name}</b>${status}</button>`;
       }).join('')}</div>
-      <article data-chapter="${topic.key}"><small>${icon(topic.emblem)}훈련　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
+      ${guided?'</div>':''}<article data-chapter="${topic.key}"><small>${icon(topic.emblem)}${guided?names[groupFor(topic.key)]:'훈련'}　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
       <div class="trainLessons">${topic.items.map(({id,title})=>{
         const past=completed.includes(id),resume=(checkpoints?.[id]??(cursor?.id===id?cursor.step:0))>0;
         return `<button type="button" data-lesson="${id}" class="${topic.items.length===1||id===next&&!complete?'recommended':''}">
@@ -2339,8 +2352,12 @@ globalThis.Training=(()=>{
         (past&&id==='08C'?'<button type="button" data-timed>실전 연습 · 멈춤 없이 추격　›</button>':'');
       }).join('')}</div></article></div></section>`;
     const box=pane.querySelector('.trainHub'),list=box.querySelector('.trainTopics');
-    if(enrolled==='pending'){
-      box.querySelector('article p').insertAdjacentHTML('afterend','<small class="cadetNote">빌린 대원으로 연습해요 · 수료하면 내 세력을 골라요</small>');
+    if(guided&&topic.key==='01'){
+      box.querySelector('article p').insertAdjacentHTML('afterend','<small class="cadetNote">기본 5 · 심화 14 수료 후 세력 선택</small>');
+    }
+    if(guided&&topic.key==='01'){
+      const visit=box.querySelector('[data-convoy]');
+      box.querySelector('.trainLessons').append(visit);
     }
     const current=list.querySelector('[aria-pressed=true]');
     const top=current.offsetTop,bottom=top+current.offsetHeight;
@@ -2352,6 +2369,15 @@ globalThis.Training=(()=>{
     box.onclick=e=>{
       const b=e.target.closest('button');
       if(!b||claiming)return;
+      if(b.hasAttribute('data-path')&&guided){
+        const group=groups[Number(b.dataset.path)];
+        if(!group||group.includes(topic))return;
+        const target=group.find(t=>next.startsWith(t.key))||
+          group.find(t=>t.items.some(i=>!completed.includes(i.id)))||group[0];
+        selected=target.key;hub();
+        pane.querySelector('[data-path][aria-pressed=true]')?.focus({preventScroll:true});
+        return;
+      }
       if(b.dataset.resumeLesson===next){
         selected=next.slice(0,2);
         start(next);return;
@@ -2414,12 +2440,12 @@ globalThis.Training=(()=>{
   function unfocus(){
     for(const node of document.querySelectorAll('[data-coach]'))node.removeAttribute('data-coach');
   }
-  function leave(){
+  function leave(action){
     if(!session)return;
     const {root,abort,previous,previousExit}=session;
     clearPointer();abort.abort();root.remove();unfocus();cleanField();
     $('fieldName').textContent=previous;delete app.dataset.training;session=null;
-    if(previousExit)previousExit();else showMenu('training');
+    if(previousExit)previousExit(action);else showMenu('training');
     FieldMusic.update();
   }
   function record(id){
@@ -2436,15 +2462,22 @@ globalThis.Training=(()=>{
     selected=upcoming().slice(0,2);
     showMenu('training');
   }
-  function preview(previousExit=()=>showMenu('training')){
-    return start('00',false,true,previousExit);
+  function preview(previousExit=()=>showMenu('training'),guest=false){
+    const follow=guest?'계정 만들기':profile().completed.length<ids.length?'다음 훈련':'훈련 목록';
+    const finish=action=>{
+      if(action!=='continue')return previousExit();
+      if(guest)return previousExit('signup');
+      previousExit();
+      if(profile().completed.length<ids.length)start(upcoming());
+    };
+    return start('00',false,true,finish,0,{follow,guest});
   }
   // These visits have a disposable field and never own a course checkpoint.
   function district(zone=1,back=()=>showMenu('training')){
     if(![1,2,3].includes(zone))return false;
     return start('D2',false,true,back,3*(zone-1));
   }
-  function start(id,timed=false,restart=false,previousExit=null,entry=0){
+  function start(id,timed=false,restart=false,previousExit=null,entry=0,trialOptions=null){
     const trial=(id==='00'||id==='D1'||id==='D2')&&typeof previousExit==='function';
     if(!trial&&!ids.includes(id)||active()||claiming||state?.winner===null)return false;
     if(!trial)selected=id.slice(0,2);
@@ -2453,7 +2486,7 @@ globalThis.Training=(()=>{
       mock=true;if(!replay)TrainingProfile.save({cursor:{id,step:0}});
       TrainingMock.start();return;
     }
-    const h={start:field,ship,spawn,goto:go,note,timed,exit:leave};
+    const h={start:field,ship,spawn,goto:go,note,timed,exit:leave,follow:trialOptions?.follow};
     const factory=id==='D2'?DistrictTrials:id==='D1'?DockTrials:trial?FirstConvoy:id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
       (id.startsWith('09')||id.startsWith('10')?AdvancedTraining:BasicTraining);
     const steps=factory(h)[id],root=document.createElement('section');
@@ -2463,6 +2496,7 @@ globalThis.Training=(()=>{
     const abort=new AbortController(),options={capture:true,signal:abort.signal};
     session={root,id,steps,replay,timed,previousExit,abort,previous:$('fieldName').textContent,
       coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks'),tip:root.querySelector('.trainPointer')};
+    if(trialOptions?.guest)root.dataset.guest='true';
     document.body.append(root);app.dataset.training=id;
     if(id==='D1'||id==='D2')root.classList.add('oneOrder');
     if(id==='D2')root.classList.add('districtTrial');
@@ -2626,9 +2660,11 @@ globalThis.Training=(()=>{
       const complete=profile().completed.length===ids.length;
       const next=upcoming();
       selected=next.slice(0,2);
-      item={wide:true,title:complete?'전 과목 수료':'훈련 완료',
+      const crossing=inAcademy()&&!complete&&s.id==='05'&&
+        groups[0].every(t=>profile().completed.includes(t.key));
+      item={wide:true,title:complete?'전 과목 수료':crossing?'기본 훈련 완료':'훈련 완료',
         text:all.find(i=>i.id===s.id).title+'　✓　'+profile().completed.length+' / '+ids.length+
-          (!complete&&!s.previousExit?'\n다음　'+next+' · '+all.find(i=>i.id===next).title:
+          (!complete&&!s.previousExit?'\n다음　'+(inAcademy()?names[groupFor(next.slice(0,2))]+' ':'')+next+' · '+all.find(i=>i.id===next).title:
             complete&&!profile().claimed?(inAcademy()?'\n첫 세력을 선택하세요':'\n훈련 목록에서 통합 상자를 받아 주세요'):'')};
     }
     s.current=item;
@@ -2921,9 +2957,23 @@ globalThis.CoriumRecovery=(()=>{
         engine.retryField(c);
       };
       const tutorial=['tutorial','training-mock'].includes(state.matchMode);
-      shield=failed?prompt('전장을 불러오지 못했어요','전투 시간은 멈춰 있어요\n연결을 확인한 뒤 다시 시도해 주세요',[
-        ['다시 시도',retry],[tutorial?'훈련 목록':'작전 선택',()=>{shield=null;waiting=null;goBack()}]
-      ]):prompt('전장 준비 중','화면이 준비되면 전투가 시작돼요',[]);
+      const guest=document.querySelector('#training[data-guest="true"]');
+      const trial=state.convoyTrial||document.querySelector('#app[data-training="00"]');
+      const graphics=status==='failed'&&engine?.graphicsFailure?.();
+      const title=graphics?'3D 화면을 열 수 없어요':'전장을 불러오지 못했어요';
+      const tip=(local?'전투 시간은 멈춰 있어요':'대전은 계속 진행돼요')+
+        (graphics?'\n다른 앱을 닫고 다시 시도해 주세요\n이 기기에는 WebGL 2가 필요해요':'\n연결을 확인한 뒤 다시 시도해 주세요');
+      const exitLabel=guest?'로그인으로':trial?'체험 종료':tutorial?'훈련 목록':'작전 선택';
+      const back=()=>{shield=null;waiting=null;goBack()};
+      shield=failed?prompt(title,tip,[
+        ['다시 시도',retry],local?[exitLabel,back]:['새로고침',()=>location.reload()]
+      ]):prompt('전장 준비 중',local?'화면이 준비되면 전투가 시작돼요':'대전은 계속 진행돼요',[]);
+      if(!failed&&trial){
+        const cancel=document.createElement('button');
+        cancel.type='button';cancel.textContent=exitLabel;
+        cancel.onclick=()=>{closeShield();back()};
+        shield.querySelector('footer').append(cancel);
+      }
     }
     return true;
   }
@@ -2969,7 +3019,8 @@ globalThis.FirstConvoy=function(h){
       enter(){won=state.winner===0;BattleCinema.finish()},
       text:()=>won?(choice==='경계'?'경계로 길목의 적을 막았어요':'예측 적중으로 적을 먼저 쓰러뜨렸어요')+'\n광석이 캐리어에 입고돼 승리했어요':
         '짐을 실은 트루퍼가 길목에서 쓰러졌어요\n경계나 예측 공격으로 호위해 보세요',
-      choices:[['다시 지휘',()=>{h.goto(0);return false}],['체험 종료',()=>{h.exit();return false}]]}
+      choices:[['다시 지휘',()=>{h.goto(0);return false}],['체험 종료',()=>{h.exit();return false}],
+        ...(h.follow&&h.follow!=='훈련 목록'?[[h.follow,()=>{h.exit('continue');return false}]]:[])]}
   ]};
 };
 
@@ -3818,11 +3869,13 @@ globalThis.CoriumLobby=(()=>{
     const {rule,stage:map,faction,ids,captain,teams,bestOf,slot,edited}=draft;
     const counts=presets.map(i=>roster(faction,i).length);
     const levels=ids.map(id=>confirmed&&draft.submitted?.[id]||level(id));
+    const absent=i=>r?.occupied[i]&&r.connected?.[i]===false;
+    const away=joined&&open&&absent(1-r.seat);
     const eligible=valid(),can=available&&!busy&&!reconnecting&&eligible;
     const canFill=mine(faction).length>ids.length;
     // Repeated state broadcasts must not dismiss a local editor, steal focus,
     // or restart image loading when nothing visible has changed.
-    const fingerprint=JSON.stringify([r?.code,r?.status,r?.seat,r?.occupied,r?.ready,pending,
+    const fingerprint=JSON.stringify([r?.code,r?.status,r?.seat,r?.occupied,r?.connected,r?.ready,pending,
       available,!!busy,reconnecting,eligible,canFill,rule,map,faction,slot,counts,edited,ids,captain,levels,bestOf,starting]);
     if(last===fingerprint)return;
     last=fingerprint;
@@ -3832,14 +3885,14 @@ globalThis.CoriumLobby=(()=>{
     const setup=!r&&!pending&&!starting;
     const status=pending?'초대 확인 중':!r?'친선전':!open?(r.status==='playing'?'대전 중':'대전 종료'):
       guest?(full?'입장 마감':'초대 코드'):host?'방장':'참가자';
-    const seats=r?[0,1].map(i=>`<span data-on="${!!r.ready[i]}">${r.seat===i?'나':i?'참가자':'방장'} · ${r.ready[i]?'준비 완료':r.occupied[i]?'편성 중':'대기 중'}</span>`).join(''):'';
-    const hint=!available?'서버 연결 확인':!eligible?(canFill?'+ 대원 추가':'보유 대원 5명 필요'):pending?'초대 확인 중':guest&&full?'입장 마감':
+    const seats=r?[0,1].map(i=>`<span data-on="${!!r.ready[i]}">${r.seat===i?'나':i?'참가자':'방장'} · ${absent(i)?'재접속 중':r.ready[i]?'준비 완료':r.occupied[i]?'편성 중':'대기 중'}</span>`).join(''):'';
+    const hint=!available?'서버 연결 확인':away?'상대 복귀 후 다시 준비':!eligible?(canFill?'+ 대원 추가':'보유 대원 5명 필요'):pending?'초대 확인 중':guest&&full?'입장 마감':
       confirmed?'상대 준비 대기':edited?'임시 편성 · 프리셋 선택 시 복원':
       host&&r?.ready?.some(Boolean)?'설정 변경 시 준비 해제':r&&!full?'친구 대기 중':'보상 · 각인 제외';
     const cta=(key,label,ok)=>`<button type="button" class="flGo" data-${key}${enabled(ok)}>${label}</button>`;
     const action=reconnecting?cta('restore','재연결 중',false):starting?cta('cancel','연결 취소',true):pending?cta('join','확인 중',false):
       !open?cta('closed',status,false):guest?cta('join','입장',can&&!full):
-      confirmed?cta('unready','준비 취소',available&&!busy):cta('ready','준비 완료',can);
+      away?cta('ready','상대 대기',false):confirmed?cta('unready','준비 취소',available&&!busy):cta('ready','준비 완료',can);
     const code=String(r?.code||'').replace(/[^a-zA-Z0-9_-]/g,'');
     const display=code.length===8?code.slice(0,4)+' '+code.slice(4):code;
     root.innerHTML=`
@@ -4221,15 +4274,27 @@ globalThis.FriendField=(()=>{
     button.disabled=waiting;
     button.textContent=mine?'요청 취소':other?action+' 수락':action;
   }
-  function result({winner,reason}){
+  function outcome(winner,reason,endReason){
+    if(reason!=='battle')return ({surrender:'기권으로 종료',forfeit:'기권으로 종료',disconnect:'연결 종료',
+      timeout:'시간 초과',expired:'초대 만료',void:'경기 취소'})[reason];
+    return ({
+      'carrier-destroyed':winner===0?'적 캐리어 격침':'아군 캐리어 격침',
+      'both-carriers-lost':'캐리어 동시 격침',
+      'ore-goal':winner===0?'코리움 목표 달성':'상대 코리움 목표 달성',
+      'simultaneous-equal-goal':'목표 동시 달성 · 동점',
+      'round-score':'라운드 종료 · 코리움 판정',
+      'round-score-tie':'라운드 종료 · 동점'
+    })[endReason];
+  }
+  function result({winner,reason,endReason,corium}){
     if(ended)return;
     ended=true;
     if(active())shots=[];
     if(active()){hidePanels();closeToken();$('battleTools').hidden=true}
     const title=winner===0?'승리':winner===1?'패배':winner===2?'무승부':'경기 무효';
-    const details=({surrender:'기권으로 종료',forfeit:'기권으로 종료',disconnect:'연결 종료',
-      timeout:'시간 초과',expired:'초대 만료',void:'경기 취소'})[reason];
-    const score=scene&&winner!=null?'코리움  '+scene.corium.map(v=>Math.floor(v).toLocaleString('ko-KR')).join('  /  '):'';
+    const details=outcome(winner,reason,endReason??scene?.endReason);
+    const totals=corium??scene?.corium;
+    const score=totals&&winner!=null?'코리움  '+totals.map(v=>Math.floor(v).toLocaleString('ko-KR')).join('  /  '):'';
     const r=FriendLink.room(),tally=series(r);
     if(active()&&tally)$('fieldName').textContent='친선전 · '+tally;
     const note=[details,tally&&'나  '+tally+'  상대',score,'랭킹·보상 제외'].filter(Boolean).join('\n');

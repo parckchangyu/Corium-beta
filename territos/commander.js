@@ -1,12 +1,38 @@
 // Device-only diagnostics. No identifiers, recording, network traffic or storage.
 globalThis.CoriumDisplayReport=(()=>{
+  function actionPacing(){
+  const size=120,head=new Float32Array(size),tail=new Float32Array(size);
+  let n=0,last,round;
+  function reset(){n=0;last=round=undefined}
+  function interrupt(){last=undefined}
+  function push(match,now){
+    if(match.phase!=='action'||match.pause||match.matchMode==='tutorial'||match.settlingCommand){
+      interrupt();return;
+    }
+    const dt=now-last;
+    if(round===match.round&&dt>0&&dt<1000){
+      if(n<size)head[n]=dt;
+      tail[n++%size]=dt;
+    }
+    round=match.round;last=now;
+  }
+  function read(){
+    if(n<size)return null;
+    const p95=values=>Math.round(values.slice().sort()[Math.ceil(size*.95)-1]*10)/10;
+    const rate=Math.round(1000*size/tail.reduce((sum,v)=>sum+v,0));
+    return {window:size,count:n,first:n>=size*2?p95(head):null,recent:p95(tail),fps:rate,
+      slow:tail.reduce((sum,v)=>sum+(v>50),0)};
+  }
+  return {read,push,reset,interrupt};
+}
+  const action=actionPacing();
   const ring=new Float32Array(600), names=['shadow','terrain','landscape','depth','actors','effects'];
   let active=null,start,trial,first,command,input,bytes,last,previous,order;
   let count=0,slow=0,submit=0,samples=0,steps=new Float64Array(6);
   function reset(){
     last=previous=order=undefined;
     count=slow=samples=submit=0;
-    steps.fill(0);
+    steps.fill(0);action.reset();
   }
   function enter(){
     start=performance.now();trial=true;active=null;input=command=first=undefined;
@@ -20,7 +46,8 @@ globalThis.CoriumDisplayReport=(()=>{
     }
     const now=performance.now();
     if(start!=null&&first==null)first=now-start;
-    if(document.hidden||match.pause||match.phase==='ended'){last=undefined;return}
+    if(document.hidden||match.pause||match.phase==='ended'){last=undefined;action.interrupt();return}
+    action.push(match,now);
     if(order!=null&&input==null){input=now-order;order=undefined}
     if(previous!==match.phase)last=undefined;
     if(last!=null&&now>last){
@@ -41,7 +68,7 @@ globalThis.CoriumDisplayReport=(()=>{
   const ms=x=>x==null?null:Math.round(x*10)/10;
   function read(){
     const data=ring.slice(0,Math.min(count,ring.length)).sort();
-    return {preloadBytes:bytes??null,firstFrame:ms(first),firstOrder:start!=null?ms(command):null,
+    return {action:action.read(),preloadBytes:bytes??null,firstFrame:ms(first),firstOrder:start!=null?ms(command):null,
       orderToDraw:ms(input),intervals:count,window:data.length,over50:slow,
       median:ms(data[Math.ceil(data.length*.5)-1]),p95:ms(data[Math.ceil(data.length*.95)-1]),
       submitCPU:samples?ms(submit/samples):null,
@@ -53,14 +80,20 @@ globalThis.CoriumDisplayReport=(()=>{
     return '<p class="sceneStats">최근 전장 '+r.window+'프레임 · 중앙값 '+r.median+'ms · 상위 5% 경계 '+r.p95+'ms'+
       (r.orderToDraw!=null?' · 첫 명령 후 화면 갱신 '+r.orderToDraw+'ms':'')+'</p>';
   }
-  globalThis.document?.addEventListener?.('visibilitychange',()=>{last=order=undefined});
+  globalThis.document?.addEventListener?.('visibilitychange',()=>{last=order=undefined;action.interrupt()});
   globalThis.document?.addEventListener?.('click',e=>{if(e.target?.closest?.('#guestConvoy'))enter()},true);
+  globalThis.addEventListener?.('resize',action.interrupt);
   function details(){
     const r=read(),settings=globalThis.CORIUM_VIEW;
     const version=document.title.match(/v[0-9]+[.][0-9]+/)?.[0]||'BETA';
     const parts=['CORIUM '+version+' · '+innerWidth+'×'+innerHeight,
       (settings?.quality==='low'?'절전':'자동')+' · '+(settings?.fps===30?30:60)+' FPS 제한'];
     if(r.p95!=null)parts.push('화면 간격 P95 '+r.p95+'ms · '+r.window+'프레임');
+    if(r.action){
+      const a=r.action;
+      parts.push('교전 '+a.window+'프레임 · '+a.fps+' FPS · 50ms 초과 '+a.slow+'회');
+      parts.push('교전 P95 '+(a.first!=null?'초반 '+a.first+'ms → ':'')+'최근 '+a.recent+'ms');
+    }
     if(r.firstFrame!=null)parts.push('첫 작전 준비 '+r.firstFrame+'ms');
     if(r.orderToDraw!=null)parts.push('첫 명령 후 화면 갱신 '+r.orderToDraw+'ms');
     return parts.join('\n');
@@ -73,7 +106,7 @@ globalThis.CoriumDisplayReport=(()=>{
 const MobileDisplay=(()=>{
   const key='corium:beta:display:v1';
   const valid=(k,v)=>k==='fps'?[30,60].includes(v):k==='quality'?['auto','low'].includes(v):
-    ['particles','reduceMotion','vibration'].includes(k)&&typeof v==='boolean';
+    ['particles','reduceMotion','vibration','endurance'].includes(k)&&typeof v==='boolean';
   function read(){
     try{
       const stored=JSON.parse(localStorage.getItem(key));
@@ -82,18 +115,31 @@ const MobileDisplay=(()=>{
     }catch{}
     return {};
   }
+  // Save the switch, never the effective overrides. Leaving endurance mode
+  // restores independent choices, including inherited account defaults.
+  const regular=new WeakMap();
+  function endurance(p,enabled){
+    if(enabled){
+      if(!regular.has(p))regular.set(p,{fps:p.fps,quality:p.quality});
+      Object.assign(p,{quality:'low',fps:30,endurance:true});
+    }else{
+      if(regular.has(p))Object.assign(p,regular.get(p));
+      regular.delete(p);p.endurance=false;
+    }
+    return p;
+  }
   function settings(account){
     const overrides=read();
     if(!('reduceMotion' in overrides)&&globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
       overrides.reduceMotion=true;
-    return {...account,...overrides};
+    return endurance({...account,...overrides},overrides.endurance===true);
   }
   function save(k,v){
     if(!valid(k,v))return false;
     try{localStorage.setItem(key,JSON.stringify({...read(),[k]:v}));return true}
     catch{return false}
   }
-  return Object.freeze({settings,save});
+  return Object.freeze({settings,save,endurance});
 })();
 
 // The BETA account owns progression. Never mutate UNITS, even for mirrored teams.
