@@ -212,6 +212,35 @@ def pending_reward_sync(p):
     assert saved['rewardBook']['first']['s1/union/1'] and saved['growth']['U01']['fragments']==1
     assert not errors,errors
     print('PASS: first clear, gold, XP and captain fragment survive concurrent sync and reload')
+def cross_device_season(p):
+    # The account response is the only bridge between independent contexts.
+    # Archive the observation alongside a valid receipt and retry the same
+    # settlement before moving devices. No real user or service is contacted.
+    first=p.evaluate("""async()=>{
+      const attempt={id:receiptId(),profile:activeProfile,epoch:profileData.rewardBook.epoch,
+        mode:'campaign',faction:'union',seasonId:'s1',stageId:1,version:CampaignRewards.version,result:'win',round:7};
+      const row={at:Date.now(),u:[['U01',1,80,1]],stage:1,team:'union',mode:'campaign',out:'win',round:7,
+        value:1,met:true,hull:false,daily:false,weekly:false};
+      if(!await payAttempt(attempt,row))throw Error('receipt');
+      await payAttempt(attempt,row);await storeProfile();
+      window.dispatchEvent(new Event('corium-training-saved'));
+      return [attempt.id,profileData.credits,profileData.rewardBook.xp];
+    }""")
+    p.wait_for_function("!Object.keys(localStorage).some(k=>k.startsWith('corium:beta:v2:draft:'))")
+    records=accounts['pilot']['progress']['rewardBook']['history300']['games']
+    assert len(records)==1 and records[0]['id']==first[0]
+    q=device()
+    login(q,'pilot','login')
+    next_device=q.evaluate("""async()=>{
+      const rows=await CoriumLog250.read(CoriumLog250.owner());
+      return [rows.length,rows[0]?.id,profileData.credits,profileData.rewardBook.xp];
+    }""")
+    assert next_device==[1,*first]
+    q.context.close()
+    assert not errors,errors
+    print('PASS: season receipt restored exactly once in an independent account session')
+
+
 def operation_reward_layout(p):
     # Exercise public and master labels on each region's first unlocked map.
     size=p.viewport_size
@@ -418,15 +447,21 @@ def profile_snapshot(page):
     }""")
 
 
-def settle_receipt(page,receipt):
-    page.evaluate("""async id=>{
+def settle_receipt(page,receipt,history=False):
+    page.evaluate("""async ([id,history])=>{
       const attempt={id,profile:activeProfile,epoch:profileData.rewardBook.epoch,mode:'campaign',
           faction:'union',leader:'U01',seasonId:'s1',stageId:1,version:CampaignRewards.version};
       const m={attempt,commanders:[{id:'U01',deployed:true}],winner:0,round:7,
           carrierHP:[800,800],corium:[CFG.goal,0]};
-      await settleMatch(m);await storeProfile();
+      if(history){
+        const row={at:Date.now(),u:[['U01',1,70,1]],stage:1,team:'union',mode:'campaign',out:'win',round:7,
+          value:1,met:true,hull:false,daily:false,weekly:false};
+        const result=await payAttempt({...attempt,captain:'U01',result:'win',round:7},row);
+        if(!result)throw Error('missing test receipt');
+      }else await settleMatch(m);
+      await storeProfile();
       window.dispatchEvent(new Event('corium-training-saved'));
-    }""",receipt)
+    }""",[receipt,history])
     page.wait_for_function("!Object.keys(localStorage).some(k=>k.startsWith('corium:beta:v2:draft:'))")
     result=profile_snapshot(page)
     assert receipt in result['receipts']
@@ -469,7 +504,7 @@ def backup_restore(page):
     page.on('dialog',accept)
     for n in range(1,4):
         receipt='qa-local-'+str(n)
-        initial=settle_receipt(page,receipt)
+        initial=settle_receipt(page,receipt,history=True)
         assert len(initial['receipts'])==n and initial['levels']['U01']['fragments']==n
         checkpoint(6);saved(6)
         original=profile_snapshot(page)
@@ -517,6 +552,11 @@ def backup_restore(page):
         saved(6)
         assert profile_snapshot(page)==original
         assert settle_receipt(page,receipt)==original
+        assert page.evaluate('''async n=>{
+          const book=profileData.rewardBook;
+          return book.history300.epoch===book.epoch&&book.history300.games.length===n&&
+            (await CoriumLog250.read(CoriumLog250.owner())).length===n;
+        }''',n)
         print('PASS: backup, offline recovery, conflict, import, receipt replay',n,flush=True)
 
 
@@ -567,6 +607,7 @@ with sync_playwright() as pw:
         sys.exit(0)
     if pending_only:
         pending_reward_sync(p)
+        cross_device_season(p)
         browser.close()
         srv.shutdown()
         sys.exit(0)

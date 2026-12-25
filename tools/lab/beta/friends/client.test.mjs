@@ -25,13 +25,13 @@ function tab({endpoint='wss://match.test/play',hash='',host='field.test',search=
     const due=[...timers].find(t=>t.delay===delay);
     assert.ok(due,'Expected timer '+delay);timers.delete(due);due.fn();
   };
-  const button={};
+  const button={},events={};
   const ctx={
     location:{hostname:host,search,hash,pathname:'/'},
     history:{replaceState(_,__,path){ctx.location.hash=path.includes('#')?path.slice(path.indexOf('#')):''}},
-    window:{addEventListener(){}},setTimeout:timer,clearTimeout:r=>timers.delete(r),
+    window:{addEventListener(k,fn){events[k]=fn}},events,setTimeout:timer,clearTimeout:r=>timers.delete(r),
     setInterval(fn){ctx.visit=fn},
-    document:{addEventListener(){},getElementById(){return null},querySelector(){return null}},
+    document:{addEventListener(k,fn){events[k]=fn},getElementById(){return null},querySelector(){return null}},
     clock:0,performance:{now:()=>ctx.clock},crypto,WebSocket,console,activeProfile:':beta:fixture',profileData:{},state:null,
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     inAcademy:()=>academy,
@@ -262,4 +262,21 @@ test('late frames cannot rewind orders or keep an interrupted match alive',async
   second.reply({type:'state',data:{...data,round:4,elapsed:13}});
   assert.deepEqual(t.requests.map(r=>r.type),['create','act','resume']);
   assert(t.link.act({type:'ready'}));assert.equal(t.requests.at(-1).seq,2);
+});
+
+test('295 · mobile foreground events request a single projection before orders resume',async()=>{
+  const t=tab();await create(t);
+  const {ctx}=t;
+  t.sockets[0].reply({type:'state',data});
+  ctx.document.hidden=true;t.sockets[0].close();ctx.events.online();
+  assert.equal(t.sockets.length,1);
+  ctx.document.hidden=false;ctx.events.visibilitychange();ctx.events.online();ctx.events.pageshow();
+  await frame();
+  assert.equal(t.sockets.length,2);
+  assert.deepEqual(t.requests.map(r=>r.type),['create','resume']);
+  t.sockets[1].reply({type:'room',req:2,room:{...room,status:'playing'},seq:5});
+  assert(!t.link.act({type:'ready'}));
+  t.sockets[1].reply({type:'state',data:{...data,elapsed:13}});
+  assert(t.link.act({type:'ready'}));assert.equal(t.requests.at(-1).seq,6);
+  assert(![...t.timers].some(t=>t.delay===500));
 });

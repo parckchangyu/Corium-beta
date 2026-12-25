@@ -64,10 +64,10 @@ const SeasonDesk=(()=>{
       const done=weekly?log.weeks.has(plan.week):log.days.has(plan.date);
       const art=['quay','quarry','grove','core'][Math.floor((id-1)/5)];
       const step=weekly?'주간 특수 전장':'일일 작전';
-      const objective=weekly?plan.rule:'작전 승리';
+      const objective=weekly?plan.rule:plan.dailyRule;
       const title=weekly?plan.title:missions(id).title;
       return '<article data-zone-art="'+art+'"><div><b>'+step+'</b><em>'+(done?'✓ 달성':weekly?'월요일 갱신':'매일 갱신')+'</em></div>'+
-        '<h3>'+title+'</h3><small>'+zone(id)+' · 1</small><p>'+objective+'</p>'+
+        '<h3>'+title+'</h3><small>'+zone(id)+' · '+missionNumber(id)+'</small><p>'+objective+'</p>'+
         '<button type="button" data-sortie="'+(weekly?'week':'day')+'">'+(done?'다시 출격':weekly?'고정 전장 출격':'작전 출격')+' ›</button></article>';
     };
     const list=Array.from({length:20},(_,i)=>{
@@ -137,8 +137,8 @@ const SeasonDesk=(()=>{
       for(const btn of panel.querySelectorAll('[data-tab250]'))btn.setAttribute('aria-pressed',String(+btn.dataset.tab250===tab));
       body.innerHTML=[()=>operation(log,plan,rows),()=>history(log,rows),()=>mastery(log),()=>achievements(log,active)][tab]();
       body.scrollTop=pos;
-      foot.textContent=failed||api.failed.has(scope)?'이 기기의 기록 저장소를 확인해 주세요':
-        '이 기기에서 집계 · 캠페인과 AI 대전 · 별도 보상 없음';
+      foot.textContent=failed||api.failed.has(scope)?'기기 기록 읽기 실패 · 계정 기록 표시':
+        '최근 100전 계정 동기화 · 이전 기록은 기기 보관';
     }
     panel.onclick=e=>{
       const btn=e.target.closest('button');if(!btn||btn.disabled)return;
@@ -154,7 +154,7 @@ const SeasonDesk=(()=>{
       if(!('sortie'in d||'reviewStage'in d))return;
       if(api.schedule().date!==plan.date){plan=api.schedule();render(0);foot.textContent='작전 갱신 · 목표를 다시 확인하세요';return}
       const weekly=d.sortie==='week',n=+d.reviewStage||(weekly?plan.special:plan.today);
-      if(!accessStage(n))return;
+      if(!accessStage(n)){foot.textContent='이전 작전을 먼저 완료하세요';return}
       const room=globalThis.FriendLink?.room?.();
       if(room?.seat!=null&&(room.ready?.[room.seat]||room.status!=='lobby')||state?.winner===null){
         foot.textContent='현재 대전이나 친선전 준비를 먼저 종료하세요';return;

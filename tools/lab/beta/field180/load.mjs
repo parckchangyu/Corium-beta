@@ -6,11 +6,14 @@ export function fieldRatio(i,scene,ratio,now,target,playing){
   }
   const p=i.pacing,span=now-p.last;
   p.last=playing?now:undefined;
-  if(!playing||!(span>0&&span<180)||p.target!==target){
+  if(!playing||!(span>0&&span<500)||p.target!==target){
     p.slow=p.fast=0;p.target=target;
   }else{
     const budget=1000/target;
-    p.slow=Math.max(0,p.slow+(span>budget*1.45?1:-2));
+    // A sustained GPU stall used to be filtered out as a resume gap.
+    // Never accelerate the simulation or change the tactical overlay.
+    const debt=span>Math.max(100,budget*3)?3:span>budget*1.45?1:-2;
+    p.slow=Math.max(0,p.slow+debt);
     p.fast=Math.max(0,p.fast+(span<budget*1.16?1:-6));
     if(p.slow>=30||p.fast>=180){
       p.step=Math.max(0,Math.min(2,p.step+(p.slow>=30?1:-1)));

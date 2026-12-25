@@ -258,11 +258,14 @@
       location.assign(transfer.href);
     }catch{notice('기록을 준비하지 못했어요 · 저장 공간을 확인해 주세요')}
   }
+  // A recovery changes the write epoch, but not the enrollment. A reset
+  // starts a new enrollment and invalidates all old campaign backups.
+  function expedition300(book){return book?.expedition300||book?.epoch}
   async function restoreBackup(record,music){
     if(profileData.rewardBook.commission&&(inAcademy()||record?.rewardBook?.commission!==profileData.rewardBook.commission||
-        record.rewardBook.epoch!==profileData.rewardBook.epoch))return toast('이번 원정의 백업만 복원할 수 있어요');
+        expedition300(record.rewardBook)!==expedition300(profileData.rewardBook)))return toast('이번 원정의 백업만 복원할 수 있어요');
     if(!readyToMove()||!record||profileData.master)return toast('일반 모드에서 동기화 상태를 확인하세요');
-    const name=activeProfile,owner=user;
+    const name=activeProfile,owner=user,expectedEpoch=profileData.rewardBook.epoch;
     try{
       await waitForProfileWrites(name);
       if(syncing)await syncing.done;
@@ -274,7 +277,7 @@
       if(!confirm('이 기록을 적용할까요? 현재 기록은 이 기기에 백업돼요\n\n'+summary(data,prev)))return;
       localStorage.setItem(backupKey(),JSON.stringify(prev));
       changing=true;
-      if(!await replaceCurrentProfile(data))throw Error('storage');
+      if(!await replaceCurrentProfile(data,expectedEpoch))throw Error('storage');
       sessionStorage.removeItem(SESSION_KEY);
       if(['on','off'].includes(music))FieldMusic.setEnabled(music==='on');
       dialog.close();showMenu('home');checkpoint();await sync();
@@ -385,8 +388,13 @@
       // Include every local commit, including rewards arriving during a save.
       if(profileWrites.has(name)){await waitForProfileWrites(name);continue}
       const data=portable(profileDb[name].data),serial=JSON.stringify(data);
-      if(serial===lastSave)return;
       const rev=owner.revision,key=saveKey();
+      if(serial===lastSave){
+        // A foreground checkpoint can run while a replayed receipt holds
+        // the write lock. Drop only a byte-identical, already saved draft.
+        if(localStorage.getItem(key)===JSON.stringify({data,rev}))localStorage.removeItem(key);
+        return;
+      }
       localStorage.setItem(key,JSON.stringify({data,rev}));
       const result=await call('save',{account:owner.id,revision:rev,progress:data},document.visibilityState==='hidden'&&serial.length<15000);
       if(!currentAccount(owner,session))return;

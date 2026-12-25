@@ -25,7 +25,7 @@ globalThis.FriendLink=(()=>{
   const guestID=local?'local-'+crypto.randomUUID():null;
   let owner=null,room=null,invite='',resume=null,ws=null,connect=null,retry=null;
   let sequence=0,counter=0,attempts=0,waiting=false,finished=false,leaving=false;
-  let resuming=false;
+  let resuming=false,restoring=null;
   let latest=null,openedHash='',initialized=false,warming=null;
   // Keep packet age separate from the interpolation clock. Two accepted
   // orders can produce snapshots at the exact same simulation tick.
@@ -89,7 +89,7 @@ globalThis.FriendLink=(()=>{
     }
     FriendField.reset();globalThis.CoriumFeed?.reset?.();
     latest=resume=room=null;invite='';waiting=leaving=finished=resuming=false;
-    attempts=sequence=0;
+    attempts=sequence=0;restoring=null;watchAt=0;
     refresh();
   }
   function schedule(){
@@ -269,11 +269,15 @@ globalThis.FriendLink=(()=>{
     resuming=true;
     waiting=true;
     refresh();
-    try{await request('resume',resume)}
-    catch{if(resume)schedule()}
+    if(restoring)return;
+    const seat=resume;
+    restoring=seat;
+    try{await request('resume',seat)}
+    catch{if(resume===seat)schedule()}
+    finally{if(restoring===seat)restoring=null}
   }
   function act(op){
-    if(!latest||finished||leaving||!allowed()||waiting||ws?.readyState!==WebSocket.OPEN){
+    if(!latest||finished||leaving||!allowed()||waiting||resuming||ws?.readyState!==WebSocket.OPEN){
       problem('재연결 대기 중');return false;
     }
     if(delayed()||latest.phase==='ended'){
@@ -337,7 +341,15 @@ globalThis.FriendLink=(()=>{
     toast('친선전 준비 취소 필요','error');
   },true);
   window.addEventListener('hashchange',visit);
-  window.addEventListener('online',()=>{if(resume&&!ws){clearTimeout(retry);retry=null;restore()}});
+  function foreground(){
+    if(document.hidden||!resume||owner!==activeProfile||!allowed()||leaving||warming)return;
+    if(!ws&&!restoring){
+      clearTimeout(retry);retry=null;restore();
+    }else if(ws?.readyState===WebSocket.OPEN)watch();
+  }
+  window.addEventListener('online',foreground);
+  window.addEventListener('pageshow',foreground);
+  document.addEventListener('visibilitychange',()=>{watchAt=0;foreground()});
   setInterval(()=>{visit();watch()},700);
   setTimeout(visit,0);
   return Object.freeze({
