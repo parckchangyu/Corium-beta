@@ -1,6 +1,6 @@
 // Season-one definitions are shared by the collection, player, AI and archived LAB engines.
 const SeasonActives=(()=>{
-  const entries=new Map(),briefs={"C01":"남은 체력이 가장 적은 엘리트 우선 타격","C03":"빈칸까지 직선 돌진","C04":"적을 뒤로 한 칸 밀기","C05":"이동 봉쇄 · 공격은 가능","C07":"받는 피해를 보호막으로 흡수","C08":"이번 라운드 공격력 증가","C09":"한 칸 자동 회피 · 적 사거리 밖 우선","FU01":"표식이 찍힌 적에게 추가 피해","FU02":"주변 아군과 트루퍼 피해 감소","FU03":"아군과 사거리가 겹친 적 타격 · 표식 시 ×1.5","FU04":"아군 속박 해제 후 한 칸 당겨 보호막 부여","FU05":"적 엘리트의 기본 공격과 경계를 2초간 무력화","SU01":"예고한 구역을 위성으로 폭격","SU02":"아군 엘리트를 베이스로 후송","FB01":"적을 내 쪽으로 한 칸 당기기","FB02":"잠시 후 폭발하는 폭탄 투척","FB03":"화물 탈취 또는 엘리트 사격 후 한 칸 후퇴","FB04":"가장 많이 뺏을 수 있는 보호막 우선","FB05":"적을 따라가며 폭발 · 한 명만 맞으면 피해 절반","SB01":"최대 체력 12%를 소모해 공격력 증가","SB02":"적이 밟으면 폭발하는 지뢰 설치","FA01":"구역 안 아군을 매초 회복","FA02":"장벽으로 양쪽의 이동 차단","FA03":"정화·회복 · 해로운 효과, 낮은 체력 비율 순","FA04":"최대 체력 10%를 써서 부상자 최대 2기 회복","FA05":"첫 적을 3초 속박 · 준 피해만큼 회복","SA01":"예상 회복량이 가장 큰 적 우선 타격","SA02":"다른 아군 엘리트와 자리 교환","FM01":"다른 아군 기사가 깃발을 밟으면 계승","FM02":"다른 아군의 표식까지 직선 돌파 후 계승","FM03":"다른 아군 기사 즉시 계승 · 이번 액션만","FM04":"참격 · 다음 라운드부터 표식 활성 · 계승 시 ×1.5","FM05":"주변 타격 후 후퇴 · 출발 칸에 즉시 표식","SM01":"아군 보호막과 반격 1회 · 계승 시 보호막 ×1.5","SM02":"예고한 구역을 타격 · 중심 피해 ×1.5"};
+  const entries=new Map(),briefs={"C01":"남은 체력이 가장 적은 엘리트 우선 타격","C03":"빈칸까지 직선 돌진","C04":"적을 뒤로 한 칸 밀기","C05":"이동 봉쇄 · 공격은 가능","C07":"받는 피해를 보호막으로 흡수","C08":"이번 라운드 공격력 증가","C09":"직접 사용 · 적 사거리 밖 한 칸 우선","FU01":"표식이 찍힌 적에게 추가 피해","FU02":"주변 아군과 트루퍼 피해 감소","FU03":"아군과 사거리가 겹친 적 타격","FU04":"아군 속박 해제 후 한 칸 당겨 보호막 부여","FU05":"적 엘리트의 기본 공격과 경계를 2초간 무력화","SU01":"예고한 구역을 위성으로 폭격","SU02":"아군 엘리트를 베이스로 후송","FB01":"적을 내 쪽으로 한 칸 당기기","FB02":"잠시 후 폭발하는 폭탄 투척","FB03":"화물 탈취 또는 엘리트 사격 후 한 칸 후퇴","FB04":"가장 많이 뺏을 수 있는 보호막 우선","FB05":"적을 따라가며 폭발 · 한 명만 맞으면 피해 절반","SB01":"최대 체력 12%를 소모해 공격력 증가","SB02":"적이 밟으면 폭발하는 지뢰 설치","FA01":"구역 안 아군을 매초 회복","FA02":"장벽으로 양쪽의 이동 차단","FA03":"정화·회복 · 해로운 효과, 낮은 체력 비율 순","FA04":"최대 체력 10%를 써서 부상자 최대 2기 회복","FA05":"첫 적을 3초 속박 · 준 피해만큼 회복","SA01":"예상 회복량이 가장 큰 적 우선 타격","SA02":"다른 아군 엘리트와 자리 교환","FM01":"다른 아군 기사가 깃발을 밟으면 계승","FM02":"다른 아군의 표식까지 직선 돌파 후 계승","FM03":"다른 아군 기사 즉시 계승 · 이번 액션만","FM04":"참격 · 다음 라운드부터 표식 활성 · 계승 시 ×1.5","FM05":"주변 타격 후 후퇴 · 출발 칸에 즉시 표식","SM01":"아군 보호막과 반격 1회 · 계승 시 보호막 ×1.5","SM02":"예고한 구역을 타격 · 중심 피해 ×1.5"};
   function define(id,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,icon,sfx){
     const faction={U:'union',B:'black_comet',A:'astra',M:'monarch'}[id[1]];
     const tuning={range,radius,power,duration,castTime,cooldownRounds};
@@ -11,7 +11,7 @@ const SeasonActives=(()=>{
       condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
     rule.brief=briefs[id];entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
   }
-  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,3,'액션 중 누르면 사거리 안에서 남은 체력이 가장 적은 적 엘리트를 공격합니다. 없으면 트루퍼를 노립니다','낮은 체력의 적','strike','slash');
+  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,3,'사거리 안에서 남은 체력이 가장 적은 적 엘리트를 공격합니다. 없으면 트루퍼를 노립니다','낮은 체력의 적','strike','slash');
   define('C03','돌진','Dash','dash','tile',2,0,0,0,.10,2,'빈칸까지 직선으로 돌진합니다','교전 거리 확보','speed','thrust');
   define('C04','넉백','Knockback','push','enemy',1,0,0,0,.15,2,'적을 반대 방향의 빈칸으로 한 칸 밀어냅니다','아군 주변의 적','move','impact');
   define('C05','속박','Bind','bind','enemy',3,0,0,5,.15,2,'대상의 이동을 제한합니다. 공격은 가능합니다','이동 중인 적과 운반병','lock','mineHit');
@@ -35,7 +35,7 @@ const SeasonActives=(()=>{
   define('FM02','기사단 돌파','Knightly Advance','breakthrough','tile',3,0,0,0,.1,2,'직선상의 빈 아군 기동 기록 또는 깃발까지 돌파해 계승합니다. 속박 중에는 쓸 수 없습니다.','막히지 않은 직선 경로','speed','thrust');
   define('SM01','왕실 호위','Royal Escort','oath','ally',2,0,.75,4,.15,2,'아군 엘리트에게 보호막 부여 · 계승 중 흡수량 ×1.5. 보호막으로 기본 공격이나 경계를 막으면 한 번 반격. 호위 기사 생존과 아군의 시야 필요','먼저 진입한 아군','guard','guard');
   define('SM02','심판의 종','Judgment Bell','bell','area',3,1,.70,1,.25,3,'지정 구역에 공진 신호를 예고합니다. 지연 후 중심의 적에게는 1.5배 피해를 줍니다.','이동 경로가 제한된 적','strike','impact');
-  define(...["FU03","교차 포화","Crossfire","crossfire","enemy",3,0,0.85,0,0.22,2,"다른 아군 엘리트도 기본 공격할 수 있는 적을 함께 조준합니다. 집중 사격 표식이 남아 있으면 위력이 1.5배가 됩니다","먼저 아군의 사거리를 겹치고 표식을 남기세요","skill-FU03","shot"]);
+  define(...["FU03","교차 포화","Crossfire","crossfire","enemy",3,0,0.85,0,0.22,2,"다른 아군 엘리트도 기본 공격할 수 있는 적을 함께 조준합니다","먼저 아군의 사거리를 겹치고 표식을 남기세요","skill-FU03","shot"]);
   entries.get("FU03").rule.catalog={"tags":["공격","강화"],"revision":"1.570"};
   define(...["FU04","구조 와이어","Rescue Line","rescue","ally",3,0,0.54,3,0.15,3,"2~3칸 떨어진 아군 엘리트의 속박을 풀고 내 쪽으로 한 칸 당깁니다. 구조한 아군에게 보호막을 줍니다","아군이 끌려올 칸을 비우세요. 속박은 풀 수 있지만 제압된 아군은 당길 수 없습니다","skill-FU04","shield"]);
   entries.get("FU04").rule.catalog={"tags":["방어","이동"],"revision":"1.580"};
@@ -200,6 +200,7 @@ const SeasonActives=(()=>{
     t.x=p.x;t.y=p.y;if(t.id&&t.faction==='monarch')Succession.enter(t,0);t.stepAt=state.elapsed;t.stepDuration=.28;state.formationDirty=true;
   }
   function evade(u,t,cue){
+    if(CoriumEnergy.enabled())cancelFreeAim305(u);
     const from=CombatArt.position(u,state.elapsed),aim=u.order?.to||u.guardFocus;
     cue.src={x:from.x,y:from.y};
     cue.heading=aim&&dist(u,aim)?{x:aim.x-u.x,y:aim.y-u.y}:{x:0,y:u.side?1:-1};
@@ -239,7 +240,11 @@ const SeasonActives=(()=>{
     feedback(u,z,s,'impact');
     for(const t of living().filter(t=>inArea(z,t,s.radius))){
       if(s.effect==='grove'){if(t.side===u.side)heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s,z)}
-      else if(t.side!==u.side)deal(u,t,s.effect==='bell'&&!dist(t,z)?{...s,power:s.power*1.5}:s,hits,z);
+      else if(t.side!==u.side){
+        const before=hits.length;
+        deal(u,t,s.effect==='bell'&&!dist(t,z)?{...s,power:s.power*1.5}:s,hits,z);
+        if(hits.length>before)CoriumEnergy.stun(t,s,z);
+      }
     }
   }
   for(const [id,[chainName,chainText]] of Object.entries({"FU03":["표식 전파","표식이 남은 적과 인접한 다른 적 엘리트 하나에게 남은 시간만큼 전파"],"FB01":["지뢰 속박","아군 지뢰로 끌어온 적은 폭발과 함께 2초 속박"],"SA02":["즉시 개화","씨앗 범위 안으로 전이한 부상자를 즉시 한 번 추가 회복 · 구역당 1회"],"FM02":["교대 참격","퇴로 각인으로 남긴 칸에 돌파 시 인접 적 엘리트 한 기에 공격력의 50%로 참격 · 각인당 1회"]})){
@@ -322,7 +327,7 @@ function followUp(u,t,s,chain,cue,hits){
     switch(s.effect){
       case 'crossfire':{
         cue.partner=tilePosition(spotter(u,t));
-        deal(u,t,{...s,power:s.power*(current(t,'mark')?1.5:1)},hits);
+        deal(u,t,{...s,power:s.power*(current(t,'mark')||CoriumEnergy.stunned(t)?1.5:1)},hits);
         break;
       }
       case 'rescue':{
@@ -750,6 +755,10 @@ function mineLine(u,t,enemies){
     for(const u of state.captains){
       if(!u.live||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
       const enemies=living().filter(v=>v.side!==u.side);
+      if(CoriumEnergy.enabled()){
+        if(state.phase==='action'&&u.activeSkills.includes('C09')&&!CoriumEnergy.stunned(u))react(u,enemies);
+        continue;
+      }
       if(reactToFollowUp(u,enemies)||reactToOpening(u,enemies))continue;
       if(u.activeSkills.includes('C09'))react(u,enemies);
       if(u.commandComplete&&(state.phase!=='action'||
@@ -773,5 +782,5 @@ function mineLine(u,t,enemies){
       }
     }
   }
-  return {entries,chainHint,chainTarget,defaults,configured,feedback,landing,shiftCell,dock,spotter,patients,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells,evadeDanger};
+  return {entries,chainHint,chainTarget,score,defaults,configured,feedback,landing,shiftCell,dock,spotter,patients,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells,evadeDanger};
 })();

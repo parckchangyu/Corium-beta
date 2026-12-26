@@ -559,15 +559,163 @@ function showManifest(){
   syncManifest();
   m.querySelector('[data-close]').onclick=hidePanels;m.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.unit));
 }
+// Read-only battle surfaces. No targeting, cooldown or simulation RNG calls.
+const EnergyHUD=(()=>{
+  const active=()=>globalThis.CoriumEnergy?.enabled()===true;
+  const amount=u=>Math.max(0,Math.min(100,Math.floor(CoriumEnergy.value(u))));
+  function pulse(u){
+    const p=u.energyPulse;
+    return p&&state.phase==='action'&&p.at<=state.elapsed&&state.elapsed-p.at<.65?p:null;
+  }
+  function condition(u){
+    if(CoriumEnergy.stunned(u))return '기절';
+    if(CoriumEnergy.casting(u))return '시전 중';
+    if(pulse(u))return '발동';
+    return amount(u)===100?'준비':'자동';
+  }
+  function chip(u){
+    const id=CoriumEnergy.skill(u),s=id&&FieldAbilities.skillFor(u,id);
+    if(!s)return '';
+    // Using the existing info route keeps the auto skill out of the drag,
+    // reservation, tap-to-cast and controller focus paths.
+    return '<button type="button" data-energy-skill="'+id+'" data-info-elite="active/'+id+'" aria-label="'+s.name+' · 자동 스킬 정보">'+
+      '<strong>'+icon(s.icon||'spark')+'<b></b><small></small></strong>'+
+      '<span>'+s.name+'</span><i aria-hidden="true"></i></button>';
+  }
+  function sync(u,m){
+    const card=m.querySelector('[data-energy-skill]');
+    if(!card)return;
+    const n=amount(u),tag=condition(u);
+    if(card.dataset.energy===String(n)&&card.dataset.conditionState===tag)return;
+    card.dataset.energy=String(n);
+    card.dataset.conditionState=tag;
+    card.style.setProperty('--energy-fill',n+'%');
+    card.querySelector('b').textContent=tag;
+    card.querySelector('small').textContent=n+'%';
+    card.setAttribute('aria-description','에너지 '+n+' / 100 · '+tag);
+  }
+  function detail(s){
+    const extra=CoriumEnergy.detail(s.id);
+    const lead=s.brief||s.description;
+    return [lead,extra].filter(Boolean).join(' · ');
+  }
+  function orderLine(dock,u,scene){
+    let line=dock.querySelector('.orderStrip');
+    if(!u.live||u.side||u.mode||scene.winner!=null||!['command','action'].includes(scene.phase)){
+      line?.remove();return;
+    }
+    const planning=scene.phase==='command';
+    const keys=u.commands||[],key=keys[0],goal=u.order;
+    // Display only the one order the player actually issued. Boarding is a
+    // follow-up at a friendly berth, and autonomous fire is not an order.
+    let label,kind=key||'auto';
+    if(key==='guard')label='경계 · 인접 8칸 방어';
+    else if(key==='attack'){
+      if(goal?.structure==='carrier')label='캐리어 공격';
+      else if(goal?.structure==='rock')label='바위 공격';
+      else{
+        const occupant=goal?.to&&foeAt(u,goal.to);
+        const bonus=scene.economy.tactics.predicted;
+        const reward=!goal?.occupied&&bonus>1&&(planning||occupant?.id);
+        label='예측 공격 · '+(reward?'엘리트 적중 시 '+bonus+'배':
+          occupant?'지정 칸 고정':'적 진입 대기');
+      }
+    }else if(keys.includes('withdraw'))label='기지 도착 후 철수';
+    else if(planning&&inOrderBerth(u,u.route?.at(-1)||u))
+      label=key==='move'?'기지로 배치':'기지 대기 · 전장에 배치하세요';
+    else if(!planning&&inHomeBerth(u)&&currentCommand(u)!=='move')label='기지 대기';
+    else if(!planning&&u.motion?.freeAimCancelled)label='회피 후 교전';
+    else{
+      const n=planning?Math.floor(FieldAbilities.stat(u,'mov')):u.autoMoveLeft;
+      const budget=Number.isFinite(n)?' · 자율 이동 '+Math.max(0,n)+'칸':'';
+      if(planning){
+        const steps=u.route?.length||0;
+        label=key==='move'?(steps?'배치 '+steps+'칸':'제자리')+budget:'자동 전투'+budget;
+      }else{
+        kind='auto';
+        label=(u.motion?.autoMove?'자동 접근':currentCommand(u)==='move'?'이동 중':
+          goal?.autoAdvance&&!goal.freeDone?'자동 공격':'자동 전투')+budget;
+      }
+    }
+    if(!planning&&Number.isFinite(u.autoShotsLeft)&&!keys.includes('withdraw'))
+      label+=' · 남은 '+Math.max(0,u.autoShotsLeft)+'타';
+    const signature=kind+'|'+label;
+    if(line?.dataset.sequence===signature)return;
+    const doc=dock.ownerDocument;
+    if(!line){
+      line=doc.createElement('div');line.className='orderStrip singleOrder';
+      line.setAttribute('role','status');line.setAttribute('aria-atomic','true');
+      line.append(doc.createElement('span'));dock.append(line);
+    }
+    line.firstChild.dataset.step=kind;line.firstChild.textContent=label;
+    line.dataset.sequence=signature;
+    line.setAttribute('aria-label',(planning&&key?'명령 예약 · ':'')+label);
+  }
+  function aimLabel(u,move){
+    const replacing=u.commands?.length?'확정 시 교체 · ':'';
+    return replacing+(move?'배치할 칸 선택':'공격할 칸 고정 · 빈칸은 진입 대기')+'　×';
+  }
+  function plate(g,u,b){
+    const n=amount(u),r=n/100,h=Math.max(1.9,Math.min(3,b.height*.62));
+    const y=b.y+b.height+1.5;
+    g.fillStyle='#071327';g.fillRect(b.x-1.5,y,b.width+3,h+1);
+    if(n){
+      g.fillStyle=n===100?'#ffe976':'#60b6ff';
+      g.fillRect(b.x,y,b.width*r,h);
+      if(n<100){g.fillStyle='#c8f4ff';g.fillRect(b.x+Math.max(0,b.width*r-1),y,Math.min(1,b.width*r),h)}
+    }
+    if(pulse(u)||CoriumEnergy.casting(u)){
+      g.fillStyle='#c6f2ff';
+      g.fillRect(b.x-1.5,y-1,1.5,h+2);g.fillRect(b.x+b.width,y-1,1.5,h+2);
+    }
+  }
+  function signs(g,u,b,t,e){
+    if(state.phase!=='action')return;
+    const p=pulse(u);
+    // A public cast receipt is the only position we show. Never advertise
+    // an enemy's hidden orders, trap sites or predicted future location.
+    if(p&&!u.side&&u===selection&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&
+       p.id!=='FA05'&&p.id!=='SB02'&&(p.x!==u.x||p.y!==u.y)){
+      const q=e.point(p.x,p.y),r=Math.max(8,Math.min(18,14*e.scale));
+      g.save();g.translate(q.x,q.y);g.scale(1,.56);
+      g.strokeStyle='#a7edff';g.lineWidth=2.6;
+      g.globalAlpha*=e.reduced ? .9 : 1-(state.elapsed-p.at)/.65;
+      for(let i=0;i<4;i++){
+        g.beginPath();g.arc(0,0,r,i*Math.PI/2-.38,i*Math.PI/2+.38);g.stroke();
+      }
+      g.restore();
+    }
+    if(!CoriumEnergy.stunned(u))return;
+    const cx=b.x+b.width/2,cy=b.y-8;
+    const orbit=Math.min(13,b.width*.35),size=Math.min(4.5,orbit*.41);
+    g.save();g.strokeStyle='#352007';g.lineWidth=1.7;g.fillStyle='#ffe573';
+    for(let j=0;j<3;j++){
+      const a=j*Math.PI*2/3+(e.reduced ? .4 : t*4.6);
+      const x=cx+orbit*Math.cos(a),y=cy+2.7*Math.sin(a);
+      g.beginPath();
+      for(let k=0;k<10;k++){
+        const angle=k*Math.PI/5-Math.PI/2,r=size*(k%2 ? .47 : 1);
+        const px=x+Math.cos(angle)*r,py=y+Math.sin(angle)*r;
+        if(!k)g.moveTo(px,py);else g.lineTo(px,py);
+      }
+      g.closePath();g.stroke();g.fill();
+    }
+    g.restore();
+  }
+  return {active,chip,sync,detail,plate,signs,condition,orderLine,aimLabel};
+})();
+
 function slotConditions(u){
   const effects=[];
   CaptainHUD.effects(u,effects);
+  if(EnergyHUD.active()&&CoriumEnergy.stunned(u))
+    effects.unshift({id:'stun',name:'기절',debuff:true,icon:'spark',detail:'일시적으로 행동할 수 없습니다'});
   const fuse=state.zones?.find(z=>z.effect==='fuse'&&z.host===u);
   if(fuse)effects.push({id:'FB05',name:'도화선',icon:'skill-FB05',debuff:true,
     detail:'혼자 있으면 피해 절반 · 폭발까지 '+Math.max(0,fuse.until-state.elapsed).toFixed(1)+'초'});
   // Overwatch stays active until cancellation or the round ends; firing has no shot cap.
   if(u.live&&(state.phase==='action'||!u.side&&state.phase==='command')&&u.order?.kind==='guard'){
-    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+'경계 중에만 방어력 적용 · 이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음'});
+    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+(EnergyHUD.active()?'경계 중 방어력 적용 · 주변 8칸 · 기본 타격의 30% · 남은 타수만큼 반격':'경계 중에만 방어력 적용 · 이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음')});
   }
   if(u.teamBonus>0)effects.push({id:'cooperation',name:'협동',icon:'skill-cooperation',detail:'인접한 아군 효과로 공격력 · 방어력 '+Math.round(u.teamBonus*100)+'% 증가'});
   if(berthProtection(u))effects.push({id:'berth',name:'기지 보호',icon:'guard',detail:'정박한 캐리어의 베이스에서 받는 공격 피해 50% 감소'});
@@ -852,8 +1000,8 @@ function updateHUD(){
   const action=state.phase==='action';
   // The internal action budget is a safety estimate. Only count down a guaranteed window.
   // A response countdown is meaningful only when no finite orders remain.
-  const executing=action&&state.captains.some(u=>u.live&&currentCommand(u)&&currentCommand(u)!=='guard');
-  const windowSeconds=action?(executing?0:state.responseWindow||state.actionMinimum||0):CFG.command;
+  const executing=action&&!EnergyHUD.active()&&state.captains.some(u=>u.live&&currentCommand(u)&&currentCommand(u)!=='guard');
+  const windowSeconds=action?(EnergyHUD.active()?CFG.action:executing?0:state.responseWindow||state.actionMinimum||0):CFG.command;
   const left=action?Math.max(0,windowSeconds-state.time):state.left;
   const remaining=Math.ceil(Math.max(0,left-1e-8));
   if(drawer)syncHandButton();
@@ -880,11 +1028,11 @@ function updateHUD(){
       el.dataset.plunder=String(at);el.animate?.([{color:'#e9b8ff',transform:'scale(1.045)'},{transform:'scale(1)'}],{duration:280});
     }
   }
-  const live=action&&!remaining;
+  const live=action&&!remaining&&!EnergyHUD.active();
   const clock=state.matchMode==='tutorial'&&!action?'제한 없음':live?'진행 중':'00:'+padded(remaining);
   if($('timerText').textContent!==clock)$('timerText').textContent=clock;
   $('hud').dataset.clock=live?'live':action?'response':'plan';
-  const phaseName=action?(live?'액션':state.actionMinimum?'경계':'스킬 대응'):'커맨드';
+  const phaseName=action?(EnergyHUD.active()||live?'액션':state.actionMinimum?'경계':'스킬 대응'):'커맨드';
   const phaseText=state.matchMode==='tutorial'?(action?'액션':'커맨드'):`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':phaseName}`;
   if($('phaseLabel').textContent!==phaseText)$('phaseLabel').textContent=phaseText;
   const phaseStep=action?(section===1?'move':'attack'):'command';
@@ -996,12 +1144,13 @@ function commandSkillState(u,id,status){
   if(name==='CASTING')return '시전 중';
   if(name==='BASE LOCKED')return '베이스 밖에서 사용';
   if(name==='PHASE LOCKED'){
+    if(EnergyHUD.active()&&CoriumEnergy.stunned(u))return '기절 중';
     if(FieldAbilities.isAutomatic(id)&&state.phase!=='action')return '액션 전용';
     if(RolePassives.suppressed(u))return '제압 중';
     if(SeasonActives.current(u,'bind'))return '속박 중';
     return '사용 대기';
   }
-  if(name==='READY'&&FieldAbilities.isAutomatic(id))return id==='C09'?'탭하면 자동 회피':'탭하면 자동 시전';
+  if(name==='READY'&&FieldAbilities.isAutomatic(id))return id==='C09'?'탭해 긴급 회피':'탭하면 자동 시전';
   if(name==='READY')return state.phase==='command'?'탭·끌어 예약':'탭·끌어 시전';
   return '';
 }
@@ -1010,18 +1159,19 @@ function activeDescription(u,id){
   if(!s)return '';
   const live=u.live&&state?.captains?.includes(u);
   const status=live?FieldAbilities.status(u,id,!u.side&&state.phase==='command'):null;
-  const note=status&&commandSkillState(u,id,status);
+  const auto=id!=='C09'&&(!live||EnergyHUD.active());
+  const note=auto?(live&&state.phase==='action'?'자동 · '+EnergyHUD.condition(u).replace('자동','충전 중'):'자동 시전'):status&&commandSkillState(u,id,status);
   const bonus={mark:'피해 +',cover:'피해 −',boost:'공격력 +',overdrive:'공격력 +'}[s.effect];
   const delayed=['flash','fuse','orbital','bomb','bell'].includes(s.effect);
   const stats=[
     s.range?'사거리 '+(s.effect==='rescue'?'2~':'')+s.range:'',s.radius?'반경 '+s.radius:'',
     s.power?(bonus?bonus+Number((s.power*100).toFixed(2))+'%':'공격력 ×'+s.power):'',
     s.id==='FM01'?'밟을 때까지':s.duration?(delayed?'발동 ':'')+s.duration+(s.durationUnit==='turn'?'턴':'초'):'',
-    '재사용 '+s.cooldownRounds+'R'
+    auto?'에너지 100':('재사용 '+s.cooldownRounds+'R')
   ].filter(Boolean).map(v=>'<span>'+v+'</span>').join('');
   const label=note||(FieldAbilities.isAutomatic(id)?'액션 전용':s.category);
   return '<div class="battleSkill"><div><b>'+s.name+'</b><span>'+(label||'')+'</span></div>'+
-    '<p>'+(s.brief||s.description)+'</p><small>'+stats+'</small></div>';
+    '<p>'+(auto?EnergyHUD.detail(s):s.brief||s.description)+'</p><small>'+stats+'</small></div>';
 }
 function instantTap(cp,button,id){
   if(cp!==selection||popup!=='captain'||!canManageField()||state.phase!=='action')return;
@@ -1060,7 +1210,11 @@ function closeEliteInfo(){
 function infoContent(cp){
   if(eliteInfo==='ultimate')return CaptainHUD.info(cp);
   if(eliteInfo==='passive')return passiveRows(cp);
-  if(eliteInfo.startsWith('active/'))return activeDescription(cp,eliteInfo.slice(7));
+  if(eliteInfo.startsWith('active/')){
+    const id=eliteInfo.slice(7);
+    return activeDescription(cp,id)+(id!=='C09'&&EnergyHUD.active()?
+      '<p class="energyHint">액션 중 시간·공격·피격으로 충전<br>100이 되면 조건을 만족할 때 자동 발동</p>':'');
+  }
   const num=n=>Number(n.toFixed(2));
   return `<div class="statLine"><span>체력</span><b>${Math.ceil(cp.curhp)} / ${cp.hp}</b></div>`+
     [['atk','공격력'],['defense','경계 시 방어력'],['mov','이동력'],['rng','사거리'],['spd','공속']].map(([k,label])=>{
@@ -1164,8 +1318,8 @@ function syncCaptain(){
     const key=button.dataset.mode||'skill/'+button.dataset.skills;
     const index=cp.side===0?(cp.commands?.indexOf(key,first)??-1):-1;
     const label=button.dataset.baseLabel??=(button.getAttribute('aria-label')||{move:'이동',attack:'공격',guard:'경계'}[key]||key);
-    const order=index<0||key==='guard'?'':String(index-first+1);
-    if(key==='guard')button.setAttribute('aria-pressed',String(index>=0));
+    const order=EnergyHUD.active()||index<0||key==='guard'?'':String(index-first+1);
+    if(key==='guard'||EnergyHUD.active()&&button.dataset.mode)button.setAttribute('aria-pressed',String(index>=0));
     button.classList.toggle('executing',state.phase==='action'&&index===first&&cp.actionAt!=null);
     if((button.dataset.order||'')!==order){
       if(order)button.dataset.order=order;else delete button.dataset.order;
@@ -1173,7 +1327,9 @@ function syncCaptain(){
     }
   }
   CaptainHUD.sync(cp,m);
-  orderStrip(m,cp,state,(unit,id)=>FieldAbilities.skillFor(unit,id));
+  if(EnergyHUD.active())EnergyHUD.sync(cp,m);
+  if(EnergyHUD.active())EnergyHUD.orderLine(m,cp,state);
+  else orderStrip(m,cp,state,(unit,id)=>FieldAbilities.skillFor(unit,id));
   if(!cp.side){
     for(const mode of ['attack','guard']){
       const button=m.querySelector('[data-mode="'+mode+'"]');
@@ -1200,7 +1356,7 @@ function syncCaptain(){
     }
   }
   if(eliteInfo){
-    const key=[eliteInfo,state.phase,state.round,eliteAnchor?.dataset.status,cp.curhp,cp.hp,FieldAbilities.stat(cp,'atk'),FieldAbilities.stat(cp,'defense'),FieldAbilities.stat(cp,'mov'),FieldAbilities.stat(cp,'rng'),FieldAbilities.stat(cp,'spd'),cp.personalPassives?.join('/')].join('|');
+    const key=[eliteInfo,state.phase,state.round,eliteAnchor?.dataset.status,eliteAnchor?.dataset.conditionState,cp.curhp,cp.hp,FieldAbilities.stat(cp,'atk'),FieldAbilities.stat(cp,'defense'),FieldAbilities.stat(cp,'mov'),FieldAbilities.stat(cp,'rng'),FieldAbilities.stat(cp,'spd'),cp.personalPassives?.join('/')].join('|');
     if(key!==eliteInfoKey){eliteInfoKey=key;$('elitePopover').innerHTML=infoContent(cp);placeEliteInfo()}
   }
 }
@@ -1210,11 +1366,24 @@ function renderCaptain(){
   const cp=selection,editable=cp.side===0&&canPlan(cp);
   const actions='<button data-info-elite="stats" aria-label="상세 스탯">'+icon('stats')+'<span>능력</span></button><button data-info-elite="passive" aria-label="보유 패시브">'+icon(FieldAbilities.list(cp)[0]?.icon||'guard')+'<span>특성</span></button>'+
     ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${mode==='attack'?CaptainHUD.dial('strike','strikeRemaining'):icon(mode)}<span>${['이동','공격','경계'][i]}</span></button>`).join('')+
-    FieldAbilities.activeList(cp).map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon(s.icon||'spark')}<em></em></i><span>${s.name||s.id}</span></button>`).join('')+
+    (EnergyHUD.active()?EnergyHUD.chip(cp):'')+
+    FieldAbilities.activeList(cp).filter(s=>EnergyHUD.active()
+      ?s.id==='C09'&&!cp.side&&state.phase==='action'
+      :state.matchMode!=='tutorial').map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon(s.icon||'spark')}<em></em></i><span>${s.name||s.id}</span></button>`).join('')+
     CaptainHUD.action(cp);
   commandDock(cp.name,CaptainHUD.identity(cp),actions);
   const modal=$('modal');modal.classList.add('eliteDock');modal.classList.toggle('enemyDock',!!cp.side);
   modal.querySelector('.commandName').insertAdjacentHTML('beforebegin',`<button type="button" class="commandPortrait" aria-haspopup="dialog" aria-label="${cp.name} 토큰 살펴보기"><img alt="" draggable="false" src="${PortraitArt.url(cp.id)}"></button>`);
+  if(EnergyHUD.active()){
+    const attack=modal.querySelector('[data-mode=attack]');
+    attack.querySelector('span').textContent='예측 공격';
+    attack.setAttribute('aria-label','예측 공격');
+    attack.setAttribute('aria-description','지정 칸만 공격 · 빈칸은 적 진입 대기');
+    const move=modal.querySelector('[data-mode=move]');
+    move.querySelector('span').textContent='배치';
+    move.setAttribute('aria-label','배치');
+    move.setAttribute('aria-description','배치 후 자율 이동 및 공격');
+  }
   const portrait=modal.querySelector('.commandPortrait');
   // A phase change rebuilds the dock while its token dialog can still be open.
   if(fieldInspection&&returnFocus?.matches('.commandPortrait'))returnFocus=portrait;
@@ -1261,7 +1430,7 @@ function renderCaptain(){
       if(guard){planGuard(cp);renderCaptain();updateSlots();Feedback.confirm(modal.querySelector('[data-mode=guard]'));uiSound('guardOrder');return}
       closeEliteInfo();pointer.preview=null;cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
       const cancel=$('aimCancel');delete cancel.dataset.skill;cancel.dataset.intent=b.dataset.mode;
-      cancel.hidden=false;cancel.textContent=move?'이동할 칸 선택　×':'공격 대상·칸 선택　×';
+      cancel.hidden=false;cancel.textContent=EnergyHUD.active()?EnergyHUD.aimLabel(cp,move):move?'이동할 칸 선택　×':'공격 대상·칸 선택　×';
     };
   }
   syncCaptain();
@@ -1432,11 +1601,15 @@ requestAnimationFrame(frame);
 ;
 // Input and drawing stay outside the deterministic combat worker.
 const CaptainHUD=(()=>{
-  const mark=u=>u.side===0&&state.phase==='command'?(hasFieldOrder(u)?'✓':'미지정'):'';
+  const mark=u=>u.side===0&&state.phase==='command'?(hasFieldOrder(u)?'✓':EnergyHUD.active()&&!inOrderBerth(u)?'자율':'미지정'):'';
   const identity=u=>(u.side?'적군':'아군')+' · '+u.role;
   const special=u=>CaptainOrders.specials[u.faction];
   function cancel(u,key){
     const dropped=cancelCommand(u,key);
+    if(EnergyHUD.active()&&state.matchMode!=='friend'){
+      const label={move:'배치',attack:'예측 공격',guard:'경계'}[key];
+      if(label){toast(label+' 예약 취소');return}
+    }
     if(!dropped.length)return;
     const labels=dropped.map(k=>k==='attack'?'공격':k==='move'?'이동':FieldAbilities.skillFor(u,k.slice(6))?.name||'스킬');
     toast(labels.join(' · ')+' 예약 취소','error');
@@ -1485,6 +1658,18 @@ const CaptainHUD=(()=>{
     const total=visible?(order.structure==='rock'?1:order.budget):0;
     const left=visible?Math.max(0,Math.min(total-u.shotsFired,order.remaining??total)):0;
     const seq=button.dataset.order;
+    if(EnergyHUD.active()){
+      const manual=u.commands?.includes('attack');
+      const n=state.phase==='action'&&!u.side&&!manual&&!u.commands?.includes('guard')&&
+        !u.commands?.includes('withdraw')?u.autoShotsLeft:null;
+      const count=Number.isFinite(n)?Math.max(0,n):left;
+      const title=Number.isFinite(n)?'자동 공격':'예측 공격';
+      const caption=button.querySelector('span');
+      if(caption&&caption.textContent!==title)caption.textContent=title;
+      countdown(button,count,Math.max(1,count,Number.isFinite(n)?attackCount(u):total),
+        title+(state.phase==='action'&&(!u.side||count)?' · 남은 타격 '+count+'회':''));
+      return;
+    }
     countdown(button,left,total,left?'공격 · 남은 타격 '+left+'회':seq?seq+'번째 공격':'공격');
   }
   function action(u){

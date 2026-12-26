@@ -36,7 +36,7 @@ const SkillCatalog=(()=>{
     shell:['Ranged Armor','방어','멀리서 들어오는 사격을 받아낼 자리에 세우세요'],
     linked:['Cross Sights','공격','아군과 인접한 채 같은 전선을 공격하세요'],
     drill:['Armor Break','공격','방어력이 높은 적을 우선 표적으로 삼으세요'],
-    charge:['Entry Shock','공격 이동','먼저 이동하고 공격을 예약하세요'],
+    charge:['Entry Shock','공격 이동','적이 접근할 길목으로 배치하세요'],
     sight:['Range Calibration','공격','긴 사선을 확보한 뒤 공격하세요'],
     cargo:['Cargo Hunter','공격','적재한 트루퍼의 귀환로를 노리세요'],
     finish:['Exploit Opening','공격','체력이 낮은 적부터 마무리하세요'],
@@ -52,7 +52,7 @@ const SkillCatalog=(()=>{
     backstep:'정박 칸과 장애물, 유닛을 지나갈 수 없습니다. 속박 또는 제압 중에는 사용할 수 없습니다',flash:'폭발 전에 범위를 벗어나면 실명하지 않습니다',fuse:'다른 폭탄이 붙어 있으면 지정할 수 없습니다. 대상이 쓰러지거나 철수하면 그 자리에 폭탄이 남습니다',rescue:'2~3칸 떨어진 다른 아군 엘리트를 당깁니다. 도착할 칸에 유닛이나 장애물이 있으면 사용할 수 없습니다',
     heist:'속박이나 제압 중에는 이탈할 수 없습니다. 뒤로 물러날 한 칸이 비어 있어야 하며 정박 칸으로 물러날 수 없습니다',evade:'안전한 칸이 없으면 이동 가능한 빈칸 중 무작위로 한 칸 이동합니다. 이때도 재사용 대기가 시작됩니다. 빈칸이 없거나 속박·제압 중이면 발동하지 않습니다',dash:'직선 경로와 도착 칸이 모두 비어 있어야 합니다',wall:'베이스 밖의 빈칸에 설치합니다',trap:'기존 지뢰가 없는 빈칸에 설치합니다',
     push:'대상 뒤쪽 칸이 비어 있어야 합니다',pull:'대상을 끌어올 칸이 비어 있어야 합니다',evac:'베이스 밖의 아군 엘리트와 빈 후송 지점이 필요합니다',
-    swap:'다른 아군 엘리트를 선택합니다',shield:'자신에게 즉시 적용됩니다',boost:'자신에게 즉시 적용됩니다',overdrive:'최대 체력의 12%보다 많은 체력이 필요합니다'};
+    swap:'이동하거나 철수하는 아군, 예측 공격이나 경계 중인 아군은 제외합니다.',shield:'자신에게 즉시 적용됩니다',boost:'자신에게 즉시 적용됩니다',overdrive:'최대 체력의 12%보다 많은 체력이 필요합니다'};
   function visible(s,seasons){return s.enabled!==false&&s.active!==false&&s.released!==false&&s.public!==false&&!s.hidden&&(!s.season||seasons.has(s.season))}
   // Both books share season visibility. A new faction needs no second roster.
   function publicUnits(){
@@ -61,8 +61,12 @@ const SkillCatalog=(()=>{
   }
   // Display order only. FieldAbilities.list already follows faction, role and personal slots.
   // Keep the assigned order within each group, including multiple personal passives.
+  function assignedActives(u){
+    const id=CoriumEnergy.skill(u);
+    return FieldAbilities.activeList(u).filter(s=>s.id==='C09'||s.id===id);
+  }
   function unitSkills(u){
-    const passive=FieldAbilities.list(u),active=FieldAbilities.activeList(u);
+    const passive=FieldAbilities.list(u),active=assignedActives(u);
     const priority=s=>s.id==='C09'?0:s.faction?2:1;
     active.sort((a,b)=>priority(a)-priority(b));
     return {passive,active};
@@ -74,7 +78,7 @@ const SkillCatalog=(()=>{
     const result=[];
     for(const kind of ['passive','active']){
       const owners=new Map();
-      for(const u of units)for(const s of (kind==='active'?FieldAbilities.activeList:FieldAbilities.list)(u)){
+      for(const u of units)for(const s of (kind==='active'?assignedActives:FieldAbilities.list)(u)){
         if(!owners.has(s.id))owners.set(s.id,[]);owners.get(s.id).push(u);
       }
       for(const rule of FieldAbilities.definitions(kind)){
@@ -84,14 +88,16 @@ const SkillCatalog=(()=>{
         const holders=(owners.get(s.id)||[]).sort(compare);
         const info=traits[s.id]||[],meta=s.catalog||{},template=meta.previewTemplate||s.effect||s.id;
         // A shared passive may scale differently for each assigned elite.
+        const extra=kind==='active'&&s.id!=='C09'?CoriumEnergy.detail(s.id):'';
+        const labels=meta.tags||(tags[s.effect]||info[1]||'').split(' ').filter(Boolean);
         const describeFor=holder=>{
-          if(kind==='active')return s.description||'';
+          if(kind==='active')return [s.description,extra].filter(Boolean).join(' · ');
           const f=FactionRegistry.get(factionId||holder?.faction);
           return s.describe?.(shipped.factions?.[f?.id]||f?.balance||{},holder,roles)||'';
         };
         result.push({...s,kind,factionId,holders,describeFor,description:describeFor(holders[0]),english:s.english||info[0]||'',template,
           category:s.category||({role:'병과',personal:'개인',faction:'세력'}[s.scope])||'공통',
-          tags:meta.tags||(tags[s.effect]||info[1]||'').split(' ').filter(Boolean),tactic:meta.tactic||s.policy||info[2]||'',
+          extra,tags:/기절|밀치기|밀어내|넉백|속박/.test(extra)&&!labels.includes('제어')?[...labels,'제어']:labels,tactic:meta.tactic||s.policy||info[2]||'',
           history:(meta.history||[]).filter(h=>visible(h,seasons)),revision:meta.revision||'',season:s.season||'s1'});
       }
     }
@@ -104,7 +110,7 @@ const SkillCatalog=(()=>{
   function searchUnits(pool,query){
     const q=normalized(query);
     if(!q)return pool;
-    const linked=new Set(entries().filter(s=>[s.id,s.name,s.english].some(v=>normalized(v).includes(q)))
+    const linked=new Set(entries().filter(s=>[s.id,s.name,s.english,s.extra].some(v=>normalized(v).includes(q)))
       .flatMap(s=>s.holders.map(u=>u.id)));
     return pool.filter(u=>matchesUnit(u,q)||linked.has(u.id));
   }
@@ -140,19 +146,32 @@ const SkillCatalog=(()=>{
         holders:units.filter(u=>u.faction===factionId),history:[]};
     }).filter(s=>s.holders.length);
   }
+  function activeSummary(s){
+    return s.brief?[s.brief,s.extra].filter(Boolean).join(' · '):s.description;
+  }
+  function trigger(s){
+    if(s.id==='C09')return '';
+    if(['dash','breakthrough','swap','heist','backstep'].includes(s.effect))
+      return '자율 이동력이 남아 있어야 합니다. 예측 공격이나 경계 중에는 발동하지 않습니다.';
+    if(['rescue','evac'].includes(s.effect))
+      return '이동하거나 철수하는 아군, 예측 공격이나 경계 중인 아군은 제외합니다.';
+    if(['area','enemy'].includes(s.target)&&!['grove','cover'].includes(s.effect))
+      return '예측 공격이나 경계 중에는 해당 명령의 표적만 노립니다.';
+    return '';
+  }
   function facts(s){
     if(s.kind==='ultimate')return [['발동','출격한 캡틴 · '+CaptainOrders.unlock+'라운드부터'],['횟수','전투당 1회 · 비용 없음'],['사용','커맨드 예약 또는 액션 중 직접 사용']];
     if(s.kind==='passive')return [];
-    const list=s.id==='C09'?[['대상','자동'],['이동','1칸']]:[['대상',s.effect==='fuse'?'적 엘리트':targetNames[s.target]||s.target],['시전 사거리',s.target==='self'?'자신':s.range+'칸']];
+    const list=s.id==='C09'?[['사용','수동'],['이동','1칸']]:[['대상',s.effect==='fuse'?'적 엘리트':targetNames[s.target]||s.target],['시전 사거리',s.target==='self'?'자신':s.range+'칸']];
     if(s.radius)list.push([s.effect==='backstep'?'출발 칸 반경':'효과 반경',s.radius+'칸']);
     const powerLabel={fuse:'2명 이상일 때 피해',heist:'엘리트 사격',strip:'타격 및 탈취 상한',bloom:'회복',sap:'한 기당 회복',rescue:'구조 보호막',oath:'기본 보호막 흡수',heal:'기본 회복',grove:'매초 회복',shield:'보호막 흡수',boost:'공격력 증가',overdrive:'공격력 증가',cover:'받는 피해 감소',mark:'받는 피해 증가'};
     if(s.power)list.push([powerLabel[s.effect]||'방어 적용 전 피해',['boost','overdrive','cover','mark'].includes(s.effect)?Number((s.power*100).toFixed(2))+'%':'공격력 × '+s.power]);
     if(s.effect==='flash')list.push(['실명','2초']);
     if(s.id==='FM01')list.push(['지속','밟을 때까지']);
     else if(s.duration)list.push([['flash','fuse','orbital','bomb','bell'].includes(s.effect)?'발동 지연':'지속',s.duration+(s.durationUnit==='turn'?'턴':'초')]);
-    if(s.castTime&&!FieldAbilities.isAutomatic(s.id))list.push(['예약 시전',s.castTime+'초']);
-    if(s.cooldownRounds)list.push(['재사용',s.cooldownRounds+'라운드']);
+    if(s.id==='C09')list.push(['재사용',s.cooldownRounds+'라운드']);
+    else list.push(['에너지','100']);
     return list;
   }
-  return {categories,entries,ultimates,unitSkills,factionOrder,roleOrder,filter,facts,conditions,publicUnits,searchUnits,matchingHolders};
+  return {categories,entries,ultimates,unitSkills,factionOrder,roleOrder,filter,facts,activeSummary,trigger,conditions,publicUnits,searchUnits,matchingHolders};
 })();

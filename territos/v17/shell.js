@@ -193,7 +193,7 @@ globalThis.CoriumFieldUX=(()=>{
     if(data)data.lessons.set(id,(data.lessons.get(id)||0)+1);
   }
   const courses=[
-    ['08B','스킬 예약 실패','명령 순서'],
+    ['08B','스킬 발동 조건','에너지와 자동 액티브'],
     ['06','빈칸 공격 불발','공격 판정'],
     ['07','경계로 기존 명령 취소','경계']
   ];
@@ -445,10 +445,10 @@ const RivalDirector=(()=>{
   const pairings={
     union:[['FU02','FU04'],['FU01','FU03'],['FU05','돌격'],['FU02','SU02']],
     black_comet:[['FB03','C05'],['SB02','FB01'],['FB04','C01'],['FB05','FB01']],
-    astra:[['FA04','FA03'],['FA01','SA02'],['FA05','C04'],['FA01','수호']],
+    astra:[['FA04','FA03'],['FA01','SA02'],['FA05','FA02'],['FA01','수호']],
     monarch:[['FM05','FM02'],['FM01','FM02'],['FM03','FM04'],['FM02','SM01']]
   };
-  const fits=(unit,key)=>unit.role===key||unit.activeSkills?.includes(key);
+  const fits=(unit,key)=>unit.role===key||CoriumEnergy.skill(unit)===key;
   function title(team,choice){return names[team]?.[choice]||FieldStudy.labels[choice]}
   function formation(team,choice,random=Math.random){
     let pool=FactionRegistry.roster(team).slice();
@@ -1974,7 +1974,7 @@ const FormationTactics=(()=>{
   const sequences=[
     ['FU05','돌격','섬광 돌입','경계 중인 적에게 섬광탄을 터뜨린 뒤 돌입'],
     ['FB05','FB01','불붙은 미끼','도화선이 붙은 적을 무리로 끌어오기'],
-    ['FA05','C04','가시 몰이','적 뒤에 덫을 깔고 넉백으로 밀어 넣기'],
+    ['FA05','FA02','가시 길목','장벽으로 우회로를 막고 좁은 길에 덫 설치'],
     ['FM05','FM02','기사 교대','각인에 돌파해 인접한 적 한 기 추가 타격'],
     ['FM05','FM04','연속 참격','선봉이 비운 칸에서 계승 후 왕로 개척'],
     ['FU01','FU03','십자 화망','표식 적을 협공해 옆 적 한 기에도 표식'],
@@ -1990,7 +1990,7 @@ const FormationTactics=(()=>{
     ['FM01','C03','기동 계승','직선상에 깃발 설치 후 다른 기사로 돌진'],
     ['FM02','SM01','돌파 호위','돌파한 기사에게 왕실 호위 · 보호막 ×1.5'],
     ['FU01','C01','일점 돌파','표식을 찍은 적에게 접근 후 강타'],
-    ['C05','SU01','좌표 고정','광산 앞에서 속박 후 퇴로 포격'],
+    ['FU05','SU01','섬광 포격','광산에 모인 적에게 실명과 광역 폭격'],
     ['C05','FB02','폭탄 봉쇄','속박한 적의 발밑에 폭탄 투척'],
     ['C05','SM02','집행 예고','속박한 적을 심판의 종 한가운데로 지정'],
     ['FU02','SU02','후송 전선','엄호 중인 아군 중 부상자만 후송'],
@@ -2000,7 +2000,7 @@ const FormationTactics=(()=>{
     ['수호','지원','인접 지원','액션 종료까지 수호병 곁에 지원병 배치'],
     ['C05','화력','고정 사격','적을 속박하고 주변까지 타격']
   ];
-  const skills=u=>FieldAbilities.activeList(u).filter(s=>s.id!=='C09');
+  const skills=u=>FieldAbilities.activeList(u).filter(s=>s.id!=='C09'&&(!globalThis.CoriumEnergy||s.id===CoriumEnergy.skill(u)));
   const action=(u,key)=>skills(u).find(s=>s.id===key)?.name||key;
   const fits=(u,key)=>u.role===key||skills(u).some(s=>s.id===key);
   const followUps={'FU01/FU03':'표식 전파','SB02/FB01':'지뢰 속박','FA01/SA02':'즉시 개화','FM05/FM02':'교대 참격'};
@@ -2325,15 +2325,22 @@ function reserveDrag290(button,roster,preview) {
         <div class="fgPairs">${pairs.map(({a,b,cost,gap},i)=>`<button data-pair="${i}" ${gap?'':'data-ready'}>
           <span>${a.name} · ${b.name}</span><b>최소 ◆${cost}</b><small>${gap?'−'+gap:'가능'}</small></button>`).join('')}</div></section>`;
     }
+    function automatic(u){
+      const s=u&&skills(u)[0];
+      if(!s)return '';
+      const condition=SkillCatalog.conditions?.[s.effect];
+      const text=[s.brief||s.description,globalThis.CoriumEnergy?.detail(s.id),condition,SkillCatalog.trigger?.(s)].filter(Boolean).join(' · ');
+      return '<p class="fgAuto"><b>'+s.name+'</b> · '+(s.faction?'세력 전용':'공통')+' · 에너지 100에 자동 발동<br>'+text+'</p>';
+    }
     function comparison(){
       const out=work[seat],to=candidate;
       if(!to)return `<h3>${out?name(out)+' 교체':'대원 추가'}</h3>
-        <p>탑승석과 후보를 선택하세요</p>
+        ${automatic(out&&unitById(out))}<p>탑승석과 후보를 선택하세요</p>
         <p>미보유 대원은 비교만 가능</p>${seat===0?leadTip(out):''}`;
       const stats=id=>id&&EliteGrowth.stats(unitById(id),equal?{level:1}:EliteGrowth.status(profile,id));
       const level=id=>equal?1:EliteGrowth.status(profile,id).level;
       const a=stats(out),b=stats(to),base=analyze(work),next=analyze(preview());
-      const actions=u=>u?skills(u).map(s=>s.name).join(' · '):'';
+      const actions=u=>u?skills(u)[0]?.name:'';
       const want=!owned().includes(to)&&globalThis.CoriumTreasury?.wanted;
       const wanted=want&&globalThis.CoriumTreasury.wanted(to);
       const stat=(label,key)=>{
@@ -2349,12 +2356,12 @@ function reserveDrag290(button,roster,preview) {
       return `<div class="fgControls"><button data-equal aria-pressed="${equal}">${equal?'동일 Lv.1':'현재 레벨'}</button>
         ${want?`<button data-wish="${to}" aria-pressed="${wanted}">${wanted?'★ 찜 해제':'☆ 찜하기'}</button>`:''}
         ${out?'<button data-undo>교체 취소</button>':''}</div>
-        <p>${a?`${a.name} Lv.${level(out)} → `:''}<b>${b.name} Lv.${level(to)}</b></p>
+        <p>${a?`${a.name} Lv.${level(out)} · ${actions(a)} → `:''}<b>${b.name} Lv.${level(to)}</b></p>
         <div class="fgShifts">${shifts}</div>
         
         <div class="fgStats">${[['체력','hp'],['공격','atk'],['방어','defense'],['이동','mov'],['사거리','rng'],['비용','cost']].map(x=>stat(...x)).join('')}</div>
         ${diff(gained,true)}${diff(lost,false)}
-        <p>${a?actions(a)+' → ':''}<b>${actions(b)}</b></p>
+        ${automatic(b)}
         ${next.units.length===DECK_SIZE&&base.units.length===DECK_SIZE?`<p>첫 손패 출격 가능　${base.ready} → <b>${next.ready} / ${next.pairs.length}</b></p>`:''}
         ${seat===0?leadTip(to):''}`;
     }
@@ -2364,7 +2371,7 @@ function reserveDrag290(button,roster,preview) {
       const opts=sorted.filter(u=>!work.includes(u.id)&&(!filter||u.role===filter||tags(u).includes(filter.slice(1))&&filter.startsWith('#'))&&(!mineOnly||owned().includes(u.id)));
       return `<section class="fgSwap"><div><div class="fgControls"><select aria-label="병과와 전술 태그" data-role>
         <option value="">병과·태그 전체</option><optgroup label="병과">${options(roles)}</optgroup>
-        <optgroup label="액티브 전술">${options(effects.map(t=>'#'+t))}</optgroup></select>
+        <optgroup label="자동 액티브">${options(effects.map(t=>'#'+t))}</optgroup></select>
         <button data-mine aria-pressed="${mineOnly}">보유만</button></div>
         <div class="fgOptions">${opts.map(u=>`<button data-add="${u.id}" aria-pressed="${candidate===u.id}">
           ${face(u.id,owned().includes(u.id)?'':'fgLocked')}<span><b>${u.name}</b><small>${u.role} · ◆${u.cost}${owned().includes(u.id)?'':' · 미보유'}</small></span></button>`).join('')||'<p>조건에 맞는 대원이 없어요</p>'}</div></div>

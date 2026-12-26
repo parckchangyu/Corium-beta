@@ -42,7 +42,7 @@ globalThis.CoriumVitals=(()=>{
     const hud=u=>globalThis.CoriumThree?.unitHud?.(u);
     function reserve(u){
       const b=hud(u)?.bar;
-      if(b)taken.push([b.x-2,b.y-2,b.x+b.width+2,b.y+b.height+2]);
+      if(b)taken.push([b.x-2,b.y-2,b.x+b.width+2,b.y+b.height+(u.id?5:2)]);
     }
     for(const u of scene.captains)if(u.live)reserve(u);
     for(const u of scene.troops)if(u.hp>0)reserve(u);
@@ -593,13 +593,14 @@ function predictionBrackets(g,e,tile){
   }
   // The native actor provides a projected animated silhouette and one shared
   // layout for health, commander status, and feedback. No legacy sprite offset.
-  function drawNativeUnitHud(g,u,h,time,trooper){
+  function drawNativeUnitHud(g,u,h,time,trooper,e){
     if(h.hidden)return;
     g.save();g.lineJoin='round';g.lineCap='round';
     const b=h.bar;
     if(b){
       const ratio=v=>Math.max(0,Math.min(1,Number(v)||0));
       const hp=trooper?ratio(u.hp/u.maxhp):ratio(u.curhp/u.hp);
+      const energy=!trooper&&typeof EnergyHUD!=='undefined'&&EnergyHUD.active();
       function drawBar(){
         g.fillStyle='#11212beb';g.fillRect(b.x-1.5,b.y-1.5,b.width+3,b.height+3);
         if(!trooper){g.fillStyle='#e2e9b7';g.fillRect(b.x,b.y,b.width*ratio((u.displayhp??u.curhp)/u.hp),b.height)}
@@ -611,6 +612,7 @@ function predictionBrackets(g,e,tile){
             g.fillStyle='#b3f5a6';g.fillRect(b.x+b.width*hp,b.y,b.width*ratio(amount/u.hp),b.height);
           }
         }
+        if(energy)EnergyHUD.plate(g,u,b);
       }
       if(!h.faceBands)drawBar();
       else{
@@ -618,7 +620,7 @@ function predictionBrackets(g,e,tile){
         let left=Math.floor(b.x-1.5);
         function segment(to,alpha){
           if(to<=left)return;
-          g.save();g.beginPath();g.rect(left,b.y-2,to-left,b.height+4);g.clip();
+          g.save();g.beginPath();g.rect(left,b.y-2,to-left,b.height+(energy?7:4));g.clip();
           g.globalAlpha*=alpha;drawBar();g.restore();left=to;
         }
         for(const [from,to] of h.faceBands){
@@ -627,6 +629,7 @@ function predictionBrackets(g,e,tile){
         }
         segment(right,1);
       }
+      if(energy)EnergyHUD.signs(g,u,b,time,e);
     }
     for(const a of h.icons){
       g.save();g.translate(a.x,a.y);g.strokeStyle='#17252d';g.fillStyle=a.color;
@@ -683,7 +686,7 @@ function predictionBrackets(g,e,tile){
         g.save();g.strokeStyle='#f6ac64';g.lineWidth=Math.max(1,2*scale);
         g.beginPath();g.moveTo(p.x+8*scale,p.y-37*scale);g.lineTo(p.x+11*scale,p.y-34*scale);g.lineTo(p.x+14*scale,p.y-37*scale);g.stroke();g.restore();
       }
-      const target=!trooper&&!moving&&e.state.phase==='action'&&u.commands?.[u.actionIndex||0]==='attack' ? (u.pursuitAim?.to||u.order?.to) : null;
+      const target=!trooper&&!moving&&e.state.phase==='action'&&(u.commands?.[u.actionIndex||0]==='attack'||u.order?.autoAdvance&&!u.order.freeDone) ? (u.pursuitAim?.to||u.order?.to) : null;
       if(target)dir=e.point(target.x,target.y).x>p.x?1:-1;
       const working=trooper&&!showcase&&u.mode==='mining'&&e.state.mineSelection[u.side][u.mine];
       if(working){
@@ -736,7 +739,7 @@ function predictionBrackets(g,e,tile){
       if(displaced)g.restore();
       if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.statusArt(g,e,u,now,p,trooper);
     },drawOverlay(){
-      if(!showcase){const native=globalThis.CoriumThree?.unitHud?.(u);if(native){drawNativeUnitHud(g,u,native,now,trooper);return;}}
+      if(!showcase){const native=globalThis.CoriumThree?.unitHud?.(u);if(native){drawNativeUnitHud(g,u,native,now,trooper,e);return;}}
       if(!showcase && !trooper){
         const width=25*scale, height=Math.max(2,2.8*scale);
         const ypos=p.y-(u.faction==='astra'?53:47)*scale;
@@ -1199,6 +1202,7 @@ function orderChevron(g,a,b,s,attack){
       ?moveHighlights(selection).routes.get(cellKey(pointer.preview)):null;
     for(const cp of scene.captains){
       if(!cp.live||cp.side!==0)continue;
+      if(cp===selection&&cp.mode==='attack'&&globalThis.CoriumEnergy?.enabled())continue;
       const route=cp===selection&&preview?preview:cp.commands?.includes('move')?cp.route:[];
       if(route?.length)routes.set(cp,route);
     }
@@ -1499,10 +1503,13 @@ function orderChevron(g,a,b,s,attack){
         }
       }else if(planning&&selection.mode==='attack'){
         const {origin,cells,rocks}=attackPreview(selection);
+        const cursor=globalThis.CoriumEnergy?.enabled()?pointer.preview:null;
         for(const rock of rocks)tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
         for(const {x,y} of cells){
           if(x!==origin.x||y!==origin.y)tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
         }
+        if(cursor&&[...cells,...rocks].some(p=>p.x===cursor.x&&p.y===cursor.y)&&
+           (cursor.x!==origin.x||cursor.y!==origin.y))predictionBrackets(g,e,cursor);
       }else if(planning&&selection.order?.kind==='guard'&&!selection.mode){
         // Only the current selection owns a range overlay. A saved guard
         // command on another elite is represented by its status icon alone.
@@ -1547,6 +1554,7 @@ function orderChevron(g,a,b,s,attack){
           const p=e.point(origin.x,origin.y);
           // Native translucent destination model is drawn by CoriumThree.
         }
+        if(focused&&cp.mode==='move'&&globalThis.CoriumEnergy?.enabled())continue;
         const target=cp.order?.kind==='attack'?cp.order.to:null;
         if(!target)continue;
         const from=attackOrigin(cp);
@@ -1563,6 +1571,7 @@ function orderChevron(g,a,b,s,attack){
       g.save();g.lineWidth=Math.max(1.2,1.8*s);g.strokeStyle='#ffd09c';
       for(const u of current.captains){
         if(u.side||!u.live||u.order?.kind!=='attack'||!u.order.to||u.attackClosed&&current.phase==='action')continue;
+        if(u===selection&&u.mode==='move'&&globalThis.CoriumEnergy?.enabled())continue;
         let aim=u.pursuitAim?.to||u.order.to;
         if(current.phase==='action'&&currentCommand(u)==='attack'){
           const outcome=resolveTile(u);
@@ -1571,7 +1580,8 @@ function orderChevron(g,a,b,s,attack){
         }else if(u.order.structure==='carrier'){
           if(!carrierAim(u,u.order.side))continue;
         }else if(!basicAttackSight(attackOrigin(u),aim,u.order.structure==='rock',null,u))continue;
-        if(typeof BattleRead!=='undefined'&&BattleRead.waiting(u)){
+        if((globalThis.CoriumEnergy?.enabled()&&!u.order.autoAdvance&&!u.order.structure)||
+           typeof BattleRead!=='undefined'&&BattleRead.waiting(u)){
           predictionBrackets(g,e,aim);continue;
         }
         const p=u.order.structure==='carrier'?pose(e,u.order.side):e.gridPoint(aim.x,aim.y),r=6*s;

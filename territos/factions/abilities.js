@@ -102,6 +102,13 @@ const FieldAbilities = (() => {
     return state.cooldownClock=Math.max(state.cooldownClock||0,state.round+fraction);
   }
   function status(u,id,planning=false){
+    if(CoriumEnergy.enabled()){
+      if(CoriumEnergy.stunned(u))return {name:'PHASE LOCKED'};
+      if(id!=='C09'){
+        if(planning||id!==CoriumEnergy.skill(u))return {name:'PHASE LOCKED'};
+        if(CoriumEnergy.value(u)<100)return {name:'CHARGING',progress:CoriumEnergy.value(u)/100};
+      }
+    }
     const s=skillFor(u,id);if(!s)return {name:'COMING SOON'};
     if(!u.live||state.winner!==null)return {name:'DISABLED'};
     const cd=state.cooldowns[key(u)+'/'+s.id];
@@ -153,6 +160,7 @@ const FieldAbilities = (() => {
     return dropped;
   }
   function request(side,u,target,id){
+    if(CoriumEnergy.enabled()&&id!=='C09')return false;
     if(isAutomatic(id))return playerSkill(side,u,null,id);
     if(!valid(side,u,target,id))return false;
     const s=skillFor(u,id);
@@ -161,6 +169,7 @@ const FieldAbilities = (() => {
     state.castQueue.push({side,unit:u,target,id:s.id,round:state.round,at:state.elapsed+(s.castTime||0)});u.mode=null;u.targetSkillId=null;return true;
   }
   function orderSkill(side,u,target,id){
+    if(CoriumEnergy.enabled()&&id!=='C09')return false;
     if(!valid(side,u,target,id,true))return false;
     const s=skillFor(u,id),cmd='skill/'+s.id;
     if(u.order?.kind==='guard')cancelCommand(u,'guard');
@@ -168,11 +177,13 @@ const FieldAbilities = (() => {
     recordCommand(u,cmd);revalidateWithdrawal(u);u.mode=null;u.targetSkillId=null;return true;
   }
   function release(side,unit,target,s,hits){
+    const departure=tilePosition(unit);
     const startCell=cellKey(unit);
     s.apply(unit,target,hits);
     if(cellKey(unit)!==startCell&&(s.effect==='backstep'||['dash','evade','swap','breakthrough','heist'].includes(s.effect)))
       followAfterSkill(unit);
-    state.cooldowns[key(unit)+'/'+s.id]={round:state.round+s.cooldownRounds,start:phaseClock()};
+    if(CoriumEnergy.enabled())CoriumEnergy.released(unit,s,target,departure);
+    if(!CoriumEnergy.enabled()||s.id==='C09')state.cooldowns[key(unit)+'/'+s.id]={round:state.round+s.cooldownRounds,start:phaseClock()};
     emit('skill',unit,{target});
   }
 function isAutomatic(id){return id==='C09'||id==='C01'||id==='FA03'||id==='FB04'||id==='SA01'}
@@ -230,6 +241,7 @@ function quickTarget(u,id){
   return pick;
 }
   function playerSkill(side,u,target,id){
+    if(CoriumEnergy.enabled()&&id!=='C09')return false;
     if(state?.matchMode==='friend')return !side&&(FieldAbilities.isAutomatic(id)||valid(side,u,target,id,state.phase==='command'))&&FriendField.skill(u,target,id);
     if(isAutomatic(id)){
       if(side!==u?.side||state.phase!=='action')return false;
@@ -256,7 +268,8 @@ function quickTarget(u,id){
     const work=state.castQueue.filter(due).sort((a,b)=>a.at-b.at||key(a.unit).localeCompare(key(b.unit)));
     state.castQueue=state.castQueue.filter(r=>!due(r));
     for(const {side,unit,target,round,id} of work){
-      if(round!==state.round||!valid(side,unit,target,id)){
+      if(round!==state.round||!valid(side,unit,target,id)||
+         CoriumEnergy.enabled()&&!CoriumEnergy.allowed(unit,skillFor(unit,id),target)){
         const s=skillFor(unit,id);if(s?.effect)SeasonActives.row(s).failed++;globalThis.CoriumFieldUX?.struggle(state,unit,'08B');continue;
       }
       release(side,unit,target,skillFor(unit,id),hits);

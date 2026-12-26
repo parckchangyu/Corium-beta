@@ -40,13 +40,13 @@ const SkillBook=(()=>{
     const group=kind=>assigned[kind].map(s=>published.get(kind+'/'+s.id)).filter(Boolean);
     const passive=group('passive'),active=group('active'),skills=[...passive,...active];
     const counts=$('eliteSkillCount');
-    if(counts)counts.textContent=`패시브 ${passive.length} · 액티브 ${active.length}`;
-    box.innerHTML=skills.map(s=>`<button type="button" class="eliteSkillIcon ${s.kind}" data-category="${esc(s.category)}" data-skill-key="${esc(key(s))}" aria-label="${esc(s.name)} · ${s.kind==='active'?'액티브':'패시브'} 스킬" title="${esc(s.category)} · ${esc(s.name)}"><i aria-hidden="true">${icon(s.icon||'spark')}</i><b>${esc(s.name)}</b></button>`).join('')||'<small>보유 스킬 없음</small>';
+    if(counts)counts.textContent=`패시브 ${passive.length} · 회피 ${active.filter(s=>s.id==='C09').length} · 자동 ${active.filter(s=>s.id!=='C09').length}`;
+    box.innerHTML=skills.map(s=>`<button type="button" class="eliteSkillIcon ${s.kind}" data-category="${esc(s.category)}" data-skill-key="${esc(key(s))}" aria-label="${esc(s.name)} · ${s.kind==='active'?(s.id==='C09'?'수동 회피':'자동 액티브'):'패시브'} 스킬" title="${esc(s.category)} · ${esc(s.name)}"><i aria-hidden="true">${icon(s.icon||'spark')}</i><b>${esc(s.name)}</b></button>`).join('')||'<small>보유 스킬 없음</small>';
     box.onclick=e=>{const b=e.target.closest('[data-skill-key]');if(b)open(b.dataset.skillKey,Expedition.rememberElite(),u.id)};
   }
 function actionPanel(s){
-  const facts=SkillCatalog.facts(s),autoCast=FieldAbilities.isAutomatic(s.id);
-  const labels={'시전 사거리':'사거리','효과 반경':'반경','출발 칸 반경':'출발 반경','예약 시전':'예약','방어 적용 전 피해':'피해','기본 보호막 흡수':'보호·반격',
+  const facts=SkillCatalog.facts(s),autoCast=s.id!=='C09';
+  const labels={'시전 사거리':'사거리','효과 반경':'반경','출발 칸 반경':'출발 반경','방어 적용 전 피해':'피해','기본 보호막 흡수':'보호·반격',
     '보호막 흡수':'흡수','한 기당 회복':'회복/기','엘리트 사격':'사격','2명 이상일 때 피해':'다중 피해','타격 및 탈취 상한':'위력','구조 보호막':'보호막','받는 피해 증가':'피해 증가','받는 피해 감소':'피해 감소','공격력 증가':'공격 증가'};
   const value=(k,v)=>{
     if(k==='대상'&&['swap','oath','evac','rescue'].includes(s.effect))return '아군 엘리트';
@@ -55,12 +55,14 @@ function actionPanel(s){
   };
   const info=facts.filter(([k])=>!(k==='시전 사거리'&&s.target==='self')&&!(k==='실명'&&s.effect==='flash'))
     .map(([k,v])=>'<div><dt>'+esc(labels[k]||k)+'</dt><dd>'+esc(value(k,v))+'</dd></div>').join('');
-  const notes=[s.description,SkillCatalog.conditions[s.effect],!autoCast&&s.target!=='self'?'시야가 닿는 곳만 지정 가능':'',
+  const notes=[s.description,SkillCatalog.conditions[s.effect],SkillCatalog.trigger(s),
+    autoCast?'액션 중 시간이 흐르면 충전되고 공격과 피격으로 더 빨리 찹니다. 에너지 100에서 조건에 맞는 대상을 찾아 자동으로 발동합니다. 남은 에너지는 다음 라운드로 이어집니다.':'',
+    autoCast&&s.target!=='self'?'시야가 닿는 곳만 대상으로 삼습니다.':'',
     s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)?'아군 베이스에서 공격 시전 불가':''].filter(Boolean);
   const combo=s.chainText?'<div class="actionChain"><b>'+esc(s.chainName)+'</b> '+esc(s.chainText)+'</div>':'';
   return '<div class="actionTitle"><h2>'+icon(s.icon||'spark')+esc(s.name)+'</h2><small>'+esc(FactionRegistry.get(s.factionId)?.n||s.category)+'</small></div>'+
-    '<p class="actionLine">'+esc(s.brief||s.description)+'</p><dl>'+info+'</dl>'+
-    '<details class="actionMore"><summary><span>상세 규칙</span><small>'+(autoCast?'액션 전용 · 자동 지정':'예약 · 즉시 시전')+'</small></summary>'+
+    '<p class="actionLine">'+esc(SkillCatalog.activeSummary(s))+'</p><dl>'+info+'</dl>'+
+    '<details class="actionMore"><summary><span>상세 규칙</span><small>'+(autoCast?'액션 전용 · 자동':'액션 전용 · 수동')+'</small></summary>'+
     combo+notes.map(t=>'<p>'+esc(descriptionLines(t))+'</p>').join('')+'</details>';
 }
 function castChoice(s,caster){
@@ -90,7 +92,6 @@ function castChoice(s,caster){
       </div></div>
       <section class="bookDetail" data-skill-type="${s.kind}" data-house="${esc(s.factionId)}"><article>${s.kind==="active"?actionPanel(s):`<small class="sectionCode">${esc(s.english)}</small><h2>${icon(s.icon||'spark')}${esc(s.name)}</h2><small>${esc(origin(s))}</small>
       <p>${esc(descriptionLines(s.description))}</p><dl>${SkillCatalog.facts(s).map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(descriptionLines(b))}</dd></div>`).join('')}</dl>
-      ${s.kind==='active'&&s.effect?`<p class="ruleNote">${[FieldAbilities.isAutomatic(s.id)?'액션 중 탭 · 자동 지정':'커맨드 예약 시전 · 액션 중 즉시 시전',SkillCatalog.conditions[s.effect],!FieldAbilities.isAutomatic(s.id)&&s.target!=='self'?'시야를 막는 장애물 너머로 지정할 수 없습니다':'',s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)?'아군 베이스에서는 공격 시전이 제한됩니다':''].filter(Boolean).join(' · ')}</p>`:''}
       ${s.tactic?`<p class="skillHint"><b>전술</b> ${esc(descriptionLines(s.tactic))}</p>`:''}`}</article>
       <section class="demoBox" aria-label="스킬 시연"><iframe id="skillFrame" title="${esc(s.name)} 시연 전장"></iframe>
       <output id="demoRead" aria-live="off">전장을 준비하는 중</output></section></section>
@@ -191,8 +192,8 @@ function castChoice(s,caster){
     if(typeof closeEliteInfo==='function')closeEliteInfo();
     const tip=document.createElement('aside');tip.id='heldSkillTip';tip.setAttribute('role','tooltip');
     const title=document.createElement('b'),desc=document.createElement('p'),facts=document.createElement('small');
-    title.textContent=s.name;desc.textContent=s.brief||descriptionLines(s.description);
-    facts.textContent=(FieldAbilities.isAutomatic(s.id)?'액션 전용 · 자동 지정':'예약 · 즉시')+' · '+SkillCatalog.facts(s).filter(([k])=>!['대상','예약 시전'].includes(k)).map(([k,v])=>k+' '+v).join(' · ');
+    title.textContent=s.name;desc.textContent=SkillCatalog.activeSummary(s);
+    facts.textContent=(s.id==='C09'?'액션 전용 · 수동':'액션 전용 · 자동')+' · '+SkillCatalog.facts(s).filter(([k])=>k!=='대상').map(([k,v])=>k+' '+v).join(' · ');
     tip.append(title,desc,facts);
     if(button.hasAttribute('data-skills')&&selection)tip.innerHTML=activeDescription(selection,s.id);
     $('app').append(tip);press.tip=tip;consumed=button;button.setAttribute('aria-describedby',tip.id);
