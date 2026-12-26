@@ -39,6 +39,8 @@ test('Monarch tint and pending trails survive both views until a different ally 
     }
   }
   s.troops=[];s.corium=[2500,2500];s.obstacles=[];s.environment.rocks=[];
+  // Seal the two halves so neither squad has a pursuit route while we inspect old trails.
+  s.wallCells=new Set(Array.from({length:16},(_,i)=>24+i));
   for(const side of sides){
     // The same returning knight has a different saved color on each side.
     s.royalMarks.push({...cell(side,7,4),side,owner:'M03',round:1,kind:'move',tint:2-side});

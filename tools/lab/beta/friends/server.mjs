@@ -1,7 +1,7 @@
 import {createServer} from 'node:http';
 import {WebSocketServer} from 'ws';
 import {readFileSync} from 'node:fs';
-import {randomBytes,randomInt} from 'node:crypto';
+import {createHash,randomBytes,randomInt} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {createEngine,isValidSquad} from './engine.mjs';
@@ -52,10 +52,12 @@ async function profile(access){
 }
 export function host({source,local=false,authenticate=profile,grace=60000,expiry=900000}){
   isValidSquad(source,null); // compile the bundled engine before serving a health check
+  // Identify the exact public simulation worker serving this health probe.
+  const engineDigest=createHash('sha256').update(source).digest('hex');
   const server=createServer((req,res)=>{
     res.setHeader('cache-control','no-store');
     if(req.url==='/healthz'&&req.method==='GET'){
-      res.writeHead(200,{'Content-Type':'application/json'});res.end('{"ok":true,"game":"corium","protocol":1}');
+      res.writeHead(200,{'Content-Type':'application/json','X-Corium-Engine':engineDigest});res.end('{"ok":true,"game":"corium","protocol":1}');
     }else{res.writeHead(404);res.end()}
   });
   const sockets=new WebSocketServer({server,path:'/play',maxPayload:8192,perMessageDeflate:{threshold:512},
