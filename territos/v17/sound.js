@@ -477,6 +477,37 @@ const FieldSound = (() => {
   sp.reflection=.085+.060*depth;
   sp.reflectedPan=-sp.pan*(.57-.27*depth);
 }
+/* battle-art 261–270 */
+function roomResponse(kind,sp,density,tail,bank){
+  if(!sp.world||!Number.isFinite(sp.distance)||!Number.isFinite(sp.pan))return;
+  const arm=kind.startsWith('weapon/')||kind.startsWith('guard/');
+  const hit=kind.startsWith('receive/'),command=kind.startsWith('ultimate/');
+  if(!arm&&!hit&&!command&&!kind.startsWith('fall/')&&!kind.startsWith('return/')&&
+    !kind.startsWith('cin/'))return;
+  const depth=Math.min(1,sp.distance/1.55),load=Math.min(1,Math.max(0,density));
+  if(tail){
+    const width=hit?.84:command?.43:arm?.66:.78;
+    tail.pan=sp.pan*(width-.17*depth);
+    tail.level*=(1-.26*depth)*(1-load*(command?.14:.36));
+    tail.delay+=Math.round((command?19:12)*depth);
+  }
+  // Very near, sparse engagements get a separate mechanical action or
+  // material release. Never schedule distant or congested extra layers.
+  if(!bank||depth>=.77||load>=.36)return;
+  let sprite,rate,delay;
+  switch(kind){
+    case 'weapon/rifle':case 'weapon/scope':[sprite,rate,delay]=['bolt',1.21,126];break;
+    case 'weapon/auto':case 'weapon/optic':[sprite,rate,delay]=['lock',1.35,144];break;
+    case 'weapon/cannon':[sprite,rate,delay]=['bolt',.81,156];break;
+    case 'weapon/hammer':[sprite,rate,delay]=['edge',.76,84];break;
+    case 'weapon/bow':[sprite,rate,delay]=['gust',1.21,52];break;
+    case 'receive/intercept':[sprite,rate,delay]=['lock',1.14,61];break;
+    case 'ultimate/impact':[sprite,rate,delay]=['gust',.76,153];break;
+    default:return;
+  }
+  return {howl:bank,sprite,speed:rate,delay:delay+Math.round(depth*17),
+    level:(command?.098:.061)*(1-depth*.71)*(1-load),pan:sp.pan*.47,optional:true};
+}
 function laneMix(voices,at,sp,kind,rank){
   if(!sp.world||rank>=3||!(kind.startsWith('weapon/')||kind.startsWith('guard/')||
     kind==='step'||kind==='mineHit'))return;
@@ -895,7 +926,7 @@ function crowdGain(voice,density){
     active.add(voice);
     if(battle&&inMatch&&active.size>=4&&mixFrame===null)mixFrame=requestAnimationFrame(mixTick);
     function doneIfIdle(){if(!voice.layers.size&&!voice.pending)voice.stop()}
-    function layer(howl,sprite,speed,level,custom=false){
+    function layer(howl,sprite,speed,level,custom=false,pan=sp.pan){
       if(!active.has(voice)||mute||audioUnavailable()||howl.state()!=='loaded'){doneIfIdle();return}
       if(layerCount()>=MAX_LAYERS){
         let victim;for(const v of active)if(v!==voice&&v.rank<rank&&v.layers.size&&(!victim||v.rank<victim.rank))victim=v;
@@ -909,7 +940,7 @@ function crowdGain(voice,density){
       voice.layers.add(record);
       howl.once('end',record.done,id);howl.once('playerror',record.done,id);
       howl.rate(speed,id);howl.volume(clamp(record.level*volume()*voice.gain),id);
-      howl.stereo?.(howl===engagementBank&&sprite.startsWith('far')?(sp.reflectedPan??sp.pan):sp.pan,id);
+      howl.stereo?.(howl===engagementBank&&sprite.startsWith('far')?(sp.reflectedPan??sp.pan):pan,id);
       played++;if(custom)customPlayed++;
     }
     const tail=field?(field[3]?field.slice(3):null):source===bank?tails[kind]:null,warm=[];
@@ -927,14 +958,22 @@ function crowdGain(voice,density){
         if(next&&!next.custom&&kind.startsWith('weapon/')&&layerCount()>=MAX_LAYERS-6){
           doneIfIdle();return;
         }
-        if(next)layer(next.howl,next.sprite,next.speed,next.level,next.custom);
+        if(next?.optional&&(density>=.36||alarmPressure>0||layerCount()>=MAX_LAYERS-8||
+          typeof state!=='undefined'&&state?.pause)){doneIfIdle();return}
+        if(next)layer(next.howl,next.sprite,next.speed,next.level,next.custom,next.pan);
         doneIfIdle();
       },delay);
       voice.timers.add(timer);
     };
-    schedule('tail',tail?{howl:source,sprite:field?fieldSprite(tail[0]):sampleName(tail[0],kind,false),speed:tail[1],level:tail[2],delay:tail[3]*1000}:null);
+    const roomTail=tail?{howl:source,sprite:field?fieldSprite(tail[0]):sampleName(tail[0],kind,false),speed:tail[1],level:tail[2],delay:tail[3]*1000}:null;
+    const roomAccent=!override&&battle&&inMatch&&!globalThis.CORIUM_SKILL_PREVIEW&&
+      !manifest?.cues[kind]&&!manifest?.cues[cueKey(kind)]
+      ?roomResponse(kind,sp,density,roomTail,
+        alarmPressure===0&&volume()>0&&layerCount()<MAX_LAYERS-8&&engagementBank?.state()==='loaded'?engagementBank:null)
+      :null;
+    schedule('tail',roomTail);
     schedule('accent',field&&kind==='read/impact'
-      ?{howl:source,sprite:fieldSprite('latch'),speed:1.04,level:.23,delay:12}:null);
+      ?{howl:source,sprite:fieldSprite('latch'),speed:1.04,level:.23,delay:12}:roomAccent);
     if(override)layer(override.howl,override.sprite,override.speed,override.level,true);
     else if(fresh){
       layer(engagementBank,fresh.sprite,fresh.speed,fresh.level);

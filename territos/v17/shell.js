@@ -64,10 +64,10 @@ const SeasonDesk=(()=>{
       const done=weekly?log.weeks.has(plan.week):log.days.has(plan.date);
       const art=['quay','quarry','grove','core'][Math.floor((id-1)/5)];
       const step=weekly?'주간 특수 전장':'일일 작전';
-      const objective=weekly?plan.rule:'작전 승리';
+      const objective=weekly?plan.rule:plan.dailyRule;
       const title=weekly?plan.title:missions(id).title;
       return '<article data-zone-art="'+art+'"><div><b>'+step+'</b><em>'+(done?'✓ 달성':weekly?'월요일 갱신':'매일 갱신')+'</em></div>'+
-        '<h3>'+title+'</h3><small>'+zone(id)+' · 1</small><p>'+objective+'</p>'+
+        '<h3>'+title+'</h3><small>'+zone(id)+' · '+missionNumber(id)+'</small><p>'+objective+'</p>'+
         '<button type="button" data-sortie="'+(weekly?'week':'day')+'">'+(done?'다시 출격':weekly?'고정 전장 출격':'작전 출격')+' ›</button></article>';
     };
     const list=Array.from({length:20},(_,i)=>{
@@ -137,8 +137,8 @@ const SeasonDesk=(()=>{
       for(const btn of panel.querySelectorAll('[data-tab250]'))btn.setAttribute('aria-pressed',String(+btn.dataset.tab250===tab));
       body.innerHTML=[()=>operation(log,plan,rows),()=>history(log,rows),()=>mastery(log),()=>achievements(log,active)][tab]();
       body.scrollTop=pos;
-      foot.textContent=failed||api.failed.has(scope)?'이 기기의 기록 저장소를 확인해 주세요':
-        '이 기기에서 집계 · 캠페인과 AI 대전 · 별도 보상 없음';
+      foot.textContent=failed||api.failed.has(scope)?'기기 기록 읽기 실패 · 계정 기록 표시':
+        '최근 100전 계정 동기화 · 이전 기록은 기기 보관';
     }
     panel.onclick=e=>{
       const btn=e.target.closest('button');if(!btn||btn.disabled)return;
@@ -154,7 +154,7 @@ const SeasonDesk=(()=>{
       if(!('sortie'in d||'reviewStage'in d))return;
       if(api.schedule().date!==plan.date){plan=api.schedule();render(0);foot.textContent='작전 갱신 · 목표를 다시 확인하세요';return}
       const weekly=d.sortie==='week',n=+d.reviewStage||(weekly?plan.special:plan.today);
-      if(!accessStage(n))return;
+      if(!accessStage(n)){foot.textContent='이전 작전을 먼저 완료하세요';return}
       const room=globalThis.FriendLink?.room?.();
       if(room?.seat!=null&&(room.ready?.[room.seat]||room.status!=='lobby')||state?.winner===null){
         foot.textContent='현재 대전이나 친선전 준비를 먼저 종료하세요';return;
@@ -1633,6 +1633,20 @@ const SupplyChest=(()=>{
 // A receipt is immutable input. Neither advancing, skipping nor reopening the
 // unit dossier performs another draw or modifies the account.
 globalThis.SupplyReveal=(()=>{
+function groupShards290(items) {
+  const groups=new Map(),visible=[];
+  for(const item of items){
+    if(!item.duplicate||item.practice){visible.push(item);continue}
+    let row=groups.get(item.id);
+    if(!row){
+      row={...item,fragments:0,count290:0};
+      groups.set(item.id,row);
+      visible.push(row);
+    }
+    row.fragments+=item.fragments;row.count290++;
+  }
+  return visible;
+}
 function supplyChoice(items,profile,unit,status){
   if(!profile||profile.master)return null;
   const seen=new Set();
@@ -1668,6 +1682,7 @@ function supplyChoice(items,profile,unit,status){
   function pause(){if(current&&(mute||audioUnavailable()))silence()}
   function preview(id){preload();return SupplyChest.preview(id)}
   function badge(item){
+    if(item.count290>1)return item.count290+'회 · +'+item.fragments;
     if(item.duplicate)return '조각 +'+item.fragments;
     return item.practice?'마스터 체험':'신규 영입';
   }
@@ -1718,7 +1733,7 @@ function arrivalPanel(item){
     dialog.innerHTML=`<section class="supplyReceipt">
       <header><span class="receiptHint"></span><h2 id="supplyTitle">${title}</h2><span class="supplyCount"></span></header>
       <div class="supplyStage" aria-live="polite" aria-atomic="true"></div>
-      <footer><button type="button" data-skip>건너뛰기</button><button type="button" data-arrival hidden></button><button type="button" data-next hidden>다음</button></footer>
+      <footer><button type="button" data-skip>바로 보기</button><button type="button" data-arrival hidden></button><button type="button" data-next hidden>다음</button></footer>
     </section>`;
     const receipt=dialog.querySelector('section'),panel=dialog.querySelector('.supplyStage');
     const next=dialog.querySelector('[data-next]'),skip=dialog.querySelector('[data-skip]');
@@ -1755,7 +1770,7 @@ function arrivalPanel(item){
       dialog.close();dialog.remove();current=null;resolve();
       if(guide)globalThis.TrainingProfile?.duplicate?.(items);
     }
-    function present(summary){
+    function present(summary,grouped=false){
       cancelAnimationFrame(frame);
       for(const clip of ['open','new','shards'])clips.get(clip)?.stop();
       dialog.dataset.phase=summary?'summary':'token';
@@ -1765,7 +1780,16 @@ function arrivalPanel(item){
       if(!summary&&index===0&&panel.querySelector('.landing')){
         panel.querySelector('canvas').remove();
       }else{
-        panel.innerHTML=summary?items.map(tile).join(''):tile(items[index],0);
+        panel.innerHTML=summary?(grouped?groupShards290(items):items).map(tile).join(''):tile(items[index],0);
+      }
+      receipt.querySelector('[data-merge-shards]')?.remove();
+      if(summary&&groupShards290(items).length<items.length){
+        const merge=document.createElement('button');
+        merge.type='button';merge.dataset.mergeShards='';
+        merge.textContent=grouped?'개별 보기':'조각 합산';
+        merge.setAttribute('aria-pressed',String(grouped));
+        merge.onclick=()=>{if(dialog.open&&!receipt.inert)present(true,!grouped)};
+        next.parentElement.prepend(merge);
       }
       const eligible=new Set();
       if(summary&&!profileData.master){
@@ -1817,6 +1841,12 @@ function arrivalPanel(item){
       const last=index===items.length-1;
       next.textContent=summary||!many?'확인':last?'결과 보기':'다음';
       if(last)skip.hidden=true;
+      if(many)skip.textContent='한번에 보기';
+      if(dialog.hasAttribute('data-grouped')||grouped){
+        dialog.toggleAttribute('data-grouped',grouped);dialog.dataset.regrouped='';
+        receipt.querySelector('[data-merge-shards]')?.focus({preventScroll:true});
+        return;
+      }
       next.focus({preventScroll:true});
       cue(summary?'summary':items[index].duplicate?'shards':'new');
     }
@@ -2119,6 +2149,72 @@ const FormationTactics=(()=>{
 })();
 
 const Hangar=(()=>{
+function previewSeat290(ids,outgoing,incoming) {
+  // A drag from the reserve never changes the captain. The existing captain
+  // picker and deliberate selections inside the compare dialog remain valid.
+  const seat=ids.indexOf(outgoing);
+  return seat>0&&incoming&&!ids.includes(incoming)?seat:-1;
+}
+function reserveDrag290(button,roster,preview) {
+  let suppress=false;
+  button.classList.add('reserveGrip');
+  button.setAttribute('aria-description','탭해 비교 · 탑승석으로 끌어 교체 미리 보기');
+  button.addEventListener('click',e=>{
+    if(!suppress||e.detail===0)return;
+    e.preventDefault();e.stopImmediatePropagation();suppress=false;
+  },true);
+  button.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary||event.button!==0||button.disabled||!button.setPointerCapture)return;
+    suppress=false;
+    const {pointerId,clientX:x,clientY:y}=event,from=button.dataset.pick;
+    const original=roster.slice();
+    const grid=pane.querySelector('.boardedGrid');
+    let target=null,dragging=false;
+    const abort=new AbortController(),options={signal:abort.signal};
+    const valid=()=>button.isConnected&&grid.isConnected&&original.join('|')===deck.join('|')&&
+      !LandscapeGate.blocked()&&!document.hidden&&!document.querySelector('dialog[open]');
+    function move(e){
+      if(e.pointerId!==pointerId)return;
+      if(!valid())return cancel();
+      if(!dragging&&Math.hypot(e.clientX-x,e.clientY-y)<7)return;
+      dragging=suppress=true;
+      button.classList.add('lifting');
+      grid.classList.add('pickingSeat');
+      const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.crewTile.aboard');
+      const next=tile&&grid.contains(tile)&&!tile.classList.contains('captainSeat')?tile:null;
+      if(next!==target){
+        target?.classList.remove('dropSeat');
+        target=next;target?.classList.add('dropSeat');
+      }
+    }
+    function cancel(){
+      abort.abort();
+      button.classList.remove('lifting');
+      grid.classList.remove('pickingSeat');
+      target?.classList.remove('dropSeat');
+      if(button.hasPointerCapture(pointerId))button.releasePointerCapture(pointerId);
+    }
+    function end(e){
+      if(e.pointerId!==pointerId)return;
+      if(dragging)move(e);
+      const to=target?.querySelector('[data-unit]')?.dataset.unit;
+      const seat=previewSeat290(original,to,from);
+      const allowed=dragging&&!abort.signal.aborted&&valid()&&seat>0;
+      cancel();
+      if(allowed)preview(from,seat);
+    }
+    button.setPointerCapture(pointerId);
+    // A detached control loses capture at document level. Finish cleanup
+    // there too if changing a preset replaced the bench under a finger.
+    window.addEventListener('pointermove',move,options);
+    window.addEventListener('pointerup',end,options);
+    button.addEventListener('lostpointercapture',cancel,options);
+    window.addEventListener('pointercancel',cancel,options);
+    window.addEventListener('blur',cancel,options);
+    window.addEventListener('resize',cancel,options);
+    document.addEventListener('visibilitychange',cancel,options);
+  });
+}
   const {analyze,differences,reinforce,skills,suggestions,valid,encode,decode}=FormationTactics;
   const pages={study:'전술 조합',swap:'교체 비교',hand:'첫 손패',share:'이름·공유'};
   const meta=(f=prefFaction,n=activePreset)=>profileData?.master?{}:profileData?.rewardBook?.hangar?.[f+'|'+n]||{};
@@ -2144,9 +2240,10 @@ const Hangar=(()=>{
       b.setAttribute('aria-haspopup','dialog');
       b.textContent='⇄';
       b.onclick=()=>open('swap',b.dataset.pick);
+      reserveDrag290(b,deck,(id,index)=>open('swap',id,index));
     }
   }
-  function open(tab,incoming=null){
+  function open(tab,incoming=null,dropSeat=null){
     if(pendingSquad===profileData||document.querySelector('dialog.hangar'))return;
     const owner=activeProfile,profile=profileData,presets=profile.presets,epoch=profile.rewardBook.epoch;
     const team=prefFaction,slot=activePreset,master=!!profile.master,baseline=deck.slice(),trigger=$('hangarStudy');
@@ -2159,6 +2256,7 @@ const Hangar=(()=>{
     const sorted=FactionRegistry.roster(team).slice().sort((a,b)=>Number(owned().includes(b.id))-Number(owned().includes(a.id))||a.cost-b.cost);
     const roleMatch=baseline.findIndex((id,i)=>incoming&&i&&unitById(id).role===unitById(incoming).role);
     let seat=roleMatch>0?roleMatch:Math.min(DECK_SIZE-1,baseline.length),candidate=incoming;
+    if(Number.isInteger(dropSeat)&&dropSeat>0&&dropSeat<baseline.length)seat=dropSeat;
     let work=baseline.slice(),equal=false,busy=false,notice='',entry='',filter='',mineOnly=false;
     let title=meta().name||'',token=portraits()[0],savedMeta=false;
     const modal=document.createElement('dialog');
@@ -2230,8 +2328,8 @@ const Hangar=(()=>{
     function comparison(){
       const out=work[seat],to=candidate;
       if(!to)return `<h3>${out?name(out)+' 교체':'대원 추가'}</h3>
-        <p>교체할 자리 → 후보 선택</p>
-        <p>미보유 대원도 비교 가능</p>${seat===0?leadTip(out):''}`;
+        <p>탑승석과 후보를 선택하세요</p>
+        <p>미보유 대원은 비교만 가능</p>${seat===0?leadTip(out):''}`;
       const stats=id=>id&&EliteGrowth.stats(unitById(id),equal?{level:1}:EliteGrowth.status(profile,id));
       const level=id=>equal?1:EliteGrowth.status(profile,id).level;
       const a=stats(out),b=stats(to),base=analyze(work),next=analyze(preview());
@@ -2253,8 +2351,9 @@ const Hangar=(()=>{
         ${out?'<button data-undo>교체 취소</button>':''}</div>
         <p>${a?`${a.name} Lv.${level(out)} → `:''}<b>${b.name} Lv.${level(to)}</b></p>
         <div class="fgShifts">${shifts}</div>
-        ${diff(gained,true)}${diff(lost,false)}
+        
         <div class="fgStats">${[['체력','hp'],['공격','atk'],['방어','defense'],['이동','mov'],['사거리','rng'],['비용','cost']].map(x=>stat(...x)).join('')}</div>
+        ${diff(gained,true)}${diff(lost,false)}
         <p>${a?actions(a)+' → ':''}<b>${actions(b)}</b></p>
         ${next.units.length===DECK_SIZE&&base.units.length===DECK_SIZE?`<p>첫 손패 출격 가능　${base.ready} → <b>${next.ready} / ${next.pairs.length}</b></p>`:''}
         ${seat===0?leadTip(to):''}`;
@@ -2471,9 +2570,14 @@ document.addEventListener('focusin', event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !formationPicker.hidden) closeFormation(true);
 });
+const recentMenu290=new WeakMap();
 function homeScreen(){
   pane.innerHTML=`<section class="heroWords"><div class="homeCopy"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>하나의 광맥, 네 세력의 전쟁</p></div><div class="homeActions"><button class="primary launchMain" id="homeStart">${icon('play')}${Expedition.nav[0][2]}<i class="endSlashes"></i></button><div class="homeLinks" role="group" aria-label="바로 가기">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></div></section>`;
   $('homeStart').onclick=()=>showMenu('stages');
+  for(const b of pane.querySelectorAll('.homeLinks [data-page]')){
+    if(b.dataset.page!==recentMenu290.get(profileData))continue;
+    b.dataset.recent='';b.setAttribute('aria-description','최근 메뉴');
+  }
   pane.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showMenu(b.dataset.page));
 }
 const quickFormation=formationSwitch.closest('.quickFormation');
@@ -2966,7 +3070,7 @@ function deckScreen(){
   pane.innerHTML=`<div class="sectionCode">FORMATION &nbsp;/&nbsp; HANGAR</div><header class="pageHeading"><h2>스쿼드 편성</h2><span>${deck.length} / ${DECK_SIZE} 탑승</span></header>
   <div class="factionTabs">${FactionRegistry.active().map(p=>[p.id,p]).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>스쿼드</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-label="${Hangar.label(prefFaction,n)} 스쿼드" title="${Hangar.label(prefFaction,n)}" aria-pressed="${activePreset===n}">${squadCodes[n-1]}</button>`).join('')}<button id="autoFill" aria-haspopup="dialog">자동 편성</button></div>
   ${Hangar.line(Expedition.formationSummary())}<h3 class="subhead">탑승 엘리트 <small class="captainSeatNote">캡틴 · ${CaptainOrders.specials[prefFaction].name}</small></h3><div class="crewGrid boardedGrid">${seats.join('')}</div>
-  <h3 class="subhead">대기 명단 <small>보유 ${owned.length} / ${FactionRegistry.get(prefFaction).elites.length}</small></h3><div class="crewGrid">${bench.length?bench.map(u=>tile(u,false)).join(''):'<span class="emptyBench">대기 없음</span>'}</div>`;
+  <h3 class="subhead">대기 명단 <small>${deck.length===DECK_SIZE&&bench.length?'⇄ 끌어 비교 · ':''}보유 ${owned.length} / ${FactionRegistry.get(prefFaction).elites.length}</small></h3><div class="crewGrid">${bench.length?bench.map(u=>tile(u,false)).join(''):'<span class="emptyBench">대기 없음</span>'}</div>`;
   pane.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>changeFaction(b.dataset.f));
   pane.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>selectPreset(+b.dataset.p));
   const picker=$('squadCaptain');
@@ -3173,6 +3277,23 @@ function battleSummary(match,viewSide=match.viewSide||0){
   const reason=match.endReason==='both-carriers-lost'?'양측 캐리어 동시 격침':match.endReason==='carrier-destroyed'?(win?'적 캐리어 격침':'아군 캐리어 격침'):match.endReason?.startsWith('round-score')?'라운드 종료 · 보유 코리움 판정':(tie?'양측':win?'아군':'적군')+' 목표 코리움 도달';
   return {sides,win,tie,duel,title,reason};
 }
+function resultShortcut290(layer,match) {
+  layer.querySelector('[data-quick-review]')?.remove();
+  if(match?.matchMode!=='campaign'||match.winner==null||!match.fieldRecord?.rounds?.length)return;
+  const review=document.createElement('button');
+  review.type='button';review.dataset.quickReview='';
+  review.setAttribute('aria-haspopup','dialog');
+  review.textContent='전투 복기 ›';
+  review.onclick=event=>{
+    event.stopPropagation();
+    if(match!==state||!layer.open||LandscapeGate.blocked())return;
+    openBattleReport();
+    if(match===state&&menu==='result'&&!document.querySelector('dialog[open]'))$('viewRounds')?.click();
+  };
+  layer.append(review);
+  // Drop the old match and its film as soon as the outcome closes.
+  layer.addEventListener('close',()=>review.remove(),{once:true});
+}
 function showOutcomePopup(){
   if(state?.matchMode==='training-mock')return globalThis.TrainingMock.report();
   if(state?.matchMode==='tutorial')return;
@@ -3180,6 +3301,7 @@ function showOutcomePopup(){
   layer.dataset.outcome=report.tie?'draw':report.win?'win':'loss';
   $('outcomeMark').innerHTML=report.tie?'=':icon(report.win?'check':'cancel');
   $('outcomeTitle').textContent=report.title;
+  resultShortcut290(layer,state);
   updateHUD();layer.showModal();
   $('openBattleReport').focus({preventScroll:true});
 }
@@ -3312,7 +3434,9 @@ function renderMenu(keepDeckPosition=false){
   const scroll=sameDeck?pane.scrollTop:0;
   const reserves=sameDeck&&pane.querySelector('.crewGrid:last-child')?.scrollTop;
   const factsOpen=sameDeck&&pane.querySelector('.formationFacts')?.open;
-  const changing=pane.dataset.page!==menu;pane.dataset.page=menu;
+  const changing=pane.dataset.page!==menu;
+  if(profileData&&menu!=='home'&&Expedition.nav.some(([page])=>page===menu))recentMenu290.set(profileData,menu);
+  pane.dataset.page=menu;
   const home=menu==='home';if(menu!=='stages')stageControls(false);
   $('main').dataset.screen=menu;
   showLevel();

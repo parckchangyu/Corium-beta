@@ -1,17 +1,31 @@
-// Device-only S1 records. Never consulted for access, balance, pay or matchmaking.
+// S1 records with a bounded, receipt-backed sync window. Never consulted for access, balance, pay or matchmaking.
 globalThis.CoriumLog250=(()=>{
   const day=86400000,teams=['union','black_comet','astra','monarch'];
   const weekly=[
     ['무교대 작전','토큰 교체 없이 승리',s=>s.handExchanges[0]===0],
     ['철갑 방어선','선체 50% 이상으로 승리',s=>s.carrierHP[0]>=s.carrierMaxHP/2],
     ['중앙 돌파','중앙 입고 240 이상으로 승리',s=>s.richDeposits[0]>=240],
-    ['소수 정예','엘리트 3종 이하 출격 후 승리',(_,units)=>units.length>0&&units.length<=3]
+    ['소수 정예','엘리트 3종 이하 출격 후 승리',(_,units)=>units.length>0&&units.length<=3],
+    ['무교대 수송','교체 없이 중앙 입고 240 후 승리',s=>!s.handExchanges[0]&&s.richDeposits[0]>=240],
+    ['요새 수송대','선체 70% 이상 · 중앙 입고 120 후 승리',s=>s.carrierHP[0]>=s.carrierMaxHP*.7&&s.richDeposits[0]>=120],
+    ['선봉대','엘리트 1~2종 · 선체 50% 이상으로 승리',(s,u)=>u.length>0&&u.length<=2&&s.carrierHP[0]>=s.carrierMaxHP/2],
+    ['철벽 지휘','교체 없이 선체 75% 이상으로 승리',s=>!s.handExchanges[0]&&s.carrierHP[0]>=s.carrierMaxHP*.75]
   ];
   function schedule(time=Date.now()){
     const date=Math.floor(time/day),week=Math.floor((date-4)/7);
     const keys={home:week%4,terrain:(week*257+19)>>>0,hands:[week*61+7,week*97+11]};
-    const [title,rule,clear]=weekly[week%4];
-    return {date,week,keys,title,rule,clear,today:1+5*(date%4),special:1+5*((week+Math.floor(week/4))%4)};
+    const [title,rule,clear]=weekly[week%weekly.length];
+    // Rotate through all five missions per region. When the mission is
+    // locked, offer the first sortie without granting access to later ones.
+    const first=1+5*(date%4),candidate=first+Math.floor(date/4)%5;
+    const today=typeof accessStage==='function'&&accessStage(candidate)?candidate:first;
+    const [dailyRule,dailyClear]=[
+      ['작전 승리',()=>true],['중앙 입고 120 후 승리',s=>s.richDeposits[0]>=120],
+      ['선체 40% 이상으로 승리',s=>s.carrierHP[0]>=s.carrierMaxHP*.4],
+      ['교체 1회 이하로 승리',s=>s.handExchanges[0]<=1],
+      ['엘리트 출격 후 승리',(_,u)=>u.length>0]
+    ][(date+Math.floor(date/5))%5];
+    return {date,week,keys,title,rule,clear,today,dailyRule,dailyClear,special:1+5*((week+Math.floor(week/4))%4)};
   }
   function owner(){
     if(typeof activeProfile!=='string'||!activeProfile.startsWith(':beta:')||activeProfile.length<7||
@@ -45,7 +59,7 @@ globalThis.CoriumLog250=(()=>{
       const victory=!!mission&&s.winner===0;
       return {at,u,stage:a.stageId,team:a.faction,mode:a.mode,out:a.result,round:s.round,
         value:mission?.value??0,met:!!mission?.done,hull:s.endReason==='carrier-destroyed',
-        daily:victory&&a.stageId===plan.today,
+        daily:victory&&a.stageId===plan.today&&plan.dailyClear(s,u),
         weekly:victory&&!!weeklyKeys(s,plan)&&plan.clear(s,u)};
     }catch{return}
   }
@@ -71,14 +85,36 @@ globalThis.CoriumLog250=(()=>{
       };
     });
   }
-  function paid(r){
-    if(!r||!Object.hasOwn(profileData.rewardBook.attempts,r.id))return false;
-    const bill=CampaignRewards.readReceipt(profileData.rewardBook.attempts[r.id]);
+  function paid(r,book=profileData.rewardBook){
+    if(!r||typeof r.id!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(r.id)||!Object.hasOwn(book.attempts,r.id))return false;
+    const bill=CampaignRewards.readReceipt(book.attempts[r.id]);
     return !!(bill&&!bill.fragmentsOnly&&bill.mode===r.mode&&bill.faction===r.team&&bill.stageId===r.stage&&
       ['win','loss','draw'].includes(r.out)&&Number.isSafeInteger(r.at)&&r.at>=946684800000&&r.at<=8640000000000000&&Number.isSafeInteger(r.round)&&
       Number.isSafeInteger(r.value)&&Array.isArray(r.u)&&r.u.length<=5&&r.u.every(item=>
         Array.isArray(item)&&typeof item[0]==='string'&&/^[UBAM][0-9]{2}$/.test(item[0])&&unitById(item[0])?.faction===r.team&&
-        item.length===4&&item.slice(1).every(Number.isSafeInteger)));
+        item.length===4&&item.slice(1).every(n=>Number.isSafeInteger(n)&&n>=0)));
+  }
+  // Keep optional history separate from reward inputs and replay checks.
+  // Copy only the fields shown in the desk. The envelope is bound to the same account key as the save.
+  function verified(book,raw){
+    if(!raw||raw.epoch!==book.epoch||!Array.isArray(raw.games))return [];
+    const rows=new Map();
+    for(const g of raw.games.slice(-100)){
+      if(!paid(g,book)||g.round<1||g.round>50||g.value<0||g.stage<1||g.stage>20||!teams.includes(g.team))continue;
+      const {id,at,stage,team,mode,out,round,value}=g;
+      rows.set(id,{id,at,stage,team,mode,out,round,value,u:g.u.map(u=>u.slice()),
+        met:g.met===true,hull:g.hull===true,daily:g.daily===true,weekly:g.weekly===true});
+    }
+    return [...rows.values()];
+  }
+  function archive(book,a,row){
+    try{
+      if(!row||!eligible(a)||book.epoch!==a.epoch||row.out!==a.result)return;
+      const prior=book.history300?.profile===a.profile?verified(book,book.history300):[];
+      if(prior.some(r=>r.id===a.id))return;
+      const [g]=verified(book,{epoch:a.epoch,games:[{...row,id:a.id}]});
+      if(g)book.history300={profile:a.profile,epoch:a.epoch,games:[...prior,g].sort((a,b)=>a.at-b.at).slice(-100)};
+    }catch{/* Recording must never interfere with a reward. */}
   }
   const pending=new Map(),failed=new Set();
   function record(a,receipt,row){
@@ -96,8 +132,14 @@ globalThis.CoriumLog250=(()=>{
   async function read(scope){
     if(!scope||scope!==owner())return [];
     await pending.get(scope);
-    const rows=await transaction(scope);
-    return scope===owner()?rows.filter(paid).sort((a,b)=>a.at-b.at):[];
+    let rows=[];
+    try{rows=await transaction(scope)}catch{failed.add(scope)}
+    if(scope!==owner())return [];
+    const book=profileData.rewardBook;
+    const remote=book.history300?.profile===activeProfile?verified(book,book.history300):[];
+    const games=new Map(remote.map(r=>[r.id,{...r,scope}]));
+    for(const r of rows)if(paid(r))games.set(r.id,r);
+    return [...games.values()].sort((a,b)=>a.at-b.at);
   }
   function summarize(rows){
     const byTeam=Object.fromEntries(teams.map(t=>[t,{games:0,wins:0}]));
@@ -122,7 +164,7 @@ globalThis.CoriumLog250=(()=>{
       ['길잡이','일일 작전 완료',days.size,3],['특무대장','주간 전장 완료',weeks.size,1],['원정의 별','승리',wins,30]];
     return {byTeam,units,months,days,weeks,streak,best,wins,draws,honors};
   }
-  return {owner,record,read,snapshot,schedule,weeklyKeys,summarize,failed};
+  return {owner,archive,verified,record,read,snapshot,schedule,weeklyKeys,summarize,failed};
 })();
 
 // Device-only diagnostics. No identifiers, recording, network traffic or storage.
@@ -544,10 +586,21 @@ function storeProfile(){
   return write?.then?trackProfileWrite(name,write.then(finish,()=>finish(false))):finish(write);
 }
 save=storeProfile;
-function replaceCurrentProfile(raw){
+function replaceCurrentProfile(raw,expectedEpoch){
   const name=activeProfile;if(!name)return false;
-  return profileWrite(name,()=>{
-    const data=profileShape(raw);data.rewardBook.epoch=receiptId();
+  return profileWrite(name,prior=>{
+    const restoring=expectedEpoch!==undefined;
+    if(restoring&&(prior.rewardBook.epoch!==expectedEpoch||activeProfile!==name))
+      return {data:prior,result:false,replay:true};
+    const data=profileShape(raw),book=data.rewardBook;
+    book.epoch=receiptId();
+    if(restoring){
+      book.expedition300=prior.rewardBook.expedition300||prior.rewardBook.epoch;
+      if(book.history300?.profile===name)book.history300.epoch=book.epoch;
+      else delete book.history300;
+    }else{
+      delete book.expedition300;delete book.history300;
+    }
     return {data,result:true,reload:true};
   });
 }
@@ -860,8 +913,12 @@ function cachePending(attempt,remove=false){
     sessionStorage.setItem(key,JSON.stringify(pending));
   }catch{}
 }
-function payAttempt(attempt){
-  return economicChange(attempt.profile,attempt.epoch,data=>CampaignRewards.settle(data,attempt),attempt.id);
+function payAttempt(attempt,observation){
+  return economicChange(attempt.profile,attempt.epoch,data=>{
+    const receipt=CampaignRewards.settle(data,attempt);
+    if(receipt&&!receipt.fragmentsOnly)globalThis.CoriumLog250?.archive?.(data.rewardBook,attempt,observation);
+    return receipt;
+  },attempt.id);
 }
 async function settleMatch(match){
   const attempt=match.attempt&&{...match.attempt,captain:match.commanders?.[0]?.deployed?match.commanders[0].id:null,result:['win','loss','draw'][match.winner],round:match.round};
@@ -874,7 +931,7 @@ async function settleMatch(match){
   const log250=globalThis.CoriumLog250?.snapshot(match,attempt);
   cachePending(log250?{...attempt,log250}:attempt);
   try{
-    const receipt=await payAttempt(attempt);
+    const receipt=await payAttempt(attempt,log250);
     if(receipt){match.receipt=receipt;cachePending(attempt,true);globalThis.CoriumLog250?.record(attempt,receipt,log250)}
     match.rewardFailed=!receipt;
   }finally{match.settling=false}
@@ -890,7 +947,7 @@ async function recoverSettlements(){
   try{entries=Object.values(JSON.parse(sessionStorage.getItem(pendingKey())||'{}'))}catch{return}
   for(const attempt of entries){
     if(attempt.profile!==activeProfile||attempt.epoch!==profileData.rewardBook.epoch){cachePending(attempt,true);continue}
-    const {log250,...resume}=attempt,receipt=await payAttempt(resume);
+    const {log250,...resume}=attempt,receipt=await payAttempt(resume,log250);
     if(receipt){cachePending(attempt,true);globalThis.CoriumLog250?.record(resume,receipt,log250)}
   }
 }

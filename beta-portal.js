@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.692',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.742',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -322,11 +322,14 @@
       location.assign(transfer.href);
     }catch{notice('기록을 준비하지 못했어요 · 저장 공간을 확인해 주세요')}
   }
+  // A recovery changes the write epoch, but not the enrollment. A reset
+  // starts a new enrollment and invalidates all old campaign backups.
+  function expedition300(book){return book?.expedition300||book?.epoch}
   async function restoreBackup(record,music){
     if(profileData.rewardBook.commission&&(inAcademy()||record?.rewardBook?.commission!==profileData.rewardBook.commission||
-        record.rewardBook.epoch!==profileData.rewardBook.epoch))return toast('이번 원정의 백업만 복원할 수 있어요');
+        expedition300(record.rewardBook)!==expedition300(profileData.rewardBook)))return toast('이번 원정의 백업만 복원할 수 있어요');
     if(!readyToMove()||!record||profileData.master)return toast('일반 모드에서 동기화 상태를 확인하세요');
-    const name=activeProfile,owner=user;
+    const name=activeProfile,owner=user,expectedEpoch=profileData.rewardBook.epoch;
     try{
       await waitForProfileWrites(name);
       if(syncing)await syncing.done;
@@ -338,7 +341,7 @@
       if(!confirm('이 기록을 적용할까요? 현재 기록은 이 기기에 백업돼요\n\n'+summary(data,prev)))return;
       localStorage.setItem(backupKey(),JSON.stringify(prev));
       changing=true;
-      if(!await replaceCurrentProfile(data))throw Error('storage');
+      if(!await replaceCurrentProfile(data,expectedEpoch))throw Error('storage');
       sessionStorage.removeItem(SESSION_KEY);
       if(['on','off'].includes(music))FieldMusic.setEnabled(music==='on');
       dialog.close();showMenu('home');checkpoint();await sync();
@@ -458,8 +461,13 @@
       // Include every local commit, including rewards arriving during a save.
       if(profileWrites.has(name)){await waitForProfileWrites(name);continue}
       const data=portable(profileDb[name].data),serial=JSON.stringify(data);
-      if(serial===lastSave)return;
       const rev=owner.revision,key=saveKey();
+      if(serial===lastSave){
+        // A foreground checkpoint can run while a replayed receipt holds
+        // the write lock. Drop only a byte-identical, already saved draft.
+        if(localStorage.getItem(key)===JSON.stringify({data,rev}))localStorage.removeItem(key);
+        return;
+      }
       localStorage.setItem(key,JSON.stringify({data,rev}));
       const result=await call('save',{account:owner.id,revision:rev,progress:data},document.visibilityState==='hidden'&&serial.length<15000);
       if(!currentAccount(owner,session))return;
@@ -541,7 +549,7 @@
     }
     $('syncLabel').textContent=saveStatus();
     $('syncAccount').onclick=syncAccount;
-    $('clearHistory').onclick=async()=>{if(confirm('전투 기록을 삭제할까요? 캠페인 진행은 유지됩니다'))try{await call('erase');
+    $('clearHistory').onclick=async()=>{if(confirm('AI 분석용 전투 기록을 삭제할까요? 진행도와 시즌 전적은 유지됩니다'))try{await call('erase');
         for(const key of Object.keys(localStorage))if(key.startsWith(NS+'result:'+user.id+':'))localStorage.removeItem(key);
         notice('전투 기록 삭제 완료')}catch(e){notice(errorText(e))}};
     $('stopSession').onclick=logout;
@@ -1217,11 +1225,11 @@ globalThis.TrainingProfile=(()=>{
   }
   const faces=indices=>()=>indices.flatMap(i=>state.mineFaces[i].map(p=>({...p,label:(i+1)+'번'})));
   const landing=[
-    {checkpoint:true,wide:true,title:'테리토스에 착륙했어요',enter:start,
-      text:'지휘관님, 해안에 무사히 도착했어요\n이 행성에 묻힌 코리움을 차지하려고 네 세력이 모였어요',next:'전장 둘러보기'},
-    carrier(0,'아군 캐리어를 눌러 보세요','해안에 정박한 아군 함선을 누르세요'),
+    {checkpoint:true,wide:true,title:'테리토스 착륙',enter:start,
+      text:'코리움을 차지하려고 네 세력이 모였어요\n해안에 있는 우리 기지부터 찾아볼게요',next:'전장 둘러보기'},
+    carrier(0,'아군 캐리어 찾기','해안의 파란 함선을 누르세요'),
     {title:'이곳이 아군의 기지예요',text:'캐리어에서 병력을 내보내고\n광산에서 가져온 코리움을 보관해요',focus:'#modal .commandName',next:'상대 확인하기'},
-    carrier(1,'적 캐리어를 찾아보세요','건너편에 적도 도착했어요\n적 캐리어를 눌러 정찰하세요'),
+    carrier(1,'적 캐리어 정찰','건너편 적 함선을 누르세요'),
     {title:'적의 강화 현황이에요',text:'적이 전투와 채굴에 얼마나 투자했는지\n언제든 이렇게 확인할 수 있어요',left:true,focus:'#modal .enemyLevel',next:'광산 찾기'},
     findMine([0],'가운데 1번 광산을 누르세요','보랏빛 결정이 코리움이에요\n전장 가운데에 가장 큰 광산이 있어요'),
     findMine([1,2],'작은 광산도 찾아보세요','2번과 3번은 소형 광산이에요\n둘 중 한 곳을 눌러 보세요'),
@@ -1334,10 +1342,10 @@ globalThis.TrainingProfile=(()=>{
       }},
     mode('move','이동을 누르세요','이동력 2로 갈 수 있는 칸을 확인할게요'),
     move({x:4,y:6},'한 칸 앞으로','가로와 세로는 한 칸에 이동력 1을 써요\n대각선 한 칸은 2가 필요해요'),
-    {title:'①은 첫 번째 명령이에요',text:'아직 출발하지 않았어요\n반투명한 잔상은 도착할 위치예요',focus:'[data-mode="move"]'},
+    {title:'①은 첫 번째 명령이에요',text:'반투명한 잔상이 도착 지점이에요',focus:'[data-mode="move"]'},
     {title:'잔상을 눌러 보세요',text:'도착할 칸의 잔상에서도 명령을 수정할 수 있어요',enter:hidePanels,
       tiles:()=>[{x:4,y:6,label:'잔상',click:()=>showCaptain(a)}],done:()=>selection===a},
-    tap('이동을 다시 누르세요','①이 붙은 명령을 다시 누르면 예약이 취소돼요','[data-mode="move"]',()=>!a.route.length),
+    tap('이동을 다시 누르세요','예약한 명령을 다시 누르면 취소돼요','[data-mode="move"]',()=>!a.route.length),
     {...mode('move','다시 이동을 선택하세요','이번에는 이동력을 모두 쓸 거예요'),checkpoint:true,
       restore(){movementSetup();showCaptain(a)}},
     move(front,'두 칸 앞으로','표시된 칸까지 이동을 예약하세요'),
@@ -2331,7 +2339,7 @@ globalThis.Training=(()=>{
     }
     const crate=globalThis.SupplyReveal.preview('mixed');
     pane.innerHTML=`<section class="trainHub">
-      <header><h2>훈련</h2><button type="button" data-convoy>첫 작전 체험</button><button type="button" data-challenge>한 수 도전</button><button type="button" data-district-trial>지역 도전</button><strong>${completed.length} / ${ids.length}</strong>
+      <header><h2>훈련</h2>${!guided&&!complete&&(completed.length||cursor)?'<button type="button" class="quickDrill" data-resume-lesson="'+next+'" aria-label="'+all.find(i=>i.id===next).title+' 이어 하기">'+next+' 이어 하기 ›</button>':''}<button type="button" data-convoy>첫 작전 체험</button><button type="button" data-challenge>한 수 도전</button><button type="button" data-district-trial>지역 도전</button><strong>${completed.length} / ${ids.length}</strong>
       ${enrolled==='pending'&&!complete?`<button type="button" class="cadetNext" data-resume-lesson="${next}">${completed.length||cursor?'이어서':'첫 훈련'} · ${all.find(i=>i.id===next).title} ›</button>`:''}
       <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
       ${enrolled?'<span class="cadetAward">'+(claimed?'수료 완료':'수료 보상 · 첫 부대 5기')+'</span>':`<button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button>`}</header>
@@ -2614,6 +2622,7 @@ globalThis.Training=(()=>{
       setPlayback(!s.paused);
       return;
     }
+    if(b.hasAttribute('data-point-now')){pointHere();return}
     if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
     if(b.hasAttribute('data-review')&&s.hold){
       // Each checkpoint has the same setup used when resuming the lesson.
@@ -2713,9 +2722,12 @@ globalThis.Training=(()=>{
     // A single delayed nudge for guided actions. Never point at an answer
     // or interrupt a live exercise, a demonstration or a practice match.
     if(item.done&&!item.play&&!item.free&&!item.choices&&!s.timed&&!s.previousExit&&(s.focus||s.tiles.length)){
+      const tip=document.createElement('button');tip.type='button';tip.dataset.pointNow='';
+      tip.textContent='힌트';tip.setAttribute('aria-label','누를 위치 보기');
+      s.coach.querySelector('small span').before(tip);
       s.hintTimer=setTimeout(()=>{
         if(session===s&&s.current===item&&!document.hidden&&!state?.pause&&!LandscapeGate.blocked())pointHere();
-      },6500);
+      },3500);
     }
   }
   function check(){
@@ -3630,7 +3642,7 @@ function replayController({panel,q,board,range,pause,draw,resetView,format}){
           if(r.costs.some(row=>row[k]))metric(title,r.costs.map(row=>fmt(row[k])));
         }
       }
-      q('.rrInfo').textContent=show.people.length?'초상을 누르면 남은 체력을 볼 수 있어요':'생존한 엘리트가 없어요';
+      q('.rrInfo').textContent=show.people.length?'초상 탭 · 남은 체력 확인':'생존 엘리트 없음';
       grid.replaceChildren();board(show,from);
     }
     q('.rrBack').onclick=()=>panel.close();
@@ -4459,7 +4471,7 @@ globalThis.FriendLink=(()=>{
   const guestID=local?'local-'+crypto.randomUUID():null;
   let owner=null,room=null,invite='',resume=null,ws=null,connect=null,retry=null;
   let sequence=0,counter=0,attempts=0,waiting=false,finished=false,leaving=false;
-  let resuming=false;
+  let resuming=false,restoring=null;
   let latest=null,openedHash='',initialized=false,warming=null;
   // Keep packet age separate from the interpolation clock. Two accepted
   // orders can produce snapshots at the exact same simulation tick.
@@ -4523,7 +4535,7 @@ globalThis.FriendLink=(()=>{
     }
     FriendField.reset();globalThis.CoriumFeed?.reset?.();
     latest=resume=room=null;invite='';waiting=leaving=finished=resuming=false;
-    attempts=sequence=0;
+    attempts=sequence=0;restoring=null;watchAt=0;
     refresh();
   }
   function schedule(){
@@ -4703,11 +4715,15 @@ globalThis.FriendLink=(()=>{
     resuming=true;
     waiting=true;
     refresh();
-    try{await request('resume',resume)}
-    catch{if(resume)schedule()}
+    if(restoring)return;
+    const seat=resume;
+    restoring=seat;
+    try{await request('resume',seat)}
+    catch{if(resume===seat)schedule()}
+    finally{if(restoring===seat)restoring=null}
   }
   function act(op){
-    if(!latest||finished||leaving||!allowed()||waiting||ws?.readyState!==WebSocket.OPEN){
+    if(!latest||finished||leaving||!allowed()||waiting||resuming||ws?.readyState!==WebSocket.OPEN){
       problem('재연결 대기 중');return false;
     }
     if(delayed()||latest.phase==='ended'){
@@ -4771,7 +4787,15 @@ globalThis.FriendLink=(()=>{
     toast('친선전 준비 취소 필요','error');
   },true);
   window.addEventListener('hashchange',visit);
-  window.addEventListener('online',()=>{if(resume&&!ws){clearTimeout(retry);retry=null;restore()}});
+  function foreground(){
+    if(document.hidden||!resume||owner!==activeProfile||!allowed()||leaving||warming)return;
+    if(!ws&&!restoring){
+      clearTimeout(retry);retry=null;restore();
+    }else if(ws?.readyState===WebSocket.OPEN)watch();
+  }
+  window.addEventListener('online',foreground);
+  window.addEventListener('pageshow',foreground);
+  document.addEventListener('visibilitychange',()=>{watchAt=0;foreground()});
   setInterval(()=>{visit();watch()},700);
   setTimeout(visit,0);
   return Object.freeze({

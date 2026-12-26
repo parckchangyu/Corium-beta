@@ -232,6 +232,19 @@ const CampaignRewards=(()=>{
     return receipt;
   }
   function normalize(data){
+    const raw=data.rewardBook?.history300,expedition=data.rewardBook?.expedition300;
+    const result=normalizeRewards300(data);
+    if(typeof expedition==='string'&&/^[A-Za-z0-9-]{1,100}$/.test(expedition))
+      result.rewardBook.expedition300=expedition;
+    if(raw&&typeof raw.profile==='string'&&raw.profile.length<=150&&raw.epoch===result.rewardBook.epoch&&Array.isArray(raw.games)){
+      try{
+        const games=globalThis.CoriumLog250?.verified?.(result.rewardBook,raw);
+        if(games?.length)result.rewardBook.history300={profile:raw.profile,epoch:raw.epoch,games};
+      }catch{/* Damaged optional rows cannot invalidate the campaign. */}
+    }
+    return result;
+  }
+  function normalizeRewards300(data){
     const clean=(ids,f)=>[...new Set(Array.isArray(ids)?ids:[])].filter(id=>unitById(id)?.faction===f);
     const faction=factions.includes(data.faction)?data.faction:factions[0];
     data.faction=faction;

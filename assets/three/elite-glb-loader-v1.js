@@ -1,14 +1,14 @@
-import {secondary,shadeCloth} from './battle-life.js?rev=319cd147220b810ef2266c8ebdb9c8a6f0b70d7d';
-import {isolateFootWeights} from './elite-performance.js?rev=319cd147220b810ef2266c8ebdb9c8a6f0b70d7d';
+import {secondary,shadeCloth} from './battle-life.js?rev=ee30062e366f405ae242bc89745540af47966869';
+import {isolateFootWeights} from './elite-performance.js?rev=ee30062e366f405ae242bc89745540af47966869';
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
-import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=319cd147220b810ef2266c8ebdb9c8a6f0b70d7d';
-import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=319cd147220b810ef2266c8ebdb9c8a6f0b70d7d';
-import {loadMercerArt} from './mercer-glb-v1314.js?rev=319cd147220b810ef2266c8ebdb9c8a6f0b70d7d';
-import {createUnitArt} from './unit-art-v1313.js?rev=319cd147220b810ef2266c8ebdb9c8a6f0b70d7d';
+import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=ee30062e366f405ae242bc89745540af47966869';
+import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=ee30062e366f405ae242bc89745540af47966869';
+import {loadMercerArt} from './mercer-glb-v1314.js?rev=ee30062e366f405ae242bc89745540af47966869';
+import {createUnitArt} from './unit-art-v1313.js?rev=ee30062e366f405ae242bc89745540af47966869';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
-import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=319cd147220b810ef2266c8ebdb9c8a6f0b70d7d';
-import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=319cd147220b810ef2266c8ebdb9c8a6f0b70d7d';
+import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=ee30062e366f405ae242bc89745540af47966869';
+import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=ee30062e366f405ae242bc89745540af47966869';
 // One restrained enamel accent per approved ID. Only the cool, painted
 // surfaces of the original diffuse map are tinted. Faces keep their albedo.
 const trim=Object.freeze({
@@ -78,6 +78,36 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  }
  // Never retain a child frame's fetch promises in the persistent player.
  const bytesCache=globalThis.coriumModelDownloads??=new Map();
+ const recent300=globalThis.coriumCompletedModels300??=new Set();
+ const phone=(globalThis.navigator?.maxTouchPoints||0)>0;
+ const mobileLimit=phone?20:36;
+ function trimRoster(records,limit,release){
+  let count=records.size;
+  for(const [id,rec] of records){
+    if(count<=limit)break;
+    if(rec.users||rec.status!=='ready'||!rec.asset||rec.pinned)continue;
+    records.delete(id);count--;
+    release(rec.asset);rec.asset=rec.motions=null;
+  }
+}
+ function keepBytes(cache,done,key,limit){
+  // Only completed entries may leave the window. Other readers still
+  // hold the same promise and can finish parsing without re-downloading.
+  done.delete(key);done.add(key);
+  while(done.size>limit){
+    const old=done.values().next().value;
+    done.delete(old);cache.delete(old);
+  }
+}
+ function touch300(id,rec){
+   records.delete(id);records.set(id,rec);
+ }
+ function trim300(){trimRoster(records,mobileLimit,releaseAsset)}
+ function release300(row){
+   if(!row.template300)return;
+   row.template300.users--;row.template300=null;
+   if(!ended)trim300();
+ }
  const geometry=new T.PlaneGeometry(.80,.80);geometry.rotateX(-Math.PI/2);
  // Project the existing contact plane onto the fixed key-light axis.
  // One shared draw, independent of model heading, with a short soft penumbra.
@@ -102,20 +132,26 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
        float weight=max(underBoot(soleL),underBoot(soleR));
        gl_FragColor=vec4(.025,.033,.045,.232*contact+.137*penumbra+.34*weight);
      }`});
- function releaseAsset(a){
+ function releaseAsset(a,close=true){
    const geos=new Set(),mats=new Set(),tex=new Set(),skins=new Set();
    a.scene.traverse(x=>{if(x.isMesh){geos.add(x.geometry);for(const m of Array.isArray(x.material)?x.material:[x.material]){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)tex.add(v);}if(x.isSkinnedMesh)skins.add(x.skeleton);}});
-   for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of tex){t.dispose();t.source?.data?.close?.();}for(const s of skins)s.dispose();
+   for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of tex){t.dispose();if(close)t.source?.data?.close?.();}for(const s of skins)s.dispose();
  }
  function request(id){
    const spec=entries.get(id);if(!spec)return Promise.resolve(null);
-   if(records.has(id))return records.get(id).promise;
-   const rec={status:'loading',asset:null,error:null};records.set(id,rec);
+   if(records.has(id)){
+     const cached=records.get(id);
+     if(cached.status!=='failed'){touch300(id,cached);return cached.promise}
+     records.delete(id);
+   }
+   const rec={status:'loading',asset:null,error:null,users:0};records.set(id,rec);
    rec.promise=(async()=>{
      const url=new URL(spec.file,root);url.searchParams.set('sha',spec.sha256);
      const parentCopy=globalThis.frameElement&&globalThis.parent.coriumModelDownloads?.get(url.href);
      if(!parentCopy&&!bytesCache.has(url.href))bytesCache.set(url.href,(async()=>{const res=await fetch(url,{cache:'force-cache'});if(!res.ok)throw Error('GLB HTTP '+res.status);const b=await res.arrayBuffer();const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');if(h!==spec.sha256)throw Error('GLB SHA mismatch');return b;})().catch(e=>{bytesCache.delete(url.href);throw e;}));
      const shared=await (parentCopy||bytesCache.get(url.href));
+     if(ended)return null;
+     if(!parentCopy)keepBytes(bytesCache,recent300,url.href,phone?12:24);
      // The skill book is a different JS realm. GLTFLoader checks instanceof
      // ArrayBuffer, so parent-realm buffers must be copied into this realm.
      const bytes=shared instanceof ArrayBuffer?shared.slice(0):new Uint8Array(shared).slice().buffer;
@@ -127,7 +163,11 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
        a.scene.updateMatrixWorld(true);const b=new T.Box3().setFromObject(a.scene,true),size=b.getSize(new T.Vector3());
        if(!Number.isFinite(size.y)||Math.abs(b.min.y)>.04||Math.abs(size.y-spec.height)>.04)throw Error('Normalized bounds '+id);
        if(v4)for(const g of new Set(meshes.map(m=>m.geometry)))isolateFootWeights(g,id);
-       if(ended){releaseAsset(a);return null;}rec.asset=a;rec.motions=motions;rec.status='ready';return rec;
+       if(ended){releaseAsset(a);return null;}rec.asset=a;rec.motions=motions;rec.status='ready';touch300(id,rec);
+       // A just-resolved model is still needed by pending row promotions.
+       rec.pinned=true;
+       setTimeout(()=>{rec.pinned=false;if(!ended)trim300()},0);
+       return rec;
      }catch(e){releaseAsset(a);throw e;}
    })().catch(e=>{rec.status='failed';rec.error=String(e.message||e);console.error('[CORIUM elite]',id,rec.error);return null;});
    return rec.promise;
@@ -138,6 +178,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    const scene=cloneSkeleton(rec.asset.scene),head=scene.getObjectByName(entries.get(id).headBone);
    const skins=[];scene.traverse(x=>{if(x.isSkinnedMesh){skins.push(x.skeleton);x.frustumCulled=false;}});
    if(!head||!skins.length)return;
+   touch300(id,rec);row.template300=rec;rec.users++;
    base.disposeRow?.(row);row.mercer=null;
    for(const child of [...row.body.children])if(child!==row.cargo)row.body.remove(child);
    row.body.scale.set(1,1,1);row.body.add(scene);row.head=head;
@@ -317,28 +358,40 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    row.awaitingExternal=false;row.g.visible=true;
  }
  function disposeRow(row){
-   row._retired=true;if(!row.external)return base.disposeRow?.(row);
+   row._retired=true;release300(row);if(!row.external)return base.disposeRow?.(row);
    row.external.regalia?.forEach(material=>material.dispose());
    const x=row.external;x.mixer.stopAllAction();x.mixer.uncacheRoot(x.scene);for(const s of new Set(x.skins))s.dispose();
    for(const material of x.materials.values())material.dispose();
    if(x.shadow.material!==shadowMat)x.shadow.material.dispose();
    x.shadow.removeFromParent();row.external=null;
  }
- function dispose(){ended=true;for(const r of records.values())if(r.asset)releaseAsset(r.asset);geometry.dispose();shadowMat.dispose();base.dispose();}
+ function dispose(){ended=true;warmQueue.clear();bytesCache.clear();recent300.clear();
+   globalThis.document?.removeEventListener?.('visibilitychange',drainWarm);for(const r of records.values())if(r.asset)releaseAsset(r.asset);records.clear();geometry.dispose();shadowMat.dispose();base.dispose();}
  function info(){return [...(v4?base.info():[]),...oldInfo.values()].map(a=>entries.has(a.id)&&records.get(a.id)?.status==='ready'?meta(a.id):entries.has(a.id)?{...a,requestedExternal:true,modelStatus:records.get(a.id)?.status??'unloaded'}:a);}
  // Warm the opening hand and the remaining squad without blocking the game loop.
  // Two background requests at a time; explicitly deployed units still get immediate priority.
  let warming=0;const warmQueue=new Set();
  function drainWarm(){
-   while(!ended&&warming<2&&warmQueue.size){
+   if(globalThis.document?.hidden)return;
+   const link=globalThis.navigator?.connection;
+   const slots=link?.saveData||['2g','slow-2g','3g'].includes(link?.effectiveType)?1:2;
+   while(!ended&&warming<slots&&warmQueue.size){
      const id=warmQueue.values().next().value;warmQueue.delete(id);
      if(!entries.has(id)||records.has(id))continue;
      warming++;request(id).finally(()=>{warming--;drainWarm()});
    }
  }
+ globalThis.document?.addEventListener?.('visibilitychange',drainWarm);
  function prefetch(ids){
    for(const id of ids||[])if(entries.has(id)&&!records.has(id))warmQueue.add(id);
    drainWarm();
  }
- return {...base,hasModel:id=>entries.has(id),instantiate,animate,pose,disposeRow,dispose,info,prefetch,whenReady:request,externalEntries:()=>[...entries.values()],externalStatus:()=>Object.fromEntries([...entries].map(([id])=>[id,{status:records.get(id)?.status??'unloaded',error:records.get(id)?.error??null}]))};
+ function freeGpu300(){
+   for(const rec of records.values())if(rec.asset)releaseAsset(rec.asset,false);
+   geometry.dispose();shadowMat.dispose();
+   // V4 generates the shared selection rings and pack meshes on demand.
+   // Their buffers also carry callbacks to the previous WebGL renderer.
+   if(v4)base.dispose();
+ }
+ return {...base,freeGpu300,hasModel:id=>entries.has(id),instantiate,animate,pose,disposeRow,dispose,info,prefetch,whenReady:request,externalEntries:()=>[...entries.values()],externalStatus:()=>Object.fromEntries([...entries].map(([id])=>[id,{status:records.get(id)?.status??'unloaded',error:records.get(id)?.error??null}]))};
 }

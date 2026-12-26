@@ -15,7 +15,14 @@ export function actorResolution(width,height,dpr,low,preview){
   const ceiling=height<=440?1.44:1.28;
   return Math.min(dpr,ceiling,Math.max(1,Math.sqrt(960000/Math.max(1,width*height))));
 }
+function districtSun(stage){
+  const region=Math.max(0,Math.min(3,Math.floor((stage-1)/5)));
+  const shift=[-.7,.35,0,.64,-.26][(stage-1)%5]||0;
+  const [y,z,gain]=[[9.95,2.12,.83],[8.83,-.84,.91],[11.42,3.65,.72],[9.16,-2.76,.86]][region];
+  return {x:-11.5,y:y+shift,z:z+.47*shift,gain};
+}
 export function createLighting(T,i){
+  let seasonalGain=.88;
   const light=new T.OrthographicCamera(-7.6,7.6,7.6,-7.6,.1,36);
   light.position.set(-11.5,9,1.72);light.lookAt(0,0,0);light.updateMatrixWorld();
   const matrix=new T.Matrix4().multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse);
@@ -29,6 +36,11 @@ export function createLighting(T,i){
     const [key,hemi,rim,strength,sky,edge]=palette[region];
     const variation=[0,.11,-.065,.06,-.1][(n-1)%5]||0;
     i.key.color.setHex(key);i.key.intensity=strength+variation;
+    const sun=districtSun(n);
+    seasonalGain=sun.gain;
+    light.position.set(sun.x,sun.y,sun.z);
+    light.lookAt(0,0,0);light.updateMatrixWorld();
+    matrix.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse);
     i.key.position.copy(light.position);
     i.hemi.color.setHex(hemi);i.hemi.intensity=sky;
     i.rim.color.setHex(rim);i.rim.intensity=edge;
@@ -83,7 +95,7 @@ export function createLighting(T,i){
       target.depthTexture.magFilter=target.depthTexture.minFilter=T.NearestFilter;
       globals.sunDepth.value=target.depthTexture;
     }
-    globals.sunGain.value=.88;mode='projected';
+    globals.sunGain.value=seasonalGain;mode='projected';
     const r=i.renderer,scene=i.scene;
     // Limit the additional skinned pass independently of the simulation.
     if(armed&&time>last&&time-last<.032)return;

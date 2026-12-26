@@ -774,6 +774,7 @@ const DeploymentHUD=(()=>{
     b.dataset.content=key;
     b.className=u?'filled'+(selection===u?' active':''):'';
     b.dataset.slotHealth=health;
+    b.dataset.alert=health==='critical'?'!!':health==='warning'?'!':'';
     b.toggleAttribute('data-royal-dot',!!royalInk);
     if(royalInk)b.style.setProperty('--royal-ink',royalInk);
     else b.style.removeProperty('--royal-ink');
@@ -782,7 +783,7 @@ const DeploymentHUD=(()=>{
       health==='critical'?'위급':health==='warning'?'주의':'',...effects.map(e=>e.name),
       mark==='✓'?'명령 예약됨':mark].filter(Boolean).join(' · '):'빈 출격 슬롯 '+(index+1)));
     if(u)b.setAttribute('aria-pressed',String(selection===u));else b.removeAttribute('aria-pressed');
-    b.innerHTML=u?`<img src="${PortraitArt.url(u.id)}" alt="">${mine?'<i class="orderMark">'+mark+'</i>':''}`:mine?'<b>＋</b>':'';
+    b.innerHTML=u?(b.dataset.alert?'<i class="rosterAlert" aria-hidden="true">'+b.dataset.alert+'</i>':'')+`<img src="${PortraitArt.url(u.id)}" alt="">${mine?'<i class="orderMark" aria-hidden="true" data-waiting="'+(mark==='미지정')+'">'+(mark==='미지정'?'○':mark)+'</i>':''}`:mine?'<b>＋</b>':'';
     icons.replaceChildren(...effects.map(e=>{
       const button=document.createElement('button');button.type='button';button.dataset.condition=e.id;
       button.dataset.owner=u.deployment;button.className=e.debuff?'negative':'positive';
@@ -1232,7 +1233,7 @@ function renderCaptain(){
   if(popup!=='captain'||!selection)return;
   if(!eliteAnchor?.hasAttribute('data-info-elite'))closeEliteInfo();
   const cp=selection,editable=cp.side===0&&canPlan(cp);
-  const actions='<button data-info-elite="stats" aria-label="상세 스탯">'+icon('stats')+'</button><button data-info-elite="passive" aria-label="보유 패시브">'+icon(FieldAbilities.list(cp)[0]?.icon||'guard')+'</button>'+
+  const actions='<button data-info-elite="stats" aria-label="상세 스탯">'+icon('stats')+'<span>능력</span></button><button data-info-elite="passive" aria-label="보유 패시브">'+icon(FieldAbilities.list(cp)[0]?.icon||'guard')+'<span>특성</span></button>'+
     ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${mode==='attack'?CaptainHUD.dial('strike','strikeRemaining'):icon(mode)}<span>${['이동','공격','경계'][i]}</span></button>`).join('')+
     FieldAbilities.activeList(cp).map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon(s.icon||'spark')}<em></em></i><span>${s.name||s.id}</span></button>`).join('')+
     CaptainHUD.action(cp);
@@ -1277,13 +1278,15 @@ function renderCaptain(){
     const ordered=move?(cp.route.length||cp.holdOrdered):cp.order?.kind===(guard?'guard':'attack');
     if(editable&&ordered){
       b.title='예약 취소';b.dataset.clear=b.dataset.mode;
+      b.setAttribute('aria-description','다시 탭해 예약 취소');
     }
     b.onclick=()=>{
       if(!editable||!canPlan(cp))return;
       if(ordered){CaptainHUD.cancel(cp,b.dataset.mode);renderCaptain();updateSlots();uiSound('confirm');return}
       if(guard){planGuard(cp);renderCaptain();updateSlots();Feedback.confirm(modal.querySelector('[data-mode=guard]'));uiSound('guardOrder');return}
       closeEliteInfo();pointer.preview=null;cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
-      delete $('aimCancel').dataset.skill;$('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'공격할 대상 또는 칸 선택　×';
+      const cancel=$('aimCancel');delete cancel.dataset.skill;cancel.dataset.intent=b.dataset.mode;
+      cancel.hidden=false;cancel.textContent=move?'이동할 칸 선택　×':'공격 대상·칸 선택　×';
     };
   }
   syncCaptain();
@@ -1539,7 +1542,7 @@ const CaptainHUD=(()=>{
       closeEliteInfo();
       if(u.faction==='union'&&!u.ultimatePlan){
         u.mode='ultimate';u.targetSkillId=null;modal.className='';popup='';pointer.preview=null;
-        const cancel=$('aimCancel');delete cancel.dataset.skill;cancel.hidden=false;
+        const cancel=$('aimCancel');delete cancel.dataset.skill;delete cancel.dataset.intent;cancel.hidden=false;
         cancel.textContent='스틸윙 · 폭격 지점 선택　×';uiSound('select');return;
       }
       target(u,null);
