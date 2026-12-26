@@ -32,29 +32,36 @@ with sync_playwright() as pw:
       const previous=state;
       try{
         state={...previous,teams:['union','union'],round:11,commanders:previous.commanders.map(r=>({...r,id:'U01'}))};
-        const ally=makeCaptain('U01',0,2,3),enemy=makeCaptain('U01',1,4,3);
+        const ally=makeCaptain('U01',0,2,3),enemy=makeCaptain('U01',1,3,3);
         state.captains=[ally,enemy];
-        const center={x:3,y:3};
-        if(!planMove(enemy,center)||!planAttack(enemy,ally,ally)||!FieldAbilities.playerSkill(1,enemy,ally,'C04')||
-           !CaptainOrders.issue(enemy,center))throw Error('Could not queue hidden orders');
-        if(!planMove(ally,center)||!planAttack(ally,enemy,enemy))throw Error('Could not queue local orders');
+        const center={x:2,y:4};
+        if(!planAttack(enemy,ally,ally)||!CaptainOrders.issue(enemy,center))
+          throw Error('Could not queue hidden orders');
+        if(!planMove(ally,center))throw Error('Could not queue local move');
+        if(FieldAbilities.playerSkill(1,enemy,ally,CoriumEnergy.skill(enemy)))throw Error('Manual active accepted');
         updateSlots();
         const panel=$('modal');
         $('left').querySelector('[data-enemy-slot="0"]').click();
         if(selection!==enemy||!panel.querySelector('[data-health]')||!panel.querySelector('[data-ultimate]')||
-           panel.querySelector('[data-order],[data-status="QUEUED"],[data-status="queued"],[aria-label*="번째"],[aria-label*="예약"]'))
+           panel.querySelector('.orderStrip,[data-order],[data-skills],[data-mode][aria-pressed="true"],[data-status="QUEUED"],[data-status="queued"],[aria-label*="번째"],[aria-label*="예약"]'))
           throw Error('Enemy plan leaked through the dock');
         $('left').querySelector('[data-slot="0"]').click();
-        const move=panel.querySelector('[data-mode="move"][data-order="1"]');
-        if(!move||!panel.querySelector('[data-mode="attack"][data-order="2"][aria-label="2번째 공격"]'))
-          throw Error('Local order numbers missing');
-        move.click();
-        if(ally.order||hasFieldOrder(ally)||panel.querySelector('[data-order]')||!$('toast').textContent.includes('공격 예약 취소'))
-          throw Error('Stale attack after move cancellation');
+        const move=panel.querySelector('[data-mode="move"][aria-pressed="true"]');
+        if(!move||!panel.querySelector('[data-energy-skill]')||panel.querySelector('[data-skills],[data-order]'))
+          throw Error('Move reservation or automatic skill missing');
+        if(planAttack(ally,{x:7,y:7})||ally.commands.join()!=='move')throw Error('Rejected attack erased move');
+        if(!planAttack(ally,enemy,enemy)||ally.route.length||ally.commands.join()!=='attack')
+          throw Error('Attack did not replace move');
+        renderCaptain();
+        const attack=panel.querySelector('[data-mode="attack"][aria-pressed="true"][aria-label="예측 공격"]');
+        if(!attack||panel.querySelectorAll('.orderStrip span').length!==1)throw Error('Expected one selected order');
+        attack.click();
+        if(ally.order||hasFieldOrder(ally)||panel.querySelector('[data-order],[data-mode][aria-pressed="true"]')||
+           !$('toast').textContent.includes('공격 예약 취소'))throw Error('Stale attack after cancellation');
       }finally{hidePanels();state=previous;updateSlots()}
       const paint=()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);return CoriumThree.actorInfo().filter(r=>r.id==='U01').sort((a,b)=>a.side-b.side).map(r=>r.motion)};
       const observations={idle:paint()};
-      if(!planMove(a,{x:3,y:3})||!planAttack(a,b,b)||!planGuard(b))throw Error('Cannot schedule field commands');
+      if(!planMove(a,{x:3,y:3})||!planGuard(b))throw Error('Cannot schedule field commands');
       phaseAction();
       for(let i=0;i<190 && !observations.attack;i++){
         tick(BATTLE_STEP);

@@ -1,0 +1,41 @@
+/* A two-cell gauge keeps the same width through every phase of a cast. */
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill]{
+  --tone:#89ceff;
+  grid-column:span 2;
+  color:#e3f4ff;position:relative;overflow:hidden;gap:3px;padding:3px 4px 7px;
+  background:linear-gradient(150deg,#1b405d,#0b2038);
+  box-shadow:inset 0 0 0 1px #5ba7ea88;
+}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill] strong{
+  display:flex;width:100%;justify-content:center;align-items:center;
+  color:var(--tone);gap:4px;line-height:1;
+}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill] svg{width:16px;height:16px}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill] small{font-size:.94em;font-variant-numeric:tabular-nums}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill]>span{height:auto;min-height:1.2em}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill]>i{
+  position:absolute;inset:auto 4px 4px;height:4px;border-radius:1px;
+  background:linear-gradient(90deg,var(--tone) var(--energy-fill,0%),#021422 var(--energy-fill,0%))
+}
+#app #modal.open.eliteDock .commandActions>button[data-energy="100"]{--tone:#ffe976;box-shadow:inset 0 0 0 1px #ffe976aa}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill]:is([data-condition-state="발동"],[data-condition-state="시전 중"]){
+  --tone:#cefbff;background:linear-gradient(120deg,#286697,#1c5263);box-shadow:inset 0 0 0 1px var(--tone)
+}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill][data-condition-state="기절"]{--tone:#ffbb7b}
+#app #modal.open.eliteDock .commandActions>[data-energy-skill][aria-expanded=true]{box-shadow:inset 0 0 0 1px #dbfaaf}
+@media(max-width:610px){
+  #app #modal.open.eliteDock .commandActions>button[data-energy-skill]{font-size:11px;padding-inline:2px}
+  #app #modal.open.eliteDock .commandActions>button[data-energy-skill] svg{width:14px;height:14px}
+  #app #modal.open.eliteDock .commandActions>button[data-energy-skill] strong{gap:2px}
+}
+
+#app #modal.open.eliteDock .orderStrip.singleOrder span::before{content:none}
+#app #modal.open.eliteDock .orderStrip.singleOrder [data-step=auto]{color:#a5f8f1}
+#app #modal.open.eliteDock .commandActions>button[data-skills=C09][data-status=READY]{
+  background:#0d3e45;box-shadow:inset 0 0 0 1px #64efdb98
+}
+
+#app #elitePopover .energyHint{
+  margin:6px 0 0;border-top:1px solid #9ad9ff33;padding-top:6px;
+  color:#abd8ff;font-size:11px;line-height:1.4
+}

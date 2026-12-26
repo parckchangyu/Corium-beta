@@ -57,7 +57,7 @@ def check_tutorial(page, out, timed):
     tile='#training [data-tile="0"]'
     move='[data-mode=move]'
     fire='[data-mode=attack]'
-    dash='[data-skills=C03]'
+    energy='[data-energy-skill]'
     evade='[data-skills=C09]'
     ready='#readyBtn'
     passive='[data-info-elite=passive]'
@@ -68,11 +68,11 @@ def check_tutorial(page, out, timed):
       '03':[next_btn,slot,next_btn,'[data-deploy=U10]','#flipToken','#inspectClose',next_btn,'drop',next_btn],
       '04':[next_btn,slot,move,tile,next_btn,tile,move,move,tile,ready,'clock',next_btn],
       '05':[enemy,'[data-info-elite=stats]',next_btn,slot,fire,tile,ready,'clock',next_btn,
-           move,tile,fire,tile,next_btn,ready,'clock',fire,tile,move,tile,next_btn,ready,'clock',next_btn],
-      '08A':[passive,next_btn,'#left [data-slot="1"]',passive,next_btn,next_btn,evade,next_btn]+
+           move,tile,fire,tile,next_btn,ready,'clock',move,tile,ready,'clock',next_btn],
+      '08A':[passive,next_btn,'#left [data-slot="1"]',passive,next_btn,energy,next_btn,next_btn]+
             [next_btn,'clock']*5+[next_btn,fire,tile,ready,'clock',next_btn],
-      '08B':[next_btn,move,tile,dash,tile,fire,tile,next_btn,ready,'clock',next_btn],
-      '08C':[next_btn,evade,'clock',next_btn,'clock',next_btn,dash,tile,'clock',next_btn],
+      '08B':[energy,next_btn,ready,'clock',next_btn],
+      '08C':[next_btn,evade,'clock',next_btn,evade,next_btn],
     }
     for course,actions in scripts.items():
         tap(f'[data-topic="{course[:2]}"]')
@@ -113,10 +113,14 @@ def check_tutorial(page, out, timed):
                 page.wait_for_function("TrainingProfile.get().cursor?.step===9")
                 tap('[data-lesson="05"]')
                 step(i)
-            if course=='08A' and i==7:
-                assert page.evaluate("eliteInfo==='active/C09' && !selection.commands?.includes('skill/C09')")
-            if course=='08B' and i==7:
-                assert page.evaluate("selection.commands.join()==='move,skill/C03,attack'")
+            if course=='05' and i==13:
+                assert page.evaluate("state.captains[0].commands.join()==='attack' && !state.captains[0].route.length")
+            if course=='05' and i==20:
+                assert page.evaluate("state.captains[0].x===5 && state.captains[1].curhp<state.captains[1].hp")
+            if course=='08A' and i==6:
+                assert page.evaluate("eliteInfo==='active/FU03' && !selection.commands?.length")
+            if course=='08B' and i==4:
+                assert page.evaluate("selection.energyPulse?.id==='C01' && selection.energy<100 && state.skillMetrics.C01.casts===1")
             if course=='08C' and i==2:
                 assert page.evaluate("""()=>{
                   const [hero,enemy]=state.captains;
@@ -125,11 +129,8 @@ def check_tutorial(page, out, timed):
                     FieldAbilities.status(hero,'C09').remaining===3;
                 }""")
             if course=='08C' and i==5:
-                assert page.locator('#left [data-side="1"] .slotReadout .evade').inner_text()=='회피 −0'
-            if course=='08C' and i==9:
-                assert page.locator('#left [data-side="1"] .slotReadout .relock').inner_text().startswith('추격 −')
-                assert page.evaluate("BattleRead.get(state.captains[0]).kind==='relock'")
-            if (course,i) in [('03',4),('03',7),('04',5),('05',8),('08A',6),('08B',7),('08C',9)]:
+                assert page.evaluate("FieldAbilities.status(state.captains[0],'C09').remaining===3")
+            if (course,i) in [('03',4),('03',7),('04',5),('05',8),('08A',6),('08B',4),('08C',5)]:
                 shot(f'{course}-{i}')
             if action=='clock':
                 advance(i)

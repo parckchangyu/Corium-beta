@@ -41,6 +41,7 @@ def verify(page):
       return step;
     }""")
     start = assert_still(page)
+    assert page.evaluate("CoriumEnergy.enabled() && CFG.command===30 && CFG.action===30")
     page.locator('[data-mode=attack]').tap()
     page.wait_for_function("n=>+$('training').dataset.step===n", arg=first+1)
     hits = page.evaluate("""() => [[4,3],[5,3],[4,4]].map(([col,row])=>{
@@ -98,6 +99,49 @@ def verify(page):
     page.wait_for_function("n=>+$('training').dataset.step===n", arg=first)
     assert page.evaluate("!state.captains[0].order && !state.captains[0].commands?.length")
     assert page.locator('[data-mode=attack]').is_enabled()
+
+
+def check_energy(page):
+    """Read the skill without casting, then let the same battle clock trigger it."""
+    def step(n):
+        page.wait_for_function("n=>+$('training').dataset.step===n", arg=n)
+
+    page.evaluate("Training.start('08B',false,true)")
+    step(0)
+    assert page.evaluate("""()=>{
+        const u=state.captains[0];
+        return CoriumEnergy.skill(u)==='C01' && u.energy===94 && !u.commands?.length;
+    }""")
+    assert not page.locator('[data-skills]').count()
+    page.locator('[data-energy-skill="C01"]').tap()
+    step(1)
+    assert page.evaluate("eliteInfo==='active/C01' && !state.captains[0].commands?.length")
+    page.locator('#training [data-next]').tap()
+    step(2)
+    page.locator('#readyBtn').tap()
+    step(3)
+    page.evaluate("""()=>{
+        for(let i=0;i<180 && Training.playing();i++)Training.step(BATTLE_STEP);
+    }""")
+    assert_still(page)
+    assert page.evaluate("""()=>{
+        const [u,enemy]=state.captains;
+        return u.energyPulse?.id==='C01' && u.energy<100 && CoriumEnergy.stunned(enemy)
+          && state.skillMetrics.C01?.casts===1 && !u.commands?.includes('skill/C01');
+    }""")
+    page.locator('#training [data-exit]').tap()
+    page.evaluate("Training.start('08C',false,true)")
+    step(0)
+    page.locator('#training [data-next]').tap()
+    step(1)
+    assert page.locator('[data-skills]').count()==1
+    page.locator('[data-skills="C09"]').tap()
+    step(2)
+    assert page.evaluate("""()=>{
+        const [u,enemy]=state.captains;
+        return FieldAbilities.status(u,'C09').remaining===3 && dist(u,enemy.order.to)>0;
+    }""")
+    page.locator('#training [data-exit]').tap()
 
 
 def check_challenges(page):
@@ -192,9 +236,10 @@ if __name__ == '__main__':
             page.wait_for_function("CoriumThree.state().loadState==='ready' && !!activeProfile", timeout=90000)
             verify(page)
             check_challenges(page)
+            check_energy(page)
             check_districts(page)
             assert not errors, errors
             page.close()
-            print(f'{w} × {h} prediction touch, tutorial freeze, district trials and receipts OK', flush=True)
+            print(f'{w} × {h} prediction, auto skill, manual dodge, tutorial freeze, district trials and receipts OK', flush=True)
         browser.close()
         web.shutdown()

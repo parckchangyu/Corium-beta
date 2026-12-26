@@ -28,11 +28,11 @@ try:
   page.evaluate("""()=>{
     state.pause=true;state.phase='command';state.ready=[false,false];state.teams=['union','union'];state.site=[0,2];state.voyages=[null,null];
     state.mines=[];state.obstacles=[];state.wallCells=new Set();state.troops=[];state.fallen=[];state.boarders=[];
-    state.captains=[makeCaptain('U01',0,2,5),makeCaptain('U04',0,4,5),makeCaptain('U06',1,4,2)];
-    state.squadIds=[['U01','U04'],['U06']];state.elapsed=10;state.time=0;
-    const [a,b,foe]=state.captains;a.rng=2;a.mov=3;b.rng=2;b.mov=3;
+    state.captains=[makeCaptain('U01',0,2,5),makeCaptain('U04',0,4,5),makeCaptain('U06',1,4,2),makeCaptain('U08',0,5,4)];
+    state.squadIds=[['U01','U04','U08'],['U06']];state.elapsed=10;state.time=0;
+    const [a,b,foe,gunner]=state.captains;a.rng=2;a.mov=3;b.rng=2;b.mov=3;
     state.pause=false;
-    if(!planMove(a,{x:2,y:4})||!planAttack(a,{x:2,y:3}))throw Error('Real reservation rejected');
+    if(!planMove(a,{x:2,y:4})||!planAttack(gunner,{x:5,y:3}))throw Error('Real reservation rejected');
     state.pause=true;
     selection=b;b.mode='move';pointer.preview=null;cam={...defaultBattleCamera(),zoom:1.42,dx:0,dy:0};
     TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);
@@ -45,20 +45,30 @@ try:
   assert data["orders"]["rangeMode"]=="move"
   assert data["orders"]["destinationTileFills"]==data["orders"]["attackTileFills"]==0
   assert len(data["orders"]["moveLines"])==len(data["orders"]["attackLines"])==1
-  assert data["orders"]["moveLines"][0]["id"]==data["orders"]["attackLines"][0]["id"]=="U01"
-  assert data["orders"]["attackLines"][0]["from"]=={"x":2,"y":4} and data["orders"]["attackLines"][0]["to"]=={"x":2,"y":3}
+  assert data["orders"]["moveLines"][0]["id"]=="U01" and data["orders"]["attackLines"][0]["id"]=="U08"
+  assert data["orders"]["attackLines"][0]["from"]=={"x":5,"y":4} and data["orders"]["attackLines"][0]["to"]=={"x":5,"y":3}
   assert len(data["art"]["ghosts"])==1
   ghost=data["art"]["ghosts"][0];assert ghost["destination"]=={"x":2,"y":4} and ghost["opacity"]==.68 and ghost["visible"] and ghost["external"]
   assert ghost["signature"]==next(m["sha256"][:16] for m in manifest["models"] if m["id"]=="U01")
   assert len(data["art"]["selected"])==1 and data["art"]["selected"][0]["id"]=="U04" and data["art"]["selected"][0]["materialMeshes"]==0 and data["art"]["selected"][0]["outlineOnly"] and data["pixel"]["outlined"]==1
-  assert len(data["actors"])==3,"Ghost must not enter the real actor map"
+  assert len(data["actors"])==4,"Ghost must not enter the real actor map"
   page.screenshot(path=str(out/"command-other-selected.png"))
   page.evaluate("()=>{selection.mode=null;selection=state.captains[0];selection.mode='attack';pointer.preview=null;}")
   data=snapshot();report["ownerSelected"]=data
   assert [r["id"] for r in data["art"]["selected"]]==["U01"] and data["orders"]["rangeMode"]=="attack"
-  assert data["art"]["ghosts"][0]["destination"]=={"x":2,"y":4}
+  assert not data["art"]["ghosts"] and not data["orders"]["moveLines"]
+  assert page.evaluate("selection.commands.join()==='move'&&attackPreview(selection).origin===selection")
   page.screenshot(path=str(out/"command-owner-selected.png"))
-  page.evaluate("()=>{state.pause=false;cancelCommand(state.captains[0],'move');cancelCommand(state.captains[0],'attack');state.pause=true;selection.mode=null;selection=null;}")
+  page.evaluate("()=>{selection.mode=null;}")
+  assert snapshot()["art"]["ghosts"][0]["destination"]=={"x":2,"y":4}
+  page.evaluate("""()=>{state.pause=false;
+    if(!planAttack(selection,{x:2,y:3}))throw Error('Replacement rejected');
+    state.pause=true;}""")
+  data=snapshot();report["replaced"]=data
+  assert not data["art"]["ghosts"] and not data["orders"]["moveLines"]
+  attack=next(line for line in data["orders"]["attackLines"] if line["id"]=="U01")
+  assert attack["from"]=={"x":2,"y":5} and attack["to"]=={"x":2,"y":3}
+  page.evaluate("()=>{state.pause=false;cancelCommand(state.captains[3],'attack');cancelCommand(state.captains[0],'attack');state.pause=true;selection.mode=null;selection=null;}")
   data=snapshot();report["cancelled"]=data
   assert not data["art"]["ghosts"] and not data["art"]["selected"] and not data["orders"]["attackLines"] and not data["orders"]["moveLines"] and data["pixel"]["outlined"]==0
   page.evaluate("""()=>{state.pause=false;const a=state.captains[0];if(!planGuard(a))throw Error('Guard rejected');state.pause=true;selection=a;selection.mode=null}""")

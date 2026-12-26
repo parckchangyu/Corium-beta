@@ -32,7 +32,8 @@ def snapshots(build):
       e.act(1,{type:'move',id:'B03',x:3,y:6});capture();
       e.act(1,{type:'ready'});capture();
       e.act(0,{type:'ready'});e.step(.05);capture();e.step(.2);capture();
-      // Use real roster skills and a separate projected match per button.
+      // Real roster skills and a separate projected match for each effect.
+      const casts=[];
       for(const [faction,id] of [['union','U05'],['astra','A08'],['black_comet','B05'],['astra','A05']]){
         const squad=[1,2,Number(id.slice(1)),4,3].map(n=>({id:id[0]+'0'+n,level:1}));
         const p={faction,squad};
@@ -45,7 +46,13 @@ def snapshots(build):
         game.step(.05);
         for(const u of game.state().captains)Object.assign(u,{x:4+u.side,y:3+u.side});
         if(id==='A08')game.state().captains[1].curhp-=60;
+        const actor=game.state().captains[1];
+        actor.energy=100;
+        if(game.act(1,{type:'skill',id,skill:actor.skillId}))throw Error('Manual special accepted');
         frames.push(project(game.state(),1));
+        game.step(.35);
+        if(actor.energyPulse?.id!==actor.skillId||actor.energy>=100)throw Error('No auto cast '+id);
+        casts.push(project(game.state(),1));
       }
       const redraw=createEngine({source,stage:1,seed:42,players});
       for(let n=0;n<2;n++){
@@ -59,6 +66,14 @@ def snapshots(build):
         if(!duel.act(side,{type:'deploy',id:'U10',x:3,y:side?7:0}))throw Error('Missing gunner');
         Object.assign(s.captains.find(u=>u.side===side),{x:3+side,y:2});
       }
+      const orders=[];
+      for(const type of ['attack','move','guard']){
+        const op={type,id:'U10'};
+        if(type==='attack')op.target={x:3,y:2};
+        if(type==='move')op.target={x:4,y:3};
+        if(!duel.act(1,op)||s.captains[1].commands.join(',')!==type)throw Error('Invalid replacement '+type);
+        orders.push(project(s,1));
+      }
       for(const side of [0,1]){
         if(!duel.act(side,{type:'attack',id:'U10',target:{id:'U10',side:1-side}}))throw Error('Attack refused');
         duel.act(side,{type:'ready'});
@@ -68,7 +83,7 @@ def snapshots(build):
       if(!s.captains.every(u=>u.strike?.at===s.elapsed))throw Error('Expected crossfire');
       exchange.push(project(s,1));
       duel.step(.3);exchange.push(project(s,1));
-      console.log(JSON.stringify({frames,exchange}));
+      console.log(JSON.stringify({frames,casts,orders,exchange}));
     """
     raw = subprocess.check_output(['node','--input-type=module','-',str(build.resolve())],
                                   input=code.encode(),cwd=Path(__file__).parent)
@@ -119,7 +134,7 @@ def check_exchange(page,exchange,shots):
     page.evaluate("()=>FriendField.reset()")
 
 
-def check(page,frames,shots):
+def check(page,frames,casts,orders,shots):
     evaluate=page.evaluate
     def snap(name):
         if shots:
@@ -134,6 +149,7 @@ def check(page,frames,shots):
         surrender(){ops.push({type:'surrender'})}};
     }""")
     deliver(0)
+    assert evaluate("()=>CoriumEnergy.enabled()&&CFG.command===30&&CFG.action===30&&state.left===30")
     initial=evaluate("()=>{showDrawer();return state.hand.slice()}")
     swap=page.locator('#shuffleBtn')
     assert not page.locator('#openingSwap').is_visible()
@@ -190,6 +206,7 @@ def check(page,frames,shots):
     snap('friend-command')
     deliver(5);deliver(6)
     assert evaluate("()=>selection===actor&&state.phase==='action'&&state.captains.includes(actor)")
+    assert evaluate("()=>actor.autoMoveLeft===3&&actor.autoShotsLeft===19&&actor.energy>20")
     for index,skill in enumerate(['C09','C01','FA03','FB04','SA01'],6):
         if index>6:
             evaluate("()=>FriendField.reset()")
@@ -199,13 +216,44 @@ def check(page,frames,shots):
           window.beforeCast=[actor.x,actor.y,actor.curhp,ops.length];
           showCaptain(actor);
         }""")
-        page.locator('#modal [data-skills="'+skill+'"]').tap()
+        assert page.locator('#modal [data-skills]').evaluate_all("buttons=>buttons.map(b=>b.dataset.skills)")==['C09']
+        if skill!='C09':
+            chip=page.locator('#modal [data-energy-skill="'+skill+'"]')
+            assert chip.get_attribute('data-energy')=='100'
+            chip.tap()
+            assert '에너지 100' in page.locator('#elitePopover').inner_text()
+            chip.tap()
+            assert evaluate("""skill=>{
+              const [x,y,hp,count]=beforeCast;
+              return !FieldAbilities.playerSkill(0,actor,null,skill)&&ops.length===count&&
+                actor.mode!=='skill'&&actor.x===x&&actor.y===y&&actor.curhp===hp&&actor.energy===100;
+            }""",skill),skill
+            evaluate('(raw)=>FriendField.receive(FriendCodec.decode(raw))',casts[index-7])
+            assert evaluate("""skill=>selection===actor&&actor.energyPulse?.id===skill&&
+              actor.energy<100&&ops.length===beforeCast[3]""",skill),skill
+            assert chip.get_attribute('data-condition-state')=='발동'
+            continue
+        page.locator('#modal [data-skills="C09"]').tap()
         assert evaluate("""skill=>{
           const [x,y,hp,count]=beforeCast,op=ops.at(-1);
           return ops.length===count+1&&op.type==='skill'&&op.skill===skill&&op.id===actor.id&&
             op.deployment===actor.deployment&&!('target' in op)&&!op.queued&&!op.retarget&&
             actor.mode!=='skill'&&actor.x===x&&actor.y===y&&actor.curhp===hp&&!state.castQueue.length;
         }""",skill),skill
+    print('PASS friend emergency dodge, four auto casts and energy snapshots',flush=True)
+    evaluate("()=>FriendField.reset()")
+    for i,key in enumerate(['attack','move','guard']):
+        evaluate('(raw)=>FriendField.receive(FriendCodec.decode(raw))',orders[i])
+        if not i:
+            evaluate("()=>{window.actor=state.captains.find(u=>!u.side);showCaptain(actor)}")
+        assert evaluate("""key=>selection===actor&&actor.commands.join(',')===key&&
+          document.querySelectorAll('#modal [data-clear]').length===1&&
+          document.querySelector('#modal [data-clear]').dataset.clear===key&&
+          document.querySelector('#modal .orderStrip [data-step]').dataset.step===key""",key),key
+        if key=='move':
+            page.locator('#modal [data-mode=guard]').tap()
+            assert evaluate("()=>ops.at(-1).type==='guard'&&actor.commands.join(',')==='move'")
+    print('PASS single order replacement follows room snapshots',flush=True)
     assert page.locator('#pauseBtn').is_disabled()
     evaluate("()=>$('lobbyBtn').click()")
     page.locator('#friendBattleSheet button.danger').tap()
@@ -240,7 +288,7 @@ if __name__=='__main__':
         page.goto(f'http://127.0.0.1:{server.server_port}/')
         page.wait_for_function("globalThis.CoriumThree?.state().loadState==='ready'&&!!activeProfile")
         check_exchange(page,data['exchange'],args.shots)
-        check(page,data['frames'],args.shots)
+        check(page,data['frames'],data['casts'],data['orders'],args.shots)
         assert not errors,errors
         print('PASS friend field controls, authority, reconciling active actors, surrender and exit')
         browser.close()

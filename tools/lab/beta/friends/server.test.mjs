@@ -106,7 +106,7 @@ for(const rule of ['owned','equal'])test('Private match » '+rule+' ready, lock,
   const locked=await b.call('ready',update);
   assert.equal(locked.room.status,'playing');
   const [x,y]=await Promise.all([a.state(),b.state()]);
-  assert.equal(x.left,50);assert.equal(y.left,50);assert.equal(x.stageId,2);
+  assert.equal(x.left,30);assert.equal(y.left,30);assert.equal(x.stageId,2);
   assert.deepEqual(x.site,y.site.slice().reverse());assert.equal(x.enemyHand.length,0);
   assert.deepEqual(x.eliteStats[1],{});
   const original=(await import('./engine.mjs')).createEngine({source,stage:2,seed:9,players:[squad(1),squad(1)]}).state();
@@ -205,7 +205,7 @@ for(const bestOf of [1,3])test('Both seats confirm each rematch; series and stal
   assert.equal(fresh.stageId,initial.stageId);
   assert.deepEqual(fresh.eliteStats[0],initial.eliteStats[0]);
   assert.deepEqual(fresh.squadIds[0],initial.squadIds[0]);
-  assert.equal(fresh.round,1);assert.equal(fresh.left,50);
+  assert.equal(fresh.round,1);assert.equal(fresh.left,30);
   assert.deepEqual(fresh.ready,[false,false]);assert.ok(!fresh.receipt);
   const act={seq:1,op:{type:'ready',phase:'command',round:1}};
   assert.equal((await b.call('act',{match:1,...act})).type,'error');
@@ -273,7 +273,7 @@ test('Ready then disconnect in the lobby keeps the seat and requires two fresh c
   const fresh={...ready,revision:resumed.revision};
   assert.equal((await b.call('ready',fresh)).room.status,'lobby');
   assert.equal((await c.call('ready',fresh)).room.status,'playing');
-  assert.equal((await c.state()).left,50);
+  assert.equal((await c.state()).left,30);
 });
 
 test('Final totals use the recipient’s seat and survive resuming a result',async t=>{

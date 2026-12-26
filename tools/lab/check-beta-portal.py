@@ -293,9 +293,14 @@ def headquarters(p):
     assert '즉시 철수' in topic('철수') and '즉시 철수' not in topic('승리 조건')
     assert '스틸윙 폭격은 기지 보호와 보호막을 무시합니다' in topic('캐리어')
     assert '이미 실은 코리움은 그대로 운반합니다' in topic('채굴')
+    assert topic('전투 흐름').count('30초')==2
+    rules=topic('명령 선택')
+    assert all(word in rules for word in ['배치','예측 공격','경계','명령 교체'])
     assert '적중' in topic('타격 판정')
-    assert p.locator('#archiveBody strong').all_inner_texts()==['100%','200%','50%','0%','100%','0%','0%']
-    assert '위, 아래, 왼쪽, 오른쪽' in topic('이동기 활용') and p.locator('.followBoards figure').count()==3
+    assert p.locator('#archiveBody strong').all_inner_texts()==['100%','200%','0%','0%']
+    assert '자율 교전' in topic('예측과 자율') and p.locator('.followBoards figure').count()==3
+    rules=topic('스킬')
+    assert all(word in rules for word in ['자동 액티브','에너지가 100','긴급 회피','직접','필살기'])
     p.locator('#menuShop').click()
     assert p.locator('.packs .packArt').first.locator('img').count()==1
     assert '모나크 인장' in p.locator('.packs').inner_text() and '확률' not in p.locator('.packs').inner_text()

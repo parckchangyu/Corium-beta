@@ -119,6 +119,7 @@ def play(host,guest,rule,shots):
     tap(guest,'[data-ready]')
     for p,lv in [(host,18),(guest,7)]:
         p.wait_for_function("FriendField.active()&&state?.matchMode==='friend'&&state.phase==='command'",polling=100)
+        assert p.evaluate("CoriumEnergy.enabled()&&CFG.command===30&&CFG.action===30&&state.left<=30")
         expected=lv if rule=='owned' else 1
         assert p.evaluate("""lv=>state.squadIds[0].length===5&&state.squadIds[0].every(id=>{
           const model=EliteGrowth.stats(unitById(id),{level:lv});
@@ -134,13 +135,18 @@ def play(host,guest,rule,shots):
         p.wait_for_function("state.captains.filter(u=>u.live).length===2")
         assert p.evaluate("""([own,foe])=>state.captains.some(u=>u.side===0&&u.id===own)&&
           state.captains.some(u=>u.side===1&&u.id===foe)""",[own,foe])
+        assert p.evaluate("""()=>{const u=state.captains.find(u=>u.live&&!u.side);
+          return u.energy===20&&u.activeSkills.length===2&&u.activeSkills.includes('C09')&&
+            !!u.skillId&&u.skillId===CoriumEnergy.skill(u);
+        }""")
         assert p.locator('#pauseBtn').is_disabled()
     print(rule,'both seats, applied stats, captain and deployments OK',flush=True)
     tap(host,'#readyBtn')
     guest.wait_for_function('state.ready[1]')
     tap(guest,'#readyBtn')
     for p in [host,guest]:
-        p.wait_for_function("state.phase==='action'||state.round>=2")
+        p.wait_for_function("""state.phase==='action'&&state.captains.some(u=>u.live&&!u.side&&
+          u.energy>20&&u.autoMoveLeft===Math.floor(FieldAbilities.stat(u,'mov'))&&u.autoShotsLeft===attackCount(u))""")
     tap(guest,'#tacticsMenu')
     tap(guest,'#lobbyBtn')
     tap(guest,'#friendBattleSheet button.danger')
@@ -214,6 +220,11 @@ if __name__=='__main__':
         try:
             for p,lv in zip(pages,[18,7]):
                 prepare(p,lv)
+                if not args.shots:
+                    # Room snapshots drive the HUD. Keep the 30-second order
+                    # window independent of two software WebGL canvases.
+                    # field.test.py and --shots exercise the full renderer.
+                    p.evaluate("frame=()=>{}")
             for rule in (['owned','equal'] if args.rule=='both' else [args.rule]):
                 play(*pages,rule,args.shots)
             assert not errors,errors

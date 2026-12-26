@@ -63,9 +63,9 @@ test('a timed-out command window and an entire unattended battle never delegate 
   e.step(.02);assert.equal(s.elapsed,0);
   e.step(.03);assert.equal(s.elapsed,.05);
   e.step(12);assert.deepEqual(s.ready,[false,false]);
-  e.step(37.9);assert.equal(s.phase,'command');assert.ok(Math.abs(s.left-.05)<1e-8);
+  e.step(17.9);assert.equal(s.phase,'command');assert.ok(Math.abs(s.left-.05)<1e-8);
   e.step(.05);assert.equal(s.phase,'action');
-  e.step(55);assert.ok(s.round>=3);
+  e.step(90);assert.ok(s.round>=3);
   e.step(5000);assert.equal(s.phase,'ended');
   assert.equal(s.captains.length,0);
   assert.deepEqual(s.coriumSpent,[0,0]);
@@ -147,6 +147,7 @@ for(const side of [0,1]){
 
   test('seat '+side+' · reject stale, foreign and malformed input, then resolve an actual move and return',()=>{
     const e=room(),s=e.state(),u=deploy(e,side);
+    s.troops=[]; // Isolate the trip home from the new pursuit of enemy workers.
     const move={type:'move',id:u.id,...stepOut(side)};
     assert.equal(e.act(1-side,move),false);
     for(const op of [null,{}, {...move,round:0},{...move,deployment:101},{...move,phase:'action'},{...move,x:1.2},
@@ -165,14 +166,14 @@ for(const side of [0,1]){
     commit(e);
     assert.equal(e.act(side,move),false);
     assert.equal(e.act(side,{type:'ready'}),false);
-    e.step(4);
+    e.step(29.95);assert.equal(s.phase,'action');e.step(.05);
     assert.equal(s.round,2);
     assert.deepEqual({x:u.x,y:u.y},stepOut(side));
     assert.equal(e.act(side,{type:'guard',id:u.id}),true);
     assert.equal(e.act(side,{...move,...dock(side)}),true);
     assert.equal(e.act(side,{type:'withdraw',id:u.id}),true);
     assert.deepEqual(u.commands,['move','withdraw']);
-    commit(e);e.step(4);
+    commit(e);e.step(30);
     assert.equal(u.live,false);
     assert.ok((side?s.enemyHand:s.hand).includes(u.id));
   });
@@ -259,7 +260,15 @@ for(const side of [0,1]){
       assert.equal(e.act(side,{...legacy,queued:true}),false);
       assert.equal(e.act(side,{...legacy,retarget:true}),false);
       const ownHp=u.curhp,foeHp=foe.curhp;
-      assert.equal(e.act(side,side?{...op,target:{id:'U99',side:1}}:op),true);
+      assert.deepEqual(u.activeSkills,['C09',skill]);
+      u.energy=100;
+      assert.equal(e.act(side,side?{...op,target:{id:'U99',side:1}}:op),false);
+      assert.equal(s.castQueue.length,0);
+      e.step(.05);
+      assert.equal(s.castQueue[0]?.id,skill);
+      assert.equal(u.energy,100);
+      e.step(.3);
+      assert.ok(u.energy<5);
       if(skill==='FA03')assert.ok(u.curhp>ownHp);
       else assert.ok(foe.curhp<foeHp);
       assert.equal(s.skillMetrics[skill].casts,1);
@@ -283,19 +292,16 @@ for(const side of [0,1]){
     assert.equal(e.act(side,{type:'skill',id:u.id,skill:'C09',x:3,y:1}),false);
     assert.equal(e.act(side,{type:'cancel',id:u.id,key:'attack'}),true);
     Object.assign(u,{x:2,y:2});Object.assign(foe,{x:3,y:2});
-    assert.equal(e.act(side,{type:'skill',id:u.id,skill:'C04',target}),true);
-    assert.equal(u.skillTargets['skill/C04'],foe);
-    const edit={type:'skill',id:u.id,skill:'C04',retarget:true};
-    const other=s.troops.find(t=>t.side===1-side);
-    Object.assign(other,{x:2,y:1});
-    assert.equal(e.act(side,{...edit,target:{side:1-side,serial:other.serial}}),true);
-    assert.equal(u.skillTargets['skill/C04'],other);
-    assert.equal(e.act(side,{...edit,target:{side,id:u.id}}),false);
-    assert.equal(u.skillTargets['skill/C04'],other);
-    assert.deepEqual(u.commands,['skill/C04']);
-    assert.equal(e.act(side,{...edit,target}),true);
-    assert.equal(u.skillTargets['skill/C04'],foe);
-    commit(e);e.step(.35);
+    const edit={type:'skill',id:u.id,skill:'C04',target};
+    assert.equal(e.act(side,edit),false);
+    assert.equal(e.act(side,{...edit,retarget:true}),false);
+    assert.deepEqual(u.commands,[]);
+    assert.equal(e.act(side,{type:'guard',id:u.id}),true);
+    commit(e);
+    u.energy=100;
+    assert.equal(e.act(side,edit),false);
+    e.step(.35);
+    assert.ok(foe.stunEnd>s.elapsed);
     assert.equal(s.skillMetrics.C04.casts,1);
     assert.equal(foe.x,4);
     assert.equal(target.curhp,1);
@@ -311,7 +317,7 @@ test('a shared ship destination stays private until both commit and neither seat
   assert.deepEqual(s.site,before);
   commit(e);
   assert.deepEqual(s.site,before);assert.equal(s.friendSailConflict,1);
-  e.step(1);
+  e.step(30);
   assert.equal(e.act(1,{type:'sail',index:3}),true);
   assert.equal(e.act(1,{type:'cancel',key:'sail'}),true);
   assert.equal(e.act(0,{type:'sail',index:1}),true);

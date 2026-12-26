@@ -22,29 +22,29 @@ function play(early){
   mute=true;stage=1;Math.random=seeded(1650);prefFaction='union';deck=SQUAD_STARTERS.union.slice();
   // Use normal offline field ticks. The online client reads the server clock.
   AIplan=()=>{};
-  start({mode:'campaign',campaignDifficulty:false,skillSides:[],sites:[0,2],teams:['union','black_comet'],
+  start({mode:'campaign',campaignDifficulty:false,energyCombat:true,skillSides:[],sites:[0,2],teams:['union','black_comet'],
     enemyDeck:SQUAD_STARTERS.black_comet.slice()});
-  assert.equal(CFG.command,50);
-  assert.equal(CFG.action,15);assert.equal(CFG.actionSafety,60);
+  assert.equal(CFG.command,30);
+  assert.equal(CFG.action,30);assert.equal(CFG.actionSafety,60);
   assert.equal(SKILL_RESPONSE_SECONDS,3);assert.equal(BATTLE_STEP,.05);
-  assert.equal(state.left,50);
+  assert.equal(state.left,30);
   const unit=makeCaptain('U03',0,3,7);
   state.captains.push(unit);unit.route=[{x:3,y:6}];unit.commands=['move'];
   if(early)state.ready=[true,true];
   else{
-    for(let n=0;n<999;n++)tick(BATTLE_STEP);
+    for(let n=0;n<599;n++)tick(BATTLE_STEP);
     assert.equal(state.phase,'command');assert.ok(Math.abs(state.left-.05)<1e-8);
   }
   tick(BATTLE_STEP);
-  assert.equal(state.phase,'action');assert.ok(Math.abs(state.elapsed-50)<1e-8);
+  assert.equal(state.phase,'action');assert.ok(Math.abs(state.elapsed-30)<1e-8);
   assert.equal(state.time,0);assert.equal(state.responseWindow,3);
-  assert.ok(Math.abs(state.compressedSeconds-(early?49.95:0))<1e-8);
+  assert.ok(Math.abs(state.compressedSeconds-(early?29.95:0))<1e-8);
   const metrics=JSON.stringify([state.corium,state.spawns,state.deposits,state.mineWorkers,state.troops]);
-  for(let n=0;n<400&&state.phase==='action';n++)tick(BATTLE_STEP);
-  assert.equal(state.round,2);assert.equal(state.left,50);
+  for(let n=0;n<600&&state.phase==='action';n++)tick(BATTLE_STEP);
+  assert.equal(state.round,2);assert.equal(state.left,30);
   return metrics;
 }
-test('50s on every round, identical 1000-step gathering when both ready or time expires',()=>{
+test('30s on every round, identical 600-step gathering when both ready or time expires',()=>{
   const main=probe(false),study=probe(true),expected=main(false);
   assert.equal(main(true),expected);
   assert.equal(study(false),expected);
@@ -54,9 +54,9 @@ test('50s on every round, identical 1000-step gathering when both ready or time 
 test('worker requests the full window by default, with the same duration cap',()=>{
   const launch=new Function('self','Math','globalThis',source+'\nreturn opts=>driveMatch({...opts,teams:["union","astra"],decks:[SQUAD_STARTERS.union,SQUAD_STARTERS.astra],sites:[0,2],deckSeeds:[51,52],seed:50,stage:1,firstSide:0,maxSeconds:52,policy:"campaign-ai"})')({},Object.create(Math),{});
   const r=launch({});
-  assert.equal(r.commandSeconds,50);
-  assert.deepEqual(r.commandWindows,{completed:1,minSeconds:50,maxSeconds:50});
-  assert.throws(()=>launch({commandSeconds:51}),/Invalid LAB command duration/);
+  assert.equal(r.commandSeconds,30);
+  assert.deepEqual(r.commandWindows,{completed:1,minSeconds:30,maxSeconds:30});
+  assert.throws(()=>launch({commandSeconds:31}),/Invalid LAB command duration/);
 });
 
 test('help, tutorial and visible timer use the shared clock, with untimed lesson reading',()=>{
@@ -65,5 +65,5 @@ test('help, tutorial and visible timer use the shared clock, with untimed lesson
   const hud=read('territos/v17/tactics.js');
   assert.match(hud,/windowSeconds=action\?.*:CFG.command;/);
   assert.match(hud,/state.matchMode==='tutorial'&&!action\?'제한 없음'/);
-  assert.match(JSON.parse(read('three-build.json')).simulation,/^50s command/);
+  assert.match(JSON.parse(read('three-build.json')).simulation,/^30s command/);
 });

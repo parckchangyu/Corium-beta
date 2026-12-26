@@ -138,11 +138,11 @@ function launchRoom(mapId,seed,players){
     }
     const u=find(side,op.id);
     if(!u||op.deployment!==undefined&&op.deployment!==u.deployment)return false;
-    // Even legacy clients may supply a cell or unit. Ignore it entirely:
-    // Automatic skills resolve immediately against the server-side board.
-    if(op.type==='skill'&&typeof op.skill==='string'&&FieldAbilities.isAutomatic(op.skill)){
-      if(state.phase!=='action'||op.queued||op.retarget||!u.activeSkills.includes(op.skill))return false;
-      return FieldAbilities.playerSkill(side,u,null,op.skill);
+    // Only emergency evasion is a client command. The fixed-step simulation
+    // owns charge, cast timing and targets for both human seats.
+    if(op.type==='skill'){
+      if(op.skill!=='C09'||state.phase!=='action'||op.queued||op.retarget||!u.activeSkills.includes('C09'))return false;
+      return FieldAbilities.playerSkill(side,u,null,'C09');
     }
     const reference=op.target?.id!=null||op.target?.serial!=null;
     const body=reference?identify(op.target):null;
@@ -159,16 +159,6 @@ function launchRoom(mapId,seed,players){
         if(!u.commands?.includes(op.key))return false;
         cancelCommand(u,op.key);return true;
       case 'ultimate':return CaptainOrders.issue(u,point);
-      case 'skill':{
-        if(typeof op.skill!=='string'||!u.activeSkills.includes(op.skill))return false;
-        const s=FieldAbilities.skillFor(u,op.skill);
-        if(!s)return false;
-        const target=s.target==='self'?u:s.target==='tile'||s.target==='area'?point:
-          body||(point&&SeasonActives.targetAt(u,s,point,null));
-        if(!target)return false;
-        if(op.retarget===true)return FieldAbilities.retarget(u,target,op.skill)!==null;
-        return FieldAbilities.playerSkill(side,u,target,op.skill);
-      }
       default:return false;
     }
   }

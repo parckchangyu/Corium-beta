@@ -1,4 +1,4 @@
-"""Verify field selection, mid-course resumption and late pursuit in 04 / 08C."""
+"""Verify field selection, mid-course resumption and real-time dodging in 04 / 08C."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -42,26 +42,27 @@ def verify(page):
     assert page.evaluate("state.captains[0].y===5 && state.captains[1].y===3")
     page.locator('#training .trainTools [data-exit]').tap()
 
-    # Advance the actual attack clock in one JS turn so renderer speed cannot
-    # change how many hits are left when the user confirms the dash.
-    for remaining in (20, 2, 1):
-        outcome = page.evaluate("""remaining=>{
-          Training.start('08C',true);
+    # Timing depends on the fixed game clock, never the renderer frame rate.
+    for seconds in (0, 1, 2.9, 3.1):
+        outcome = page.evaluate("""seconds=>{
+          Training.start('08C',true,true);
           document.querySelector('#training [data-next]').click();
           const [hero,enemy]=state.captains;
-          for(let i=0;i<300&&hero.order?.remaining>remaining;i++)Training.step(BATTLE_STEP);
-          if(hero.order?.remaining!==remaining||!hero.order.followWindow)throw Error('Missing pursuit window');
-          const hp=enemy.curhp,point=viewEnv().gridPoint(4,3);
-          document.querySelector('[data-skills="C03"]').click();
-          handleTap(point.x,point.y);
-          for(let i=0;i<50&&$('training').dataset.step==='1';i++)Training.step(BATTLE_STEP);
+          for(let i=0;i<300&&Training.playing()&&state.time<seconds;i++)Training.step(BATTLE_STEP);
+          if(Training.playing()){
+            document.querySelector('[data-skills="C09"]').click();
+            Training.step(BATTLE_STEP);
+          }
           const label=document.querySelector('.trainCoach h3').textContent;
-          const chip=document.querySelector('#left [data-side="1"] .slotReadout em')?.textContent;
+          const distance=dist(hero,enemy.order.to);
+          const remaining=FieldAbilities.status(hero,'C09').remaining;
           document.querySelector('#training [data-exit]').click();
-          return {label,chip,damage:hp-enemy.curhp};
-        }""", remaining)
-        assert outcome['label'] == '추격 성공', (remaining, outcome)
-        assert outcome['damage'] > 0 and outcome['chip'].startswith('추격 −'), (remaining, outcome)
+          return {label,distance,remaining};
+        }""", seconds)
+        if seconds<3:
+            assert outcome['label']=='회피 성공' and outcome['distance']>0 and outcome['remaining']==3, (seconds,outcome)
+        else:
+            assert outcome['label']=='다시 도전해 볼까요?' and outcome['distance']==0 and not outcome['remaining'], outcome
 
 
 if __name__ == '__main__':
@@ -79,4 +80,4 @@ if __name__ == '__main__':
         assert not errors, errors
         browser.close()
         web.shutdown()
-        print('04 direct touch and resume, 08C pursuit with 20, 2 and 1 hit left OK')
+        print('04 direct touch and resume, 08C early, late and missed manual dodge OK')

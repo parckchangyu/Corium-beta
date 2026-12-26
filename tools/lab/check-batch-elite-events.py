@@ -58,7 +58,8 @@ try:
           const paint=()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);return CoriumThree.actorInfo().filter(r=>r.id==='U01'&&r.external).sort((a,b)=>a.side-b.side).map(r=>r.motion)};
           const observations={idle:paint()};
           function requireMotion(n,side=0){const poses=paint();observations[n]=poses;if(poses[side]!==n)throw Error(n+': '+JSON.stringify(poses));}
-          if(!planMove(a,{x:3,y:3})||!planAttack(a,b,b))throw Error('Cannot schedule move/attack');
+          // A single move order must reach the cell and then engage the guard autonomously.
+          if(!planMove(a,{x:3,y:3}))throw Error('Cannot schedule movement');
           const guardScheduled=planGuard(b);
           if(!guardScheduled)throw Error('Cannot schedule guard on unobstructed test field');
           phaseAction();
@@ -90,19 +91,21 @@ try:
           clear();animateStrike(b,a);requireMotion('hit');
           clear();if(!FieldAbilities.playerSkill(0,a,{x:a.x,y:a.y+1},'C09'))throw Error('C09');requireMotion('dodge');
           clear();state.economy.tactics.predicted=2;animateStrike(a,b,false,null,'predicted');requireMotion('critical');
-          // U01's real roster has only C09. Temporarily equip a generic cast/release
-          // fixture on this in-memory review actor, never in the roster or saves.
+          // Give this disposable actor one automatic cast, without changing the roster.
           clear();const originalSkills=a.activeSkills;
-          a.activeSkills=[...new Set([...originalSkills,'C07'])];
+          Object.assign(a,{x:3,y:3,activeSkills:['C09','C07'],energy:100});
+          Object.assign(b,{x:4,y:3});
           try{
-            if(!FieldAbilities.request(0,a,a,'C07'))throw Error('C07 fixture cast '+JSON.stringify(FieldAbilities.status(a,'C07')));
+            if(CoriumEnergy.skill(a)!=='C07'||!CoriumEnergy.attempt(a))throw Error('C07 fixture cast '+JSON.stringify(FieldAbilities.status(a,'C07')));
             requireMotion('cast');
-            state.elapsed+=.16;FieldAbilities.flush([]);requireMotion('skill');
+            state.elapsed+=.26;FieldAbilities.flush([]);requireMotion('skill');
           }finally{a.activeSkills=originalSkills;}
           clear();a.curhp=a.hp*.4;const spec=FactionRegistry.roster('astra').find(u=>u.activeSkills?.includes('FA01'));
           if(!spec)throw Error('No Astra healer');
           const medic=makeCaptain(spec.id,0,a.x,a.y-1);state.captains.push(medic);
-          if(!FieldAbilities.playerSkill(0,medic,{x:a.x,y:a.y},'FA01'))throw Error('FA01');
+          medic.energy=100;
+          if(CoriumEnergy.skill(medic)!=='FA01'||!CoriumEnergy.attempt(medic))throw Error('FA01');
+          state.elapsed+=.26;FieldAbilities.flush([]);
           state.elapsed+=1.01;SeasonActives.tickZones([]);requireMotion('heal');
           state.captains=state.captains.filter(u=>u!==medic);paint();
           clear();a.entryAt=state.elapsed;requireMotion('deploy');

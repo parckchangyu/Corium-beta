@@ -788,11 +788,16 @@ const clockLines=['executing','windowSeconds','left','remaining','live','clock',
   assert.ok(line,name);
   return line;
 });
-function readClock(command,time,guard=0){
+function readClock(command,time,guard=0,energy=false){
   return vm.runInNewContext(clockLines.join('\n')+'\nphaseName+" "+clock',{
-    action:true,currentCommand:()=>command,padded:n=>String(n).padStart(2,'0'),
+    action:true,EnergyHUD:{active:()=>energy},CFG:{command:30,action:30},currentCommand:()=>command,padded:n=>String(n).padStart(2,'0'),
     state:{time,captains:[{live:true}],responseWindow:guard?0:3,actionMinimum:guard}
   });
+}
+for(const command of ['move','attack','guard',null]){
+  assert.equal(readClock(command,0,0,true),'액션 00:30');
+  assert.equal(readClock(command,10.5,10,true),'액션 00:20');
+  assert.equal(readClock(command,29.95,0,true),'액션 00:01');
 }
 assert.equal(readClock('attack',1.5),'액션 진행 중');
 assert.equal(readClock('attack',3.1),'액션 진행 중');

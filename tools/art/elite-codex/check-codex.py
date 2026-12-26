@@ -96,11 +96,18 @@ try:
    assert set(buttons.evaluate_all("bs=>bs.map(b=>b.dataset.skillKey)"))=={s["key"] for s in expected_skills}
    skill_keys=buttons.evaluate_all("bs=>bs.map(b=>b.dataset.skillKey)")
    passive_count=sum(s["kind"]=="passive" for s in expected_skills)
-   assert page.locator("#eliteSkillCount").inner_text()==f"패시브 {passive_count} · 액티브 {len(expected_skills)-passive_count}"
-   assert all(k.startswith("passive/") for k in skill_keys[:passive_count])
-   assert skill_keys[passive_count]=="active/C09"
+   assignment=page.evaluate("""id=>{
+     const u=unitById(id),auto=CoriumEnergy.skill(u);
+     const pool=FieldAbilities.activeList(u).filter(s=>s.id!=='C09');
+     if(!auto||auto!==(pool.find(s=>s.faction)||pool[0])?.id)throw Error('Invalid auto skill '+id);
+     return [...FieldAbilities.list(u).map(s=>'passive/'+s.id),'active/C09','active/'+auto];
+   }""",uid)
+   assert page.locator("#eliteSkillCount").inner_text()==f"패시브 {passive_count} · 회피 1 · 자동 1"
+   assert skill_keys==assignment,uid
+   assert buttons.nth(passive_count).get_attribute('aria-label').endswith('수동 회피 스킬')
+   assert buttons.last.get_attribute('aria-label').endswith('자동 액티브 스킬')
    if uid=="B13":
-    assert buttons.locator("b").all_inner_texts()==["약탈","제압","화물 사냥","충격 분산","긴급 회피","넉백","고철 갈고리"]
+    assert buttons.locator("b").all_inner_texts()==["약탈","제압","화물 사냥","충격 분산","긴급 회피","고철 갈고리"]
    assert buttons.locator("svg").count()==len(expected_skills)
    assert buttons.evaluate_all("bs=>bs.every(b=>b.getBoundingClientRect().height>0)")
    page.wait_for_function("document.querySelector('#sheetToken img')?.complete&&document.querySelector('#sheetToken img')?.naturalWidth>0")

@@ -8,7 +8,7 @@ const pairs=new Set((
   'carrierHP hullHits hullImpacts patterns'
 ).split(' '));
 const publicFields=new Set((
-  'formationDirty lostCargo cooldowns castQueue skillSides skillCues zones wallCells passiveCues '+
+  'energyCombat formationDirty lostCargo cooldowns castQueue skillSides skillCues zones wallCells passiveCues '+
   'factionBalance engineVersion balanceVersion round phase left captains troops mineWorkers '+
   'deliveryCues damageCues mines obstacles time elapsed fallen boarders motionCues economy winner '+
   'events killCount royalMarks matchMode stageId viewSide wings ultimateCues compressedSeconds '+
