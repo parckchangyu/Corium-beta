@@ -1,0 +1,58 @@
+name: BETA 1.743 campaign control and convoy comparison
+on:
+  push:
+    branches: ['lab/1743-holdout']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  field:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            field
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Replay both planning orders from the same start
+        run: node field/study.mjs field pairs.json ${{ matrix.shard }} 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sample-${{ matrix.shard }}
+          path: pairs.json
+          retention-days: 7
+          if-no-files-found: error
+  aggregate:
+    needs: field
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            field
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Check all pairs, controls and hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -p 'sample-*' -D parts
+          node field/study.mjs field summary.json merge
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: CORIUM-1743-holdout
+          path: summary.json
+          retention-days: 30
+          if-no-files-found: error
