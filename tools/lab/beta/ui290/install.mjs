@@ -24,7 +24,7 @@ function shell(source){
 
   patch('const Hangar=(()=>{',s=>s+'\n'+previewSeat290+'\n'+reserveDrag290);
   patch("function open(tab,incoming=null){","function open(tab,incoming=null,dropSeat=null){");
-  patch('let work=baseline.slice(),equal=false',s=>
+  patch('let work=baseline.slice(),busy=false',s=>
     'if(Number.isInteger(dropSeat)&&dropSeat>0&&dropSeat<baseline.length)seat=dropSeat;\n    '+s);
   patch("b.onclick=()=>open('swap',b.dataset.pick);",s=>s+
     "\n      reserveDrag290(b,deck,(id,index)=>open('swap',id,index));");
@@ -87,14 +87,13 @@ function tactics(source){
 
 function expedition(source){
   const patch=(...args)=>{source=edit(source,...args)};
-  patch('function rankOrder(a,b){',s=>readyFilter290+'\n'+s);
+  patch("function rankOrder(a,b,field='ready'){",s=>readyFilter290+'\n'+s);
   patch("const pool=results.filter(u=>",s=>s+"(filters.sort!=='ready'||readyFilter290(u,owned,growthAdapter.status))&&");
-  patch("['growth','성장 가능순']",s=>s+",['ready','성장·승급만']");
+  patch("['growth','승급 가능순']",s=>s+",['ready','승급 가능만']");
   patch("Object.assign(filters,{query:'',role:'',owned:false});",s=>s+
     "\n        if(filters.sort==='ready')filters.sort=$('eliteSort').value='code';");
   patch("Object.assign(filters,{faction:id,role:'',query:'',owned:false});",s=>s+"if(filters.sort==='ready')filters.sort='code';");
-  patch('aria-label="정렬"','aria-label="정렬과 성장 대상"');
-  patch("g.ready?'성장 가능':'조각 '", "g.ready?'성장 후 '+(g.fragments-g.cost)+'개':'조각 '");
+  patch('aria-label="정렬"','aria-label="정렬과 승급 대상"');
   return source;
 }
 

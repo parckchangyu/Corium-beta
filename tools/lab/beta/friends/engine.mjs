@@ -1,9 +1,7 @@
 // Server only. The caller supplies the local build's campaign-study.js, never
 // source or code from a player. One compiled factory, separate state per room.
-import {readFileSync} from 'node:fs';
 import {editing} from '../command/targeting.mjs';
 
-const growth=readFileSync(new URL('../elite-growth.js',import.meta.url),'utf8');
 function one(s,anchor,next){
   const i=s.indexOf(anchor);
   if(i<0||i!==s.lastIndexOf(anchor))throw Error('Unexpected friendly engine adapter anchor '+anchor.slice(0,70));
@@ -21,7 +19,7 @@ function program(source){
   code=one(code,"u.side!==0||!canPlan(u)||!canAim(0,u,target,id,true)",
     "(u.side!==0&&state.matchMode!=='friend')||!canPlan(u)||!canAim(u.side,u,target,id,true)");
   const build=new Function('self','globalThis','Math','setTimeout','clearTimeout',
-    code+'\n;'+growth+'\n;return {roster:UNITS,size:DECK_SIZE,launch:'+launchRoom.toString()+'};');
+    code+'\n;return {roster:UNITS,size:DECK_SIZE,launch:'+launchRoom.toString()+'};');
   const instance=()=>build({}, {}, Object.create(Math),()=>{},()=>{});
   const {roster,size}=instance();
   cached={source,size,byId:new Map(roster.map(u=>[u.id,u.faction])),instance};
@@ -58,8 +56,9 @@ function launchRoom(mapId,seed,players){
     const ids=p.squad.map(u=>u.id),lead=p.captain??ids[0];
     return [lead,...ids.filter(id=>id!==lead)];
   });
-  const eliteStats=players.map(p=>Object.fromEntries(p.squad.map(({id,level})=>
-    [id,EliteGrowth.stats(unitById(id),{level,promoted:false})])));
+  // Both wire rules describe token presentation only. Each seat fights with
+  // a separate copy of the roster stats, regardless of account progression.
+  const eliteStats=squads.map(ids=>Object.fromEntries(ids.map(id=>[id,{...unitById(id),promoted:false}])));
   prefFaction=teams[0];
   deck=squads[0].slice();
   const launch=typeof startBase==='function'?startBase:start;

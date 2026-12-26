@@ -17,7 +17,7 @@ globalThis.TrainingProfile=(()=>{
       ['#autoFill','자동 편성','조합이 고민될 때 추천 명단을 먼저 확인하세요\n적용해야 현재 편성이 바뀌어요']],
     elites:[
       ['.houseTabs [aria-pressed=true],.eliteFactionLine','세력과 엘리트','세력별 명단에서 원하는 엘리트를 고르면 능력치와 보유 스킬을 볼 수 있어요'],
-      ['#eliteQuery,#sheetInfo','모집과 성장','이름이나 스킬로 찾아보세요\n엘리트 정보에서 획득 경로를 확인하고 전용 조각으로 레벨을 올리세요']],
+      ['#eliteQuery,#sheetInfo','모집과 승급','이름이나 스킬로 찾아보세요\n엘리트 정보에서 획득 경로를 확인하고 전용 조각으로 승급하세요']],
     skills:[
       ['.bookTabs [aria-pressed=true],.bookDetail h2','스킬 분류','자동으로 발동하는 패시브, 직접 쓰는 액티브, 캡틴의 특수 명령을 살펴보세요'],
       ['#skillSearch,.demoBox','시연 보기','스킬이나 엘리트 이름으로 검색한 뒤 스킬을 선택하면 발동 조건과 전장 시연을 볼 수 있어요']],
@@ -203,12 +203,11 @@ globalThis.TrainingProfile=(()=>{
     const r=results.find(r=>r.duplicate&&r.fragments>0);
     // The shop redraws the offer list as soon as SupplyReveal.open resolves.
     if(r)queueMicrotask(()=>hints([['duplicate','#menuElites','전용 조각 +'+r.fragments,
-      unitById(r.id).name+' 중복 모집으로 전용 조각을 받았어요\n세력 본부에서 레벨을 올릴 때 사용하세요']]));
+      unitById(r.id).name+' 중복 모집으로 전용 조각을 받았어요\n세력 본부에서 승급할 때 사용하세요']]));
   }
   function growth(action,unit){
     if(menu!=='elites'||active())return;
-    if(action==='up')hints([['up','#eliteLevel','엘리트 레벨 상승',unit.name+'의 능력치가 올랐어요\n초록색 숫자가 성장한 만큼의 증가량이에요']]);
-    if(action==='promote')hints([['promote','#eliteExhibit .eliteModelStage','승급 완료','새 외형을 해금했어요\n레벨을 초기화해도 승급 외형은 유지돼요']]);
+    if(action==='up')hints([['up','#eliteLevel','엘리트 승급',unit.name+'의 토큰이 바뀌었어요\n토큰을 눌러 새 모습을 확인해 보세요']]);
   }
   return Object.freeze({get,save,claim,offer,screen,duplicate,growth});
 })();

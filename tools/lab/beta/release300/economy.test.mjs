@@ -180,23 +180,23 @@ integrated('292 · captain fragments, reserve bonus and growth thresholds, reset
     assert.equal(g.status(d,id).fragments,15);
     for(let n=6;n<=20;n++)r.settle(d,attempt(d,n,1));
     assert.equal(g.status(d,id).fragments,30);
-    assert.ok(g.advance(d,u,1));assert.ok(g.advance(d,u,2));
-    assert.equal(g.status(d,id).fragments,0);
+    assert.ok(g.advance(d,u,1));assert.ok(!g.advance(d,u,2));
+    assert.equal(g.status(d,id).fragments,15);
     run(d,2);
-    assert.ok(g.advance(d,u,3));assert.equal(g.advance(d,u,4),false);
+    assert.ok(g.advance(d,u,'언커먼'));assert.equal(g.advance(d,u,'레어'),false);
     assert.equal(g.status(d,id).fragments,5);
     assert.ok(g.change(d,u,4,'reset'));
     assert.equal(g.status(d,id).fragments,50);
     g.credit(d,id,760);
-    for(let lv=1;lv<30;lv++){
-      assert.equal(g.status(d,id).cost,[15,20,25,30,35,40][Math.floor(lv/5)]);
-      assert.ok(g.advance(d,u,lv));
+    for(const [rank,cost] of [15,30,75,115,200,375].entries()){
+      assert.equal(g.status(d,id).cost,cost);
+      assert.ok(g.advance(d,u,g.ranks[rank]));
     }
     assert.equal(g.status(d,id).fragments,0);
     assert.equal(g.status(d,id).invested,810);
     assert.equal(g.status(d,id).cost,null);
     assert.equal(g.advance(d,u,30),false);
-    assert.equal(g.change(d,u,30,'promote'),true);
+    assert.equal(g.status(d,id).promoted,true);
     assert.equal(g.change(d,u,30,'promote'),false);
     assert.equal(g.change(d,u,30,'reset'),true);
     assert.equal(g.status(d,id).fragments,810);

@@ -281,7 +281,7 @@ def headquarters(p):
         assert button.get_attribute('aria-pressed')=='true'
         return p.locator('#archiveBody').inner_text()
     assert '810개' in topic('성장')
-    assert '0.1%p' in p.locator('#archiveBody').inner_text()
+    assert '전투 능력치는 그대로' in p.locator('#archiveBody').inner_text()
     assert p.locator('.ruleExample').count()==1
     assert '캡틴 지정' in topic('캡틴')
     p.locator('[data-step="1"]').click()
@@ -397,7 +397,7 @@ def onboarding(p):
     p.evaluate("""async()=>{await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{EliteGrowth.credit(d,'U01',1000);return true});Expedition.openElite('U01')}""")
     p.locator('#levelUp').tap()
     check('up',1)
-    p.evaluate("""async()=>{await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{d.growth.U01.level=30;return true});Expedition.openElite('U01')}""")
+    p.evaluate("""async()=>{await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{const u=unitById('U01');while(EliteGrowth.status(d,u.id).next!=='인피니티'){if(!EliteGrowth.advance(d,u,EliteGrowth.status(d,u.id).rarity))return false}return true});Expedition.openElite('U01')}""")
     p.locator('#levelUp').tap()
     check('promote',1)
     p.set_viewport_size({'width':844,'height':390})

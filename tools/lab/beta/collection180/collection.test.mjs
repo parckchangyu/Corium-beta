@@ -3,34 +3,41 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {rankMark,rankOrder,stageFragment,arrivalPanel,castChoice} from './presentation.mjs';
+import {rankMark,rankLabel,rankOrder,stageFragment,arrivalPanel,castChoice} from './presentation.mjs';
 
 const root=process.env.CORIUM_PLAYER;
 const read=path=>readFileSync(resolve(root,path),'utf8');
 const growthSource=readFileSync(new URL('../elite-growth.js',import.meta.url),'utf8');
 function roster(){
-  const data={growth:{U01:{level:1,fragments:13},U02:{level:30,promoted:false},
-    U03:{level:5,fragments:19},U04:{level:2,fragments:16}}};
+  const cost=vm.runInNewContext(growthSource+';EliteGrowth.status({}, "U01").cost');
+  const data={growth:{U01:{level:1,fragments:cost-2},U02:{level:30,promoted:true},
+    U03:{level:1,fragments:cost-1},U04:{level:1,fragments:cost}}};
   const context=vm.createContext({
     profileData:data,owned:u=>u.id!=='U05',unitById:id=>({id,faction:'union',cost:190,role:'수호'}),
     FactionRegistry:{get:()=>({color:'#80aaff'})},PortraitArt:{url:id=>id+'.webp'}
   });
   const ui=vm.runInContext([growthSource,
     'const growthAdapter={status:u=>EliteGrowth.status(profileData,u.id)};',
-    rankMark,rankOrder,stageFragment,arrivalPanel,
-    '({rankMark,rankOrder,stageFragment,arrivalPanel,status:growthAdapter.status})'
+    rankMark,rankLabel,rankOrder,stageFragment,arrivalPanel,
+    '({rankMark,rankLabel,rankOrder,stageFragment,arrivalPanel,status:growthAdapter.status,ranks:EliteGrowth.ranks})'
   ].join('\n'),context);
   return {data,ui};
 }
-test('headquarters uses the original fragment thresholds and separates unowned units',()=>{
+test('headquarters sorts owned units by rarity, shards or promotion readiness',()=>{
   const {data,ui}=roster(),previous=structuredClone(data);
   const units=['U05','U01','U02','U03','U04'].map(id=>({id}));
   assert.equal(ui.rankMark(units[0]),'');
-  assert.match(ui.rankMark(units[1]),/Lv\.1/);
-  assert.match(ui.rankMark(units[2]),/승급/);
-  assert.match(ui.rankMark(units[3]),/Lv\.5/);
-  assert.match(ui.rankMark(units[4]),/성장/);
-  assert.deepEqual(units.sort(ui.rankOrder).map(u=>u.id),['U02','U04','U01','U03','U05']);
+  assert.ok(ui.rankMark(units[1]).includes(ui.ranks[0]));
+  assert.ok(ui.rankMark(units[2]).includes(ui.ranks.at(-1)));
+  assert.doesNotMatch(ui.rankMark(units[2]),/data-ready/);
+  assert.doesNotMatch(ui.rankMark(units[3]),/data-ready|Lv\./);
+  assert.match(ui.rankMark(units[4]),/data-ready.*↑/);
+  assert.ok(ui.rankMark(units[4],'fragments').includes('조각 '+ui.status(units[4]).fragments));
+  assert.match(ui.rankLabel(units[4]),/전용 조각 .*승급 가능/);
+  const order=field=>[...units].sort((a,b)=>ui.rankOrder(a,b,field)).map(u=>u.id);
+  assert.deepEqual(order(),['U04','U01','U02','U03','U05']);
+  assert.deepEqual(order('rank'),['U02','U01','U03','U04','U05']);
+  assert.deepEqual(order('fragments'),['U04','U03','U01','U02','U05']);
   const label={closest:()=>({toggleAttribute:(_,on)=>{label.ready=on}})};
   ui.stageFragment(ui.status({id:'U03'}),{querySelector:()=>label},true);
   assert.equal(label.ready,false);
@@ -40,8 +47,9 @@ test('headquarters uses the original fragment thresholds and separates unowned u
 test('replaying a duplicate receipt shows the credited balance without adding it again',()=>{
   const {data,ui}=roster(),previous=structuredClone(data);
   const duplicate={id:'U01',duplicate:true,fragments:10};
-  for(let i=0;i<10;i++)assert.match(ui.arrivalPanel(duplicate),/13 \/ 15/);
-  assert.match(ui.arrivalPanel({id:'U04',duplicate:true}),/성장 가능/);
+  const g=ui.status({id:'U01'});
+  for(let i=0;i<10;i++)assert.ok(ui.arrivalPanel(duplicate).includes(g.fragments+' / '+g.cost));
+  assert.match(ui.arrivalPanel({id:'U04',duplicate:true}),/승급 가능/);
   assert.match(ui.arrivalPanel({id:'U03'}),/◆ 190/);
   assert.equal(ui.arrivalPanel({id:'U03',practice:true}),'');
   assert.deepEqual(data,previous);

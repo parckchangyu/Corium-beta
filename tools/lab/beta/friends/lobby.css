@@ -91,6 +91,7 @@
 .friendLobby .flSettings select{width:100%;max-width:100%}
 .friendLobby .flPresetTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .friendLobby .flSeats span:last-child{flex:none}
+.friendLobby #flFair{color:#94e1d4;white-space:nowrap}
 .friendLobby .flEmpty{background:transparent;border-style:dashed;font-size:1.55em;color:#82b5be}
 .friendLobby .flUnit b{font-size:clamp(11px,1.25vw,15px);line-height:1.15;overflow-wrap:anywhere;white-space:normal;word-break:keep-all}
 .friendLobby .flUnit small{font-size:.96em}

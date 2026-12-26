@@ -76,7 +76,7 @@ function deploy(room){
 }
 
 for(const seat of [0,1]){
-  test('seat '+seat+' sees its real deck and levels, while the other hand stays private',()=>{
+  test('seat '+seat+' sees its real deck and base stats, while the other hand stays private',()=>{
     const e=room(),s=e.state(),enemy=1-seat;
     const before=wire(s,enemy);
     assert(e.act(seat,{type:'shuffle'}));

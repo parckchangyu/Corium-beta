@@ -31,7 +31,7 @@ globalThis.TrainingMock=(()=>{
     root.innerHTML=`<header>
       <div><small>훈련 11　/　해안 부두</small><h2>실전 모의전</h2></div>
       <p>코리움 ${number(CFG.goal)} 확보 또는 적 캐리어 격침
-        <span>훈련용 80기 · 레벨 1</span></p>
+        <span>훈련용 80기 · 기본 토큰</span></p>
       <button type="button" data-mock-leave>훈련 목록</button>
     </header>
     <div class="mockFormation">

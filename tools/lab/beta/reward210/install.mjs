@@ -43,7 +43,7 @@ export function installReward210(read,write){
           const compare=()=>pick.action==='new'&&prefFaction===u.faction&&
             !deck.includes(u.id)&&deck.length===DECK_SIZE;
           const preview=compare();
-          arrival.textContent=u.name+' · '+(pick.action==='growth'?'성장 보기':preview?'교체 비교':'신규 보기')+' ›';
+          arrival.textContent=u.name+' · '+(pick.action==='growth'?'승급 보기':preview?'교체 비교':'신규 보기')+' ›';
           arrival.onclick=()=>{
             if(!dialog.open||receipt.inert||owner!==profileData)return;
             const again=choose();
@@ -66,8 +66,8 @@ export function installReward210(read,write){
     if(target){
       const button=document.createElement('button');
       button.type='button';button.dataset.nextGrowth=target.id;
-      button.textContent='다음 성장 ›';
-      button.setAttribute('aria-label',target.name+' 성장 보기');
+      button.textContent='다음 승급 ›';
+      button.setAttribute('aria-label',target.name+' 승급 보기');
       button.onclick=()=>{
         if(pending||!button.isConnected||profileData!==owner||available()?.id!==target.id)return;
         openElite(target.id,sheetOrigin);

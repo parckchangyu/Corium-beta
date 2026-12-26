@@ -40,18 +40,19 @@ test('each seat needs a full, unique squad of its own faction and a valid captai
     assert.throws(()=>room(settings),/Invalid/);
 });
 
-test('the two real growth curves and mirrored IDs are independent, even across concurrent rooms',()=>{
-  const p=player(30),a=room({players:[player(),p]}),b=room({players:[player(9),player(9)]});
+test('token progression never changes either seat, including mirrored IDs across concurrent rooms',()=>{
+  const p=player(30),a=room({players:[player(),p]}),b=room({players:[player(30),player()]});
   p.squad[2].level=2;p.squad[2].atk=33000;
   const [base,max]=[0,1].map(side=>deploy(a,side));
   const [mirror,other]=[0,1].map(side=>deploy(b,side));
-  for(const key of ['atk','hp']){
-    assert.equal(max[key],Math.round(base[key]*130/100));
-    assert.equal(mirror[key],Math.round(base[key]*108/100));
-    assert.equal(mirror[key],other[key]);
+  for(const key of ['atk','hp','defense','cost','mov','rng','role']){
+    for(const u of [max,mirror,other])assert.equal(u[key],base[key],key);
   }
-  assert.equal(max.defense,(Math.round(base.defense*10000)+300)/10000);
-  for(const key of ['cost','mov','rng','role'])assert.equal(base[key],max[key]);
+  for(const match of [a,b]){
+    const [host,guest]=match.state().eliteStats;
+    assert.deepEqual(host,guest);
+    assert.notEqual(host.U03,guest.U03);
+  }
   a.step(10);assert.equal(b.state().elapsed,0);
   assert.equal(room().state().eliteStats[0].U03.hp,base.hp);
 });

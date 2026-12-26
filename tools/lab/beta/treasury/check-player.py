@@ -90,11 +90,11 @@ def check(page, width, shots, pairs):
     page.wait_for_function('!supplyPending')
     assert page.evaluate("[profileData.credits,profileData.deck]") == before
     assert page.evaluate("profileData.rewardBook.treasury.picked==='U16'&&!CoriumTreasury.wanted('U16')")
-    # Add two owned recruits and ten recorded deployments to test earned
-    # milestones and optional foil, leaving credits unchanged.
+    # An old ten-win record must not outrank the current rarity.
     page.evaluate("""async() => {
       await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{
         d.owned.union.push('U05','U12');
+        EliteGrowth.credit(d,'U16',1000);
         for(let i=0;i<10;i++)TreasuryBook.win(d,{faction:'union',result:'win',participants:['U16']});
         return true;
       });showMenu('shop');
@@ -108,27 +108,32 @@ def check(page, width, shots, pairs):
     page.wait_for_function("document.querySelector('[data-bonus=union-s0]')?.disabled")
     assert page.evaluate("profileData.credits") == before[0] + 60
     tap('[data-view=U16]')
-    tap('[data-finish="2"]')
-    page.wait_for_function("document.querySelector('.vaultDisplay [data-coat]')?.dataset.coat==='2'")
-    fit()
-    snap('foil')
+    assert page.locator('.vaultDisplay [data-coat]').count() == 0
+    assert page.locator('.vaultDialog [data-finish]').count() == 7
+    assert page.locator('[data-finish="0"]').get_attribute('aria-current') == 'true'
     tap('.vaultDialog [data-unit=U16]')
-    assert page.locator('#sheetToken [data-coat="2"]').count() == 1
+    assert page.locator('#sheetToken [data-coat]').count() == 0
+    tap('#levelUp')
+    page.wait_for_function("profileData.growth.U16.rarity==='언커먼' && document.querySelector('#sheetToken [data-coat]')?.dataset.coat==='1'")
+    snap('foil')
     tap('#sheetBack')
     fit()
-    # A locked finish is a local preview. Both the original foil and the
-    # serialized account remain untouched, including when sorting the grid.
+    assert page.locator('.vaultDisplay [data-coat="1"]').count() == 1
+    # Inspect both alternatives. Neither changes the current rarity or the save.
     prior = page.evaluate('JSON.stringify([profileData,deck,localStorage.getItem(PROFILE_DB)])')
     page.emulate_media(reduced_motion='reduce')
-    tap('.vaultDialog [data-finish="3"]')
-    assert page.locator('.vaultDisplay [data-coat="3"] .vaultEtch').count() == 1
-    assert page.locator('.vaultDialog nav output').inner_text() == '각인 미리보기 · 25승 해금'
+    tap('.vaultDialog [data-finish="0"]')
+    assert page.locator('.vaultDisplay [data-coat]').count() == 0
+    tap('.vaultDialog [data-finish="6"]')
+    assert page.locator('.vaultDisplay [data-coat="6"] .vaultEtch').count() == 1
+    assert page.locator('.vaultDialog nav output').inner_text() == '인피니티 미리보기'
+    assert page.locator('[data-finish="1"]').get_attribute('aria-current') == 'true'
     assert page.locator('.vaultPlinth').evaluate('el=>!el.getAnimations({subtree:true}).length&&!el.onpointermove')
     fit()
     snap('preview')
     tap('.vaultDialog [data-sort]')
     assert page.locator('.vaultGrid [data-focus]').first.get_attribute('data-focus') == 'U16'
-    assert page.locator('.vaultDisplay [data-coat="2"]').count() == 1
+    assert page.locator('.vaultDisplay [data-coat="1"]').count() == 1
     assert page.evaluate('JSON.stringify([profileData,deck,localStorage.getItem(PROFILE_DB)])') == prior
     page.emulate_media(reduced_motion='no-preference')
     if pairs:
@@ -154,41 +159,49 @@ def check(page, width, shots, pairs):
     page.wait_for_function("globalThis.CoriumThree?.state().loadState==='ready'&&!!activeProfile")
     assert page.evaluate("""() => {
       const d=profileData,b=d.rewardBook.treasury;
-      return b.picked==='U16'&&b.paid.length===2&&b.finish.U16===2&&
+      return b.picked==='U16'&&b.paid.length===2&&TreasuryBook.unlocked(d,'U16')===1&&!b.finish.U16&&
         d.owned.union.length===8&&!TreasuryBook.ready(d)&&d.owned.union.includes('U16');
     }""")
     assert page.evaluate("profileData.credits") == before[0] + 60
-    # Set all five starters one victory short. Deploy just one of them.
+    # Check the last promotion via the actual growth button. The 25th win still has no visual reward.
     page.evaluate("""async() => {
       await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{
+        for(let n=1;n<5;n++)if(!EliteGrowth.advance(d,unitById('U16'),EliteGrowth.ranks[n]))throw Error('Advance '+n);
         for(const id of deck){
           for(let n=d.rewardBook.treasury.wins[id]||0;n<24;n++)
             TreasuryBook.win(d,{faction:'union',result:'win',participants:[id]});
         }
         return true;
-      });showMenu('stages');
+      });showMenu('shop');
     }""")
+    tap('[data-vault-go]')
+    tap('.vaultDialog nav [data-tab=roster]')
+    tap('.vaultDialog [data-focus=U16]')
+    tap('.vaultDialog [data-unit=U16]')
+    assert page.locator('#sheetToken [data-coat="5"]').count() == 1
+    tap('#levelUp')
+    page.wait_for_function("profileData.growth.U16.rarity==='인피니티' && !!document.querySelector('#sheetToken .vaultEtch')")
+    tap('#sheetBack')
+    assert page.locator('.vaultDisplay [data-coat="6"] .vaultEtch').count() == 1
+    assert page.locator('.vaultGrid [aria-pressed=true] [data-rank="6"]').count() == 1
+    fit()
+    snap('etch')
+    tap('.vaultDialog [data-close]')
+    page.evaluate("showMenu('stages')")
     tap('[data-stage="1"]')
     tap('#go')
     hero = deploy_and_win(page)
     tap('#openBattleReport')
-    assert page.locator('.vaultReport [data-mastery]').count() == 1
-    tap(f'.vaultReport [data-mastery={hero}]')
-    fit()
-    assert page.locator('.vaultGrid [aria-pressed=true] [data-rank="3"]').count() == 1
-    original = page.evaluate("JSON.stringify([profileData.credits,profileData.growth,deck,profileData.owned])")
-    tap('.vaultDialog [data-finish="3"]')
-    page.wait_for_function("id=>profileData.rewardBook.treasury.finish[id]===3", arg=hero)
+    assert page.locator('.vaultReport [data-mastery]').count() == 0
     assert page.evaluate("""id=>{
-      const u=unitById(id);
-      return tokenFront(u,true).includes('vaultEtch')&&!tokenFront(u,false).includes('data-coat');
+      const u=unitById('U16');
+      return profileData.rewardBook.treasury.wins[id]===25&&
+        !tokenFront(unitById(id),true).includes('data-coat')&&
+        tokenFront(u,true).includes('vaultEtch')&&!tokenFront(u,false).includes('data-coat');
     }""", hero)
-    assert page.evaluate("JSON.stringify([profileData.credits,profileData.growth,deck,profileData.owned])") == original
-    fit()
-    snap('etch')
     page.reload()
     page.wait_for_function("globalThis.CoriumThree?.state().loadState==='ready'&&!!activeProfile")
-    assert page.evaluate("id=>profileData.rewardBook.treasury.finish[id]===3",hero)
+    assert page.evaluate("TreasuryBook.unlocked(profileData,'U16')===6&&profileData.growth.U16.rarity==='인피니티'")
 
 
 if __name__ == '__main__':

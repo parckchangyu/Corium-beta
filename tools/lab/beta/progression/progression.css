@@ -54,7 +54,6 @@ html.portrait-locked .supplyCatalog,html.portrait-locked .supplyCatalog::backdro
 .reportProgress{display:flex;gap:5px;flex-wrap:wrap;margin:.35em 0}
 #menuPanel .reportProgress button{min-height:30px;font-size:clamp(11px,1.38vw,16px);padding:.35em .5em;white-space:normal}
 #menuPanel .crewTile.arrivalFocus{outline:2px solid var(--lime);outline-offset:-2px;background:#c3f87116}
-#menuPanel .eliteDossier .eliteGain{font-weight:800}
 #menuPanel .growthNext{color:var(--lime);font-size:clamp(11px,1.34vw,17px);line-height:1.35;margin:.45em 0}
 #supplyReveal .supplyReceipt button[hidden]{display:none}
 @media(max-height:330px){

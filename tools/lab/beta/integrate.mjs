@@ -125,10 +125,10 @@ export async function integrate(read,write,local){
     s=one(s,'</span></div><div class="eliteHeaderNumbers">',
       `</span><button type="button" id="sheetInfo" aria-haspopup="dialog" aria-label="\${u.name} 정보" title="정보">\${icon('info')}</button></div><div class="eliteHeaderNumbers">`);
     s=one(s,'  function elites(){',await local('growth-ui.js')+'\n  function elites(){');
-    s=one(s,'레벨 <b>${g.level}<small>/${g.maxLevel}</small></b>', '레벨 <b id="eliteLevel">${g.level}<small>/${g.maxLevel}</small></b>${growthButton(u,g)}');
+    s=one(s,'레벨 <b>${g.level}<small>/${g.maxLevel}</small></b>', '<b id="eliteLevel" aria-live="polite">${owned(u)?g.rarity:"미보유"}</b>${growthButton(u,g)}');
     s=one(s,'<b>0 조각</b>','<b>${fragmentText(g)}</b>');
     s=one(s,'<div class="fragmentTrack" aria-hidden="true"></div>','<div class="fragmentTrack" aria-hidden="true"><i style="width:${fragmentWidth(g)}%"></i></div>');
-    s=span(s,'<dl class="eliteQuickStats"','<section class="eliteSkillSection"', '<dl class="eliteQuickStats" aria-label="기본 능력치와 성장 증가량" aria-live="polite">${growthStats(u,g)}</dl>');
+    s=span(s,'<dl class="eliteQuickStats"','<section class="eliteSkillSection"', '<dl class="eliteQuickStats" aria-label="기본 능력치">${growthStats(u)}</dl>');
     s=one(s,'class="sectionCode eliteUnitCode"',`class="sectionCode eliteUnitCode" \${g.promoted?'data-promoted aria-label="'+u.id+' 승급"':''}`);
     s=one(s,'id="eliteExhibit"','id="eliteExhibit" data-promoted="${g.promoted}"');
     s=one(s,'${tokenFront(u)}','${tokenFront(EliteGrowth.stats(u,g))}');

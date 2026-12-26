@@ -105,7 +105,7 @@ export async function installEnergyRoster(patch,one){
     s=one(s,'<p>탑승석과 후보를 선택하세요</p>','${automatic(out&&unitById(out))}<p>탑승석과 후보를 선택하세요</p>');
     s=one(s,"const actions=u=>u?skills(u).map(s=>s.name).join(' · '):'';","const actions=u=>u?skills(u)[0]?.name:'';");
     s=one(s,'<p>${a?actions(a)+\' → \':\'\'}<b>${actions(b)}</b></p>','${automatic(b)}');
-    return one(s,'<p>${a?`${a.name} Lv.${level(out)} → `:\'\'}<b>${b.name} Lv.${level(to)}</b></p>',
-      '<p>${a?`${a.name} Lv.${level(out)} · ${actions(a)} → `:\'\'}<b>${b.name} Lv.${level(to)}</b></p>');
+    return one(s,'<p>${a?`${a.name} · ${rarity(out)} → `:\'\'}<b>${b.name} · ${rarity(to)}</b></p>',
+      '<p>${a?`${a.name} · ${rarity(out)} · ${actions(a)} → `:\'\'}<b>${b.name} · ${rarity(to)}</b></p>');
   });
 }

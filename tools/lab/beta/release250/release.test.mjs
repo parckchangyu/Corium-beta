@@ -81,3 +81,22 @@ test('Idle painting changes only the opted-in campaign command window',()=>{
   for(const attr of [{phase:'action'},{matchMode:'friend'},{matchMode:'tutorial'},{left:5},{pause:true},{ready:[true]}])
     assert.equal(pilotRate250({...s,...attr},view,5000,0),30);
 });
+test('the packaged dossier and captain preview use shard promotions without stat or level gains',()=>{
+  const dossier=read('territos/v17/expedition.js');
+  const panel=dossier.slice(dossier.indexOf('function growthStats('),dossier.indexOf('function archive('));
+  assert.match(panel,/id="eliteLevel"[^>]*>\$\{owned\(u\)\?g\.rarity/);
+  assert.match(panel,/rankTrack/);
+  assert.doesNotMatch(panel,/eliteGain|성장 증가량|Lv\.|레벨순|action==='promote'/);
+  const preview=shell.slice(shell.indexOf('function growthPath('),shell.indexOf('function summary(r)'));
+  const status={};
+  const path=runInNewContext(preview+';growthPath',{
+    EliteGrowth:{status:()=>status},CampaignRewards:{hasRegion:()=>true}
+  });
+  Object.assign(status,{rarity:'커먼',next:'언커먼',fragments:25,cost:15,ready:true});
+  assert.equal(path({},'U01'),'커먼 → 언커먼 · 조각 15개 사용');
+  Object.assign(status,{rarity:'언커먼',next:'레어',fragments:10,cost:30,ready:false});
+  assert.match(path({},'U01'),/^레어까지 20조각/);
+  assert.equal(path({master:true},'U01'),'');
+  Object.assign(status,{next:null,cost:null});
+  assert.equal(path({},'U01'),'');
+});

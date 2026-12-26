@@ -58,8 +58,9 @@ def verify(browser, url, width, height, output):
     tap('.hangar [data-add=U15]')
     frame('locked')
     assert page.locator('.hangar [data-apply]').is_disabled()
-    tap('.hangar [data-equal]')
-    assert page.locator('.hangar [data-equal]').get_attribute('aria-pressed') == 'true'
+    assert not page.locator('.hangar [data-equal]').count()
+    base_stats=page.locator('.fgStats b').all_text_contents()
+    assert len(base_stats)==6
     if ev('!!globalThis.CoriumTreasury'):
         tap('.hangar [data-wish=U15]')
         wait("globalThis.CoriumTreasury.wanted('U15')")
@@ -98,19 +99,18 @@ def verify(browser, url, width, height, output):
     tap('.hangar [data-close]')
     wait("document.querySelector('#hangarStudy b')?.textContent==='새벽호위'")
     assert ev('deck') == original and ev('Hangar.portraits()[0]') == 'U04'
-    # Grant one roster seat and a level through the normal isolated IDB transaction.
+    # Grant one roster seat and a rare token through the normal isolated IDB transaction.
     assert ev("""async()=>{
       await waitForProfileWrites(activeProfile);
       return await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{
-        d.owned.union.push('U15');d.growth.U15={level:12,tier:1,fragments:0};return true;
+        d.owned.union.push('U15');d.growth.U15={level:30,tier:1,fragments:0};return true;
       })
     }""")
     ev("renderMenu(true)")
     tap('[data-pick=U15]')
     tap('.hangar [data-seat="0"]')
-    assert 'Lv.12' in page.locator('.fgCompare').inner_text()
-    tap('.hangar [data-equal]')
-    assert 'Lv.12' not in page.locator('.fgCompare').inner_text()
+    assert ev("EliteGrowth.status(profileData,'U15').rarity") in page.locator('.fgCompare').inner_text()
+    assert page.locator('.fgStats b').all_text_contents()==base_stats
     assert ev('deck') == original
     frame('swap')
     tap('.hangar [data-apply]')

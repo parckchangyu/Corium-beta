@@ -1,9 +1,7 @@
 // These functions are embedded in the matching player closures by install.mjs.
 // Keep them free of module state. No new globals, network or profile fields.
 export function readyFilter290(unit,hasUnit,status) {
-  if(!hasUnit(unit))return false;
-  const g=status(unit);
-  return !!g.ready||g.level===g.maxLevel&&!g.promoted;
+  return hasUnit(unit)&&!!status(unit).ready;
 }
 
 // A single ten-pull may include the original recruit AND their shards. Keep

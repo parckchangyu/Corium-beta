@@ -8,12 +8,12 @@ globalThis.CoriumLobby=(()=>{
   };
   const room=()=>FriendLink.room();
   const online=()=>!!FriendLink.available();
-  const level=id=>EliteGrowth.status(profileData,id).level;
+  const token=id=>EliteGrowth.status(profileData,id);
   const active=()=>!!root?.isConnected;
   const participant=r=>r?.seat===0||r?.seat===1;
   const locked=r=>!!(busy||FriendLink.waiting()||r&&(r.status!=='lobby'||participant(r)&&r.ready[r.seat]));
   const enabled=ok=>ok?'':' disabled';
-  const ruleName=rule=>rule==='equal'?'전원 Lv.1':'보유 레벨';
+  const ruleName=rule=>rule==='equal'?'기본 토큰':'내 토큰';
   // The operator's sandbox must never supply a squad to a network match.
   const normal=()=>typeof practiceSquads!=='undefined'&&practiceSquads.get(profileData)?.normal;
   const presets=[1,2,3],names=['알파','베타','오메가'];
@@ -84,9 +84,9 @@ globalThis.CoriumLobby=(()=>{
     return draft.ids.length===DECK_SIZE&&new Set(draft.ids).size===DECK_SIZE&&
       draft.ids.includes(draft.captain)&&draft.ids.every(id=>ids.includes(id));
   }
-  function face(u,rule,n=level(u.id)){
+  function face(u,rule,rarity=token(u.id).rarity){
     return `<img src="${PortraitArt.url(u.id)}" draggable="false" alt="">
-      <b>${u.name}</b><small>Lv.${n}${rule==='equal'?' → 1':''}</small>`;
+      <b>${u.name}</b><small>${rule==='equal'?'기본 토큰':rarity}</small>`;
   }
   function dismiss(){
     if(!editor)return;
@@ -174,8 +174,8 @@ globalThis.CoriumLobby=(()=>{
     if('ready' in a&&!r.ready[r.seat]&&valid()){
       // Submit owned levels. The server applies the accepted room rule to both
       // players; only a private display copy is kept while this seat is ready.
-      const squad=draft.ids.map(id=>({id,level:level(id)}));
-      draft.submitted=Object.fromEntries(squad.map(u=>[u.id,u.level]));
+      const squad=draft.ids.map(id=>({id,level:token(id).level}));
+      draft.submitted=Object.fromEntries(squad.map(({id})=>[id,token(id).rarity]));
       return send('ready',{faction:draft.faction,squad,captain:draft.captain});
     }
   }
@@ -209,7 +209,7 @@ globalThis.CoriumLobby=(()=>{
     }else if(draft.code&&!pending){init()}
     const {rule,stage:map,faction,ids,captain,teams,bestOf,slot,edited}=draft;
     const counts=presets.map(i=>roster(faction,i).length);
-    const levels=ids.map(id=>confirmed&&draft.submitted?.[id]||level(id));
+    const rarities=ids.map(id=>confirmed&&draft.submitted?.[id]||token(id).rarity);
     const absent=i=>r?.occupied[i]&&r.connected?.[i]===false;
     const away=joined&&open&&absent(1-r.seat);
     const eligible=valid(),can=available&&!busy&&!reconnecting&&eligible;
@@ -217,7 +217,7 @@ globalThis.CoriumLobby=(()=>{
     // Repeated state broadcasts must not dismiss a local editor, steal focus,
     // or restart image loading when nothing visible has changed.
     const fingerprint=JSON.stringify([r?.code,r?.status,r?.seat,r?.occupied,r?.connected,r?.ready,pending,
-      available,!!busy,reconnecting,eligible,canFill,rule,map,faction,slot,counts,edited,ids,captain,levels,bestOf,starting]);
+      available,!!busy,reconnecting,eligible,canFill,rule,map,faction,slot,counts,edited,ids,captain,rarities,bestOf,starting]);
     if(last===fingerprint)return;
     last=fingerprint;
     dismiss();
@@ -226,10 +226,11 @@ globalThis.CoriumLobby=(()=>{
     const setup=!r&&!pending&&!starting;
     const status=pending?'초대 확인 중':!r?'친선전':!open?(r.status==='playing'?'대전 중':'대전 종료'):
       guest?(full?'입장 마감':'초대 코드'):host?'방장':'참가자';
-    const seats=r?[0,1].map(i=>`<span data-on="${!!r.ready[i]}">${r.seat===i?'나':i?'참가자':'방장'} · ${absent(i)?'재접속 중':r.ready[i]?'준비 완료':r.occupied[i]?'편성 중':'대기 중'}</span>`).join(''):'';
+    const fair='<span id="flFair">등급별 능력치 차이 없음</span>';
+    const seats=r?[0,1].map(i=>`<span data-on="${!!r.ready[i]}">${r.seat===i?'나':i?'참가자':'방장'} · ${absent(i)?'재접속 중':r.ready[i]?'준비 완료':r.occupied[i]?'편성 중':'대기 중'}</span>`).join(fair):'';
     const hint=!available?'서버 연결 확인':away?'상대 복귀 후 다시 준비':!eligible?(canFill?'+ 대원 추가':'보유 대원 5명 필요'):pending?'초대 확인 중':guest&&full?'입장 마감':
       confirmed?'상대 준비 대기':edited?'임시 편성 · 프리셋 선택 시 복원':
-      host&&r?.ready?.some(Boolean)?'설정 변경 시 준비 해제':r&&!full?'친구 대기 중':'보상 · 각인 제외';
+      host&&r?.ready?.some(Boolean)?'설정 변경 시 준비 해제':r&&!full?'친구 대기 중':'친선전 보상 없음';
     const cta=(key,label,ok)=>`<button type="button" class="flGo" data-${key}${enabled(ok)}>${label}</button>`;
     const action=reconnecting?cta('restore','재연결 중',false):starting?cta('cancel','연결 취소',true):pending?cta('join','확인 중',false):
       !open?cta('closed',status,false):guest?cta('join','입장',can&&!full):
@@ -257,13 +258,13 @@ globalThis.CoriumLobby=(()=>{
           ${teams.map(t=>`<option value="${t}"${t===faction?' selected':''}>${FactionRegistry.get(t).n} · ${mine(t).length}</option>`).join('')}
         </select><div class="flPresets" role="group" aria-label="저장된 편성">${presets.map((n,i)=>`<button type="button" id="flSlot${n}" data-preset="${n}" aria-pressed="${n===slot&&!edited}" data-empty="${!counts[i]}"${enabled(!disabled)}>${names[i]}</button>`).join('')}</div></header>
         <div class="flLine">${Array.from({length:DECK_SIZE},(_,i)=>ids[i]?`<button type="button" id="flUnit${i}" class="flUnit" data-seat="${i}" aria-haspopup="dialog"${enabled(!disabled)}>
-          ${ids[i]===captain?'<em>캡틴</em>':''}${face(unitById(ids[i]),rule,levels[i])}</button>`:`<button type="button" data-add class="flEmpty" aria-label="대원 추가" aria-haspopup="dialog"${enabled(!disabled&&canFill)}>+</button>`).join('')}</div>
-        <div class="flSeats">${seats||`<span class="flPresetTitle"></span><span>${eligible?'캡틴 · 대원 변경':canFill?'임시 편성':'대원 부족'} · ${ids.length}/5</span>`}</div>
+          ${ids[i]===captain?'<em>캡틴</em>':''}${face(unitById(ids[i]),rule,rarities[i])}</button>`:`<button type="button" data-add class="flEmpty" aria-label="대원 추가" aria-haspopup="dialog"${enabled(!disabled&&canFill)}>+</button>`).join('')}</div>
+        <div class="flSeats">${seats||`<span class="flPresetTitle"></span>${fair}<span>${eligible?'캡틴 · 대원 변경':canFill?'임시 편성':'대원 부족'} · ${ids.length}/5</span>`}</div>
         <div class="flSettings" aria-label="대전 설정">
           <select id="flMap" aria-label="전장" data-stage-id${enabled(canEdit)}>
             ${Array.from({length:SEASON_COUNT},(_,i)=>`<option value="${i+1}"${map===i+1?' selected':''}>${missionTitle(i+1)}</option>`).join('')}
           </select>
-          <select id="flRule" aria-label="레벨" data-rule${enabled(canEdit)}>
+          <select id="flRule" aria-label="토큰 외형" aria-describedby="flFair" data-rule${enabled(canEdit)}>
             ${['owned','equal'].map(k=>`<option value="${k}"${rule===k?' selected':''}>${ruleName(k)}</option>`).join('')}
           </select>
           <select id="flFormat" aria-label="방식" data-format${enabled(canEdit)}>

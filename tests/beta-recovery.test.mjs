@@ -55,10 +55,10 @@ test('Stale account exports refuse to fall back to a legacy profile',async()=>{
 });
 test('Conflict rows expose progress differences at the same stage and balance',()=>{
   const fn=portal.slice(portal.indexOf('  function summary('),portal.indexOf('  async function openTransfer('));
-  const format=runInNewContext(fn+';summary',{unitById:id=>({name:id}),teamName:x=>x});
+  const format=runInNewContext(src('tools/lab/beta/elite-growth.js')+'\n'+fn+';summary',{unitById:id=>({name:id}),teamName:x=>x});
   const profile=n=>({stage:1,credits:350,faction:'monarch',growth:{M01:{level:n,fragments:n+1}}});
-  assert.match(format(profile(7),profile(8)),/M01 Lv.7 · 조각 8/);
-  assert.match(format(profile(8),profile(7)),/M01 Lv.8 · 조각 9/);
+  assert.match(format(profile(7),profile(8)),/M01 · 레어 · 조각 8/);
+  assert.match(format(profile(8),profile(7)),/M01 · 에픽 · 조각 9/);
 });
 function roundTest(){
   const team=['U01','U02','U03','U04','U05'];

@@ -236,10 +236,13 @@
     const count=Object.values(data.owned||{}).reduce((n,ids)=>n+ids.length,0);
     const unlocked=Object.keys(data.rewardBook?.first||{}).length;
     const ids=[...new Set([...Object.keys(data.growth||{}),...Object.keys(other?.growth||{})])];
-    const fmt=(d,id)=>[d?.growth?.[id]?.level||1,d?.growth?.[id]?.fragments||0];
+    const fmt=(d,id)=>{
+      const {rarity,fragments}=EliteGrowth.status(d||{},id);
+      return [rarity,fragments];
+    };
     const changed=ids.filter(id=>String(fmt(data,id))!==String(fmt(other,id)));
     const sample=changed.slice(0,3).map(id=>{
-      const [lv,f]=fmt(data,id);return (unitById(id)?.name||id)+' Lv.'+lv+' · 조각 '+f;
+      const [rarity,f]=fmt(data,id);return (unitById(id)?.name||id)+' · '+rarity+' · 조각 '+f;
     });
     return [teamName(data.faction)+' · 작전 '+data.stage+' · '+data.credits+' G',
       '완료 '+unlocked+' · 보유 '+count+'명 · '+(data.rewardBook?.xp||0)+' XP',

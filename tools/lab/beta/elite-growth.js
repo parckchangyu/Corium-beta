@@ -1,55 +1,60 @@
-// The BETA account owns progression. Never mutate UNITS, even for mirrored teams.
+// Rarity is cosmetic. Neither the roster nor the battle attributes change.
 const EliteGrowth=(()=>{
-  const cap=30,duplicate=10;
-  const required=level=>level<cap?15+5*Math.floor(level/5):null;
+  const duplicate=10;
+  const ranks=Object.freeze(['커먼','언커먼','레어','에픽','레전더리','울트라','인피니티']);
+  const costs=Object.freeze([15,30,75,115,200,375]);
+  const maxRank=ranks.length-1;
+  // Stable wire values for older account saves and friend-room clients only.
+  const slots=[1,2,4,8,13,20,30],cap=slots[maxRank];
   const spent=[0,0];
-  for(let lv=1;lv<cap;lv++)spent.push(spent[lv]+required(lv));
+  for(let lv=1;lv<cap;lv++)spent.push(spent[lv]+15+5*Math.floor(lv/5));
 
-  function clean(v){
-    const {level,tier}=v;
+  function clean(v={}){
+    const tier=Number.isInteger(v.tier)&&v.tier>=1&&v.tier<=5?v.tier:1;
+    const old=Number.isInteger(v.level)&&v.level>=1&&v.level<=cap?v.level:1;
+    const rank=slots.findLastIndex(n=>n<=old),level=slots[rank];
     const fragments=Number.isSafeInteger(v.fragments)&&v.fragments>=0?v.fragments:0;
-    // v1.419 charged 1, 2, ... per level. Keep the old level and only
-    // refund the actual investment, including any later full-price levels.
-    const invested=Number.isInteger(v.invested)&&v.invested>=0&&v.invested<=spent[level]
-      ?v.invested:level*(level-1)/2;
-    return {tier,level,fragments,invested,promoted:v.promoted===true};
+    // Pre-1.420 saves spent 1, 2, ... shards. Preserve discounted investments.
+    // Return any progress between two tiers once, on normalization.
+    const paid=Number.isInteger(v.invested)&&v.invested>=0&&v.invested<=spent[old]
+      ?v.invested:old*(old-1)/2;
+    const invested=Math.min(paid,spent[level]);
+    return {tier,level,rarity:ranks[rank],fragments:fragments+(paid-invested),
+      invested,promoted:v.promoted===true||rank===maxRank};
   }
   function status(data,id){
-    const entry=clean(data.growth?.[id]||{tier:1,level:1});
-    const cost=required(entry.level);
-    return {...entry,maxLevel:cap,cost,ready:cost!==null&&entry.fragments>=cost};
+    const entry=clean(data?.growth?.[id]||{});
+    const rank=ranks.indexOf(entry.rarity),cost=costs[rank]??null;
+    return {...entry,rank,maxRank,next:ranks[rank+1]??null,maxLevel:cap,cost,
+      ready:cost!==null&&entry.fragments>=cost};
   }
   function credit(data,id,amount){
-    const entry=clean(data.growth?.[id]||{tier:1,level:1});
+    const entry=clean(data.growth?.[id]||{});
+    if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(entry.fragments+amount))return;
     entry.fragments+=amount;
     (data.growth??={})[id]=entry;
   }
   function change(data,unit,expected,action,master=false){
-    if(!master&&!data.owned[unit.faction]?.includes(unit.id))return false;
-    const entry=clean(data.growth?.[unit.id]||{tier:1,level:1});
-    if(expected!==entry.level)return false;
+    if(!master&&!data.owned?.[unit.faction]?.includes(unit.id))return false;
+    const entry=clean(data.growth?.[unit.id]||{});
+    if(expected!==entry.level&&expected!==entry.rarity)return false;
+    let rank=ranks.indexOf(entry.rarity);
     if(action==='up'){
-      const cost=required(entry.level);
-      if(cost===null||entry.fragments<cost)return false;
-      entry.fragments-=cost;entry.invested+=cost;entry.level++;
-    }else if(action==='reset'&&entry.level>1){
-      entry.fragments+=entry.invested;entry.invested=0;entry.level=1;
-    }else if(action==='promote'&&entry.level===cap&&!entry.promoted){
-      entry.promoted=true;
+      const cost=costs[rank];
+      if(cost==null||entry.fragments<cost)return false;
+      entry.fragments-=cost;entry.invested+=cost;rank++;
+      if(rank===maxRank)entry.promoted=true;
+    }else if(action==='reset'&&rank>0){
+      entry.fragments+=entry.invested;entry.invested=0;rank=0;
     }else return false;
-    data.growth[unit.id]=entry;
+    entry.rarity=ranks[rank];entry.level=slots[rank];
+    (data.growth??={})[unit.id]=entry;
     return true;
   }
-  const advance=(data,u,level)=>change(data,u,level,'up');
-  function stats(u,entry){
-    const steps=entry.level===cap?cap:entry.level-1;
-    // Round once, after applying the entire bonus to the original value.
-    const scale=n=>Math.round(n*(100+steps)/100);
-    return {...u,hp:scale(u.hp),atk:scale(u.atk),
-      defense:(Math.round(u.defense*10000)+steps*10)/10000,promoted:entry.promoted};
-  }
+  const advance=(data,u,expected)=>change(data,u,expected,'up');
+  const stats=(u,entry)=>({...u,promoted:entry?.promoted===true});
   function squad(data,ids){
     return Object.fromEntries(ids.map(id=>[id,stats(unitById(id),status(data,id))]));
   }
-  return {status,clean,credit,duplicate,change,advance,stats,squad};
+  return {status,clean,credit,duplicate,change,advance,stats,squad,ranks,costs};
 })();

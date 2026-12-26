@@ -1,7 +1,7 @@
 // Extend the final version of each menu. No account writes or new runtime scripts.
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {rankMark,rankOrder,stageFragment,castChoice,arrivalPanel} from './presentation.mjs';
+import {rankMark,rankLabel,rankOrder,stageFragment,castChoice,arrivalPanel} from './presentation.mjs';
 
 export async function installCollection180(output){
   const stage=new Map();
@@ -17,10 +17,19 @@ export async function installCollection180(output){
     stage.set(file,text);
   }
   await edit('territos/v17/expedition.js',[
-    ['  function list(){',[rankMark,rankOrder,stageFragment,'  function list(){'].join('\n')],
+    ['  function list(){',[rankMark,rankLabel,rankOrder,stageFragment,'  function list(){'].join('\n')],
     ["pool.sort((a,b)=>(filters.sort==='cost'?", "pool.sort((a,b)=>(filters.sort==='growth'?rankOrder(a,b):filters.sort==='cost'?"],
-    ["['level','레벨순']","['level','레벨순'],['growth','성장 가능순']"],
-    ['${ownershipMark(u)}</button>', '${ownershipMark(u)}${rankMark(u)}</button>'],
+    ["['level','레벨순']","['rarity','희귀도순'],['fragments','조각순'],['growth','승급 가능순']"],
+    ["filters.sort==='level'?growth(b).level-growth(a).level:",
+      "filters.sort==='rarity'?rankOrder(a,b,'rank'):filters.sort==='fragments'?rankOrder(a,b,'fragments'):"],
+    ['레벨 ${growth(u).level}, ', '${owned(u)?rankLabel(u)+", ":""}'],
+    ['${ownershipMark(u)}</button>', '${ownershipMark(u)}${rankMark(u,filters.sort)}</button>'],
+    ['이름, 코드, 병과, 스킬 검색','이름, 코드, 병과, 스킬, 희귀도 검색'],
+    ['이름 · 코드 · 스킬','이름 · 스킬 · 희귀도'],
+    ['const results=exact?[exact]:SkillCatalog.searchUnits(roster,filters.query);',
+      `const rank=EliteGrowth.ranks.indexOf(filters.query.trim());
+    const results=exact?[exact]:rank<0?SkillCatalog.searchUnits(roster,filters.query):
+      roster.filter(u=>owned(u)&&growthAdapter.status(u).rank===rank);`],
     ['<p>조건에 맞는 엘리트가 없습니다</p>', '<div class="clearSearch">조건에 맞는 엘리트가 없어요 <button type="button" data-reset-house>조건 해제</button></div>'],
     ["$('collectionList').onclick=e=>{const button=", `$('collectionList').onclick=e=>{
       if(e.target.closest('[data-reset-house]')){
@@ -29,17 +38,8 @@ export async function installCollection180(output){
         list();$('eliteQuery').focus({preventScroll:true});return;
       }
       const button=`],
-    ['>UP</button>', '>성장</button>'],
     ['<span>조각 경험치</span>', '<span data-fragment-label>전용 조각</span>'],
     ["    const up=$('levelUp'),name=", "    stageFragment(g,pane,owned(u));\n    const up=$('levelUp'),name="],
-    ['bindGrowth(u,next,info);', `bindGrowth(u,next,info);
-        Feedback.confirm(lv);
-        for(const [i,el] of [...pane.querySelectorAll('.eliteQuickStats .eliteGain')].entries())
-          Feedback.play(el,[{color:'#fff',translate:'0 4px'},{color:'#83ffbe',translate:'0 0'}],330,null,i*45);`],
-    ["if(ok&&action==='promote')CoriumTreasury.promote(u);",`if(ok&&action==='promote'){
-          CoriumTreasury.promote(u);
-          Feedback.play(pane.querySelector('.rankSeal'),[{opacity:0,scale:1.35},{opacity:1,scale:1}],420);
-        }`],
     ['<div class="eliteModelStage" data-model-stage>', '<div class="eliteModelStage" data-model-stage>${g.promoted?\'<span class="rankSeal">승급</span>\':\'\'}'],
     ['<h3>보유 스킬 <small id="eliteSkillCount">','<h3>스킬 시연 <small id="eliteSkillCount">'],
     ['<span>소환 <b class="eliteCorium">','<span>출격 <b class="eliteCorium">']

@@ -257,7 +257,6 @@ dialog.hqReader[open]{display:grid;grid-template-rows:clamp(34px,8vh,70px) minma
   #menuPanel .eliteHeaderNumbers #levelUp{margin-left:0;min-height:20px;min-width:29px;font-size:10px}
 }
 
-.eliteQuickStats .eliteGain{display:inline-block;color:#72ed9c;font-size:.92em;font-weight:700;margin-inline-start:.34em}
 .eliteQuickStats dd{white-space:nowrap}
 #menuPanel #resetGrowth{margin-top:16px;padding:6px 12px;font-size:12px;color:var(--fog)}
 #menuPanel #resetGrowth[hidden]{display:none}
@@ -287,13 +286,6 @@ dialog.hqReader[open]{display:grid;grid-template-rows:clamp(34px,8vh,70px) minma
 @keyframes claspLight{
   25%{filter:brightness(1.95);scale:1.2}
   65%{filter:brightness(1.18);scale:1}
-}
-@container (max-width:745px){
- .eliteDossier .eliteQuickStats:has(.eliteGain)>div{padding-inline:3px;gap:2px}
- .eliteQuickStats .eliteGain{margin-inline-start:.2em;font-size:10px}
-}
-@container (max-width:610px){
- .eliteDossier .eliteQuickStats:has(.eliteGain)>div:nth-child(-n+3){flex-direction:column;align-items:center;gap:0;line-height:1.14}
 }
 #menuPanel .eliteTitleLine #sheetInfo{
   display:grid;place-items:center;flex:none;width:29px;height:29px;min-height:0;

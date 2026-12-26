@@ -117,8 +117,9 @@ test('Migrating an existing account preserves original awards, presets, unlock f
   assert.deepEqual([...data.deck],old.deck);
   assert.deepEqual([...data.presets['black_comet|1']],old.deck);
   assert.ok(data.owned.black_comet.includes('B07')&&data.owned.black_comet.includes('B09'));
-  assert.equal(g.status(data,'B07').invested,30);
-  assert.equal(g.status(data,'B07').fragments,7);
+  assert.equal(g.status(data,'B07').rarity,'언커먼');
+  assert.equal(g.status(data,'B07').invested,15);
+  assert.equal(g.status(data,'B07').fragments,22);
   assert.equal(data.credits,350);
   assert.equal(award(data,'black_comet',5).first,false);
   assert.equal(g.status(data,'B06').fragments,1);

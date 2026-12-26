@@ -58,7 +58,7 @@ def verify(browser, host, width, height, out):
           profileData.master=false;
           profileData.owned.union=FactionRegistry.roster('union').map(u=>u.id);
           prefFaction='union';deck=['U01','U02','U03','U04','U05'];
-          for(const k of ['U07','U08'])profileData.growth[k]={level:1,tier:1,fragments:50};
+          for(const k of ['U07','U08'])profileData.growth[k]={level:1,tier:1,fragments:EliteGrowth.status({},k).cost+35};
           window.fixture=JSON.stringify([profileData.growth,deck,profileData.presets]);
           showMenu('deck');showMenu('home');
         }""")
@@ -76,7 +76,7 @@ def verify(browser, host, width, height, out):
         node('.hangar[open] [data-seat="2"][aria-pressed=true]').wait_for()
         assert node('.hangar [data-add="U07"][aria-pressed=true]').count()==1
         snap('swap')
-        tap('.hangar [data-equal]')
+        assert node('.hangar .fgStats b').count()==6
         tap('.hangar [data-close]')
         tap(grip)
         tap('.hangar [data-close]')

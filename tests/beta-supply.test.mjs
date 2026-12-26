@@ -61,7 +61,7 @@ test('BETA supply keeps starters and owned elites, gates unearned story rewards 
   assert.equal(g.status(data,u.id).level,2);
   assert.equal(g.status(data,u.id).fragments,75);
   assert.ok(g.advance(data,u,2));
-  assert.equal(g.status(api.cleanExpedition({...data,progressVersion:3}),u.id).fragments,60);
+  assert.equal(g.status(api.cleanExpedition({...data,progressVersion:3}),u.id).fragments,45);
   data.growth[u.id]={tier:1,level:30,fragments:200};
   assert.ok(!g.advance(data,u,30));
   assert.equal(data.growth[u.id].fragments,200);
@@ -156,7 +156,7 @@ test('15,000 UUID receipts fit both the sync request and JSONB limits without dr
   assert.equal(saved.credits,d.credits);
 });
 
-test('80 elite progressions, cap bonus, promotion, refunds, stale clicks and account isolation',()=>{
+test('80 cosmetic progressions, fixed stats, promotion, refunds, stale clicks and account isolation',()=>{
   const units=runInNewContext(read('dist/territos/captains.js')+';UNITS');
   units.push(...runInNewContext(read('tools/monarch/monarch.js').split('})();')[0]+'})();MonarchRoster'));
   tune(units);
@@ -170,24 +170,27 @@ test('80 elite progressions, cap bonus, promotion, refunds, stale clicks and acc
     assert.equal(growth.advance(d,unit,1),false);
     d.owned[faction].push(id);
     assert.equal(growth.change(d,unit,1,'promote'),false);
-    for(let level=1;level<=30;level++){
-      const g=growth.status(d,id),steps=level===30?30:level-1,out=growth.stats(unit,g);
-      assert.equal(g.level,level);
-      assert.equal(out.hp,Math.round(unit.hp*(100+steps)/100));
-      assert.equal(out.atk,Math.round(unit.atk*(100+steps)/100));
-      assert.ok(Math.abs(out.defense-unit.defense-steps/1000)<1e-9);
-      for(const k of ['cost','mov','spd','rng','activeSkills','personalPassives'])assert.equal(out[k],unit[k]);
-      if(level<30){
-        assert.equal(g.cost,[15,20,25,30,35,40][Math.floor(level/5)]);
-        assert.equal(growth.advance(d,unit,level),true);
-        assert.equal(growth.advance(d,unit,level),false);
-      }else assert.equal(g.cost,null);
+    for(const [rank,rarity] of growth.ranks.entries()){
+      const g=growth.status(d,id),out=growth.stats(unit,g);
+      assert.equal(g.rank,rank);
+      assert.equal(g.rarity,rarity);
+      assert.equal(g.fragments+g.invested,810);
+      for(const k of Object.keys(unit))assert.equal(out[k],unit[k]);
+      if(rank<6){
+        assert.equal(g.cost,[15,30,75,115,200,375][rank]);
+        assert.ok(g.ready);
+        assert.ok(growth.advance(d,unit,rarity));
+        assert.equal(growth.advance(d,unit,rarity),false);
+      }else{
+        assert.equal(g.cost,null);assert.equal(g.next,null);assert.ok(!g.ready);
+      }
     }
     assert.equal(d.growth[id].fragments,0);
-    assert.ok(growth.change(d,unit,30,'promote'));
+    assert.equal(d.growth[id].rarity,'인피니티');
+    assert.ok(d.growth[id].promoted);
     assert.ok(!growth.change(d,unit,30,'promote'));
     const snapshot=growth.squad(d,[id])[id];
-    if(id==='U01')assert.deepEqual([snapshot.hp,snapshot.atk,snapshot.defense],[572,111,.34]);
+    if(id==='U01')assert.deepEqual([snapshot.hp,snapshot.atk,snapshot.defense],[unit.hp,unit.atk,unit.defense]);
     growth.credit(d,id,10);
     assert.equal(growth.advance(d,unit,30),false);
     assert.ok(growth.change(d,unit,30,'reset'));
@@ -195,11 +198,12 @@ test('80 elite progressions, cap bonus, promotion, refunds, stale clicks and acc
     assert.equal(d.growth[id].fragments,820);
     assert.equal(growth.squad(d,[id])[id].hp,unit.hp);
     assert.ok(snapshot.promoted&&d.growth[id].promoted);
-    assert.ok(snapshot.hp>unit.hp);
+    assert.equal(snapshot.hp,unit.hp);
     assert.equal(JSON.stringify(unit),base);
     d.growth[id]={tier:1,level:5,fragments:22};
-    assert.ok(growth.advance(d,unit,5));
-    assert.ok(growth.change(d,unit,6,'reset'));
+    assert.equal(growth.status(d,id).rarity,'레어');
+    assert.ok(!growth.advance(d,unit,'레어'));
+    assert.ok(growth.change(d,unit,'레어','reset'));
     assert.equal(d.growth[id].fragments,32);
   }
 });

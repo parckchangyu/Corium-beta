@@ -91,6 +91,20 @@ test('Expired public codes do not reopen an invitation',async t=>{
   assert.equal((await b.call('join',{code,access:'beta'})).type,'error');
 });
 
+test('owned rules accept matching legacy and migrated token tiers in either direction only',async t=>{
+  const roster=level=>new Map(squad(level).squad.map(u=>[u.id,u.level]));
+  // An older cloud profile can meet a migrated client or vice versa.
+  const {a,b}=await setup(t,{authenticate:async id=>({id,roster:roster(id==='alpha'?18:13)})});
+  const ready=(seat,level)=>seat.call('ready',{player:squad(level),revision:1});
+  for(const seat of [a,b])for(const mismatched of [12,20,30]){
+    assert.equal((await ready(seat,mismatched)).type,'error');
+  }
+  assert.equal((await ready(a,13)).type,'room');
+  assert.equal((await ready(b,18)).room.status,'playing');
+  const [host,guest]=await Promise.all([a.state(),b.state()]);
+  assert.deepEqual(host.eliteStats[0],guest.eliteStats[0]);
+});
+
 for(const rule of ['owned','equal'])test('Private match » '+rule+' ready, lock, stale input, disconnect, resume, concede',async t=>{
   const {a,b,c,code,token}=await setup(t);
   const ready={player:squad(18),revision:1};
@@ -110,7 +124,9 @@ for(const rule of ['owned','equal'])test('Private match » '+rule+' ready, lock,
   assert.deepEqual(x.site,y.site.slice().reverse());assert.equal(x.enemyHand.length,0);
   assert.deepEqual(x.eliteStats[1],{});
   const original=(await import('./engine.mjs')).createEngine({source,stage:2,seed:9,players:[squad(1),squad(1)]}).state();
-  assert.equal(x.eliteStats[0].U01.hp,Math.round(original.eliteStats[0].U01.hp*(rule==='owned'?1.17:1)));
+  for(const seat of [x,y])for(const [id,u] of Object.entries(original.eliteStats[0])){
+    for(const key of ['hp','atk','defense','mov','rng','cost'])assert.equal(seat.eliteStats[0][id][key],u[key]);
+  }
   assert.equal((await a.call('act',{seq:1,op:{type:'ready',round:2,phase:'command'}})).type,'error');
   const action={seq:2,op:{type:'ready',round:1,phase:'command'}};
   assert.equal((await a.call('act',action)).type,'ok');

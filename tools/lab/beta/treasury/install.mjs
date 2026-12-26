@@ -4,7 +4,7 @@ import {finishStyles} from './finishes.mjs';
 // Only the composed player gets the new collection surface. The stock LAB
 // engine and old snapshots never need an account or the new dialog code.
 export async function installTreasury(patch,one){
-  const [ledger,player,css,pair,etch]=await Promise.all(['ledger.js','player.js','treasury.css','pair-demo.js','etch.js']
+  const [ledger,player,css,pair,relief,etch]=await Promise.all(['ledger.js','player.js','treasury.css','pair-demo.js','relief.js','etch.js']
     .map(file=>readFile(new URL(file,import.meta.url),'utf8')));
   await patch('territos/v17/rewards.js',s=>{
     const normalize='    if(!data.master)data.stage=next(data,faction,data.stage);';
@@ -43,13 +43,17 @@ export async function installTreasury(patch,one){
   });
   await patch('territos/v17/tactics.js',s=>{
     // Cosmetics never enter statsFor() or an opponent's token.
-    s=one(s,'function tokenFront(u){',`${etch}
+    s=one(s,'function tokenFront(u){',`${relief}
+${etch}
 function tokenFront(u,personal=false,preview){
-  const coat=personal&&(preview??profileData?.rewardBook?.treasury?.finish?.[u.id]);
+  const basic=typeof state!=='undefined'&&state?.matchMode==='friend'&&globalThis.FriendLink?.room()?.rule==='equal';
+  if(basic&&u.promoted)u={...u,promoted:false};
+  const coat=personal&&!basic&&(Number.isInteger(preview)&&preview>=0&&preview<TreasuryBook.finishes.length
+    ?preview:TreasuryBook.unlocked(profileData,u.id));
   const foil=coat?'data-coat="'+coat+'" style="--cut:url('+tokenUrl(u)+')"':'';
 `);
     s=one(s,'<span class="tokenFront" ','<span class="tokenFront" ${foil} ');
-    s=one(s,'${RankInsignia.pin(u.id,u.promoted)}',"${coat?vaultEtch(coat):''}${RankInsignia.pin(u.id,u.promoted)}");
+    s=one(s,'${RankInsignia.pin(u.id,u.promoted)}',"${coat?vaultEtch(coat):''}${basic?'':RankInsignia.pin(u.id,u.promoted)}");
     s=one(s,'  function token(u){','  function token(u,options){');
     s=one(s,'tokenFront({...u,promoted:promoted(u.id)})','tokenFront({...u,promoted:promoted(u.id)},true,options?.preview)');
     s=one(s,'${tokenFront(u)}','${tokenFront(u,true)}');
@@ -62,8 +66,6 @@ function tokenFront(u,personal=false,preview){
     s=one(s,count,count+'${CoriumTreasury.entry(current.id,"house")}');
     const hook="    pane.querySelector('.readFaction').onclick=()=>readFaction(current.id);";
     s=one(s,hook,hook+'\n    CoriumTreasury.bind(pane);');
-    const up="          $('sheetToken')?.querySelector('.rankClasp')?.classList.add('justEarned');";
-    s=one(s,up,up+"\n        if(ok&&action==='promote')CoriumTreasury.promote(u);");
     return s;
   });
   await patch('territos/v17/shell.js',s=>{

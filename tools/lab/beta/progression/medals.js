@@ -56,7 +56,7 @@ const MissionHonors=(()=>{
   function prep(){
     const units=deck.map(id=>unitById(id)).filter(Boolean).map(u=>EliteGrowth.stats(u,EliteGrowth.status(profileData,u.id)));
     const leader=units[0],g=leader&&EliteGrowth.status(profileData,leader.id);
-    const status=!g?'':g.ready?'성장 가능':g.cost?'조각 '+g.fragments+'/'+g.cost:'최고 레벨';
+    const status=!g?'':g.ready?'승급 가능':g.cost?'조각 '+g.fragments+'/'+g.cost:g.rarity;
     const growth=g&&!profileData.master?'<button type="button" data-captain-growth="'+leader.id+'" '+(g.ready?'data-ready':'')+
       '>캡틴 '+leader.name+' · '+status+' ›</button>':'';
     const hint=growth&&ExpeditionProgress.growthPath(profileData,leader.id,stage);

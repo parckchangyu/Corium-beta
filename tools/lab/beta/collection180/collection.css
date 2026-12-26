@@ -37,6 +37,30 @@
   background:var(--key-glass);color:#042329;font-weight:800
 }
 #main .eliteDossierProgress[data-ready] [data-fragment-label]{color:var(--ice);font-weight:750}
+#main .growthNext [data-rank],#main .crewLevel[data-rank],#main #eliteLevel[data-rank]{
+  color:var(--rank-hue,#d7e7ef)
+}
+#main .eliteDossier [data-rank="1"],#main .crewLevel[data-rank="1"]{--rank-hue:#97f6b7}
+#main .eliteDossier [data-rank="2"],#main .crewLevel[data-rank="2"]{--rank-hue:#7bdfff}
+#main .eliteDossier [data-rank="3"],#main .crewLevel[data-rank="3"]{--rank-hue:#d5a6ff}
+#main .eliteDossier [data-rank="4"],#main .crewLevel[data-rank="4"]{--rank-hue:#ffda82}
+#main .eliteDossier [data-rank="5"],#main .crewLevel[data-rank="5"]{--rank-hue:#ff9db3}
+#main .eliteDossier [data-rank="6"],#main .crewLevel[data-rank="6"]{--rank-hue:#89ffef}
+#main .collectUnit .crewLevel[data-ready]{color:#042329}
+#main .eliteHeaderNumbers #eliteLevel{
+  font-size:clamp(12px,1.4vw,21px);font-family:inherit;white-space:nowrap;display:inline-block
+}
+#main .eliteDossier .growthNext{
+  display:flex;gap:1em;align-items:center;justify-content:space-between;
+  font-weight:650;color:#d5e6ed;line-height:1.25;margin:0
+}
+#main .rankTrack{display:flex;gap:.5em;align-items:center;margin-inline:.2em}
+#main .rankTrack i{
+  display:block;width:.52em;aspect-ratio:1;rotate:45deg;
+  box-sizing:border-box;border:1px solid currentColor;opacity:.44
+}
+#main .rankTrack i:is([data-earned],[data-current]){background:currentColor;opacity:1}
+#main .rankTrack i[data-current]{scale:1.4;box-shadow:0 0 .5em currentColor}
 #main .eliteDossier .eliteExhibit[data-promoted=true] .eliteModelStage{
   background:linear-gradient(90deg,#ffda8d,transparent) left top/68% 1px no-repeat,
     radial-gradient(ellipse at 50% 71%,#987e375c,transparent 68%),linear-gradient(130deg,#53453588,#091a2abc);
@@ -132,3 +156,12 @@
   #menuPanel .eliteDossier .eliteDossierRead:has(.growthNext:not([hidden])){row-gap:7px}
   #menuPanel .eliteDossier .growthNext{margin-block:1px}
 }
+/* On short screens the shortcut and the shard meter sit below the model. */
+@container (max-height:249px){
+  #menuPanel .eliteDossier:has([data-next-growth]) .eliteModelStage{height:max(112px,calc(100cqh - 40px))}
+  #menuPanel .eliteDossierProgress:has([data-next-growth]){top:auto;bottom:0}
+  #menuPanel .eliteDossierProgress:has([data-next-growth]) :is(b,[data-fragment-label]){font-size:10px}
+}
+/* Keep the faction flash behind the model, clear of stats and touch targets. */
+#main .eliteExhibit:has(.vaultHalo){contain:paint}
+#main .eliteExhibit .vaultHalo{grid-column:2;grid-row:1;z-index:0}

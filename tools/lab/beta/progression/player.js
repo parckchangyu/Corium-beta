@@ -12,8 +12,6 @@ const ExpeditionProgress=(()=>{
       (team!=='mixed'&&available&&n&&!profileData.master?' data-ready':'')+'>'+
       '<span>미보유 '+n+'</span><b>'+info+' ›</b></button>';
   }
-  // Compare base units at equal level. A player's permanent upgrades must
-  // never make an unopened supply drop look stronger or weaker.
   function compare(unit,base){
     const signed=n=>n>0?'+'+n:String(n);
     return '기본 능력 · '+base.name+' 대비　체력 '+signed(unit.hp-base.hp)+
@@ -40,7 +38,7 @@ const ExpeditionProgress=(()=>{
     const tile=u=>{
       const owned=owner.owned[u.faction].includes(u.id);
       const g=EliteGrowth.status(owner,u.id);
-      const status=!owned?'미보유':g.ready?'성장 가능':g.fragments+(g.cost?' / '+g.cost:'')+' 조각';
+      const status=!owned?'미보유':g.ready?'승급 가능':g.fragments+(g.cost?' / '+g.cost:'')+' 조각';
       return `<button type="button" data-elite-id="${u.id}" ${owned?'':'data-missing'} aria-pressed="false">
         ${RankInsignia.portrait(u.id,`<img src="${PortraitArt.url(u.id)}" alt="">`)}<span><b>${u.name}</b><small>${u.role} · 사거리 ${u.rng}</small><em>${status}</em></span>
       </button>`;
@@ -137,19 +135,14 @@ const ExpeditionProgress=(()=>{
   function growthPath(data,id,mission=1){
     const g=EliteGrowth.status(data,id);
     if(!g.cost||data.master)return '';
-    if(g.ready){
-      const u=unitById(id),before=EliteGrowth.stats(u,g),after=EliteGrowth.stats(u,{...g,level:g.level+1});
-      const attack=after.atk-before.atk;
-      return 'Lv.'+g.level+' → '+(g.level+1)+' · 체력 +'+(after.hp-before.hp)+
-        (attack?' · 공격 +'+attack:' · 방어 +'+Number(((after.defense-before.defense)*100).toFixed(2))+'%p');
-    }
-    const left=g.cost-g.fragments,prefix='Lv.'+(g.level+1)+'까지 '+left+'조각 · ';
+    if(g.ready)return g.rarity+' → '+g.next+' · 조각 '+g.cost+'개 사용';
+    const left=g.cost-g.fragments,prefix=g.next+'까지 '+left+'조각 · ';
     if(CampaignRewards.hasRegion(data))return prefix+'캡틴 출격 승리 '+left+'회 (회당 +1)';
     const first=mission-missionNumber(mission)+1,faction=unitById(id).faction;
     const pending=Array.from({length:5},(_,i)=>first+i).filter(n=>!CampaignRewards.done(data,faction,n)).length;
     const retries=Math.max(0,left-pending-10);
     const path=left<=pending?'캡틴 출격 승리 '+left+'회':
-      '남은 작전 '+pending+'회 모두 캡틴 출격 승리'+(retries?' 후 추가 '+retries+'승':' 시 성장 가능');
+      '남은 작전 '+pending+'회 모두 캡틴 출격 승리'+(retries?' 후 추가 '+retries+'승':' 시 승급 가능');
     return prefix+'첫 지역 완주 +10 (계정당 1회) · '+path;
   }
   function summary(r){
@@ -158,10 +151,10 @@ const ExpeditionProgress=(()=>{
       a.epoch===profileData.rewardBook.epoch&&profileData.owned[r.faction]?.includes(a.leader)?a.leader:null;
     const id=r.regionCaptain||r.captain||leaderId;
     const g=id&&EliteGrowth.status(profileData,id);
-    const caption=g&&(g.ready?'성장 가능':g.cost?g.fragments+' / '+g.cost+' 조각':'최고 레벨');
+    const caption=g&&(g.ready?'승급 가능':g.cost?g.fragments+' / '+g.cost+' 조각':g.rarity);
     const bonus=r.regionCaptain?'<div>첫 지역 완주 · '+unitById(r.regionCaptain).name+' 조각 +10</div>':'';
     const leader=id?'<button type="button" data-grow="'+id+'" '+(g.ready?'data-ready':'')+'>'+unitById(id).name+' · '+caption+' ›'+
-      (g.cost?'<progress aria-label="다음 레벨에 필요한 조각" value="'+Math.min(g.fragments,g.cost)+'" max="'+g.cost+'"></progress>':'')+'</button>':'';
+      (g.cost?'<progress aria-label="다음 승급에 필요한 조각" value="'+Math.min(g.fragments,g.cost)+'" max="'+g.cost+'"></progress>':'')+'</button>':'';
     const recruits=r.members.filter(m=>m.status==='joined').map(m=>
       '<button type="button" data-board="'+m.id+'">'+unitById(m.id).name+' 편성 ›</button>').join('');
     const hint=id&&growthPath(profileData,id,r.stageId);

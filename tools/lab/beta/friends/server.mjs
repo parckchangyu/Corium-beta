@@ -7,6 +7,12 @@ import {resolve} from 'node:path';
 import {createEngine,isValidSquad} from './engine.mjs';
 import {project} from './view.mjs';
 
+// The cloud can still hold the pre-migration value when a player opens
+// the lobby before making their first save. Compare the same token tier
+// on both sides without changing the account or rejecting old clients.
+const growth=new Function(readFileSync(new URL('../elite-growth.js',import.meta.url),'utf8')+';return EliteGrowth')();
+const tokenTier=level=>growth.clean({level,tier:1}).level;
+
 const token=()=>randomBytes(24).toString('base64url');
 const alphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 // Public invitations identify a room. They never authorize resuming a seat.
@@ -190,8 +196,8 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
         const {faction,captain,squad}=m.player;
         p.player={faction,captain,squad:squad.map(({id,level})=>{
           const owned=p.account.roster?.get(id)??(local?level:0);
-          check(owned>=1&&owned<=30,'미보유 대원');
-          check(r.rule==='equal'||owned===level,'레벨 동기화 후 재입장');
+          check(Number.isInteger(owned)&&owned>=1&&owned<=30,'미보유 대원');
+          check(r.rule==='equal'||tokenTier(owned)===tokenTier(level),'토큰 등급 동기화 후 재입장');
           return {id,level:r.rule==='equal'?1:owned};
         })};
         if(r.slots.every(s=>connected(s)&&s.player))return start(r,ws,req);

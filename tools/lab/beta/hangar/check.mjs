@@ -127,7 +127,7 @@ async function recipient(team,start){
   const sandbox={...context,document:doc,MutationObserver:class{observe(){}disconnect(){}},
     FactionRegistry:{...context.FactionRegistry,get:id=>({n:id})},
     FieldAbilities:{activeList:u=>u.activeSkills.map(id=>({id,name:id}))},
-    SkillCatalog:{entries:()=>[]},EliteGrowth:{stats:u=>u,status:()=>({level:1})},
+    SkillCatalog:{entries:()=>[]},EliteGrowth:{stats:u=>u,status:()=>({rarity:'커먼'})},
     pendingSquad:null,activeProfile:'recipient',profileData:profile,prefFaction:team,activePreset:1,
     deck:own.slice(),usableRoster:()=>own.slice(),squadNames:['편성'],squadCodes:['01'],
     tokenUrl:()=>'',tokenFront:()=>'<i></i>',sameData:(a,b)=>JSON.stringify(a)===JSON.stringify(b),

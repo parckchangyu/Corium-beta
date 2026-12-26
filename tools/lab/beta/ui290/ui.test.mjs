@@ -5,14 +5,15 @@ import {join} from 'node:path';
 import {runInNewContext,Script} from 'node:vm';
 import {readyFilter290,groupShards290,previewSeat290,resultShortcut290} from './interaction.mjs';
 
-test('285 · only owned units who can grow or promote appear in the ready filter',()=>{
+test('285 · only owned units who can promote appear in the ready filter',()=>{
   const source=readFileSync(new URL('../elite-growth.js',import.meta.url),'utf8');
   const growth=runInNewContext(source+';EliteGrowth');
-  const data={growth:{a:{level:1,fragments:15},b:{level:1,fragments:14},
-    c:{level:30,promoted:false},d:{level:30,promoted:true},e:{level:1,fragments:20}}};
+  const {cost}=growth.status({},'a');
+  const data={growth:{a:{level:1,fragments:cost},b:{level:1,fragments:cost-1},
+    c:{level:30,promoted:false},d:{level:30,promoted:true},e:{level:1,fragments:cost}}};
   const before=structuredClone(data);
   assert.deepEqual(Object.keys(data.growth).filter(id=>
-    readyFilter290(id,key=>key!=='e',key=>growth.status(data,key))),['a','c']);
+    readyFilter290(id,key=>key!=='e',key=>growth.status(data,key))),['a']);
   assert.deepEqual(data,before);
 });
 

@@ -35,13 +35,13 @@ const roster=root?[read('captains.js'),read('factions/registry.js'),read('factio
   local('../../../monarch/monarch.js').split('})();')[0]+'})();UNITS.push(...MonarchRoster)',
   'const FactionRegistry={active:()=>[...new Set(UNITS.map(u=>u.faction))].map(id=>({id})),roster:f=>UNITS.filter(u=>u.faction===f),get:id=>({id,n:id})}'
 ];
-const {B,C,fetchUnit,supply,draw,recruitment}=runInNewContext([
+const {B,C,G,fetchUnit,supply,draw,recruitment}=runInNewContext([
   ...roster,
   'const unitById=id=>UNITS.find(u=>u.id===id)',
   read('v17/season.js'),read('v17/rewards.js'),
   section('const EliteGrowth=', 'function missionLog'),
   section('const Recruitment=', 'let supplyPending'),section('function drawPack','async function packOffer'),
-  '({B:TreasuryBook,C:CampaignRewards,fetchUnit:unitById,supply:Supply,draw:drawPack,recruitment:Recruitment})'
+  '({B:TreasuryBook,C:CampaignRewards,G:EliteGrowth,fetchUnit:unitById,supply:Supply,draw:drawPack,recruitment:Recruitment})'
 ].join('\n;'));
 const fresh=()=>C.normalize({faction:'union',stage:1,journal:{},growth:{}});
 const restore=d=>C.normalize(structuredClone(d));
@@ -123,14 +123,11 @@ test('Each eligible win counts deployed units once, never a reserve, simulated, 
     const a={id:'sortie-'+i,mode:i%2?'arena':'campaign',participants};
     pay(d,a);d=restore(d);pay(d,a);
     assert.deepEqual({...d.rewardBook.treasury.wins},{U01:i,U17:i});
-    assert.equal(B.coating(d,'U01',1),i>=3);
-    assert.equal(B.coating(d,'U01',2),i>=10);
+    assert.equal(B.unlocked(d,'U01'),0);
+    assert.equal(B.unlocked(d,'U17'),0);
   }
-  assert.equal(restore(d).rewardBook.treasury.finish.U01,2);
-  assert.equal(B.coating(d,'U17',3),false);
-  assert.equal(B.coating(d,'U17',-1),false);
-  assert.ok(B.coating(d,'U01',0));
-  assert.equal(restore(d).rewardBook.treasury.finish.U01,undefined);
+  assert.deepEqual({...restore(d).rewardBook.treasury.finish},{});
+  assert.equal(B.coating,undefined);
 });
 
 test('Collection milestones and squad sets are individually capped and checked inside each write',()=>{
@@ -153,16 +150,16 @@ test('Collection milestones and squad sets are individually capped and checked i
   assert.equal(d.rewardBook.treasury.paid.length,24);
 });
 
-test('Normalization constrains malformed and oversized payloads to known IDs, ownership and earned finishes',()=>{
+test('Normalization constrains malformed and oversized payloads to known IDs, ownership and retired finishes',()=>{
   const d=fresh();
   d.rewardBook.treasury={paid:['bogus'],picked:'U02',wins:{fake:99,U16:20,U10:2,U17:7,U01:1e8},
     wishes:['U01','U02','U02','U16','fake'],finish:{U16:2,U10:1,U17:1,U01:3}};
   const b=restore(d).rewardBook.treasury;
   assert.deepEqual(structuredClone(b),{paid:[],picked:null,wins:{U10:2,U17:7,U01:999999},
-    wishes:['U02','U16'],finish:{U17:1}});
+    wishes:['U02','U16'],finish:{}});
 });
 
-test('Only the earned personal finishes survive reload, including the 25th win on every faction',()=>{
+test('A 25th win still records each deployed ally once and never changes its token',()=>{
   let d=fresh();
   for(const faction of teams){
     const [id,reserve]=d.owned[faction];
@@ -171,27 +168,63 @@ test('Only the earned personal finishes survive reload, including the 25th win o
     const captains=[{id,side:0},{id,side:0},{id:reserve,side:1},{id:enemy,side:0}];
     const participants=B.deployed({squadIds,captains});
     assert.deepEqual([...participants],[id]);
-    assert.deepEqual({...B.mastery(d,id)},{wins:0,rank:0,goal:3,remaining:3});
     for(let i=1;i<=25;i++){
       const attempt={id:id+'-award-'+i,faction,participants,mode:'arena',captain:id};
-      assert.ok(pay(d,attempt));
-      if(i===24){
-        d=restore(d);
-        assert.deepEqual({...B.mastery(d,id)},{wins:24,rank:2,goal:25,remaining:1});
-        assert.equal(B.coating(d,id,3),false);
-      }
-      pay(d,attempt);
+      assert.ok(pay(d,attempt));pay(d,attempt);
     }
-    assert.deepEqual({...B.mastery(d,id)},{wins:25,rank:3,goal:undefined,remaining:0});
-    const before=structuredClone(d);
-    assert.equal(B.coating(d,reserve,3),false);
-    assert.equal(B.coating(d,id,4),false);
-    assert.ok(B.coating(d,id,3));
-    before.rewardBook.treasury.finish[id]=3;
-    assert.deepEqual(structuredClone(d),before);
     d=restore(d);
-    assert.equal(d.rewardBook.treasury.finish[id],3);
+    assert.deepEqual({...B.mastery(d,id)},{wins:25,rarity:'커먼',rank:0,goal:'언커먼',remaining:0});
     assert.equal(d.rewardBook.treasury.wins[reserve],undefined);
-    assert.deepEqual({...fresh().rewardBook.treasury.finish},{});
   }
+});
+
+test('All 2,400 legacy progress states keep their total shards and migrate exactly once',()=>{
+  const d=fresh();
+  assert.deepEqual([...B.finishes],['커먼','언커먼','레어','에픽','레전더리','울트라','인피니티']);
+  for(const f of teams){
+    const prefix=d.owned[f][0][0];
+    d.owned[f]=Array.from({length:20},(_,i)=>prefix+String(i+1).padStart(2,'0'));
+    for(const id of d.owned[f]){
+      const u=fetchUnit(id);
+      let invested=0;
+      for(let level=1;level<=30;level++){
+        const rank=[1,2,4,8,13,20,30].findLastIndex(n=>n<=level);
+        const raw={tier:1,level,fragments:17,invested};
+        d.growth[id]=raw;
+        const entry=G.status(d,id);
+        assert.equal(entry.rank,rank);
+        assert.equal(entry.invested,[0,15,45,120,235,435,810][rank]);
+        assert.equal(entry.fragments+entry.invested,17+invested);
+        assert.equal(B.unlocked(d,id),rank);
+        const normalized=G.clean(raw);
+        assert.deepEqual(G.clean(normalized),normalized);
+        assert.equal(G.stats(u,entry).hp,u.hp);
+        assert.ok(!G.change(d,u,entry.rarity,'promote'));
+        if(rank>0)assert.ok(G.change(d,u,entry.rarity,'reset'));
+        assert.equal(G.status(d,id).fragments,17+invested);
+        invested+=15+5*Math.floor(level/5);
+      }
+      assert.equal(B.unlocked(d,id),0);
+      assert.equal(G.status(d,id).promoted,true);
+      d.rewardBook.treasury.finish[id]=2;
+      const saved=restore(d);
+      assert.equal(B.unlocked(saved,id),0);
+      assert.equal(G.status(saved,id).fragments,827);
+    }
+  }
+});
+
+test('Unowned, invalid and stale growth entries cannot borrow a token finish',()=>{
+  const d=fresh();
+  for(const level of [0,-1,11.5,31,Infinity,'21',null]){
+    d.growth.U01={level};
+    assert.equal(B.unlocked(d,'U01'),0);
+  }
+  d.growth.U16={level:30};
+  assert.equal(B.unlocked(d,'U16'),0);
+  d.master=true;
+  assert.equal(B.unlocked(d,'U16'),6);
+  d.growth.U16={level:10,fragments:0};
+  assert.equal(G.advance(d,fetchUnit('U16'),10),false);
+  assert.equal(B.unlocked(d,'U16'),3);
 });

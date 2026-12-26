@@ -100,7 +100,7 @@ test('Each starting captain can grow after five deployed victories, or five rema
       assert.ok(g.advance(data,unitById(id),1));
       assert.equal(g.status(data,id).level,2);
       assert.equal(g.status(data,id).fragments,0);
-      assert.match(p.growthPath(data,id),/Lv\.3.*캡틴 출격 승리 15회/);
+      assert.match(p.growthPath(data,id),/레어.*캡틴 출격 승리 30회/);
     }
     assert.deepEqual(progress,deployed?[1,2,3,4,15]:[0,0,0,0,10]);
   }
@@ -177,7 +177,7 @@ test('old clears stay cleared and medals cannot point to a stale, unpaid, wrong-
   assert.equal(cleaned.rewardBook.first['s1/union/5'],'legacy');
 });
 
-test('each tip names a current squad member, growth guidance follows the first region and actual level',()=>{
+test('each tip names a current squad member, growth guidance follows the first region and actual rarity',()=>{
   const {r,h,p,data,g,match}=fixture();
   for(const f of teams){
     const roster=r.starters[f].map(unitById);
@@ -191,9 +191,9 @@ test('each tip names a current squad member, growth guidance follows the first r
     assert.doesNotMatch(h.tip(6,roster),/공격 \d/);
   }
   assert.match(p.growthPath(data,'U01'),/15조각.*첫 지역/);
-  assert.match(p.growthPath(data,'U01',11),/남은 작전 5회.*성장 가능/);
+  assert.match(p.growthPath(data,'U01',11),/남은 작전 5회.*승급 가능/);
   for(let n=1;n<=5;n++)r.settle(data,match('union',n).attempt);
-  assert.match(p.growthPath(data,'U01'),/Lv.1 → 2.*체력/);
+  assert.match(p.growthPath(data,'U01'),/커먼 → 언커먼.*조각 15개/);
   assert.ok(g.advance(data,unitById('U01'),1));
   assert.doesNotMatch(p.growthPath(data,'U01'),/첫 지역/);
 });

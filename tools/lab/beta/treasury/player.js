@@ -45,21 +45,13 @@ globalThis.CoriumTreasury=(()=>{
   }
   function bind(base){
     for(const b of base.querySelectorAll('[data-vault-go]'))b.onclick=()=>open(b.dataset.vaultGo,b.dataset.at);
-    for(const b of base.querySelectorAll('[data-mastery]'))b.onclick=()=>open(unitById(b.dataset.mastery).faction,'roster',b.dataset.mastery);
   }
   function report(r){
     if(!r||r.fragmentsOnly||profileData.master||state?.attempt?.profile!==activeProfile||
         state.attempt.epoch!==profileData.rewardBook.epoch)return '';
     const f=r.faction,free=r.mode==='campaign'&&available(f);
-    const ids=state.winner===0?B.deployed(state).filter(id=>profileData.owned[f].includes(id)):[];
-    const awards=ids.map(id=>{
-      const {wins,rank}=B.mastery(profileData,id);
-      if(!rank||wins!==B.thresholds[rank])return '';
-      return `<button type="button" class="vaultEntry" data-mastery="${id}" aria-haspopup="dialog">${unitById(id).name} · ${B.finishes[rank]} 해금 ›</button>`;
-    }).join('');
-    const win=ids.length?'출격 숙련 +1 · '+ids.length+'명':'';
-    if(!free&&!setReady(f)&&!win)return '';
-    return `<div class="vaultReport">${entry(f,'report')}<small>${win}</small>${awards}</div>`;
+    if(!free&&!setReady(f)&&state.winner!==0)return '';
+    return `<div class="vaultReport">${entry(f,'report')}</div>`;
   }
   function promote(u){
     if(Feedback.reduced())return;
@@ -91,17 +83,21 @@ globalThis.CoriumTreasury=(()=>{
     </svg>`;
   }
   // The inspection light only moves while the player is touching the token
-  // or moving a mouse over it. The ring shows lifetime wins to the next finish.
+  // or moving a mouse over it. The ring always shows the owner's actual fragment progress.
   function inspectFinish(plinth){
     const tilt=e=>{
       const box=plinth.getBoundingClientRect();
       const clamp=x=>Math.max(-1,Math.min(1,x));
       const x=clamp((e.clientX-box.left)/box.width*2-1),y=clamp((e.clientY-box.top)/box.height*2-1);
+      plinth.style.setProperty('--tilt-x',x);
+      plinth.style.setProperty('--tilt-y',y);
       plinth.style.setProperty('--tilt',`rotateY(${x*18}deg) rotateX(${y*-12}deg)`);
       plinth.style.setProperty('--shine',(50-x*44)+'%');
       plinth.dataset.inspect='';
     };
     const rest=()=>{
+      plinth.style.removeProperty('--tilt-x');
+      plinth.style.removeProperty('--tilt-y');
       plinth.style.removeProperty('--tilt');
       plinth.style.removeProperty('--shine');
       delete plinth.dataset.inspect;
@@ -132,7 +128,7 @@ globalThis.CoriumTreasury=(()=>{
     const panel=document.createElement('dialog');
     panel.className='vaultDialog';panel.setAttribute('aria-label','엘리트 수집');
     const find=q=>panel.querySelector(q);
-    let working=false,filter=false,byWins=false,note='',preview=null;
+    let working=false,filter=false,byRank=false,note='',preview=null;
     function redraw(key=null){
       panel.style.setProperty('--alloy',SupplyReveal.tone(team));
       const buttons=teams().map(f=>`<button type="button" data-team="${f}" aria-pressed="${f===team}" aria-label="${tag(f)} 보유 ${tally(f)}">${mark(f)}${tag(f)}<small>${tally(f)}</small></button>`).join('');
@@ -176,43 +172,51 @@ globalThis.CoriumTreasury=(()=>{
       const pool=FactionRegistry.roster(team),wishes=pool.filter(u=>wish(u.id));
       if(!wishes.length)filter=false;
       const all=filter?wishes:pool.slice();
-      if(byWins)all.sort((a,b)=>(row().wins[b.id]||0)-(row().wins[a.id]||0)||Number(have(b.id))-Number(have(a.id)));
+      if(byRank)all.sort((a,b)=>Number(have(b.id))-Number(have(a.id))||
+        B.mastery(owner,b.id).rank-B.mastery(owner,a.id).rank);
       if(!all.some(u=>u.id===id))id=all[0].id;
-      const u=unitById(id),owned=have(id),finish=row().finish[id]||0;
-      const {wins,rank,goal,remaining}=B.mastery(owner,id);
-      const progress=owned?(goal?wins/goal:1):0;
+      const u=unitById(id),owned=have(id),growth=EliteGrowth.status(owner,id);
+      const {rank,rarity,goal,remaining}=B.mastery(owner,id);
+      const progress=!owned?0:growth.cost?Math.min(1,growth.fragments/growth.cost):1;
       if(!note&&owned){
-        if(preview!==null)note=B.finishes[preview]+' 미리보기'+(preview>rank?' · '+B.thresholds[preview]+'승 해금':'');
-        else note=goal?B.finishes[rank+1]+'까지 '+remaining+'승':'모든 외형 해금';
+        if(preview!==null)note=B.finishes[preview]+' 미리보기';
+        else if(!goal)note='최고 등급 · '+rarity;
+        else note=goal+(remaining?'까지 조각 '+remaining+'개 남음':' 승급 가능');
       }
       const foil=B.finishes.map((title,i)=>{
-        const locked=i>rank;
-        const label=locked?title+' 미리보기 · 출격 '+B.thresholds[i]+'승 해금':title+(owner.master?' 미리보기':finish===i?' 적용 중':' 적용');
-        return `<button type="button" data-finish="${i}" aria-pressed="${(preview??finish)===i}"
-          aria-label="${label}" ${preview===i?'data-preview':''}>${locked?lock:''}${title}</button>`;
+        const label=title+(i===rank?' 적용 중':' 미리보기');
+        return `<button type="button" data-finish="${i}" data-rank="${i}" aria-pressed="${(preview??rank)===i}"
+          aria-label="${label}" ${preview===i?'data-preview':''} ${i===rank?'aria-current="true"':''}>
+          ${i>rank?lock:''}${title}</button>`;
       }).join('');
       const source=CampaignRewards.policy.get(id),ticket=Recruitment.status(owner,team);
       const rule=source.kind==='campaign'?missionTitle(source.stage)+' 첫 승리':ticket.available?'세력 선택권 '+ticket.available+'장':tag(team)+' 상자 · 선택권 '+ticket.progress+'/10';
       const panels=all.map(v=>{
         const m=B.mastery(owner,v.id);
-        const label=have(v.id)?'보유 · 출격 '+m.wins+'승'+(m.rank?' · '+B.finishes[m.rank]+' 해금':''):wish(v.id)?'영입 희망':'미보유';
-        const badge=m.rank?`<i aria-hidden="true" data-rank="${m.rank}">${'<i></i>'.repeat(m.rank)}</i>`:'';
+        const label=have(v.id)?'보유 · '+m.rarity:wish(v.id)?'영입 희망':'미보유';
+        const badge=m.rank?`<i aria-hidden="true" data-rank="${m.rank}">${m.rarity}</i>`:'';
         return `<button type="button" data-focus="${v.id}" aria-pressed="${id===v.id}" class="${have(v.id)?'':'vacant'}" aria-label="${v.name} ${label}">
           ${portrait(v.id)}${wish(v.id)?'<strong>★</strong>':''}${badge}<small>${v.id}</small></button>`;
       }).join('');
       return `<article class="vaultDisplay">
-        <div class="vaultPlinth" data-rank="${rank}">${ring(team,progress)}
-          <div class="vaultLens">${RankInsignia.token(u,{preview})}</div></div>
-        <h2>${u.name}</h2>
-        <small>${owned?'Lv.'+EliteGrowth.status(owner,id).level+' · ':''}${u.role} · ◆ ${u.cost}　${owned?'출격 '+wins+'승':'미보유'}</small>
-        ${owned?'<div class="vaultCoats" role="group" aria-label="토큰 외형">'+foil+'</div>':'<small>'+rule+'</small>'}
-        <div class="vaultActions"><button type="button" data-unit="${id}">상세</button>
+        <div class="vaultPlinth" data-rank="${preview??rank}">${ring(team,progress)}
+          <div class="vaultLens">${RankInsignia.token(u,{preview})}</div>
+          ${Feedback.reduced()?'':`<svg class="vaultTouch" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7h6M6 4 3 7l3 3m23-3h-6m3-3 3 3-3 3M13 19V6a2 2 0 0 1 4 0v8-2a2 2 0 0 1 4 0v3a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4l-3 8H15L7 19q0-3 3-2l3 2z"/>
+          </svg>`}
+        </div>
+        <h2>${u.name}${owned?` <small data-rank="${rank}">${rarity}</small>`:''}</h2>
+        <small>${u.role} · ◆ ${u.cost}　${owned?growth.cost?'조각 '+growth.fragments+'/'+growth.cost:'최고 등급':'미보유'}</small>
+        ${owned?'':'<small>'+rule+'</small>'}
+        <div class="vaultActions"><button type="button" data-unit="${id}" ${owned&&growth.ready?'class="vaultPrimary"':''}>${owned?growth.ready?'도감에서 승급':'도감 보기':'상세'}</button>
         ${owned?'<button type="button" data-board-unit="'+id+'">편성</button>':
           '<button type="button" data-wish="'+id+'" aria-pressed="'+wish(id)+'" '+(owner.master?'disabled':'')+'>'+(wish(id)?'★ 희망':'☆ 희망')+'</button>'}
         ${!owned?'<button type="button" data-source="'+id+'">획득처</button>':''}</div></article>
         <article class="vaultGrid"><div><button type="button" data-filter aria-pressed="${filter}" ${wishes.length?'':'disabled'}>★ 영입 희망 ${wishes.length}</button>
-          <button type="button" data-sort aria-pressed="${byWins}" ${filter?'disabled':''}>숙련순 ↓</button></div>
-          <section>${panels}</section></article>`;
+          <button type="button" data-sort aria-pressed="${byRank}" ${filter?'disabled':''}>등급순 ↓</button></div>
+          <section>${panels}</section></article>
+        ${owned?`<div class="vaultCoats" role="group" aria-label="등급별 토큰 미리보기">
+          <span>미리보기</span>${foil}</div>`:''}`;
     }
     function sets(){
       const rewards=B.rewards(owner,team);
@@ -240,8 +244,11 @@ globalThis.CoriumTreasury=(()=>{
       if(!current())return panel.close();
       const a=button.dataset;
       note='';
-      if('finish' in a&&(+a.finish>B.unlocked(owner,id)||owner.master)){
-        preview=preview===+a.finish?null:+a.finish;
+      // A preview is transient, including when inspecting a previous rarity.
+      if('finish' in a){
+        const rank=Number(a.finish);
+        if(!Object.hasOwn(B.finishes,rank))return;
+        preview=preview===rank||rank===B.unlocked(owner,id)?null:rank;
         return redraw('[data-finish="'+a.finish+'"]');
       }
       preview=null;
@@ -256,7 +263,7 @@ globalThis.CoriumTreasury=(()=>{
         return redraw('[data-focus="'+id+'"]');
       }
       if('filter' in a){filter=!filter;return redraw('[data-filter]')}
-      if('sort' in a){byWins=!byWins;return redraw('[data-sort]')}
+      if('sort' in a){byRank=!byRank;return redraw('[data-sort]')}
       if('order' in a){
         const frame=find('iframe');
         frame.dataset.reverse=a.order;
@@ -297,16 +304,13 @@ globalThis.CoriumTreasury=(()=>{
         if(a.wish){
           const next=await toggle(a.wish);
           note=next===null?'다시 시도하세요':next?'영입 희망에 추가':'영입 희망에서 해제';
-        }else if('finish' in a){
-          const saved=await update(d=>B.coating(d,id,+a.finish));
-          note=saved?B.finishes[+a.finish]+' 적용':'저장 상태를 확인하세요';
         }else if(a.bonus){
           const gold=await update(d=>B.claim(d,team,a.bonus));
           if(current())updateCreditReadout();
           note=gold?'◇ '+gold+' 수령':'이미 받았거나 저장할 수 없습니다';
         }
         if(current()){
-          redraw('finish' in a?'[data-finish="'+a.finish+'"]':a.wish?'[data-wish]':null);
+          redraw(a.wish?'[data-wish]':null);
           if(a.bonus)for(const b of pane.querySelectorAll('[data-vault-go]')){
             const holder=b.parentElement;
             if(b.closest('.supplyBay'))b.outerHTML=entry(prefFaction,'shop');

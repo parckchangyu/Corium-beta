@@ -23,7 +23,7 @@ with sync_playwright() as pw:
   print('ready',w,flush=True)
   def snap(name):p.screenshot(path=out/f'{name}-{w}.png')
   try:
-   p.evaluate("""()=>{profileData.master=false;profileData.owned.union=FactionRegistry.roster('union').map(u=>u.id);prefFaction='union';deck=['U01','U02','U03','U04','U05'];profileData.growth.U07={level:1,tier:1,fragments:50};profileData.growth.U08={level:1,tier:1,fragments:50};window.initial250=JSON.stringify([profileData.growth,deck]);showMenu('deck')}""")
+   p.evaluate("""()=>{profileData.master=false;profileData.owned.union=FactionRegistry.roster('union').map(u=>u.id);prefFaction='union';deck=['U01','U02','U03','U04','U05'];profileData.growth.U07={level:1,tier:1,fragments:EliteGrowth.status({},"U07").cost+35};profileData.growth.U08={level:1,tier:1,fragments:EliteGrowth.status({},"U07").cost+35};window.initial250=JSON.stringify([profileData.growth,deck]);showMenu('deck')}""")
    p.locator('#autoFill').tap()
    for foe in ['monarch','black_comet','astra']:
     p.locator('.squadPreview[open] select').select_option(foe)
@@ -39,7 +39,16 @@ with sync_playwright() as pw:
    snap('reward')
    p.locator('[data-arrival]').tap()
    p.locator('.growthNext').wait_for()
-   assert '→' in p.locator('.growthNext').inner_text()
+   assert p.evaluate('''()=>{
+    const g=EliteGrowth.status(profileData,'U07'),u=unitById('U07');
+    const visible=document.querySelector('.eliteDossier').innerText;
+    const values=[...document.querySelectorAll('.eliteQuickStats dd')].map(el=>el.textContent);
+    return $('eliteLevel').textContent===g.rarity&&$('levelUp').textContent==='승급'&&
+      document.querySelector('.growthNext').innerText.includes(g.rarity+' → '+g.next)&&
+      document.querySelectorAll('.rankTrack i').length===EliteGrowth.ranks.length&&
+      !document.querySelector('.eliteGain')&&!/레벨|Lv[.]|[+]0/.test(visible)&&
+      values.join() === [u.hp,u.atk,Number((u.defense*100).toFixed(2))+'%',u.spd,u.rng,u.mov].join();
+   }''')
    snap('growth')
    p.locator('[data-next-growth]').tap()
    assert p.evaluate("initial250===JSON.stringify([profileData.growth,deck])")

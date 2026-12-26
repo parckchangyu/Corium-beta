@@ -68,6 +68,13 @@ def prepare(page,level):
     }""",level)
 
 
+def check_tokens(page,rule):
+    assert page.locator('#flFair').inner_text()=='등급별 능력치 차이 없음'
+    assert page.locator('#flRule option:checked').text_content()==('내 토큰' if rule=='owned' else '기본 토큰')
+    label=page.evaluate('EliteGrowth.status(profileData,deck[0]).rarity') if rule=='owned' else '기본 토큰'
+    assert page.locator('.flLine .flUnit small').all_text_contents()==[label]*5
+
+
 def play(host,guest,rule,shots):
     def snap(page,key):
         if shots:
@@ -97,7 +104,7 @@ def play(host,guest,rule,shots):
     assert all(guest.locator(key).is_disabled() for key in ('#flRule','#flMap','#flFormat'))
     assert guest.locator('#flFormat').input_value()==str(best_of)
     assert guest.locator('#flRule').input_value()==rule
-    assert ('→ 1' in guest.locator('.flUnit small').first.text_content())==(rule=='equal')
+    check_tokens(guest,rule)
     assert guest.locator('[data-join]').is_enabled()
     snap(guest,'preview')
     tap(guest,'[data-join]')
@@ -112,20 +119,24 @@ def play(host,guest,rule,shots):
         host.select_option('#flRule',selected)
         for p in [host,guest]:
             p.wait_for_function("rule=>FriendLink.room()?.rule===rule&&!FriendLink.room().ready.some(Boolean)",arg=selected)
-            assert ('→ 1' in p.locator('.flUnit small').first.text_content())==(selected=='equal')
+            check_tokens(p,selected)
     print(rule,'preview, private readiness and reconfirmation OK',flush=True)
     tap(host,'[data-ready]')
     guest.wait_for_function("FriendLink.room()?.ready[0]")
     tap(guest,'[data-ready]')
-    for p,lv in [(host,18),(guest,7)]:
+    for p in [host,guest]:
         p.wait_for_function("FriendField.active()&&state?.matchMode==='friend'&&state.phase==='command'",polling=100)
         assert p.evaluate("CoriumEnergy.enabled()&&CFG.command===30&&CFG.action===30&&state.left<=30")
-        expected=lv if rule=='owned' else 1
-        assert p.evaluate("""lv=>state.squadIds[0].length===5&&state.squadIds[0].every(id=>{
-          const model=EliteGrowth.stats(unitById(id),{level:lv});
-          const shown=state.eliteStats[0][id];
-          return model.hp===shown.hp&&model.atk===shown.atk&&model.defense===shown.defense;
-        })""",expected)
+        assert p.evaluate("""()=>state.squadIds[0].length===5&&state.squadIds[0].every(id=>{
+          const model=unitById(id),shown=state.eliteStats[0][id];
+          return ['hp','atk','defense','mov','rng','cost'].every(k=>model[k]===shown[k]);
+        })""")
+        assert p.evaluate("""rule=>state.squadIds[0].every(id=>{
+          const box=document.createElement('div'),g=EliteGrowth.status(profileData,id);
+          box.innerHTML=tokenFront(EliteGrowth.stats(unitById(id),g),true);
+          const rank=Number(box.querySelector('.tokenFront').dataset.coat||0);
+          return rule==='equal'?!rank&&!box.querySelector('.rankClasp'):rank===g.rank;
+        })""",rule)
         assert p.evaluate("!state.enemyHand.length&&!state.enemyLibrary.length&&!state.receipt")
         p.wait_for_function("CFG.goal===8000&&['score0','score1'].every(id=>document.querySelector('#'+id+' .oreGoal')?.textContent.trim()==='/ 8,000')")
     assert host.evaluate("unitById(state.squadIds[0][0]).name")==lead
@@ -157,7 +168,7 @@ def play(host,guest,rule,shots):
         assert p.evaluate("!state.receipt&&initialAccount===accountStamp()")
     snap(host,'win')
     # A single vote must never start a game. Both the same validated squad
-    # and the accepted level rule survive the rematch, with fresh hands.
+    # and the accepted token rule survive the rematch, with fresh hands.
     vote='#friendBattleSheet [data-rematch]'
     tap(host,vote)
     guest.wait_for_function("FriendLink.room().votes?.[0]&&FriendLink.room().status==='finished'",polling=100)
@@ -166,13 +177,12 @@ def play(host,guest,rule,shots):
     tap(guest,vote)
     host.wait_for_function("FriendLink.room().votes?.[1]",polling=100)
     tap(host,vote)
-    for p,lv in [(host,18),(guest,7)]:
+    for p in [host,guest]:
         p.wait_for_function("""FriendLink.room().match===2&&FriendField.active()&&
           !document.querySelector('#friendBattleSheet')&&state.round===1""",polling=100)
         assert p.evaluate("FriendLink.room().score")==([1,0] if best_of==3 else [0,0])
-        assert p.evaluate("""lv=>!state.captains.length&&!state.receipt&&initialAccount===accountStamp()&&
-          state.squadIds[0].every(id=>state.eliteStats[0][id].hp===EliteGrowth.stats(unitById(id),{level:lv}).hp)""",
-          lv if rule=='owned' else 1)
+        assert p.evaluate("""()=>!state.captains.length&&!state.receipt&&initialAccount===accountStamp()&&
+          state.squadIds[0].every(id=>state.eliteStats[0][id].hp===unitById(id).hp)""")
     assert host.evaluate("unitById(state.squadIds[0][0]).name")==lead
     tap(guest,'#tacticsMenu')
     tap(guest,'#lobbyBtn')
@@ -183,7 +193,7 @@ def play(host,guest,rule,shots):
         assert p.evaluate("FriendLink.room().score")==([2,0] if best_of==3 else [1,0])
         assert p.locator(vote).inner_text()==('새 시리즈' if best_of==3 else '재대결')
     snap(guest,'rematch')
-    print(rule,'rematch consent, score, fresh battle and level rule OK',flush=True)
+    print(rule,'rematch consent, score, fresh battle and token rule OK',flush=True)
     for p in [host,guest]:
         tap(p,'#friendBattleSheet button')
         p.wait_for_function("!FriendField.active()&&!FriendLink.room()&&!state&&!!document.querySelector('.friendLobby')")
@@ -218,7 +228,7 @@ if __name__=='__main__':
             page.goto(f'http://127.0.0.1:{server.server_port}/',wait_until='domcontentloaded')
             pages.append(page)
         try:
-            for p,lv in zip(pages,[18,7]):
+            for p,lv in zip(pages,[1,30]):
                 prepare(p,lv)
                 if not args.shots:
                     # Room snapshots drive the HUD. Keep the 30-second order

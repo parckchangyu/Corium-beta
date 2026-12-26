@@ -40,8 +40,8 @@ export function pilotRate250(s,view,now,idleFrom){
   return Math.min(base,20);
 }
 export function installPlayer250(read,write){
-  const ui='territos/v17/shell.js',dossier='territos/v17/expedition.js',battle='territos/battle-v15.js',css='beta-portal.css';
-  let s=read(ui),e=read(dossier),b=read(battle);
+  const ui='territos/v17/shell.js',battle='territos/battle-v15.js',css='beta-portal.css';
+  let s=read(ui),b=read(battle);
   const patch=(a,c)=>s=once(s,a,c);
   patch('const BattleMerit=(()=>{','const BattleMerit=(()=>{\n'+costDifference250+'\n');
   patch("    const [value,label,comparison,advantage,action]=factors.sort((a,b)=>b[0]-a[0])[0];",`    if(!report.win){
@@ -91,22 +91,15 @@ export function installPlayer250(read,write){
           const id=tile.dataset.detail;
           if(items.some(item=>item.id===id&&item.practice)||!EliteGrowth.status(profileData,id).ready)continue;
           eligible.add(id);tile.classList.add('canGrow250');
-          tile.setAttribute('aria-label',tile.getAttribute('aria-label')+' · 성장 가능');
+          tile.setAttribute('aria-label',tile.getAttribute('aria-label')+' · 승급 가능');
         }
       }
-      receipt.querySelector('.receiptHint').textContent=eligible.size?'성장 가능 '+eligible.size+'명':'토큰을 눌러 상세 보기';`);
-  const old=e.slice(e.indexOf("    return 'Lv.'+(g.level+1)+'  체력 +"),e.indexOf('  function growthButton(u,g){'));
-  if(!old.startsWith('    return')||old.length>280)throw Error('Unexpected growth markup');
-  e=once(e,old,`    const p=n=>Number((n*100).toFixed(2))+'%';
-    return 'Lv.'+(g.level+1)+' · 체력 '+a.hp+'→'+b.hp+' · 공격 '+a.atk+'→'+b.atk+
-      ' · 방어 '+p(a.defense)+'→'+p(b.defense);
-  }
-`);
+      receipt.querySelector('.receiptHint').textContent=eligible.size?'승급 가능 '+eligible.size+'명':'토큰을 눌러 상세 보기';`);
   b=once(b,'function quietScene(){',pilotRate250+'\nlet latestControl250=null;\nfunction quietScene(){');
   b=once(b,'function wake(){scene=null}', 'function wake(){scene=null;latestControl250=null}');
   b=once(b,'return (s,now,frozen)=>{','return (s,now,frozen)=>{\n    if(latestControl250===null)latestControl250=now;');
   b=once(b,"?5:waitingForOrder?15:globalThis.CORIUM_VIEW?.fps===30?30:60;","?5:waitingForOrder?15:pilotRate250(state,globalThis.CORIUM_VIEW,now,latestControl250);");
-  write(ui,s);write(dossier,e);write(battle,b);
+  write(ui,s);write(battle,b);
   write(css,read(css)+`
 .squadPreview .counter250,.squadPreview .link250{display:flex;align-items:center;gap:8px}
 .squadPreview .counter250 select{min-height:34px;padding:3px 10px;background:#122e3b;border:1px solid #74afa6;border-radius:4px;font:inherit;color:var(--lime)}

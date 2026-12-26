@@ -39,7 +39,7 @@ const Hangar=(()=>{
     const sorted=FactionRegistry.roster(team).slice().sort((a,b)=>Number(owned().includes(b.id))-Number(owned().includes(a.id))||a.cost-b.cost);
     const roleMatch=baseline.findIndex((id,i)=>incoming&&i&&unitById(id).role===unitById(incoming).role);
     let seat=roleMatch>0?roleMatch:Math.min(DECK_SIZE-1,baseline.length),candidate=incoming;
-    let work=baseline.slice(),equal=false,busy=false,notice='',entry='',filter='',mineOnly=false;
+    let work=baseline.slice(),busy=false,notice='',entry='',filter='',mineOnly=false;
     let title=meta().name||'',token=portraits()[0],savedMeta=false;
     const modal=document.createElement('dialog');
     modal.className='hangar';modal.dataset.team=team;modal.setAttribute('aria-label','스쿼드 전술 편성');
@@ -112,9 +112,8 @@ const Hangar=(()=>{
       if(!to)return `<h3>${out?name(out)+' 교체':'대원 추가'}</h3>
         <p>교체할 자리 → 후보 선택</p>
         <p>미보유 대원도 비교 가능</p>${seat===0?leadTip(out):''}`;
-      const stats=id=>id&&EliteGrowth.stats(unitById(id),equal?{level:1}:EliteGrowth.status(profile,id));
-      const level=id=>equal?1:EliteGrowth.status(profile,id).level;
-      const a=stats(out),b=stats(to),base=analyze(work),next=analyze(preview());
+      const rarity=id=>owned().includes(id)?EliteGrowth.status(profile,id).rarity:'미보유';
+      const a=out&&unitById(out),b=unitById(to),base=analyze(work),next=analyze(preview());
       const actions=u=>u?skills(u).map(s=>s.name).join(' · '):'';
       const want=!owned().includes(to)&&globalThis.CoriumTreasury?.wanted;
       const wanted=want&&globalThis.CoriumTreasury.wanted(to);
@@ -128,10 +127,10 @@ const Hangar=(()=>{
         `<p class="fgDelta ${add?'gain':'loss'}"><b>${add?'＋':'−'} ${extra||title}</b>${add?' · '+tip:''}</p>`).join('');
       const shifts=Object.keys(base.counts).filter(k=>base.counts[k]!==next.counts[k]).map(k=>
         `<span class="${base.counts[k]<next.counts[k]?'gain':'loss'}">${k} ${base.counts[k]}→${next.counts[k]}</span>`).join('');
-      return `<div class="fgControls"><button data-equal aria-pressed="${equal}">${equal?'동일 Lv.1':'현재 레벨'}</button>
+      return `<div class="fgControls"><strong>기본 능력치</strong>
         ${want?`<button data-wish="${to}" aria-pressed="${wanted}">${wanted?'★ 찜 해제':'☆ 찜하기'}</button>`:''}
         ${out?'<button data-undo>교체 취소</button>':''}</div>
-        <p>${a?`${a.name} Lv.${level(out)} → `:''}<b>${b.name} Lv.${level(to)}</b></p>
+        <p>${a?`${a.name} · ${rarity(out)} → `:''}<b>${b.name} · ${rarity(to)}</b></p>
         <div class="fgShifts">${shifts}</div>
         ${diff(gained,true)}${diff(lost,false)}
         <div class="fgStats">${[['체력','hp'],['공격','atk'],['방어','defense'],['이동','mov'],['사거리','rng'],['비용','cost']].map(x=>stat(...x)).join('')}</div>
@@ -298,7 +297,6 @@ const Hangar=(()=>{
       else if('reset' in d)choose(baseline);
       else if('theme' in d)choose(starters[+d.theme].ids);
       else if('fit' in d)choose(starters[+d.fit].filled);
-      else if('equal' in d)equal=!equal;
       else if('mine' in d)mineOnly=!mineOnly;
       else if('nav' in d)tab=d.nav;
       const attr=button.getAttributeNames().find(a=>a.startsWith('data-'));
