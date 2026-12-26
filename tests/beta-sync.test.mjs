@@ -19,7 +19,10 @@ function fixture(){
     lastSave:JSON.stringify(remote.progress),retryAt:0,conflict:false,syncing:null,
     changing:false,closing:false,refreshing:false,cloudReady:true,
     stored:()=>ctx.auth,saveKey:()=>ctx.user.id,
-    localStorage:{setItem:(k,v)=>saved.set(k,JSON.parse(v)),removeItem:k=>saved.delete(k)},
+    localStorage:{
+      getItem:k=>saved.has(k)?JSON.stringify(saved.get(k)):null,
+      setItem:(k,v)=>saved.set(k,JSON.parse(v)),removeItem:k=>saved.delete(k)
+    },
     sessionStorage:{setItem(){},removeItem(){}},SESSION_KEY:'account',location:{reload(){requests.push('logout')}},
     document:{visibilityState:'visible'},portable:structuredClone,$:()=>button,
     header(){},notice:m=>messages.push(m),toast:m=>messages.push(m),errorText:e=>e.message,lockLab(){},accountView(){},
@@ -42,6 +45,23 @@ function fixture(){
   };
   return {ctx,api,edit,requests,installed,saved,button,messages};
 }
+
+test('An acknowledged checkpoint only clears the matching account, data and revision',async()=>{
+  const {api,ctx,requests,saved}=fixture();
+  const data=structuredClone(ctx.user.progress), other={data,rev:4};
+  saved.set('other',other);
+  for(const draft of [{data,rev:3},{data,rev:5},{data:{...data,xp:60},rev:4}]){
+    saved.set('pilot',draft);
+    await api.sync();
+    assert.deepEqual(saved.get('pilot'),draft);
+  }
+  saved.set('pilot',{data,rev:4});
+  await api.sync();
+  assert.equal(saved.has('pilot'),false);
+  assert.deepEqual(saved.get('other'),other);
+  assert.equal(ctx.retryAt,0);
+  assert.deepEqual(requests,[]);
+});
 
 test('Account refresh drains captain and reward writes, ignoring duplicate taps and unrelated accounts',async()=>{
   const {api,edit,requests,installed,button}=fixture();
@@ -163,7 +183,7 @@ function resetFixture(master=false){
   return test;
 }
 
-test('Reset waits for cloud acknowledgement, including when the owner is using practice mode',async()=>{
+test('Reset waits for cloud acknowledgement, including when the owner is using practice mode',{timeout:10000},async()=>{
   for(const master of [false,true]){
     const {ctx,requests,button,api,edit,saved}=resetFixture(master);
     const start=Promise.withResolvers(),ack=Promise.withResolvers(),call=ctx.call;
