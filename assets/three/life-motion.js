@@ -1,15 +1,15 @@
-import {stridePose} from './walk-cycle.js?rev=ee30062e366f405ae242bc89745540af47966869';
-import {habit,idleGesture,personalHabit,idleTransition} from './battle-life.js?rev=ee30062e366f405ae242bc89745540af47966869';
-import {collapse,outcomePose} from './final-pose.js?rev=ee30062e366f405ae242bc89745540af47966869';
+import {stridePose} from './walk-cycle.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
+import {habit,idleGesture,personalHabit,idleTransition} from './battle-life.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
+import {collapse,outcomePose} from './final-pose.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
 // The match owns the path and the hit frames. The rig may only move inside
 // its own footprint. All accents are sampled, never integrated per frame.
-import {characterFor,characterPose} from './elite-character.js?rev=ee30062e366f405ae242bc89745540af47966869';
-import {captainSignal,readiness,companyPose,maintenance} from './field-company.js?rev=ee30062e366f405ae242bc89745540af47966869';
-import {fieldAlert} from './field-alert.js?rev=ee30062e366f405ae242bc89745540af47966869';
-import {fieldStrain} from './field-strain.js?rev=ee30062e366f405ae242bc89745540af47966869';
-import {fieldCulture} from './field-culture.js?rev=ee30062e366f405ae242bc89745540af47966869';
-import {turnWeight,duelBeat,nearStride} from './equipment-motion.js?rev=ee30062e366f405ae242bc89745540af47966869';
-import {fitting,joinedArms} from './armament.js?rev=ee30062e366f405ae242bc89745540af47966869';
+import {characterFor,characterPose} from './elite-character.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
+import {captainSignal,readiness,companyPose,maintenance} from './field-company.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
+import {fieldAlert} from './field-alert.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
+import {fieldStrain} from './field-strain.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
+import {fieldCulture} from './field-culture.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
+import {turnWeight,duelBeat,nearStride} from './equipment-motion.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
+import {fitting,joinedArms} from './armament.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
 const {sin,cos,abs}=Math;
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const ease=x=>limit(x)**2*(3-2*limit(x));

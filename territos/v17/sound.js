@@ -843,6 +843,23 @@ function crowdGain(voice,density){
     for(const voice of [...active])voice.stop();
     last.clear();lastStep=null;lastFire=lastFar=-Infinity;
   }
+function weight303(fresh,kind,unit,clock,gear){
+  if(!fresh||kind!=='receive/hit'||!gear)return fresh;
+  const hit=unit?.impact;
+  if(!hit||hit.at!==clock||hit.result!=='hit'||!hit.weaponId||!(hit.loss>0))return fresh;
+  const type=gear.type(hit.weaponId);
+  const take=(hit.take??0)%4;
+  const pitch=[1,.957,1.031,.981][take]??1;
+  function tune(sprite,speed,level){return {...fresh,sprite,speed:pitch*speed,level}}
+  switch(type){
+    case 'hammer':case 'shield':case 'cannon':return tune('smash',.88,.33);
+    case 'blade':case 'spear':case 'hook':case 'twin':return tune('edge',1.09,.30);
+    case 'coil':case 'vine':case 'living':case 'field':return tune('bark',1.22,.29);
+    case 'scope':case 'aim':return tune('heavy',1.14,.33);
+    case 'fist':case 'baton':case 'tool':return tune('body',.79,.31);
+    default:return tune('body',1.07,.26);
+  }
+}
   function play(kind,position=0,actor=null){
     if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
     const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!kind.startsWith('receive/')&&!['passive/sacrifice','passive/aid'].includes(kind);
@@ -880,7 +897,7 @@ function crowdGain(voice,density){
       }
     }
     const override=customLayer(kind,'main');
-    const fresh=!override&&engagementBank?.state()==='loaded'?pickEngagement(kind):null;
+    const fresh=!override&&engagementBank?.state()==='loaded'?weight303(pickEngagement(kind),kind,actor,typeof state!=='undefined'?state?.elapsed:null,typeof EliteWeapons!=='undefined'?EliteWeapons:null):null;
     if(!override&&!fresh&&(!source||source.state()!=='loaded')){dropped++;return false}
     if(work&&[...active].filter(v=>v.work).length>=4){
       const oldest=kind==='deposit'&&[...active].find(v=>v.work&&v.kind!=='deposit');

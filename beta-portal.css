@@ -3558,3 +3558,5 @@ html:not(.reduceFx) #supplyReveal[data-regrouped]:not(.still)[data-phase=summary
   #app #main .trainHub header:has(.quickDrill){overflow:auto;justify-content:flex-start}
   #app #main .trainHub header:has(.quickDrill) button{flex-shrink:0}
 }
+
+#app .carrierDock .mineRoutes [data-mine] .routePhase301{font:700 11px/1.2 system-ui;white-space:nowrap}

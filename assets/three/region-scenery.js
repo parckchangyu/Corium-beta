@@ -16,7 +16,7 @@ const SWELL=1,LEAF=2,SAP=3,EMBER=4,SLATE=5,LANTERN=6,KELP=7;
 // Rigid local motions are encoded once in the same batch as their supports.
 // A turbine's hub, a bucket's cable station or the base of a lava jet never
 // depend on frame count. The simulation only supplies an event timestamp.
-const WHEEL=8,TUB=9,NECKLACE=10,MAGMA=11,VENT=12,BRASS=13,HOOK=14,ORCHID=15;
+const WHEEL=8,TUB=9,NECKLACE=10,MAGMA=11,VENT=12,BRASS=13,TENDRIL=14,ORCHID=15;
 const rgbCache=new Map();
 function rgb(hex){
   if(!rgbCache.has(hex)){
@@ -123,97 +123,34 @@ export function makeScenery(stage){
   const rockProfile=[[0,.93],[.63,1,.06],[1,.62,.17]];
   const chunk=(x,y,z,rx,h,rz,p,m=0)=>strata(x,y,z,rx,h,rz,p,rockProfile,m,6,.23);
 
-  function crane(reverse){
-    const iron=0x514041,paint=0xbe6634,edge=0xf8b664,tie=0x38373f;
-    const dir=reverse?1:-1;
-    // Fallen masonry has swallowed the four feet of the old salvage crane.
-    for(const x of [-1,1])for(const z of [-1,1]){
-      rod([x*.25,-.87,z*.15],[x*.115,-.31,z*.095],.08,paint);
-      rod([-x*.22,-.76,z*.14],[x*.115,-.35,z*.095],.036,iron);
-    }
-    block(0,-.35,0,.42,.12,.34,iron);
-    block(-dir*.16,-.215,0,.71,.19,.35,paint);
-    block(-dir*.16,-.133,0,.73,.038,.36,edge);
-    block(-dir*.40,-.16,0,.30,.31,.38,iron);
-    block(.03,-.023,0,.32,.22,.30,0xe29252);
-    for(const t of [-1,1])block(.03,.002,.151*t,.27,.106,.017,0x20506c);
-    block(.03,.09,0,.36,.05,.32,edge);
-    const tip=[dir*1.16,.255+.025*variant,.80],top=[0,.395,0];
-    const start=[0,-.13,0],end=tip.map((v,j)=>v+(j===1?.10:0));
-    rod([-.10,-.19,0],top,.052,paint);
-    rod([.10,-.19,0],top,.052,paint);
-    rod([-dir*.49,-.06,0],top,.025,tie);
-    rod(top,end,.022,tie);
-    rod(start,tip,.095,iron);
-    const upper=[0,.027,0];
-    rod(upper,end,.063,edge);
-    for(let j=0;j<8;j++){
-      const p=mix(start,tip,j/8),q=mix(upper,end,j/8);
-      rod(j%2?p:q,j%2?mix(upper,end,(j+1)/8):mix(start,tip,(j+1)/8),.05,paint);
-    }
-    // Catwalk, ladder rails, the winding drum and striped counterweight.
-    for(let j=0;j<6;j++){
-      const y=-.78+.072*j;
-      rod([-.091,y,.166],[.091,y,.166],.021,edge);
-    }
-    for(const sign of [-1,1]){
-      rod([sign*.086,-.85,.168],[sign*.086,-.33,.168],.024,iron);
-      rod([-.50,.012,sign*.205],[-.13,.012,sign*.205],.026,edge);
-      for(let j=0;j<3;j++){
-        const x=-.48+.15*j;
-        rod([x,-.12,sign*.202],[x,.022,sign*.202],.025,iron);
-        block(-dir*(.47-.084*j),-.092,sign*.20,.023,.122,.03,paint);
-      }
-    }
-    rod([-.15,-.20,.26],[.10,-.20,.26],.094,edge);
-    const hook=[tip[0],-.28+.10*reverse,tip[2]];
-    rod(tip,hook,.024,tie,HOOK);block(...hook,.112,.127,.105,0xf4a44b,HOOK);
-    const joint=[hook[0],hook[1]-.11,hook[2]];
-    rod(hook,joint,.043,iron,HOOK);
-    rod(joint,[joint[0]+dir*.065,joint[1]-.04,joint[2]],.049,iron,HOOK);
-    block(...end,.089,.091,.084,0xffc56c,LANTERN);
+function fanReef303(k){
+  const live=k%2===0,sway=live?TENDRIL:0;
+  const shell=[0x347e96,0x495c98,0x357a91,0x574983,0x47688e][variant];
+  const vein=[0x57edd5,0x7fcfff,0x59ffc3,0x80dbed,0x6ae6e9][variant];
+  for(let j=-3;j<=3;j++){
+    const s=j/3,reach=(live?1.84:1.43)-.62*s*s+.11*cos(variant*2+j*4);
+    const base=[s*.27,-.97,.02],mid=[s*.81,-.97+reach*.58,.11*cos(j*5)];
+    const tip=[s*1.43,-.97+reach,.33*sin(j*3.9+variant)];
+    const rib=[tip[0]-.088*s,tip[1]-.19,tip[2]+.065];
+    rod(base,mid,.247,j%2?0x203652:0x293956,sway,.246);
+    rod(mid,rib,.246,shell,sway,.147);
+    rod(rib,tip,.156,live?vein:0x96c9ea,sway,.018);
+    const left=[mid[0]-.18,mid[1]-.11,mid[2]+.042];
+    const right=[mid[0]+.18,mid[1]-.11,mid[2]+.042];
+    face(base,left,tip,shell,sway,.88);
+    face(base,tip,right,shell,sway,1.27);
+    rod([mid[0],mid[1],mid[2]+.175],[rib[0],rib[1],rib[2]+.096],.043,vein,sway,.014);
   }
-  function shipwreck(reverse){
-    const rust=0x935439,gunmetal=0x465268,belt=0xdb904f,trim=0xc0b7a3;
-    const angle=(reverse?-.17:.17)+.016*variant;
-    const list=(x,y,z)=>[x,-.92+y+x*angle+.23*z,z];
-    const shell=[[-1.18,.09],[-.84,.34],[-.33,.38],[.52,.37],[.99,.22],[1.19,.035]];
-    for(let j=1;j<shell.length;j++){
-      const [x,w]=shell[j-1],[u,d]=shell[j];
-      const ridge=j===shell.length-1?.28:.15,start=j===1?.23:.15;
-      for(const v of [-1,1]){
-        const a=list(x,start,v*w),b=list(u,ridge,v*d);
-        quad(list(x,-.46,v*w*.62),a,b,list(u,-.46,v*d*.62),j%2?gunmetal:0x344657);
-        rod(a,b,.054,trim);
-        rod(list(x,start-.12,v*w*.95),list(u,ridge-.12,v*d*.95),.035,belt);
-      }
-      quad(list(x,start,w),list(u,ridge,d),list(u,ridge,-d),list(x,start,-w),rust);
-    }
-    // Ruptured gunwales, portholes and twisted railings.
-    for(const t of [-1,1]){
-      for(let j=0;j<8;j++){
-        const x=-.76+j*.199,r=.37-.07*Math.abs(x);
-        rod(list(x,.14,r*t),list(x,.25,r*t),.018,trim);
-        rod(list(x,.25,r*t),list(x+.19,.25,r*t),.022,trim);
-        block(...list(x,.065,.378*t),.063,.064,.019,0x201e32);
-      }
-    }
-    for(let j=0;j<4;j++)block(...list(.18+j*.127,.207,.052),.105,.105,.26,0x714138);
-    const mast=list(-.48,1.1,0);
-    rod(list(-.48,.05,0),mast,.06,gunmetal);
-    rod(list(-.72,.91,0),list(-.22,.91,0),.043,trim);
-    rod(mast,list(1.06,.22,0),.017,gunmetal);
-    rod(mast,list(-1.12,.24,0),.021,gunmetal);
-    const p=list(-.37,.33,0);block(...p,.55,.39,.51,trim);
-    for(const sign of [-1,1])for(let k=0;k<3;k++){
-      block(p[0]-.18+k*.16,p[1]+.06,p[2]+sign*.255,.11,.11,.018,0x273a45);
-    }
-    block(p[0],p[1]+.2,p[2],.62,.057,.56,gunmetal);
-    rod(list(.07,.16,0),list(.02,.61,0),.18,rust);
-    rod(list(.02,.61,0),list(.015,.715,0),.20,0x24243a);
-    rod(list(.77,.23,0),list(.83,.57,0),.04,gunmetal);
-    rod(list(.83,.57,0),list(1.16,.31,0),.028,trim);
+  // Hollow glowing calyces tucked between the ribs, with an oblique lip.
+  for(let j=-2;j<=2;j++){
+    const x=.48*j,z=.26+.096*sin(j*2.4);
+    const p=[x*.72,-.85,z],q=[x,-.05-.11*Math.abs(j)+.08*cos(variant+j),z+.17];
+    const crown=[q[0]+x*.078,q[1]+.23,q[2]+.03];
+    rod(p,q,.047,0x2c7779,0,.077);
+    rod(q,crown,.067,0xd55863,0,.166);
+    rod(crown,[crown[0],crown[1]+.07,crown[2]],.166,0xffcc7b,LANTERN,.034);
   }
+}
   function quay(k){
     const stone=[0x343c51,0x685552,0xa28267];
     place(k,8.2+(k>1?.13:0),((k%2)?-.08:.08)*(variant+1),'reef');
@@ -245,8 +182,7 @@ export function makeScenery(stage){
         face(m,w,tip,j%3?0x5e8860:0x9ea65e,KELP);
       }
     }
-    if(k%2===0)crane(k>1);
-    else shipwreck(k>1);
+    fanReef303(k);
   }
 
   // Red, stepped cuts and core-drill marks visible along the silhouette.
@@ -611,10 +547,10 @@ const landmarkVertex=`
     }
     #if BIO_REGION == 0
       if(drift==14.){
-        // The top of the hoist cable is pinned. Displace only along the
-        // shoreline tangent so the hanging hook cannot enter a ship lane.
-        float weight=1.-smoothstep(-.2,.04,p.y);
+
+        float weight=smoothstep(-.86,.64,p.y);
         p.xz+=vec2(outside.y,-outside.x)*weight*.082*sin(1.53*t)*currentWind;
+        tint+=vec3(.01,.16,.15)*weight*(.63+.36*cos(2.35*t+p.y*4.));
       }
     #elif BIO_REGION == 1
       vec2 tangent=vec2(outside.y,-outside.x);
@@ -882,8 +818,28 @@ const floorProgram=sandProgram+`
       float fissure=1.-smoothstep(.012,.043,abs(fract(vein*.53)-.5));
       float bank=smoothstep(2.96,4.57,edge+.25*seam);
       c+=vec3(.134,.026,.007)*fissure*bank*step(.53,shard)*quietCore*fire;
+
       c+=vec3(.09,.015,.003)*bank*rimPulse;
     #endif
+    if(edge>4.12){
+      float extent=smoothstep(4.12,4.87,edge);
+      float scroll=sin(1.43*coastTime+wind.x*3.65+wind.y*1.27);
+      float mineralLine=fract((edge+.24*seam+.17*shard+.032*grit)*2.16);
+      float spark=smoothstep(.76,.98,shade)*smoothstep(.29,.96,scroll);
+      #if BIO_REGION == 1
+        float inclusion=smoothstep(.879,.995,mineralLine)*smoothstep(-.26,.67,seam);
+        c+=extent*vec3(.29,.13,.049)*(inclusion+spark*1.74)*(.87+.41*scroll);
+        c+=extent*vec3(.04,.245,.26)*spark*step(.69,chip);
+      #elif BIO_REGION == 2
+        float root=sin(wind.y*4.7+seam+wind.x*2.03);
+        float wire=smoothstep(.9,.998,root)*smoothstep(.37,.92,shard);
+        c+=extent*vec3(.023,.18,.136)*wire*(.69+.32*scroll+rimPulse);
+        c+=extent*vec3(.51,.31,.094)*spark*(1.53+rimPulse);
+      #else
+        float rimLight=smoothstep(.832,.992,mineralLine)*smoothstep(-.42,.39,seam);
+        c+=extent*quietCore*vec3(.61,.12,.031)*(rimLight*(.81+.56*scroll)+spark);
+      #endif
+    }
     return c;
   }
   #endif
@@ -945,7 +901,7 @@ const floorProgram=sandProgram+`
 `;
 
 const wetProgram=sandProgram+`
-  uniform float coastTime;
+  uniform float coastTime,ridgeDetail;
   vec3 strataLight(vec3 c,vec3 p){
     float wet=1.-smoothstep(-.92,-.37,p.y);
     float layer=p.y+.12*p.z+.04*sin(4.*p.x+1.3*p.z);
@@ -961,7 +917,13 @@ const wetProgram=sandProgram+`
     float sun=smoothstep(.10,.88,key);
     vec3 arc=mix(vec3(.49,.59,.91),vec3(1.54,1.06,.69),sun);
     stone*=mix(vec3(1.),arc,.96*cliff);
+
     stone+=wet*shine*vec3(.024,.079,.092);
+    if(ridgeDetail>.5){
+      float seaGlass=smoothstep(4.12,4.72,max(abs(p.x),abs(p.z)))*cliff;
+      float thread=smoothstep(.92,.998,fract(layer*3.1+seam*.043+.09*n.z));
+      stone+=seaGlass*shine*(.13+thread)*vec3(.03,.35,.312);
+    }
     stone+=cliff*sun*sun*vec3(.149,.058,.017)*(.50+.78*seam);
     float edge=max(abs(p.x),abs(p.z));
     float toSand=(1.-smoothstep(4.,4.78,edge))*smoothstep(.5,.88,n.y);
@@ -977,10 +939,11 @@ function tide(water,grade,uniforms,variant){
   water.uniforms.currentWind=uniforms.currentWind;
   water.uniforms.reefShift={value:.08*(variant+1)};
   water.uniforms.coastTime=uniforms.coastTime;
+  water.uniforms.ridgeDetail=uniforms.ridgeDetail;
   // Reuse the original 512px signed-distance shore and both original wave
   // samples. Short foam streaks break at the wet edge; distant glints run
   // diagonally and diminish on the far side of the screen.
-  water.fragmentShader='uniform float currentWind,coastTime,reefShift;\n'+water.fragmentShader.replace(
+  water.fragmentShader='uniform float currentWind,coastTime,reefShift,ridgeDetail;\n'+water.fragmentShader.replace(
     '#include <colorspace_fragment>',`
     float promenade=dot(p,vec2(.68,.76));
     float ripple=sin(27.*promenade+coastTime*currentWind*1.9+9.3*spray);
@@ -1004,6 +967,15 @@ function tide(water,grade,uniforms,variant){
     surface+=sun*vec3(.52,.396,.197)*smoothstep(.08,.76,d);
     surface+=vec3(.44,.199,.081)*lane*lane*glitter;
     surface=mix(surface,vec3(.72,.96,.95),edge*(.15+.58*bubbles));
+
+    float marine=smoothstep(.22,1.43,d);
+    surface=mix(surface,surface*vec3(.71,.68,1.22)+vec3(.019,.004,.046),marine*.74);
+    if(ridgeDetail>.5){
+      float ribbon=sin(d*11.7+spray*2.44+wave*1.88-.72*coastTime);
+      float tissue=smoothstep(.32,.95,ribbon)*smoothstep(.09,.51,d);
+      surface+=vec3(.012,.154,.132)*tissue*(.49+wave);
+      surface+=vec3(.051,.48,.38)*tissue*smoothstep(.59,.95,spray)*step(.87,ripple);
+    }
     gl_FragColor.rgb=surface;
     #include <colorspace_fragment>
   `);
@@ -1059,7 +1031,7 @@ export function mountScenery(T,i,e,ownMesh){
       finishSurface(m,'wet',floor,wetProgram,'gl_FragColor.rgb=strataLight(gl_FragColor.rgb,biotopePos);');
     }
   }
-  tide(i.water,grade,shared,art.variant);
+  tide(i.water,grade,floor,art.variant);
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(art.position,3));
   geo.setAttribute('stoneTone',new T.Float32BufferAttribute(art.color,3));

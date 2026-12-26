@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=ee30062e366f405ae242bc89745540af47966869',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=ee30062e366f405ae242bc89745540af47966869',root).href),import(new URL('strike-art.js?rev=ee30062e366f405ae242bc89745540af47966869',root).href),import(new URL('skill-objects.js?rev=ee30062e366f405ae242bc89745540af47966869',root).href),import(new URL('battle-life.js?rev=ee30062e366f405ae242bc89745540af47966869',root).href),import(new URL('field-weather.js?rev=ee30062e366f405ae242bc89745540af47966869',root).href),import(new URL('field-light.js?rev=ee30062e366f405ae242bc89745540af47966869',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href),import(new URL('strike-art.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href),import(new URL('skill-objects.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href),import(new URL('battle-life.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href),import(new URL('field-weather.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href),import(new URL('field-light.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -951,7 +951,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=ee30062e366f405ae242bc89745540af47966869',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -965,7 +965,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=ee30062e366f405ae242bc89745540af47966869',root).href),import(new URL('region-scenery.js?rev=ee30062e366f405ae242bc89745540af47966869',root).href),import(new URL('coast-relief.js?rev=ee30062e366f405ae242bc89745540af47966869',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href),import(new URL('region-scenery.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href),import(new URL('coast-relief.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -1473,7 +1473,7 @@ function districtPlan(stage){
   if(!Number.isInteger(stage)||stage<1||stage>20)throw new RangeError('Expected S1 stage 1–20');
   const region=Math.floor((stage-1)/5),variant=(stage-1)%5;
   const title=[
-    '통발 어선','표류 등부표','은빛 돛단배','그물 인양선','황혼의 순시선',
+    '파동산호','남빛 수정패','별물결 군락','여명 산호초','황혼의 진주초',
     '궤도 굴착기','광석 덤프차','수직 착암기','선별 컨베이어','쌍축 파쇄기',
     '이끼 우산버섯','등불 초롱꽃','청록 나선초','금빛 수액송이','자수정 겹꽃',
     '현무암 분기공','용암 계단','쌍둥이 분화구','부유 화산탄','흑요석 화맥'
@@ -1493,64 +1493,103 @@ function districtPlan(stage){
   function rod(x,y,u,v,z,r,color,motion=0){
     block((x+u)/2,(y+v)/2,z,Math.hypot(u-x,v-y)+r*.33,r,r,color,motion,0,Math.atan2(v-y,u-x));
   }
-  function shore(small){
-    // Detached, floating silhouettes with a dark keel and broken waterline.
-    const paint=[0x398b91,0xe26538,0x3b6991,0x9b4330,0x536474][(variant+side)%5];
-    const buoy=small||variant===1;
-    if(buoy){
-      block(0,.025,0,.42,.14,.42,ink,sea,.25);
-      block(0,.112,0,.37,.10,.37,paint,sea,.25);
-      block(0,.21,0,.216,.14,.216,bone,sea,.25);
-      block(0,.35,0,.16,.17,.16,paint,sea,.25);
-      block(0,.49,0,.10,.115,.10,0xffe08a,lamp,.25);
-      block(0,.57,0,.18,.05,.18,ink,sea,.25);
-      if(!small){
-        for(const end of [-1,1]){
-          rod(.08*end,.49,.23*end,.95,0,.043,steel,sea);
-          block(end*.21,1,0,.09,.09,.09,0xff9937,lamp);
-        }
-        rod(-.24,.88,.24,.88,0,.047,bone,sea);
-      }
-    }else{
-      block(0,.045,0,1.02,.20,.38,ink,sea);
-      block(.04,.163,0,1.08,.12,.45,paint,sea);
-      block(.57,.217,0,.26,.125,.31,paint,sea,0,.20);
-      block(-.02,.248,0,.99,.05,.465,bone,sea);
-      block(-.17,.36,0,.38,.20,.34,steel,sea);
-      block(-.17,.474,0,.41,.045,.36,bone,sea);
-      for(const end of [-1,1]){
-        for(let j=0;j<2;j++){
-          block(-.25+j*.16,.391,.173*end,.12,.093,.014,0x72b4bc,sea);
-          block(-.35+j*.6,.164,.235*end,.113,.145,.05,ink,sea,.16);
-        }
-      }
-      rod(.08,.24,.08,1.08,0,.04,steel,sea);
-      if(variant===2){
-        for(let j=0;j<6;j++){
-          const w=.49-j*.076;
-          block(.095+w*.5,.445+.112*j,0,w,.112,.04,j===1?paint:bone,sea);
-        }
-      }else if(variant===3){
-        rod(.084,.78,.59,1,0,.046,bone,sea);
-        rod(.59,1,.59,.61,0,.019,steel,sea);
-        block(.59,.52,0,.21,.18,.19,0x78926f,sea,.24);
-        for(const x of [.535,.635])block(x,.52,0,.032,.19,.206,ink,sea);
-      }else if(variant===4){
-        block(.08,.89,0,.48,.066,.119,bone,sea);
-        block(.3,.352,0,.21,.128,.254,ink,sea);
-        rod(.34,.41,.63,.56,0,.041,steel,sea);
-      }else{
-        for(const x of [.21,.39,-.42])block(x,.334,0,.15,.126,.26,0xb2784b,sea);
-        rod(.08,1.02,-.44,.55,0,.019,steel,sea);
-      }
-      block(.08,1.105,0,.073,.084,.073,0xffdf85,lamp);
-    }
-    for(let j=0;j<10;j++){
-      const a=j*.6283;
-      block((buoy?.375:.704)*cos(a),.033,.39*sin(a),.19+.073*sin(j),.021,.046,
-        j%3?0x82c9c4:0xe1f5db,foam,-a-PI/2,0,j*1.91);
-    }
+function facet303(x,y,z,w,h,d,color,yaw,tilt,motion,cut,glow=0,offset=0){
+  block(x,y,z,w,h,d,color,motion,yaw,tilt,offset);
+  const b=blocks[blocks.length-1];
+  b.cut=cut;b.glow=glow;
+}
+function shore(small){
+  const shell=[0x3478ac,0x4261a9,0x287c91,0x614b9e,0x456798][variant];
+  const light=[0x50f1d3,0x89ddff,0x92f6c3,0x86d5ff,0x71ffeb][variant];
+  const fruit=[0xff926b,0xf8ac6e,0xff7799,0xffae82,0xff7192][variant];
+  const count=small?4:7,size=small?.74:1,spin=.34*variant+.61*side;
+  for(let j=0;j<count;j++){
+    const a=spin+j*2*PI/count,c=cos(a),s=.66*sin(a);
+    const h=size*(.48+.13*sin(j*2.4+phase)+.05*(variant%2));
+    const r=size*(.277+.035*cos(j*1.7));
+    facet303(r*c,.12,r*s,.31,.35,.27,j%2?0x253255:0x1f4869,-a,-.55,0,.47);
+    facet303(r*c,.16+h*.37,r*s,.135,h,.23,shell,-a,-.49,sea,.67);
+    facet303((r+.135*size)*c,.177+h*.73,(r+.135*size)*s,.098,.17,.173,
+      j%3?light:fruit,-a,-.43,sea,.89,.62,j*1.19);
   }
+  const h=size*(.74+.078*cos(phase+variant));
+  facet303(0,.17,0,.44,.41,.45,0x213655,spin,0,0,.42);
+  facet303(0,h*.58,0,.26,h*.63,.25,0x407188,spin,0,sea,.7);
+  facet303(0,h-.042,0,.275,.24,.27,fruit,spin,0,sea,-.81,.21);
+  facet303(0,h+.142,0,.275,.14,.27,0xffddac,spin,0,lamp,.91,.6);
+  for(let j=0;j<8;j++){
+    const a=spin+j*PI/4,r=(small?.437:.64)+.025*sin(j*5);
+    facet303(r*cos(a),.027,r*sin(a)*.77,.27+.13*sin(j),.026,.053,
+      j%3?0x479ba5:light,-a-PI/2,0,foam,.64,.21,j*1.9);
+  }
+  for(let j=0;j<3;j++){
+    const a=j*2.4+spin;
+    facet303(.36*cos(a),h*.66+.10*j,.33*sin(a),.053,.073,.056,light,
+      -a,.41,pollen,.68,0,j*2.27);
+  }
+}
+function satellite303(){
+  const turn=side*.66+variant*.93;
+  if(region===1){
+    // A floating split nodule, captured between two opposite magnetic arcs.
+    const copper=[0xf9a34b,0xff9473,0xf1c16a,0xff9e68,0xffbd65][variant];
+    for(let j=0;j<4;j++){
+      const a=turn+j*PI/2,h=.17+.09*cos(a*4);
+      facet303(.29*cos(a),.035,.21*sin(a),.36,h+.13,.23,j%2?0x763837:0x483043,-a,-.34,0,.45);
+    }
+    for(const s of [-1,1]){
+      const yaw=.23*cos(turn),c=cos(yaw),z=-sin(yaw);
+      for(let j=0;j<4;j++){
+        const a=-1.03+j*.58,r=.435;
+        facet303(s*c*r*cos(a),.373+r*sin(a),s*z*r*cos(a),.086,.267,.104,
+          j%2?0x76394a:0xb85b32,yaw,s*a,0,.25);
+        facet303(s*c*(r-.048)*cos(a),.373+(r-.048)*sin(a),s*z*(r-.048)*cos(a),
+          .033,.214,.075,copper,yaw,s*a,0,.12,.59,j*1.31+s);
+      }
+    }
+    facet303(0,.301,0,.337,.231,.318,0x31516a,turn,0,slag,-.85);
+    facet303(0,.446,0,.338,.058,.319,0x8efbff,turn,0,slag,.05,.81);
+    facet303(0,.578,0,.332,.208,.314,0x478ba5,turn,0,slag,.89);
+  }else if(region===2){
+    // A two-layer, offset corolla. Warm nectar and pale anthers above
+    // folded turquoise leaves, with the existing pollen and bloom clocks.
+    const petal=[0xff936b,0xe67faa,0xffad70,0xec797d,0xf08ab8][variant];
+    for(let j=0;j<8;j++){
+      const a=turn+j*PI*.25,c=cos(a),s=sin(a),r=.275+.042*sin(j*3.72);
+      facet303(r*c,.126,r*s,.169,.612,.221,j%2?0x22675c:0x359587,-a,-1.07,bud,.89);
+      facet303(r*.79*c,.302+.042*sin(a*5),r*.79*s,.137,.491,.192,
+        j%2?petal:0xeb637e,-a,-.74,bud,.79,.22,j*1.78);
+      facet303(r*.41*c,.462,r*.41*s,.078,.34,.119,
+        j%2?0xffd193:petal,-a,-.433,bud,.86,.34,j*.63);
+    }
+    facet303(0,.435,0,.21,.30,.212,0xbd4d59,turn,0,bud,-.53);
+    facet303(0,.591,0,.215,.115,.217,0xffebb5,turn,0,bud,.65,.48);
+  }else{
+    // Tilted plates over a hot fissure. The skin on either side is
+    // separated by a thinner molten band sharing the rock's vertical drift.
+    for(let j=0;j<7;j++){
+      const a=turn+j*2.4,c=cos(a),s=sin(a),r=.30+.035*cos(j*4);
+      const h=.277+.114*sin(a*2.5),tilt=-.43-.13*cos(j*3),v=sin(-tilt),w=cos(tilt);
+      const segment=(y,length,width,hex,cut,glow=0)=>{
+        facet303((r+y*v)*c,y*w-.023,(r+y*v)*s,width,length,width,hex,
+          -a,tilt,0,cut,glow,j*1.83);
+      };
+      segment(.5*h,h,.211,j%2?0x382640:0x4c394c,-.23);
+      segment(h+.029,.060,.215,j%2?0xff7d42:0xffad55,.06,.84);
+      segment(h+.121,.135,.205,0x7e4452,.76);
+    }
+    facet303(0,.11,0,.42,.24,.433,0xa73937,turn,0,0,.25);
+    facet303(0,.265,0,.337,.176,.33,0xff9932,turn,0,melt,.61,.37);
+    facet303(0,.542,0,.22,.248,.226,0x582535,turn,.57,slag,.37);
+    facet303(0,.678,0,.119,.106,.133,0xffce71,turn,.57,slag,.68,.56);
+  }
+  const count=region===1?0:5;
+  for(let j=0;j<count;j++){
+    const a=turn+j*2.4;
+    facet303(.387*cos(a),.32+.045*sin(a),.311*sin(a),.05,.093,.055,
+      region===2?0xffe291:0xff9037,-a,.55,region===2?pollen:cinder,.81,.26,j*1.37);
+  }
+}
   function quarry(small){
     const paint=[0xe58f38,0xd46639,0xe2a94f,0xb87950,0xd79649][(variant+side)%5];
     if(!small){
@@ -1687,7 +1726,8 @@ function districtPlan(stage){
         const size=small?.78:1;
         block(0,0,0,(region===1?1.55:1.03)*size,.008,.84*size,0x120f20,11);
       }
-      [shore,quarry,grove,basin][region](small);
+      if(region&&small)satellite303();
+      else [shore,quarry,grove,basin][region](small);
     }
   }
   return {blocks,title,region,variant};
@@ -1697,24 +1737,29 @@ function mountDistrict(T,i,stage){
   const geo=new T.BoxGeometry(1,1,1);
   geo.setAttribute('action',new T.InstancedBufferAttribute(
     Float32Array.from(blocks.flatMap(b=>[b.motion,b.phase])),2));
+  geo.setAttribute('facet303',new T.InstancedBufferAttribute(
+    Float32Array.from(blocks.flatMap(b=>[b.cut||0,b.glow||0])),2));
   const uniforms={clock:{value:0},activeCue:{value:0},driftOn:{value:0},safeGlow:{value:1}};
   const material=new T.ShaderMaterial({
     uniforms,transparent:true,depthWrite:true,toneMapped:false,forceSinglePass:true,
     vertexShader:`
-      attribute vec2 action;
+      attribute vec2 action,facet303;
       uniform float clock,activeCue,driftOn,safeGlow;
       varying vec3 tone;
       varying vec2 corner;
       varying float contact;
       void main(){
-        vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+        
+        vec3 shape=position;
+        shape.xz*=1.-.5*abs(facet303.x)-shape.y*facet303.x;
+        vec3 p=(instanceMatrix*vec4(shape,1.)).xyz;
         vec3 n=normalize(mat3(instanceMatrix)*normal);
         float bright=.57+.26*max(n.y,0.)+.41*max(dot(n,vec3(-.63,.72,.27)),0.);
         float m=action.x, phase=action.y, t=clock;
         float sway=sin(1.8*t+phase);
         float light=0.;
         if(m==1.||m==3.){
-          // Keep the entire boat rigid, even its signal lamp.
+          // The luminous crown follows the same swell as its shell.
           #if DISTRICT == 0
             p.y+=.037*sway;
           #endif
@@ -1769,6 +1814,10 @@ function mountDistrict(T,i,stage){
           #else
             p.y+=.23*smoothstep(1.75,5.75,rim);
           #endif
+        }
+        if(facet303.y>0.){
+          float gleam=.5+.5*sin(t*1.57+phase+position.y*1.2);
+          light+=facet303.y*(.48+.76*gleam+.31*activeCue)*safeGlow;
         }
         tone=instanceColor*(bright+light);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
@@ -3398,6 +3447,10 @@ function extraBudget(pacing,view){
     if(!showcase)impactStrokes(i,current,time,paint);
     if(!showcase)skillFinishPass(i,current,time,paint);
     if(!showcase&&!e.preview)finaleStrokes(i,current,time,paint);
+    if(!e.preview&&!showcase){
+      paint.busy303=i.pacing?.step>0||i.used>150;
+      i.trails.cuts303.draw(current,time,paint);
+    }
     i.trails.end();
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
@@ -4981,7 +5034,7 @@ function drawFinaleCargo(i,e,current,time,showcase){
   function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{if(externalCarriers.has(f))return [f,externalCarriers.get(f).info];const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
   function unitArtInfo(){return unitArt?.info()||[]}
   function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,visible:r.g.visible,awaitingExternal:!!r.awaitingExternal,cargo:r.cargo.visible,position:r.g.position.toArray(),yaw:r.g.rotation.y,launchYaw:r.spawnFacing?.yaw??null,launchReleased:r.spawnFacing?.released??null,dropHeight:r.g.userData.dropHeight??0,scale:r.scale,hud:last.unitHud?.get(u)??null})):[]}
-  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,artRatio:i?.ratio,qualityStep:i?.pacing?.step||0,stage:i?.stage??null,region:i?.region?.info()??null,scenery:i?.scenery?.info()??null,lighting:i?.lighting?.info()??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,skillObjects:i?.skillObjects?.info()??{},weather:i?.weather?.info()??{},triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
+  function state(){const i=last;return {contacts303:i?.trails?.cuts303?.count()??0,mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,artRatio:i?.ratio,qualityStep:i?.pacing?.step||0,stage:i?.stage??null,region:i?.region?.info()??null,scenery:i?.scenery?.info()??null,lighting:i?.lighting?.info()??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,skillObjects:i?.skillObjects?.info()??{},weather:i?.weather?.info()??{},triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function passage(u){
     const row=last?.actorsByUnit.get(u),v=row?.appearance?.foot;
     return v?projected(v.x+3.5,v.z+3.5,v.y):null;

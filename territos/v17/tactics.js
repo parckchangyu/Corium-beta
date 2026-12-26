@@ -977,7 +977,8 @@ function syncCarrier(){
   const assigned=carrierPage==='ops'?state.mines.map(()=>0):[];
   if(assigned.length)for(const t of state.troops)if(!t.side&&t.hp>0&&t.mine!=null)assigned[t.mine]++;
   const loads=assigned.map((_,i)=>mineLoad(state,0,i));
-  const key=[carrierPage,count,cap,money,...up,...assigned,...loads.map(l=>l.loss),state.pause].join('|');
+  const vein=storyBattle()&&state.environment.kind==='vein'?state.environment:null;
+  const key=[carrierPage,vein?.current,vein?.next,count,cap,money,...up,...assigned,...loads.map(l=>l.loss),state.pause].join('|');
   if(key===carrierReadout)return;
   carrierReadout=key;
   modal.querySelector('[data-crew]').textContent=`트루퍼 ${count}/${cap} · Lv.${1+up[2]}`;
@@ -986,11 +987,15 @@ function syncCarrier(){
     for(const button of modal.querySelectorAll('[data-mine]')){
       const i=Number(button.dataset.mine);
       const load=loads[i];
+      const phase=vein?.current===i?'공명':vein?.next===i?'다음':'';
+      const title=button.querySelector('b');
+      title.textContent=(phase?phase+' ':'')+(i+1);
+      title.classList.toggle('routePhase301',!!phase);
       button.querySelector('[data-assigned]').textContent=assigned[i]+'기';
       button.classList.toggle('congested',load.loss>0);
       button.title=load.loss?'혼잡한 칸의 채굴 속도 −'+load.loss+'% · 다른 광산도 선택해 분산하세요':'한 칸에서 3기까지 정상 속도로 채굴합니다';
       button.disabled=!canManageField();
-      button.setAttribute('aria-label',`${coriumMineName(i)} 경로 · ${coriumMineYield(i)} 코리움 · ${load.capacity}칸 · 배정 ${assigned[i]}기 · 감속 ${load.loss}%`);
+      button.setAttribute('aria-label',(phase?phase+' · ':'')+`${coriumMineName(i)} 경로 · ${coriumMineYield(i)} 코리움 · ${load.capacity}칸 · 배정 ${assigned[i]}기 · 감속 ${load.loss}%`);
     }
     recruit.disabled=!canManageField()||count>=cap||money<cost;
     recruit.querySelector('small').textContent=`◇${cost}`+(count>=cap?' · 정원':money<cost?' · 자원 부족':'');

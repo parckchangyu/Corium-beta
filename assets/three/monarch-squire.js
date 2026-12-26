@@ -1,8 +1,8 @@
-import {transferBeat,resetBeat,heavyLoad} from './crew-motion.js?rev=ee30062e366f405ae242bc89745540af47966869';
+import {transferBeat,resetBeat,heavyLoad,crewStrain302} from './crew-motion.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
 // T-monarch / 시종. Local +Z is the prow. The hull, engine nacelles, sensor,
 // clamps and ore have independent pivots. Small engraved panels share a draw.
-import {contactPose} from './impact-art.js?rev=ee30062e366f405ae242bc89745540af47966869';
-import {restCycle,crewReaction,mineBeat} from './crew-motion.js?rev=ee30062e366f405ae242bc89745540af47966869';
+import {contactPose} from './impact-art.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
+import {restCycle,crewReaction,mineBeat} from './crew-motion.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
 const pi=Math.PI,sin=Math.sin,cos=Math.cos;
 const steel=0x8795aa,silver=0xcdced1,white=0xede9dc,ink=0x162033,
   navy=0x304668,edge=0x596a7d,brass=0x96602f,gold=0xdaad5f,sun=0xffe3a2;
@@ -178,6 +178,19 @@ export function makeSquire(T,row,side){
   Object.assign(row.g.userData.unitArt,{signature:'T-monarch-squire-01',revision:'squire-01',triangles,sculpt:'squire',motion:'idle'});
 }
 
+function listSquire302(body,s,u,time,amount){
+  const damaged=((u.serial||0)+(u.side||0))&1;
+  const side=damaged?1:-1;
+  const oscillation=globalThis.CORIUM_VIEW?.quality==='low'?0:
+    Math.sin(time*10.7+(u.serial||0)*1.91)*amount;
+  const dip=amount*(.205+.028*oscillation);
+  body.rotation.z-=side*dip;
+  body.rotation.x+=amount*.068;
+  body.position.y-=amount*(.031+.006*oscillation);
+  s.wings[damaged].rotation.z-=side*amount*(.115+.046*oscillation);
+  s.wings[1-damaged].rotation.x-=amount*.135;
+}
+
 export function poseSquire(row,u,p,time,reduced,exit){
   const {body,cargo,squire:s}=row,info=row.g.userData.unitArt;
   info.awareness=info.crewBeat=null;
@@ -263,6 +276,10 @@ export function poseSquire(row,u,p,time,reduced,exit){
       s.wings[j].rotation.z-=sign*(.23*settle+.11*damp);
       s.wings[j].position.x+=sign*.029*settle;
     }
+  }
+  if(!reduced&&!exit&&!reacting&&!contact&&!mining&&!transfer&&!reset){
+    const strain=crewStrain302(u,time);
+    if(strain)listSquire302(body,s,u,time,strain);
   }
   info.motion=motion;info.mineVariant=mining?i:null;
 }

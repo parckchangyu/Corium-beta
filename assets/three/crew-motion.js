@@ -1,4 +1,4 @@
-import {contactPose,hitSpan} from './impact-art.js?rev=ee30062e366f405ae242bc89745540af47966869';
+import {contactPose,hitSpan} from './impact-art.js?rev=0fb6807a1c569c562ea60ccb6995f393b8f41b7b';
 // Season one Tripo crews. The backpack is part of the source mesh.
 // Their worker simulation, board position and cargo count stay authoritative.
 const crewIds=['T-union','T-black_comet','T-astra'];
@@ -115,12 +115,14 @@ function crewStride(u,p,phase,duration){
  const offset=Math.sin(Math.PI*(mark-half))*(.012+.066*spread);
  return (1+((start&1)+3*travel)%2*.5+offset)%1;
 }
-function walkCrew(row,rig,t,loaded,heavy,profile,healing,serial,relief){
+function walkCrew(row,rig,t,loaded,heavy,profile,healing,serial,relief,strain,side){
  const {lean,lag,toolRange}=profile;
  const take=Math.sin(2.39996*serial);
  const delay=lag+.067*take+(heavy?.14:loaded?.076:0);
  const angle=2*Math.PI*t,drive=Math.sin(angle),weight=Math.cos(angle);
- const pelvis=.442-.022*drive*drive-(heavy?.007:loaded?.004:0);
+ const injuredSide=(serial+side)%2?1:-1;
+ const settle=strain*(.017+.011*injuredSide*weight);
+ const pelvis=.442-.022*drive*drive-(heavy?.007:loaded?.004:0)-settle;
  const shift=.008*weight,turn=-(loaded?.057:.096)*Math.sin(angle-.42*delay);
  const pitch=(loaded?lean+(heavy?.054:0):.073)+.013*Math.cos(2*angle-.38);
  const {hip,chest,head}=rig;
@@ -196,6 +198,53 @@ function walkCrew(row,rig,t,loaded,heavy,profile,healing,serial,relief){
 
 function saveTransform(base,v){base.push(v,v.x,v.y,v.z,v.order)}
 
+export function crewStrain302(u,time){
+  if(!(u.hp>0&&u.hp<u.maxhp&&Number.isFinite(u.maxhp)))return 0;
+  const loss=1-u.hp/u.maxhp;
+  const amount=loss*(.35+.65*loss*(3-2*loss));
+  // Ease from the last authored pose, even when scrubbing in reverse.
+  // No previous-frame state or dependence on the rendering frame rate.
+  const hit=u.impact,strike=u.foreman?null:u.strike;
+  let release=(u.crewSpawnAt??-Infinity)+.75;
+  if(Number.isFinite(hit?.at)&&hit.at<=time)release=Math.max(release,hit.at+(hit.result?hitSpan(hit):.24));
+  if(Number.isFinite(strike?.at)&&strike.at<=time){
+    const span=Number.isFinite(strike.duration)&&strike.duration>0?strike.duration:.19;
+    release=Math.max(release,strike.at+span);
+  }
+  if(Number.isFinite(u.healedAt)&&u.healedAt<=time)release=Math.max(release,u.healedAt+.8);
+  const handoff=u.carry?u.loadedAt:u.unloadedAt;
+  if(Number.isFinite(handoff)&&handoff<=time)release=Math.max(release,handoff+(u.carry?.44:.90));
+  return amount*easeCrew((time-release)/.18);
+}
+
+function braceCrew302(row,rig,u,cycle,moving,amount,height,depth){
+  const {chest,head,legs}=rig;
+  const side=((u.serial||0)+(u.side||0))%2?1:-1;
+  const support=moving?.5+.5*side*Math.cos(2*Math.PI*cycle):.5;
+  const pitch=amount*(u.carry?.157:.219)*(.86+.29*support);
+  const bank=-side*amount*(.092+.079*support);
+  chest.rotation.x+=pitch;
+  chest.rotation.z+=bank;
+  head.rotation.x+=amount*(moving?.049:.099);
+  head.rotation.z-=bank*.62;
+  if(u.carry&&!moving){
+    // Moving cargo uses the normal full socket solve below. At rest only
+    // transfer the extra lean, leaving the fitted idle placement intact.
+    const point=row.cargo.position,h=height-.64,c=Math.cos(pitch),s=Math.sin(pitch);
+    const vertical=h*Math.cos(bank);
+    point.z+=vertical*s+depth*(c-1);
+    point.y+=vertical*c-h-depth*s;
+    point.x-=h*Math.sin(bank);
+  }
+  // The low shoulder trails. The other arm draws in to brace the body.
+  for(const leg of legs){
+    const weak=leg.sign===side,arm=leg.arm.rotation;
+    arm.x-=amount*((weak?.65:.47)*arm.x+pitch*.6+(weak?0:.19));
+    arm.z-=bank*.72;
+    leg.elbow.rotation.x-=amount*(weak?.058:.42);
+  }
+}
+
 export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  const a=row.external,d=a.durations;
  // AnimationMixer skips writes for unchanged keys on paused or scrubbed frames.
@@ -245,7 +294,10 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  // A deposit heal may overlap the next departure. Keep its upper-body
  // clip while the feet continue on the same clock as a normal departure.
  const stride=rig&&moving&&!working&&(!reaction||mobileHit||state==='heal');
- if(stride)walkCrew(row,rig,cycle,loaded,heavy,profile,state==='heal',u.serial||0,p.moving?p.footRelief:null);
+ const load=transferBeat(u,time,reduced,terminal);
+ const reset=resetBeat(u,time,reduced,terminal);
+ const strain=rig&&!working&&!reaction&&!contact&&!load&&!reset?crewStrain302(u,time):0;
+ if(stride)walkCrew(row,rig,cycle,loaded,heavy,profile,state==='heal',u.serial||0,p.moving?p.footRelief:null,strain,u.side||0);
  row.g.userData.unitArt.motion=state;
  row.g.userData.unitArt.mineVariant=null;
  if(a.scene&&!reduced&&!terminal&&(!reaction||mobileHit)){
@@ -295,6 +347,7 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  const hauling=loaded&&!terminal&&(!reaction||mobileHit)&&!reduced&&moving&&!working;
  row.cargo.position.set(0,height,depth);
  row.cargo.rotation.z=hauling?.084*Math.sin(4*Math.PI*cycle-.57):0;
+ if(strain)braceCrew302(row,rig,u,cycle,stride,strain,height,depth);
  if(stride&&loaded){
    // The crystal and GLB are siblings. Follow the pack from its chest
    // pivot, including the actual upper-body reaction on mobile hits.
@@ -304,7 +357,6 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  }
  // Keep a double load astride the pack, even at the crest of a step.
  row.cargo.rotation.y=reduced?0:heavy?.13*Math.sin(phase*1.7):phase*1.7;
- const load=transferBeat(u,time,reduced,terminal);
  row.g.userData.unitArt.transfer=load?.phase;
  if(load&&a.scene){
    const {q,settle,bend,lock}=load;
@@ -338,7 +390,6 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    }
  }
  if(heavy&&(!stride||load))row.cargo.position.x-=.056;
- const reset=resetBeat(u,time,reduced,terminal);
  if(reset&&!working&&(!reaction||reaction.name==='heal')){
    const pivot=stride?rig.chest:row.body;
    pivot.rotation.z+=.087*reset;
