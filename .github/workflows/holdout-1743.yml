@@ -1,7 +1,7 @@
-name: BETA 1.743 campaign control and convoy comparison
+name: BETA 1.744 campaign goal 8000 and policy controls
 on:
   push:
-    branches: ['lab/1743-holdout']
+    branches: ['lab/1743-goal8000']
 permissions:
   contents: read
   actions: read
@@ -52,7 +52,7 @@ jobs:
           node field/study.mjs field summary.json merge
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: CORIUM-1743-holdout
+          name: CORIUM-1744-goal
           path: summary.json
           retention-days: 30
           if-no-files-found: error

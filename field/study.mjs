@@ -6,14 +6,14 @@ import {adapt301} from './install.mjs';
 import {readdirSync} from 'node:fs';
 const [dir,dest,slot='0',w='4']=process.argv.slice(2);
 const shards=16;
-const variants=['base','candidate'];
+const variants=['campaign-5000','campaign-8000','prior-ai-8000'];
 // Keep the field files fixed and ignore runtime metadata in comparison.
 function samples(j){
  const batch=[];
  for(let f=0;f<4;f++)for(let s=1;s<=20;s++){
-  const count=s%5===4||f===0&&s>=11&&s<=13?16:s>=11&&s<=13?4:1;
+  const count=4;
   for(let n=0;n<count;n++){
-   const i=j+shards*n,seed=77300000+(i*80+f*20+s-1)*4;
+   const i=j+shards*n,seed=88500000+(i*80+f*20+s-1)*4;
    batch.push([f,s,(j+n+s+f)%4,seed]);
   }
  }
@@ -27,9 +27,9 @@ function check(res,j,digests){
  for(let i=0;i<res.data.length;i++){
   const line=res.data[i];
   assert.deepEqual(line.slice(0,5),[...scenarios[Math.floor(i/2)],i%2]);
-  assert.equal(line.length,7);
+  assert.equal(line.length,8);
   const [f,s]=line;
-  if(s%5!==4&&!(s>=11&&s<=13))assert.deepEqual(line[5],line[6]);
+  if(s%5!==4&&!(s>=11&&s<=13))assert.deepEqual(line[6],line[7]);
  }
  return res.data;
 }
@@ -53,15 +53,17 @@ if(!isMainThread){
  parentPort.postMessage(rows);
 }else{
  const base=load(dir);
- const sources=[base,adapt301(base)];
+ const policy=adapt301(base);
+ const increase=src=>src.replace('goal:5000,tokenSwapCost:200,','goal:8000,tokenSwapCost:200,');
+ const sources=[policy,increase(policy),increase(base)];
  const digests=sources.map(src=>createHash('sha256').update(src).digest('hex'));
- assert.equal(digests[0],'ccbef9b49c01f2efbc193f50d5d74985ed3e5e0a9fdea49b9e66e13613c354aa');
+ assert.equal(digests[0],'8ad55d733c34be3f3c80fe829aa5e155d48c065479324ff8d7df250a614a0fff');
  assert.notEqual(digests[1],digests[0]);
  if(slot==='merge'){
   const parts=readdirSync('parts',{recursive:true}).filter(f=>f.endsWith('pairs.json')).map(f=>JSON.parse(read('parts/'+f))).sort((a,b)=>a.slot-b.slot);
   assert.equal(parts.length,shards);
   const data=parts.flatMap((p,i)=>check(p,i,digests));
-  console.log(digests,'games',data.length*2);
+  console.log(digests,'games',data.length*3);
   writeFileSync(dest,JSON.stringify({digests,variants,data,shards}));
   process.exit(0);
  }
@@ -77,5 +79,5 @@ if(!isMainThread){
  const result={variants,digests,slot:+slot,data};
  check(result,+slot,digests);
  writeFileSync(dest,JSON.stringify(result));
- console.log(digests,'matches',data.length*2,'seconds',(Date.now()-time)/1000);
+ console.log(digests,'matches',data.length*3,'seconds',(Date.now()-time)/1000);
 }
