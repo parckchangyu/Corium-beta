@@ -18,7 +18,7 @@ export async function installFieldUpdate(read,write){
   };
   await patch('v17/season',()=>replace('carrierHP:1600','carrierHP:800'));
   await patch('battle-v15',()=>{
-    replace('goal:3500,tokenSwapCost:300,', 'goal:5000,tokenSwapCost:200,carrierMaxLevel:10,');
+    replace('goal:3500,tokenSwapCost:300,', 'goal:8000,tokenSwapCost:200,carrierMaxLevel:10,');
     // Upgrades record purchases. The base ship is already level one.
     replace('  const level=state.upgrades[side][index];',
       '  const level=state.upgrades[side][index];\n  if(level>=CFG.carrierMaxLevel-1)return null;');

@@ -227,11 +227,11 @@ def check(page, out):
         answer(int(choice == 0))
     for choice in (1, 0):
         step(5)
-        assert page.evaluate('state.corium') == [4960, 4980]
+        assert page.evaluate('state.corium') == [7960, 7980]
         answer(choice)
         play(7)
         assert page.evaluate('state.winner') == choice
-        assert page.evaluate('state.corium[0]') == [5000, 4800][choice]
+        assert page.evaluate('state.corium[0]') == [8000, 7800][choice]
         assert page.evaluate('state.endReason') == 'ore-goal'
         answer(int(choice == 0))
     finish('09E')

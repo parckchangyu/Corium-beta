@@ -36,13 +36,16 @@ function suite(){
     return state.captains.slice();
   }
   // Test both sides and same-tick arrivals against the BETA victory threshold.
-  assert.equal(CFG.goal,5000);
-  for(const [home,away,winner] of [[5000,4999,0],[4999,5000,1],[5000,5000,2]]){
+  assert.equal(CFG.goal,8000);
+  for(const [home,away,winner] of [[8000,7999,0],[7999,8000,1],[8000,8000,2]]){
     setup('union');
     state.corium=[4000,3999];
     battleStep(BATTLE_STEP);
     assert.equal(state.winner,null);
-    state.corium=[4999,4999];
+    state.corium=[5000,5000];
+    battleStep(BATTLE_STEP);
+    assert.equal(state.winner,null);
+    state.corium=[7999,7999];
     battleStep(BATTLE_STEP);
     assert.equal(state.winner,null);
     state.corium=[home,away];

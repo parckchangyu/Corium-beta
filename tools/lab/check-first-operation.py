@@ -53,7 +53,7 @@ try:
         p.wait_for_function("state?.matchMode==='tutorial' && CoriumThree.state().frames>1")
         for choice, won in [('대기',False), ('경계',True), ('예측 공격',True)]:
             p.wait_for_selector('#training[data-step="0"]')
-            assert p.evaluate("state.elapsed===0 && state.troops.length===1 && state.troops[0].carry===20 && state.corium[0]===4980")
+            assert p.evaluate("state.elapsed===0 && state.troops.length===1 && state.troops[0].carry===20 && state.corium[0]===7980")
             if not won:
                 p.screenshot(path=out/'escort.png')
             p.locator('button.trainMark').tap()
@@ -61,9 +61,9 @@ try:
             assert p.evaluate("state.elapsed===0")
             p.locator('.trainCoach').get_by_text('준비 완료', exact=True).tap()
             p.wait_for_selector('#training[data-step="4"]')
-            assert p.evaluate('state.winner===0 && state.corium[0]===5000') == won, choice
+            assert p.evaluate('state.winner===0 && state.corium[0]===8000') == won, choice
             if not won:
-                assert p.evaluate('state.corium[0]===4980')
+                assert p.evaluate('state.corium[0]===7980')
             if choice == '예측 공격':
                 p.screenshot(path=out/'final-delivery.png')
             else:

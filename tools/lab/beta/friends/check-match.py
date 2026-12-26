@@ -126,6 +126,7 @@ def play(host,guest,rule,shots):
           return model.hp===shown.hp&&model.atk===shown.atk&&model.defense===shown.defense;
         })""",expected)
         assert p.evaluate("!state.enemyHand.length&&!state.enemyLibrary.length&&!state.receipt")
+        p.wait_for_function("CFG.goal===8000&&['score0','score1'].every(id=>document.querySelector('#'+id+' .oreGoal')?.textContent.trim()==='/ 8,000')")
     assert host.evaluate("unitById(state.squadIds[0][0]).name")==lead
     first=host.evaluate("deployFirst()")
     second=guest.evaluate("deployFirst()")

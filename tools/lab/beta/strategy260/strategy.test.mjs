@@ -39,7 +39,7 @@ for(const worker of [false,true]){
     s.campaignDifficulty=false;assert.equal(watch260(1),false);
     s.carrierHP[1]=s.carrierMaxHP*.65;assert.equal(watch260(1),true);
     s.campaignDifficulty=true;
-    s.teams[1]='union';s.corium[1]=2700;
+    s.teams[1]='union';s.corium[1]=CFG.goal*.54;
     s.troops.push({...s.troops.find(u=>u.side===1)});
     assert.equal(bank260(1),false);s.round=16;assert.equal(bank260(1),true);
     for(const matchMode of ['training-mock','duel','friend','tutorial']){

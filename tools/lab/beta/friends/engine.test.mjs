@@ -74,6 +74,19 @@ test('a timed-out command window and an entire unattended battle never delegate 
   for(const side of [0,1])assert.equal(e.act(side,{type:'ready'}),false);
 });
 
+test('Both friendly seats keep playing past 5000 and finish on 8000 or carrier loss',()=>{
+  for(const side of [0,1]){
+    const e=room(),s=e.state();
+    s.corium[side]=5000;e.step(.05);assert.equal(s.winner,null);
+    s.corium[side]=7999;e.step(.05);assert.equal(s.winner,null);
+    s.corium[side]=8000;e.step(.05);assert.equal(s.winner,side);
+    assert.equal(s.endReason,'ore-goal');
+    const k=room(),p=k.state();
+    p.carrierHP[1-side]=0;k.step(.05);
+    assert.equal(p.winner,side);assert.equal(p.endReason,'carrier-destroyed');
+  }
+});
+
 for(const side of [0,1]){
   test('seat '+side+' · a floor shot never damages the hull and a direct shot uses authoritative range',()=>{
     for(const direct of [false,true]){
