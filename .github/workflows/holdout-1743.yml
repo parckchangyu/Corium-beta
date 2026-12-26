@@ -1,7 +1,7 @@
-name: BETA 1.743 campaign control and convoy comparison
+name: BETA 1.743 campaign recovery and convoy comparison
 on:
   push:
-    branches: ['lab/1743-holdout']
+    branches: ['lab/1743-recovery']
 permissions:
   contents: read
   actions: read

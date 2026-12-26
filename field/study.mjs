@@ -13,7 +13,7 @@ function samples(j){
  for(let f=0;f<4;f++)for(let s=1;s<=20;s++){
   const count=s%5===4||f===0&&s>=11&&s<=13?16:s>=11&&s<=13?4:1;
   for(let n=0;n<count;n++){
-   const i=j+shards*n,seed=77300000+(i*80+f*20+s-1)*4;
+   const i=j+shards*n,seed=80400000+(i*80+f*20+s-1)*4;
    batch.push([f,s,(j+n+s+f)%4,seed]);
   }
  }
