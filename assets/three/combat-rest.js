@@ -1,4 +1,4 @@
-import {attackFitting,attackPose,joinedArms} from './armament.js?rev=cc92a97614f81a60b202d14a5c8558f79c7fe56f';
+import {attackFitting,attackPose,joinedArms} from './armament.js?rev=9a03cc9ff22b9727ff1e5b74871810c150d9e7f1';
 
 // Only published events load a rig. A strike can appear in several receipts
 // on the same tick; a simultaneous counter and hit count once each. Recording

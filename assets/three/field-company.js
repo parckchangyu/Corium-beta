@@ -1,8 +1,8 @@
 // Read only public positions and receipts, never planned paths or targets.
 // Each gesture runs on battle time so pausing and replay do not add impulses.
-import {hitSpan} from './impact-art.js?rev=cc92a97614f81a60b202d14a5c8558f79c7fe56f';
-import {missedBeat} from './battle-life.js?rev=cc92a97614f81a60b202d14a5c8558f79c7fe56f';
-import {preparing,selectEliteMotion} from './elite-motion-events.js?rev=cc92a97614f81a60b202d14a5c8558f79c7fe56f';
+import {hitSpan} from './impact-art.js?rev=9a03cc9ff22b9727ff1e5b74871810c150d9e7f1';
+import {missedBeat} from './battle-life.js?rev=9a03cc9ff22b9727ff1e5b74871810c150d9e7f1';
+import {preparing,selectEliteMotion} from './elite-motion-events.js?rev=9a03cc9ff22b9727ff1e5b74871810c150d9e7f1';
 const families={U:'union',B:'black_comet',A:'astra',M:'monarch'};
 export function captainSignal(u,state,now){
  if(!u.id||!state?.ultimateCues?.length)return;

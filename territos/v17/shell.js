@@ -805,21 +805,13 @@ globalThis.CoriumTreasury=(()=>{
   }
   function bind(base){
     for(const b of base.querySelectorAll('[data-vault-go]'))b.onclick=()=>open(b.dataset.vaultGo,b.dataset.at);
-    for(const b of base.querySelectorAll('[data-mastery]'))b.onclick=()=>open(unitById(b.dataset.mastery).faction,'roster',b.dataset.mastery);
   }
   function report(r){
     if(!r||r.fragmentsOnly||profileData.master||state?.attempt?.profile!==activeProfile||
         state.attempt.epoch!==profileData.rewardBook.epoch)return '';
     const f=r.faction,free=r.mode==='campaign'&&available(f);
-    const ids=state.winner===0?B.deployed(state).filter(id=>profileData.owned[f].includes(id)):[];
-    const awards=ids.map(id=>{
-      const {wins,rank}=B.mastery(profileData,id);
-      if(!rank||wins!==B.thresholds[rank])return '';
-      return `<button type="button" class="vaultEntry" data-mastery="${id}" aria-haspopup="dialog">${unitById(id).name} · ${B.finishes[rank]} 해금 ›</button>`;
-    }).join('');
-    const win=ids.length?'출격 숙련 +1 · '+ids.length+'명':'';
-    if(!free&&!setReady(f)&&!win)return '';
-    return `<div class="vaultReport">${entry(f,'report')}<small>${win}</small>${awards}</div>`;
+    if(!free&&!setReady(f)&&state.winner!==0)return '';
+    return `<div class="vaultReport">${entry(f,'report')}</div>`;
   }
   function promote(u){
     if(Feedback.reduced())return;
@@ -851,17 +843,21 @@ globalThis.CoriumTreasury=(()=>{
     </svg>`;
   }
   // The inspection light only moves while the player is touching the token
-  // or moving a mouse over it. The ring shows lifetime wins to the next finish.
+  // or moving a mouse over it. The ring always shows the owner's actual fragment progress.
   function inspectFinish(plinth){
     const tilt=e=>{
       const box=plinth.getBoundingClientRect();
       const clamp=x=>Math.max(-1,Math.min(1,x));
       const x=clamp((e.clientX-box.left)/box.width*2-1),y=clamp((e.clientY-box.top)/box.height*2-1);
+      plinth.style.setProperty('--tilt-x',x);
+      plinth.style.setProperty('--tilt-y',y);
       plinth.style.setProperty('--tilt',`rotateY(${x*18}deg) rotateX(${y*-12}deg)`);
       plinth.style.setProperty('--shine',(50-x*44)+'%');
       plinth.dataset.inspect='';
     };
     const rest=()=>{
+      plinth.style.removeProperty('--tilt-x');
+      plinth.style.removeProperty('--tilt-y');
       plinth.style.removeProperty('--tilt');
       plinth.style.removeProperty('--shine');
       delete plinth.dataset.inspect;
@@ -892,7 +888,7 @@ globalThis.CoriumTreasury=(()=>{
     const panel=document.createElement('dialog');
     panel.className='vaultDialog';panel.setAttribute('aria-label','엘리트 수집');
     const find=q=>panel.querySelector(q);
-    let working=false,filter=false,byWins=false,note='',preview=null;
+    let working=false,filter=false,byRank=false,note='',preview=null;
     function redraw(key=null){
       panel.style.setProperty('--alloy',SupplyReveal.tone(team));
       const buttons=teams().map(f=>`<button type="button" data-team="${f}" aria-pressed="${f===team}" aria-label="${tag(f)} 보유 ${tally(f)}">${mark(f)}${tag(f)}<small>${tally(f)}</small></button>`).join('');
@@ -936,43 +932,51 @@ globalThis.CoriumTreasury=(()=>{
       const pool=FactionRegistry.roster(team),wishes=pool.filter(u=>wish(u.id));
       if(!wishes.length)filter=false;
       const all=filter?wishes:pool.slice();
-      if(byWins)all.sort((a,b)=>(row().wins[b.id]||0)-(row().wins[a.id]||0)||Number(have(b.id))-Number(have(a.id)));
+      if(byRank)all.sort((a,b)=>Number(have(b.id))-Number(have(a.id))||
+        B.mastery(owner,b.id).rank-B.mastery(owner,a.id).rank);
       if(!all.some(u=>u.id===id))id=all[0].id;
-      const u=unitById(id),owned=have(id),finish=row().finish[id]||0;
-      const {wins,rank,goal,remaining}=B.mastery(owner,id);
-      const progress=owned?(goal?wins/goal:1):0;
+      const u=unitById(id),owned=have(id),growth=EliteGrowth.status(owner,id);
+      const {rank,rarity,goal,remaining}=B.mastery(owner,id);
+      const progress=!owned?0:growth.cost?Math.min(1,growth.fragments/growth.cost):1;
       if(!note&&owned){
-        if(preview!==null)note=B.finishes[preview]+' 미리보기'+(preview>rank?' · '+B.thresholds[preview]+'승 해금':'');
-        else note=goal?B.finishes[rank+1]+'까지 '+remaining+'승':'모든 외형 해금';
+        if(preview!==null)note=B.finishes[preview]+' 미리보기';
+        else if(!goal)note='최고 등급 · '+rarity;
+        else note=goal+(remaining?'까지 조각 '+remaining+'개 남음':' 승급 가능');
       }
       const foil=B.finishes.map((title,i)=>{
-        const locked=i>rank;
-        const label=locked?title+' 미리보기 · 출격 '+B.thresholds[i]+'승 해금':title+(owner.master?' 미리보기':finish===i?' 적용 중':' 적용');
-        return `<button type="button" data-finish="${i}" aria-pressed="${(preview??finish)===i}"
-          aria-label="${label}" ${preview===i?'data-preview':''}>${locked?lock:''}${title}</button>`;
+        const label=title+(i===rank?' 적용 중':' 미리보기');
+        return `<button type="button" data-finish="${i}" data-rank="${i}" aria-pressed="${(preview??rank)===i}"
+          aria-label="${label}" ${preview===i?'data-preview':''} ${i===rank?'aria-current="true"':''}>
+          ${i>rank?lock:''}${title}</button>`;
       }).join('');
       const source=CampaignRewards.policy.get(id),ticket=Recruitment.status(owner,team);
       const rule=source.kind==='campaign'?missionTitle(source.stage)+' 첫 승리':ticket.available?'세력 선택권 '+ticket.available+'장':tag(team)+' 상자 · 선택권 '+ticket.progress+'/10';
       const panels=all.map(v=>{
         const m=B.mastery(owner,v.id);
-        const label=have(v.id)?'보유 · 출격 '+m.wins+'승'+(m.rank?' · '+B.finishes[m.rank]+' 해금':''):wish(v.id)?'영입 희망':'미보유';
-        const badge=m.rank?`<i aria-hidden="true" data-rank="${m.rank}">${'<i></i>'.repeat(m.rank)}</i>`:'';
+        const label=have(v.id)?'보유 · '+m.rarity:wish(v.id)?'영입 희망':'미보유';
+        const badge=m.rank?`<i aria-hidden="true" data-rank="${m.rank}">${m.rarity}</i>`:'';
         return `<button type="button" data-focus="${v.id}" aria-pressed="${id===v.id}" class="${have(v.id)?'':'vacant'}" aria-label="${v.name} ${label}">
           ${portrait(v.id)}${wish(v.id)?'<strong>★</strong>':''}${badge}<small>${v.id}</small></button>`;
       }).join('');
       return `<article class="vaultDisplay">
-        <div class="vaultPlinth" data-rank="${rank}">${ring(team,progress)}
-          <div class="vaultLens">${RankInsignia.token(u,{preview})}</div></div>
-        <h2>${u.name}</h2>
-        <small>${owned?'Lv.'+EliteGrowth.status(owner,id).level+' · ':''}${u.role} · ◆ ${u.cost}　${owned?'출격 '+wins+'승':'미보유'}</small>
-        ${owned?'<div class="vaultCoats" role="group" aria-label="토큰 외형">'+foil+'</div>':'<small>'+rule+'</small>'}
-        <div class="vaultActions"><button type="button" data-unit="${id}">상세</button>
+        <div class="vaultPlinth" data-rank="${preview??rank}">${ring(team,progress)}
+          <div class="vaultLens">${RankInsignia.token(u,{preview})}</div>
+          ${Feedback.reduced()?'':`<svg class="vaultTouch" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7h6M6 4 3 7l3 3m23-3h-6m3-3 3 3-3 3M13 19V6a2 2 0 0 1 4 0v8-2a2 2 0 0 1 4 0v3a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4l-3 8H15L7 19q0-3 3-2l3 2z"/>
+          </svg>`}
+        </div>
+        <h2>${u.name}${owned?` <small data-rank="${rank}">${rarity}</small>`:''}</h2>
+        <small>${u.role} · ◆ ${u.cost}　${owned?growth.cost?'조각 '+growth.fragments+'/'+growth.cost:'최고 등급':'미보유'}</small>
+        ${owned?'':'<small>'+rule+'</small>'}
+        <div class="vaultActions"><button type="button" data-unit="${id}" ${owned&&growth.ready?'class="vaultPrimary"':''}>${owned?growth.ready?'도감에서 승급':'도감 보기':'상세'}</button>
         ${owned?'<button type="button" data-board-unit="'+id+'">편성</button>':
           '<button type="button" data-wish="'+id+'" aria-pressed="'+wish(id)+'" '+(owner.master?'disabled':'')+'>'+(wish(id)?'★ 희망':'☆ 희망')+'</button>'}
         ${!owned?'<button type="button" data-source="'+id+'">획득처</button>':''}</div></article>
         <article class="vaultGrid"><div><button type="button" data-filter aria-pressed="${filter}" ${wishes.length?'':'disabled'}>★ 영입 희망 ${wishes.length}</button>
-          <button type="button" data-sort aria-pressed="${byWins}" ${filter?'disabled':''}>숙련순 ↓</button></div>
-          <section>${panels}</section></article>`;
+          <button type="button" data-sort aria-pressed="${byRank}" ${filter?'disabled':''}>등급순 ↓</button></div>
+          <section>${panels}</section></article>
+        ${owned?`<div class="vaultCoats" role="group" aria-label="등급별 토큰 미리보기">
+          <span>미리보기</span>${foil}</div>`:''}`;
     }
     function sets(){
       const rewards=B.rewards(owner,team);
@@ -1000,8 +1004,11 @@ globalThis.CoriumTreasury=(()=>{
       if(!current())return panel.close();
       const a=button.dataset;
       note='';
-      if('finish' in a&&(+a.finish>B.unlocked(owner,id)||owner.master)){
-        preview=preview===+a.finish?null:+a.finish;
+      // A preview is transient, including when inspecting a previous rarity.
+      if('finish' in a){
+        const rank=Number(a.finish);
+        if(!Object.hasOwn(B.finishes,rank))return;
+        preview=preview===rank||rank===B.unlocked(owner,id)?null:rank;
         return redraw('[data-finish="'+a.finish+'"]');
       }
       preview=null;
@@ -1016,7 +1023,7 @@ globalThis.CoriumTreasury=(()=>{
         return redraw('[data-focus="'+id+'"]');
       }
       if('filter' in a){filter=!filter;return redraw('[data-filter]')}
-      if('sort' in a){byWins=!byWins;return redraw('[data-sort]')}
+      if('sort' in a){byRank=!byRank;return redraw('[data-sort]')}
       if('order' in a){
         const frame=find('iframe');
         frame.dataset.reverse=a.order;
@@ -1058,16 +1065,13 @@ globalThis.CoriumTreasury=(()=>{
         if(a.wish){
           const next=await toggle(a.wish);
           note=next===null?'다시 시도하세요':next?'영입 희망에 추가':'영입 희망에서 해제';
-        }else if('finish' in a){
-          const saved=await update(d=>B.coating(d,id,+a.finish));
-          note=saved?B.finishes[+a.finish]+' 적용':'저장 상태를 확인하세요';
         }else if(a.bonus){
           const gold=await update(d=>B.claim(d,team,a.bonus));
           if(current())updateCreditReadout();
           note=gold?'◇ '+gold+' 수령':'이미 받았거나 저장할 수 없습니다';
         }
         if(current()){
-          redraw('finish' in a?'[data-finish="'+a.finish+'"]':a.wish?'[data-wish]':null);
+          redraw(a.wish?'[data-wish]':null);
           if(a.bonus)for(const b of pane.querySelectorAll('[data-vault-go]')){
             const holder=b.parentElement;
             if(b.closest('.supplyBay'))b.outerHTML=entry(prefFaction,'shop');
@@ -1144,7 +1148,7 @@ const MissionHonors=(()=>{
   function prep(){
     const units=deck.map(id=>unitById(id)).filter(Boolean).map(u=>EliteGrowth.stats(u,EliteGrowth.status(profileData,u.id)));
     const leader=units[0],g=leader&&EliteGrowth.status(profileData,leader.id);
-    const status=!g?'':g.ready?'성장 가능':g.cost?'조각 '+g.fragments+'/'+g.cost:'최고 레벨';
+    const status=!g?'':g.ready?'승급 가능':g.cost?'조각 '+g.fragments+'/'+g.cost:g.rarity;
     const growth=g&&!profileData.master?'<button type="button" data-captain-growth="'+leader.id+'" '+(g.ready?'data-ready':'')+
       '>캡틴 '+leader.name+' · '+status+' ›</button>':'';
     const hint=growth&&ExpeditionProgress.growthPath(profileData,leader.id,stage);
@@ -1220,8 +1224,6 @@ const ExpeditionProgress=(()=>{
       (team!=='mixed'&&available&&n&&!profileData.master?' data-ready':'')+'>'+
       '<span>미보유 '+n+'</span><b>'+info+' ›</b></button>';
   }
-  // Compare base units at equal level. A player's permanent upgrades must
-  // never make an unopened supply drop look stronger or weaker.
   function compare(unit,base){
     const signed=n=>n>0?'+'+n:String(n);
     return '기본 능력 · '+base.name+' 대비　체력 '+signed(unit.hp-base.hp)+
@@ -1248,7 +1250,7 @@ const ExpeditionProgress=(()=>{
     const tile=u=>{
       const owned=owner.owned[u.faction].includes(u.id);
       const g=EliteGrowth.status(owner,u.id);
-      const status=!owned?'미보유':g.ready?'성장 가능':g.fragments+(g.cost?' / '+g.cost:'')+' 조각';
+      const status=!owned?'미보유':g.ready?'승급 가능':g.fragments+(g.cost?' / '+g.cost:'')+' 조각';
       return `<button type="button" data-elite-id="${u.id}" ${owned?'':'data-missing'} aria-pressed="false">
         ${RankInsignia.portrait(u.id,`<img src="${PortraitArt.url(u.id)}" alt="">`)}<span><b>${u.name}</b><small>${u.role} · 사거리 ${u.rng}</small><em>${status}</em></span>
       </button>`;
@@ -1346,19 +1348,14 @@ const ExpeditionProgress=(()=>{
   function growthPath(data,id,mission=1){
     const g=EliteGrowth.status(data,id);
     if(!g.cost||data.master)return '';
-    if(g.ready){
-      const u=unitById(id),before=EliteGrowth.stats(u,g),after=EliteGrowth.stats(u,{...g,level:g.level+1});
-      const attack=after.atk-before.atk;
-      return 'Lv.'+g.level+' → '+(g.level+1)+' · 체력 +'+(after.hp-before.hp)+
-        (attack?' · 공격 +'+attack:' · 방어 +'+Number(((after.defense-before.defense)*100).toFixed(2))+'%p');
-    }
-    const left=g.cost-g.fragments,prefix='Lv.'+(g.level+1)+'까지 '+left+'조각 · ';
+    if(g.ready)return g.rarity+' → '+g.next+' · 조각 '+g.cost+'개 사용';
+    const left=g.cost-g.fragments,prefix=g.next+'까지 '+left+'조각 · ';
     if(CampaignRewards.hasRegion(data))return prefix+'캡틴 출격 승리 '+left+'회 (회당 +1)';
     const first=mission-missionNumber(mission)+1,faction=unitById(id).faction;
     const pending=Array.from({length:5},(_,i)=>first+i).filter(n=>!CampaignRewards.done(data,faction,n)).length;
     const retries=Math.max(0,left-pending-10);
     const path=left<=pending?'캡틴 출격 승리 '+left+'회':
-      '남은 작전 '+pending+'회 모두 캡틴 출격 승리'+(retries?' 후 추가 '+retries+'승':' 시 성장 가능');
+      '남은 작전 '+pending+'회 모두 캡틴 출격 승리'+(retries?' 후 추가 '+retries+'승':' 시 승급 가능');
     return prefix+'첫 지역 완주 +10 (계정당 1회) · '+path;
   }
   function summary(r){
@@ -1370,10 +1367,10 @@ const ExpeditionProgress=(()=>{
       a.epoch===profileData.rewardBook.epoch&&profileData.owned[r.faction]?.includes(a.leader)?a.leader:null;
     const id=r.regionCaptain||r.captain||leaderId;
     const g=id&&EliteGrowth.status(profileData,id);
-    const caption=g&&(g.ready?'성장 가능':g.cost?g.fragments+' / '+g.cost+' 조각':'최고 레벨');
+    const caption=g&&(g.ready?'승급 가능':g.cost?g.fragments+' / '+g.cost+' 조각':g.rarity);
     const bonus=r.regionCaptain?'<div>첫 지역 완주 · '+unitById(r.regionCaptain).name+' 조각 +10</div>':'';
     const leader=id?'<button type="button" data-grow="'+id+'" '+(g.ready?'data-ready':'')+'>'+unitById(id).name+' · '+caption+' ›'+
-      (g.cost?'<progress aria-label="다음 레벨에 필요한 조각" value="'+Math.min(g.fragments,g.cost)+'" max="'+g.cost+'"></progress>':'')+'</button>':'';
+      (g.cost?'<progress aria-label="다음 승급에 필요한 조각" value="'+Math.min(g.fragments,g.cost)+'" max="'+g.cost+'"></progress>':'')+'</button>':'';
     const recruits=r.members.filter(m=>m.status==='joined').map(m=>
       '<button type="button" data-board="'+m.id+'">'+unitById(m.id).name+' 편성 ›</button>').join('');
     const hint=id&&growthPath(profileData,id,r.stageId);
@@ -1693,7 +1690,7 @@ function arrivalPanel(item){
   // the account, never the result of incrementing the profile during reveal.
   const title=item.duplicate?'보유 조각':'출격 비용';
   const value=item.duplicate?(g.cost?g.fragments+' / '+g.cost:g.fragments+'개'):'◆ '+u.cost;
-  const note=item.duplicate?(g.ready?'성장 가능':g.cost?'Lv.'+g.level:g.promoted?'승급 완료':'승급 가능'):u.specialty;
+  const note=item.duplicate?(g.ready?'승급 가능':g.rarity):u.specialty;
   return `<aside class="arrivalPanel" style="--house:${FactionRegistry.get(u.faction).color}">
     <div><img alt="" src="${PortraitArt.url(u.id)}"><b>${u.id}</b></div>
     <div><span>${title}</span><b>${value}</b><small>${note||u.role}</small></div>
@@ -1797,10 +1794,10 @@ function arrivalPanel(item){
           const id=tile.dataset.detail;
           if(items.some(item=>item.id===id&&item.practice)||!EliteGrowth.status(profileData,id).ready)continue;
           eligible.add(id);tile.classList.add('canGrow250');
-          tile.setAttribute('aria-label',tile.getAttribute('aria-label')+' · 성장 가능');
+          tile.setAttribute('aria-label',tile.getAttribute('aria-label')+' · 승급 가능');
         }
       }
-      receipt.querySelector('.receiptHint').textContent=eligible.size?'성장 가능 '+eligible.size+'명':'토큰을 눌러 상세 보기';
+      receipt.querySelector('.receiptHint').textContent=eligible.size?'승급 가능 '+eligible.size+'명':'토큰을 눌러 상세 보기';
       panel.querySelector('.arrivalPanel')?.remove();
       if(!summary)panel.insertAdjacentHTML('beforeend',arrivalPanel(items[index]));
       const arrival=receipt.querySelector('[data-arrival]');
@@ -1815,7 +1812,7 @@ function arrivalPanel(item){
           const compare=()=>pick.action==='new'&&prefFaction===u.faction&&
             !deck.includes(u.id)&&deck.length===DECK_SIZE;
           const preview=compare();
-          arrival.textContent=u.name+' · '+(pick.action==='growth'?'성장 보기':preview?'교체 비교':'신규 보기')+' ›';
+          arrival.textContent=u.name+' · '+(pick.action==='growth'?'승급 보기':preview?'교체 비교':'신규 보기')+' ›';
           arrival.onclick=()=>{
             if(!dialog.open||receipt.inert||owner!==profileData)return;
             const again=choose();
@@ -2257,7 +2254,7 @@ function reserveDrag290(button,roster,preview) {
     const roleMatch=baseline.findIndex((id,i)=>incoming&&i&&unitById(id).role===unitById(incoming).role);
     let seat=roleMatch>0?roleMatch:Math.min(DECK_SIZE-1,baseline.length),candidate=incoming;
     if(Number.isInteger(dropSeat)&&dropSeat>0&&dropSeat<baseline.length)seat=dropSeat;
-    let work=baseline.slice(),equal=false,busy=false,notice='',entry='',filter='',mineOnly=false;
+    let work=baseline.slice(),busy=false,notice='',entry='',filter='',mineOnly=false;
     let title=meta().name||'',token=portraits()[0],savedMeta=false;
     const modal=document.createElement('dialog');
     modal.className='hangar';modal.dataset.team=team;modal.setAttribute('aria-label','스쿼드 전술 편성');
@@ -2337,9 +2334,8 @@ function reserveDrag290(button,roster,preview) {
       if(!to)return `<h3>${out?name(out)+' 교체':'대원 추가'}</h3>
         ${automatic(out&&unitById(out))}<p>탑승석과 후보를 선택하세요</p>
         <p>미보유 대원은 비교만 가능</p>${seat===0?leadTip(out):''}`;
-      const stats=id=>id&&EliteGrowth.stats(unitById(id),equal?{level:1}:EliteGrowth.status(profile,id));
-      const level=id=>equal?1:EliteGrowth.status(profile,id).level;
-      const a=stats(out),b=stats(to),base=analyze(work),next=analyze(preview());
+      const rarity=id=>owned().includes(id)?EliteGrowth.status(profile,id).rarity:'미보유';
+      const a=out&&unitById(out),b=unitById(to),base=analyze(work),next=analyze(preview());
       const actions=u=>u?skills(u)[0]?.name:'';
       const want=!owned().includes(to)&&globalThis.CoriumTreasury?.wanted;
       const wanted=want&&globalThis.CoriumTreasury.wanted(to);
@@ -2353,10 +2349,10 @@ function reserveDrag290(button,roster,preview) {
         `<p class="fgDelta ${add?'gain':'loss'}"><b>${add?'＋':'−'} ${extra||title}</b>${add?' · '+tip:''}</p>`).join('');
       const shifts=Object.keys(base.counts).filter(k=>base.counts[k]!==next.counts[k]).map(k=>
         `<span class="${base.counts[k]<next.counts[k]?'gain':'loss'}">${k} ${base.counts[k]}→${next.counts[k]}</span>`).join('');
-      return `<div class="fgControls"><button data-equal aria-pressed="${equal}">${equal?'동일 Lv.1':'현재 레벨'}</button>
+      return `<div class="fgControls"><strong>기본 능력치</strong>
         ${want?`<button data-wish="${to}" aria-pressed="${wanted}">${wanted?'★ 찜 해제':'☆ 찜하기'}</button>`:''}
         ${out?'<button data-undo>교체 취소</button>':''}</div>
-        <p>${a?`${a.name} Lv.${level(out)} · ${actions(a)} → `:''}<b>${b.name} Lv.${level(to)}</b></p>
+        <p>${a?`${a.name} · ${rarity(out)} · ${actions(a)} → `:''}<b>${b.name} · ${rarity(to)}</b></p>
         <div class="fgShifts">${shifts}</div>
         
         <div class="fgStats">${[['체력','hp'],['공격','atk'],['방어','defense'],['이동','mov'],['사거리','rng'],['비용','cost']].map(x=>stat(...x)).join('')}</div>
@@ -2524,7 +2520,6 @@ function reserveDrag290(button,roster,preview) {
       else if('reset' in d)choose(baseline);
       else if('theme' in d)choose(starters[+d.theme].ids);
       else if('fit' in d)choose(starters[+d.fit].filled);
-      else if('equal' in d)equal=!equal;
       else if('mine' in d)mineOnly=!mineOnly;
       else if('nav' in d)tab=d.nav;
       const attr=button.getAttributeNames().find(a=>a.startsWith('data-'));

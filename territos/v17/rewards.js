@@ -403,9 +403,7 @@ const TreasuryBook=(()=>{
     monarch:{picks:['M01','M15','M20'],sets:[['계승의 서약','M02','M06','M01'],['침묵의 종','M15','M16','M12']]}
   };
   const milestones=[[8,40],[12,60],[16,80],[20,120]];
-  const finishes=['기본','은박','오로라','각인'];
-  const thresholds=[0,3,10,25];
-  const has=(d,id)=>d.owned[unitById(id)?.faction]?.includes(id)===true;
+  const has=(d,id)=>d?.owned?.[unitById(id)?.faction]?.includes(id)===true;
   const regular=id=>CampaignRewards.policy.get(id)?.kind==='pack';
   const book=d=>d.rewardBook.treasury;
   const units=f=>FactionRegistry.roster(f).map(u=>u.id);
@@ -463,21 +461,19 @@ const TreasuryBook=(()=>{
     }
     row.wishes=row.wishes.filter(id=>!has(d,id));
   }
+  // Victories are historical records only. A single manual promotion owns
+  // both the shard payment and the token shown across the player's screens.
   function mastery(d,id){
-    const wins=has(d,id)?book(d).wins[id]||0:0;
-    let rank=0;
-    while(rank+1<thresholds.length&&wins>=thresholds[rank+1])rank++;
-    const goal=thresholds[rank+1];
-    return {wins,rank,goal,remaining:goal?goal-wins:0};
+    const owned=has(d,id);
+    const entry=EliteGrowth.status(owned||d?.master?d:null,id);
+    const wins=owned?d.rewardBook?.treasury?.wins?.[id]||0:0;
+    return {wins,rank:entry.rank,rarity:entry.rarity,goal:entry.next,
+      remaining:entry.next?Math.max(0,entry.cost-entry.fragments):0};
   }
   const unlocked=(d,id)=>mastery(d,id).rank;
-  function coating(d,id,value){
-    if(d.master||!has(d,id)||!Number.isInteger(value)||value<0||value>unlocked(d,id))return false;
-    if(value)book(d).finish[id]=value;else delete book(d).finish[id];
-    return true;
-  }
   function restore(d,old){
     const b=d.rewardBook;
+    // Keep an empty field for older clients. Legacy choices are never read.
     const row=b.treasury={picked:null,paid:[],wishes:[],wins:{},finish:{}};
     if(!old)return;
     if(regular(old.picked)&&has(d,old.picked))row.picked=old.picked;
@@ -490,10 +486,8 @@ const TreasuryBook=(()=>{
         }
         const n=old.wins?.[id];
         if(Number.isSafeInteger(n)&&n>0)row.wins[id]=Math.min(999999,n);
-        const finish=old.finish?.[id];
-        if(Number.isSafeInteger(n)&&n<=999999&&Number.isInteger(finish)&&finish>0&&finish<=unlocked(d,id))row.finish[id]=finish;
       }
     }
   }
-  return {offers,ready,choose,claim,rewards,has,wish,removeWish,deployed,win,restore,finishes,thresholds,mastery,coating,unlocked};
+  return {offers,ready,choose,claim,rewards,has,wish,removeWish,deployed,win,restore,get finishes(){return EliteGrowth.ranks},mastery,unlocked};
 })();
