@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises';
+import {finishStyles} from './finishes.mjs';
 
 // Only the composed player gets the new collection surface. The stock LAB
 // engine and old snapshots never need an account or the new dialog code.
@@ -48,7 +49,7 @@ function tokenFront(u,personal=false,preview){
   const foil=coat?'data-coat="'+coat+'" style="--cut:url('+tokenUrl(u)+')"':'';
 `);
     s=one(s,'<span class="tokenFront" ','<span class="tokenFront" ${foil} ');
-    s=one(s,'${RankInsignia.pin(u.id,u.promoted)}',"${coat===3?vaultEtch(u.faction):''}${RankInsignia.pin(u.id,u.promoted)}");
+    s=one(s,'${RankInsignia.pin(u.id,u.promoted)}',"${coat?vaultEtch(coat):''}${RankInsignia.pin(u.id,u.promoted)}");
     s=one(s,'  function token(u){','  function token(u,options){');
     s=one(s,'tokenFront({...u,promoted:promoted(u.id)})','tokenFront({...u,promoted:promoted(u.id)},true,options?.preview)');
     s=one(s,'${tokenFront(u)}','${tokenFront(u,true)}');
@@ -78,5 +79,5 @@ function tokenFront(u,personal=false,preview){
     s=one(s,report,report+'\n    CoriumTreasury.bind(panel);');
     return player+'\n'+s;
   });
-  await patch('beta-portal.css',s=>s+'\n'+css);
+  await patch('beta-portal.css',s=>s+'\n'+css+'\n'+finishStyles());
 }

@@ -158,26 +158,33 @@ dialog.vaultDialog{
   background:radial-gradient(ellipse,currentColor,transparent 64%);animation:vault-halo 1.4s ease-out both
 }
 .vaultHalo svg{width:45%;opacity:.8;filter:drop-shadow(0 0 4px #fff)}
+/* Only the shaped bezel receives the foil. The original cutout is the
+   outer mask, the reflection channel is an independent, narrower mask. */
 .tokenFront[data-coat]{isolation:isolate}
-.tokenFront[data-coat]::after{
-  content:"";position:absolute;inset:0;pointer-events:none;
-  -webkit-mask:var(--cut) center/contain no-repeat;mask:var(--cut) center/contain no-repeat;
-  mix-blend-mode:screen;background:linear-gradient(118deg,#adc6e92e 0 36%,#fff9 42%,#92dcff47 47%,#f5f9ff70 50%,#adc6e92e 57%);
-  background-size:270% 100%;background-position:43%;animation:vault-foil 4.7s ease-in-out infinite
-}
-.tokenFront[data-coat="2"]::after{
-  background-image:linear-gradient(116deg,#4779dc26 20%,#80fecd60 32%,#f99ee790 39%,#fff7bb80 43%,#fff7 46%,#71e6fb70 50%,#b673ff5c 54%,#498be75c 61%,#43dd9c29)
-}
-.tokenFront .vaultEtch{
-  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+.tokenFront[data-coat]>.rankClasp{z-index:1}
+.tokenFront[data-coat]>.tokenInlay{
+  position:absolute;inset:0;display:block;pointer-events:none;
+  background:var(--stamp) center/contain no-repeat;
   -webkit-mask:var(--cut) center/contain no-repeat;mask:var(--cut) center/contain no-repeat
 }
-.tokenFront[data-coat="3"]::after{
-  background-image:linear-gradient(116deg,#f09a2317 19%,#faad3c4a 33%,#fff6c788 41%,#ffe9aa66 42%,#fff6 44%,#ffce6633 53%,#bb80171c 61%),
-    radial-gradient(ellipse at center,#823f0000 23%,#ffa52633 55%,#fff6ac50 70%);
-  background-size:270% 100%,100% 100%
+.tokenFront[data-coat]>.tokenInlay::after{
+  content:"";position:absolute;inset:0;
+  -webkit-mask:var(--track) center/contain no-repeat;mask:var(--track) center/contain no-repeat;
+  background-image:linear-gradient(118deg,transparent 33%,#192f55a6 38%,#cdeaffc7 42%,#fff 43% 44%,#c1deff85 45%,transparent 48%,#ffffffbd 50%,#07142685 55%,transparent 63%);
+  background-size:230% 100%;background-position:47% 0;
+  animation:vault-foil 5.8s ease-in-out infinite
 }
-.vaultPlinth[data-inspect] .tokenFront[data-coat]::after{animation:none;background-position:var(--shine) 0,center;background-size:270% 100%,100% 100%}
+.tokenFront[data-coat="2"]>.tokenInlay::after{
+  background-image:linear-gradient(117deg,#ff53b5ac,#9045ffb8 9%,#46deffd4 17%,#afffcfbe 24%,#ffc46aaa 31%,#e457ffbd 39%,#7932ff95 44%,#2bf7ffea 50%,#f6fffaee 51%,#5bfff0b3 53%,#449effa8 62%,#e658ffb0 68%,#ffda76b5 75%,#5effd8c9 84%,#7446ffc5 93%,#d442ffb5);
+  animation:vault-prism 5s ease-in-out infinite alternate
+}
+.tokenFront[data-coat="3"]>.tokenInlay::after{
+  background-image:linear-gradient(116deg,transparent 31%,#ca6b0f94 37%,#ffdc6b88 43%,#fffdd4e8 45%,#fff1a570 48%,transparent 54%,#ffc34d96 59%,transparent 64%)
+}
+.vaultPlinth[data-inspect] .tokenFront[data-coat]>.tokenInlay::after{
+  animation:none;background-position:var(--shine) 0
+}
+@keyframes vault-prism{from{background-position:96% 0}to{background-position:4% 0}}
 .tokenFront[data-material="union"]{--vault-motion:vault-tag}
 .tokenFront[data-material="black_comet"]{--vault-motion:vault-doubloon}
 .tokenFront[data-material="astra"]{--vault-motion:vault-leaf}
@@ -208,13 +215,13 @@ dialog.vaultDialog{
   56%{transform:scale(.94);opacity:1}
   78%{transform:scale(1.038)}
 }
-.inHand .tokenFront[data-coat]::after{animation-iteration-count:1}
+.inHand .tokenFront[data-coat]>.tokenInlay::after{animation-iteration-count:1}
 @keyframes vault-light{from{opacity:.5;transform:translateY(3%) rotateY(34deg)}to{opacity:1;transform:none}}
-@keyframes vault-foil{0%,60%{background-position:100% 0}92%,100%{background-position:0 0}}
+@keyframes vault-foil{0%,34%{background-position:100% 0}78%,100%{background-position:0 0}}
 @keyframes vault-halo{from{transform:scale(.6);opacity:0}25%{opacity:.72}to{transform:scale(1.5);opacity:0}}
-.reduceFx :is(.vaultDialog .tokenFront,.vaultHalo),.reduceFx .tokenFront[data-coat]::after{animation:none}
+.reduceFx :is(.vaultDialog .tokenFront,.vaultHalo),.reduceFx .tokenFront[data-coat]>.tokenInlay::after{animation:none}
 @media(prefers-reduced-motion:reduce){
-  .vaultDialog .tokenFront,.vaultHalo,.tokenFront[data-coat]::after{animation:none!important}
+  .vaultDialog .tokenFront,.vaultHalo,.tokenFront[data-coat]>.tokenInlay::after{animation:none!important}
 }
 @media(max-width:680px){
   .vaultDialog header button{gap:.19em}
