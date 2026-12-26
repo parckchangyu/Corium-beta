@@ -397,9 +397,16 @@ def onboarding(p):
     p.evaluate("""async()=>{await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{EliteGrowth.credit(d,'U01',1000);return true});Expedition.openElite('U01')}""")
     p.locator('#levelUp').tap()
     check('up',1)
-    p.evaluate("""async()=>{await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{const u=unitById('U01');while(EliteGrowth.status(d,u.id).next!=='인피니티'){if(!EliteGrowth.advance(d,u,EliteGrowth.status(d,u.id).rarity))return false}return true});Expedition.openElite('U01')}""")
-    p.locator('#levelUp').tap()
-    check('promote',1)
+    # The final shard payment awards the badge in the same transaction.
+    # There is no separate promotion button or second onboarding dialog.
+    for rarity in ('레어','에픽','레전더리','울트라','인피니티'):
+        p.locator('#levelUp').tap()
+        p.wait_for_function("""rank=>profileData.growth.U01.rarity===rank&&
+          document.querySelector('#eliteLevel')?.textContent===rank""",arg=rarity)
+        assert not guide.count(),rarity
+    assert not p.locator('#levelUp').count()
+    assert p.locator('#sheetToken .rankClasp').count()==1
+    assert p.evaluate("profileData.growth.U01.invested===810&&profileData.growth.U01.promoted")
     p.set_viewport_size({'width':844,'height':390})
     for key,win,number,n in [('win',0,1,2),('loss',1,1,1),('commander',0,2,1)]:
         p.evaluate("""async ([win,number])=>{
