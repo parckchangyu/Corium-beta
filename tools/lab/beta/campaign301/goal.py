@@ -13,6 +13,7 @@ def engine(root,goal):
     start=shell.index('const CampaignMissions=')
     block=shell[start:shell.index('function launchCampaign()',start)]
     assert src.count(f'goal:{goal},tokenSwapCost:200,')==1
+    src=src.replace('"engineVersion":"1.745"','"engineVersion":"1.744"')
     return src.replace('"engineVersion":"1.744"','"engineVersion":"1.742"')+'\n;'+block
 
 def check(data,before,after):

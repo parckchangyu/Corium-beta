@@ -9,13 +9,20 @@ function carryWound302(id,plan,u,p,now,battle){
   const gait=plan.gait;
   if(gait ? plan.phase!=='walk'||gait.reverse||gait.bend :
             plan.name!=='idle'||plan.phase!=='idle'||p.moving)return;
-  if(plan.reaction||plan.recoveryLayer||plan.arrival||plan.status||plan.inertia||plan.turnStep||
+  if(plan.reaction||plan.recoveryLayer||plan.arrival||plan.status||plan.turnStep||
      plan.outcome||plan.delivery?.attack||plan.delivery?.brace||plan.watch?.turning||
      plan.forced||plan.pivot||plan.relock||p.pivot||p.forced||p.relock||p.backStep||p.miss||
      u.passing||/^(order|command)-/.test(plan.accent))return;
 
   const age=now-(u.entryAt??u.deployedAt??0),loss=1-u.curhp/u.hp;
-  const level=(.32*loss+.68*smooth(loss))*smooth((age-.32)/.4);
+  let level=(.32*loss+.68*smooth(loss))*smooth((age-.32)/.4);
+  // Let the planted foot take the first compression. Ease back in during
+  // the existing follow-through, before even the shortest recoil ends.
+  // Measure from the step itself so a seek or a skipped draw gives the same weight.
+  if(!gait&&Number.isFinite(u.stepAt)&&u.stepDuration>0){
+    const since=now-(u.stepAt+u.stepDuration);
+    if(since>=-1e-7)level*=smooth((since-.08)/.23);
+  }
   if(!level)return;
 
   // Carry one shoulder low. The leading foot takes more weight once per

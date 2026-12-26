@@ -80,3 +80,24 @@ check('302 · preserve combat cues, reduced motion, terminal poses and off-field
     for(const hp of [0,-2,NaN,100,110])assert.equal(sample(id,hp).burden302,undefined);
   }
 });
+
+check('302 · injury eases onto the planted foot on the public clock, including on a seek',()=>{
+  for(const id of Object.keys(art.ROSTER_MOTION)){
+    const memory=art.motionMemory(),unit={stepAt:2,stepDuration:.4,sx:1,sy:3,
+      locomotion:{at:2,entry:true,exit:false,index:1}};
+    sample(id,15,{dt:.35,walking:true,memory,unit});
+    let previous=0;
+    const full=sample(id,15).burden302.level;
+    for(let i=0;i<=14;i++){
+      const dt=.4+i/24;
+      const pose=sample(id,15,{dt,memory,unit});
+      const level=pose.burden302?.level??0;
+      assert.equal(level,sample(id,15,{dt,unit}).burden302?.level??0,id+' seek '+i);
+      assert.ok(level>=previous&&level-previous<.25,id+' weight '+i);
+      if(i<=1)assert.equal(level,0);
+      if(i===4)assert.ok(pose.inertia&&level>0&&level<full);
+      if(i>=8)assert.equal(level,full);
+      previous=level;
+    }
+  }
+});
