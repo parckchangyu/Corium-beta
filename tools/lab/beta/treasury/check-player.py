@@ -131,6 +131,19 @@ def check(page, width, shots, pairs):
     assert page.locator('.vaultPlinth').evaluate('el=>!el.getAnimations({subtree:true}).length&&!el.onpointermove')
     fit()
     snap('preview')
+    tap('.vaultDialog [data-enlarge]')
+    page.wait_for_selector('.mintViewer .tokenFront[data-minted][data-coat="6"]')
+    assert page.locator('.mintCaption b').inner_text() == '인피니티'
+    assert page.locator('.mintViewer .tokenFront').bounding_box()['height'] > 175
+    fit()
+    snap('enlarged')
+    tap('.vaultDialog [data-finish="4"]')
+    page.wait_for_selector('.mintViewer .tokenFront[data-minted][data-coat="4"]')
+    assert page.locator('.mintCaption b').inner_text() == '레전더리'
+    tap('.vaultDialog [data-enlarge]')
+    assert page.locator('.vaultDisplay .tokenFront[data-coat="4"]').count() == 1
+    assert page.locator('.vaultGrid [data-focus=U16] .tokenFront[data-coat="1"]').count() == 1
+    assert page.evaluate('JSON.stringify([profileData,deck,localStorage.getItem(PROFILE_DB)])') == prior
     tap('.vaultDialog [data-sort]')
     assert page.locator('.vaultGrid [data-focus]').first.get_attribute('data-focus') == 'U16'
     assert page.locator('.vaultDisplay [data-coat="1"]').count() == 1

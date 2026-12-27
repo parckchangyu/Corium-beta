@@ -169,99 +169,89 @@ dialog.vaultDialog{
 .vaultNotes h2{color:var(--alloy)}
 .vaultNotes>button{width:100%}
 .vaultNotes>div{max-height:36%}
-.vaultHalo{
-  position:absolute;inset:0;pointer-events:none;z-index:3;display:grid;place-items:center;
-  background:radial-gradient(ellipse,currentColor,transparent 64%);animation:vault-halo 1.4s ease-out both
+/* A single native token image is also our missing-asset fallback. */
+.tokenFront[data-coat]>:is(.tokenSlab,.tokenBust,.tokenInlay){display:none}
+.tokenFront[data-minted]>img{opacity:0}
+.tokenFront[data-minted]>:is(.tokenSlab,.tokenBust,.tokenInlay),
+.tokenFront[data-minted]>.tokenInlay::after{
+  display:block;position:absolute;inset:0;pointer-events:none;
+  background-position:center;background-size:contain;background-repeat:no-repeat
 }
-.vaultHalo svg{width:45%;opacity:.8;filter:drop-shadow(0 0 4px #fff)}
-/* The ornamental strip gets its own reflection mask. Keep all specular
-   sweeps on the bezel, even on cloned hand and reward tokens. */
-.tokenFront[data-coat]{isolation:isolate}
-.tokenFront[data-coat]>.rankClasp{z-index:1}
-.tokenFront[data-coat]>.tokenInlay{
-  position:absolute;inset:0;display:block;pointer-events:none;
-  background:var(--stamp) center/contain no-repeat;
-  -webkit-mask:var(--cut) center/contain no-repeat;mask:var(--cut) center/contain no-repeat
-}
-.tokenFront[data-coat]>.tokenInlay::after{
-  content:"";position:absolute;inset:0;
-  -webkit-mask:var(--track) center/contain no-repeat;mask:var(--track) center/contain no-repeat;
-  background-image:linear-gradient(118deg,transparent 33%,#192f55a6 38%,#cdeaffc7 42%,#fff 43% 44%,#c1deff85 45%,transparent 48%,#ffffffbd 50%,#07142685 55%,transparent 63%);
-  background-size:230% 100%;background-position:47% 0
-}
-.tokenFront[data-coat="3"]>.tokenInlay::after{
-  background-image:linear-gradient(112deg,transparent 33%,#48186080 35%,#ff90edcf 41%,#fff 43% 44%,transparent 45%,#a1deffa8 49%,#fff 50%,#6329b9aa 52%,transparent 63%);
-  animation:vault-foil 4.6s ease-in-out infinite
-}
-.tokenFront[data-coat="4"]>.tokenInlay::after{
-  background-image:linear-gradient(117deg,#ff53b5ac,#9045ffb8 9%,#46deffd4 17%,#afffcfbe 24%,#ffc46aaa 31%,#e457ffbd 39%,#7932ff95 44%,#2bf7ffea 50%,#f6fffaee 51%,#5bfff0b3 53%,#449effa8 62%,#e658ffb0 68%,#ffda76b5 75%,#5effd8c9 84%,#7446ffc5 93%,#d442ffb5);
-  opacity:.78;animation:vault-prism 5s ease-in-out infinite alternate
-}
-.tokenFront[data-coat="5"]>.tokenInlay::after{
-  background-image:linear-gradient(131deg,#ffc85e77,#f2290955 12%,transparent 19%,#ff3f2077 24%,#fff385b8 28%,#ff683688 31%,transparent 43%,#ff5c13a8 48%,#fffbb5eb 51%,#ff4d00a8 55%,transparent 63%,#f452119c 76%,#ffdb79cf 84%,transparent);
-  animation:vault-prism 3.2s ease-in-out infinite alternate
+.tokenFront[data-minted]>.tokenSlab{background-image:var(--die)}
+.tokenFront[data-minted]>.tokenBust{background-image:var(--bust)}
+.tokenFront[data-minted]>.tokenInlay{background-image:var(--trim)}
+.tokenFront[data-minted]>.tokenInlay::after{
+  content:"";-webkit-mask:var(--trim) center/contain no-repeat;mask:var(--trim) center/contain no-repeat;
+  background-image:linear-gradient(112deg,transparent 33%,#fff2c350 41%,#fffcebca 44%,transparent 46%,#fff5da6b 50%,transparent 53%);
+  background-size:235% 100%;background-position:var(--shine,35%) 0
 }
 .tokenFront[data-coat="6"]>.tokenInlay::after{
-  background-image:linear-gradient(123deg,#24169285,#12e9f2a3 13%,#f0fffa 16%,transparent 20%,#b47ff08c 26%,transparent 32%,#78b4ff94 40%,#22f3e0bd 48%,#fff 49%,#52e4f988 50%,#442ab269 54%,transparent 64%,#b4fffc99 73%,#fff 76%,#5db5ed94 79%,transparent 81%,#65ffe572);
-  animation:vault-prism 4.3s ease-in-out infinite alternate-reverse
+  background-image:linear-gradient(114deg,transparent 26%,#ffb7ff3b 37%,#88ebff84 41%,#fffff7ed 44%,transparent 45%,#fff6df91 49%,#ffe79930 51%,transparent 57%)
 }
-:is(.vaultPlinth,.artifactArt)[data-inspect] .tokenFront[data-coat]>.tokenInlay::after{
-  animation:none;background-position:var(--shine) 0
+/* Set the legacy award into the socket at the foot of the die. */
+.tokenFront[data-minted]{--foot:85.5%}
+.tokenFront[data-minted][data-material="monarch"]{--foot:83%}
+.tokenFront[data-minted][data-material="astra"]{--foot:77.5%}
+.tokenFront[data-minted][data-material="black_comet"]{--foot:83.3%}
+.tokenFront[data-minted]>.rankClasp{
+  right:45%;top:calc(var(--foot) - 5%);width:10%;bottom:auto;z-index:1
 }
-@keyframes vault-prism{from{background-position:96% 0}to{background-position:4% 0}}
-
-/* Keep the die, milled edge, rim and relief on separate planes. Their
-   spacing scales with the square token, not the height of the dialog. */
 .vaultLens{transform-style:preserve-3d}
 .artifactArt:has(>.tokenFront){touch-action:none;container-type:inline-size}
-.artifactArt>.tokenFront{transform:perspective(740px) var(--tilt,rotateY(0));pointer-events:none}
-.tokenFront[data-relief]{
-  --unit:min(1cqw,1cqh);--metal:#65caff;--rise:6;
-  isolation:auto;transform-style:preserve-3d;filter:none
+.artifactArt>.tokenFront{transform:perspective(800px) var(--tilt,rotateY(0));pointer-events:none}
+.artifactArt:not([data-inspect])>.tokenFront,.vaultPlinth:not([data-inspect]) .vaultLens{transform:rotateY(0)}
+:is(.artifactArt,.vaultLens)>.tokenFront[data-relief]{
+  --unit:min(1cqw,1cqh);--rise:3.4;--rim:#8dbfdb;
+  transform-style:preserve-3d;filter:none
 }
 .artifactArt>.tokenFront[data-relief]{--unit:1cqw}
-.tokenFront[data-relief][data-coat="3"]{--metal:#bf8aff}
-.tokenFront[data-relief][data-coat="4"]{--metal:#f3cb6f;--rise:7}
-.tokenFront[data-relief][data-coat="5"]{--metal:#ff7047;--rise:7}
-.tokenFront[data-relief][data-coat="6"]{--metal:#71f8fd;--rise:8}
-.tokenFront[data-relief]>img{opacity:0}
-.tokenFront[data-relief]::before,.tokenFront[data-relief]::after,
-.tokenSlab,.tokenSlab::before,.tokenSlab::after,.tokenBust{
-  content:"";position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none
+:is(.artifactArt,.vaultLens)>.tokenFront[data-coat="3"]{--rim:#b399db;--rise:5}
+:is(.artifactArt,.vaultLens)>.tokenFront[data-coat="4"]{--rim:#f3cb6f;--rise:6}
+:is(.artifactArt,.vaultLens)>.tokenFront[data-coat="5"]{--rim:#ff7047;--rise:6.5}
+:is(.artifactArt,.vaultLens)>.tokenFront[data-coat="6"]{--rim:#95f7fd;--rise:7}
+:is(.artifactArt,.vaultLens)>.tokenFront[data-relief]>.tokenSlab{transform-style:preserve-3d}
+:is(.artifactArt,.vaultLens)>.tokenFront[data-relief]>.tokenSlab::before,
+:is(.artifactArt,.vaultLens)>.tokenFront[data-relief]>.tokenSlab::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  -webkit-mask:var(--die) center/contain no-repeat;mask:var(--die) center/contain no-repeat;
+  background:linear-gradient(130deg,#131328 5%,var(--rim) 23%,#08141f 43%,var(--rim) 65%,#111328 90%);
+  transform:translateZ(calc(var(--unit) * -3.3));filter:brightness(.65)
 }
-.tokenFront[data-relief]::before{background:var(--die) center/contain no-repeat;transform:scaleX(-1)}
-.tokenFront[data-relief][data-material=monarch]::before{transform:none}
-.tokenFront[data-relief][data-promoted]::before{filter:drop-shadow(0 0 1.5px #ffdd8c) drop-shadow(0 0 4px #ffe19666)}
-.tokenSlab{transform-style:preserve-3d}
-.tokenSlab::before,.tokenSlab::after,.tokenFront[data-relief]::after{
-  -webkit-mask:var(--cut) center/contain no-repeat;mask:var(--cut) center/contain no-repeat;
-  background:linear-gradient(130deg,#080e19 10%,var(--metal) 23%,#08141f 43%,var(--metal) 65%,#111328 90%)
+:is(.artifactArt,.vaultLens)>.tokenFront[data-relief]>.tokenSlab::after{
+  transform:translateZ(calc(var(--unit) * -1.6));filter:brightness(.39)
 }
-.tokenSlab::before{transform:translateZ(calc(var(--unit) * -4.8));filter:brightness(.8)}
-.tokenSlab::after{transform:translateZ(calc(var(--unit) * -3.2));filter:brightness(.45)}
-.tokenFront[data-relief]::after{transform:translateZ(calc(var(--unit) * -1.6))}
-.tokenFront[data-relief]>.tokenInlay{transform:translateZ(var(--unit))}
-.tokenFront[data-relief]>.rankClasp{transform:translateZ(calc(var(--unit) * 9))}
-.tokenFront[data-relief]>.tokenBust{
-  object-fit:contain;image-rendering:pixelated;
-  transform:translateZ(calc(var(--unit) * var(--rise))) scale(.97);
-  filter:drop-shadow(calc(var(--tilt-x,0) * var(--unit) * -1.6) calc(2px - var(--tilt-y,0) * var(--unit)) 2px #040712cc)
+:is(.artifactArt,.vaultLens)>.tokenFront[data-relief]>.tokenBust{
+  transform:translateZ(calc(var(--unit) * var(--rise)));
+  filter:drop-shadow(calc(var(--tilt-x,0) * var(--unit) * -1.6) calc(2px - var(--tilt-y,0) * var(--unit)) 2px #04071298)
 }
+:is(.artifactArt,.vaultLens)>.tokenFront[data-relief]>.tokenInlay{
+  transform:translateZ(calc(var(--unit) * (var(--rise) + .6)))
+}
+:is(.artifactArt,.vaultLens)>.tokenFront[data-relief]>.rankClasp{
+  transform:translateZ(calc(var(--unit) * (var(--rise) + .9)))
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) :is(.vaultLens,.artifactArt>.tokenFront){transition:transform .16s ease-out}
+  html:not(.reduceFx) :is(.vaultPlinth[data-inspect] .vaultLens,.artifactArt[data-inspect]>.tokenFront){transition-duration:.055s}
+  html:not(.reduceFx) :is(.artifactArt,.vaultLens)>.tokenFront[data-minted]>.tokenInlay::after{animation:mint-glint 4.4s ease-in-out infinite}
+  html:not(.reduceFx) :is(.artifactArt,.vaultLens)>.tokenFront[data-minted][data-coat="6"]>.tokenInlay::after{animation-duration:3.1s}
+  html:not(.reduceFx) :is(.artifactArt,.vaultLens)>.tokenFront[data-relief]:not([data-coat="2"])>.tokenBust{animation:vault-rise 3.6s ease-in-out alternate infinite}
+  html:not(.reduceFx) [data-inspect]>.tokenFront[data-minted]>.tokenInlay::after,
+  html:not(.reduceFx) [data-inspect] .vaultLens>.tokenFront[data-minted]>.tokenInlay::after{animation:none}
+  html:not(.reduceFx) [data-inspect] .tokenFront[data-relief]:not([data-coat="2"])>.tokenBust{animation-play-state:paused}
+}
+@keyframes mint-glint{0%,18%{background-position:100% 0}63%,100%{background-position:0 0}}
 .tokenFront[data-material="union"]{--vault-motion:vault-tag}
 .tokenFront[data-material="black_comet"]{--vault-motion:vault-doubloon}
 .tokenFront[data-material="astra"]{--vault-motion:vault-leaf}
 .tokenFront[data-material="monarch"]{--vault-motion:vault-shield}
 @media(prefers-reduced-motion:no-preference){
   html:not(.reduceFx) .vaultDisplay .tokenFront{animation:var(--vault-motion,vault-light) .38s ease-out backwards}
-  html:not(.reduceFx) .tokenFront[data-relief]:not([data-coat="2"])>.tokenBust{animation:vault-rise 3.6s ease-in-out alternate infinite}
-  html:not(.reduceFx) [data-inspect] .tokenFront[data-relief]:not([data-coat="2"])>.tokenBust{animation-play-state:paused}
-  html:not(.reduceFx) :is(.vaultLens,.artifactArt>.tokenFront){transition:transform .16s ease-out}
-  html:not(.reduceFx) :is(.vaultPlinth[data-inspect] .vaultLens,.artifactArt[data-inspect]>.tokenFront){transition-duration:.055s}
   html:not(.reduceFx) #supplyReveal[data-phase=token]:not(.still) .supplyTile[data-result=new] .tokenFront{
     animation:var(--vault-motion,vault-light) .62s cubic-bezier(.22,.64,.29,1) backwards
   }
 }
-@keyframes vault-rise{to{translate:0 -.65% var(--unit)}}
+@keyframes vault-rise{to{translate:0 -.47% 0}}
 @keyframes vault-tag{
   from{transform:translateY(-24%) rotate(-12deg);opacity:.15}
   55%{transform:translateY(2%) rotate(4deg);opacity:1}
@@ -280,38 +270,43 @@ dialog.vaultDialog{
   56%{transform:scale(.94);opacity:1}
   78%{transform:scale(1.038)}
 }
-.inHand .tokenFront[data-coat]>.tokenInlay::after{animation-iteration-count:1}
 @keyframes vault-light{from{opacity:.5;transform:translateY(3%) rotateY(34deg)}to{opacity:1;transform:none}}
-@keyframes vault-foil{0%,34%{background-position:100% 0}78%,100%{background-position:0 0}}
-@keyframes vault-halo{from{transform:scale(.6);opacity:0}25%{opacity:.72}to{transform:scale(1.5);opacity:0}}
-.reduceFx :is(.vaultDialog .tokenFront,.vaultHalo),.reduceFx .tokenFront[data-coat]>.tokenInlay::after{animation:none}
+.reduceFx .vaultDialog .tokenFront{animation:none}
 @media(prefers-reduced-motion:reduce){
-  .vaultDialog .tokenFront,.vaultHalo,.tokenFront[data-coat]>.tokenInlay::after{animation:none!important}
+  .vaultDialog .tokenFront{animation:none!important}
 }
-@media(max-width:680px){
-  .vaultDialog header button{gap:.19em}
-  .vaultDialog nav button,.vaultDialog nav button[aria-pressed=true]{padding-inline:.78em}
-  .vaultDialog .vaultGroups button small{font-size:10px}
-  .vaultDisplay button{padding-inline:.45em}
-  .vaultDialog .vaultNotes{padding:0}
-  .vaultDialog .vaultGroups article{padding:.4em}
-  #menuPanel .houseFilters .vaultEntry{padding-inline:.35em}
+/* Sample the jewellery smoothly when a complete token fits in a small slot.
+   The base character's original dot rendering remains untouched. */
+.tokenFront[data-minted]>:is(.tokenSlab,.tokenInlay,.tokenBust){image-rendering:auto}
+.vaultGrid section button:not(.vacant){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;align-items:center;
+  background:radial-gradient(ellipse at 36% 58%,var(--pale),transparent 73%),#071521
 }
-@media(orientation:portrait){
-  dialog.vaultDialog[open],dialog.vaultDialog::backdrop{visibility:hidden;pointer-events:none}
+.vaultGrid section button .tokenFront{display:block;position:absolute;left:3%;top:3%;height:94%;width:auto;max-width:63%;margin:0}
+.vaultGrid section button:not(.vacant) small{inset:auto 3% 5% auto;background:transparent;padding:0;opacity:.76}
+.vaultGrid section button:has(.tokenFront) [data-rank]{inset:10% 5% auto auto;display:block;width:.58em;height:.58em;transform:rotate(45deg);background:var(--rarity);border:1px solid #fff7;padding:0;font-size:1em;color:transparent;overflow:hidden}
+.vaultDisplay .vaultPlinth button[data-enlarge]{
+  position:absolute;right:2%;top:4%;padding:0;width:var(--height);height:var(--height);
+  background:#06121eb0;color:#e9fbff;touch-action:manipulation
 }
-#supplyReveal .vaultEngraving{display:none}
-#supplyReveal[data-phase=token] .vaultEngraving{
-  position:absolute;display:block;top:44%;left:50%;width:min(116dvh,84vw);height:auto;
-  translate:-50% -50%;pointer-events:none;z-index:-1;color:var(--house);
-  background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--house) 29%,transparent),transparent);
-  filter:drop-shadow(0 0 1dvh color-mix(in srgb,var(--house) 38%,transparent))
+.vaultPlinth button[data-enlarge] svg{width:60%;height:60%}
+dialog.vaultDialog[data-enlarged]{
+  grid-template-rows:minmax(0,1fr) auto;background:#050f1b;
+  border-color:#c7a87874
 }
-@media(prefers-reduced-motion:no-preference){
-  #supplyReveal[data-phase=token]:not(.still) .vaultEngraving{animation:vault-arrival .63s ease-out both}
+.mintViewer{
+  position:relative;display:grid;grid-template-columns:1fr 49% 1fr;gap:.15em;
+  grid-template-rows:minmax(0,1fr);align-items:center;text-align:center;
+  background:radial-gradient(ellipse at 50% 42%,color-mix(in srgb,var(--rarity) 18%,transparent),transparent 60%),
+    linear-gradient(160deg,#0d1c2a,#07101e 65%,#101a24);
+  border-bottom:1px solid #c7a8784f
 }
-@keyframes vault-arrival{
-  0%{opacity:0;transform:scale(.68)}
-  58%{opacity:1;transform:scale(1.055)}
-  100%{opacity:.92;transform:none}
-}
+.vaultDialog .mintViewer .vaultPlinth{background:none;overflow:visible}
+.mintViewer .vaultLens{height:min(94cqh,92cqw);width:min(94cqh,92cqw)}
+.mintViewer .mintName,.mintViewer .mintCaption{display:grid;justify-items:center;gap:.48em;pointer-events:none}
+.mintViewer .mintName svg{width:2.4em;height:2.4em;color:var(--alloy)}
+.mintViewer b{font-size:1.42em;font-weight:780;line-height:1.14;letter-spacing:-.04em;word-break:keep-all}
+.mintViewer .mintCaption b{font-size:1.76em;color:var(--rarity)}
+.mintViewer .mintCaption span{color:#f1dcb6}
+.vaultDialog .mintViewer button{position:absolute;top:.5em;left:.55em;border-color:#bfdeed3d;background:#0b1723;z-index:2}
+.vaultDialog .mintViewer button[data-close]{left:auto;right:.5em;width:var(--height);font-size:1.2em;padding:0}

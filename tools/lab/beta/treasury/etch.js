@@ -1,5 +1,5 @@
-// Keep the badge above the metal and the portrait outside its reflection.
-// Self-contained SVG backgrounds also work on a duplicate drag token.
+// Real DOM layers also survive a drag clone, including the gilded pin.
 function vaultEtch(coat){
-  return '<i class="tokenInlay'+(coat>=4?' vaultEtch':'')+'" aria-hidden="true"></i>';
+  return '<i class="tokenSlab" aria-hidden="true"></i><i class="tokenBust" aria-hidden="true"></i>'+
+    '<i class="tokenInlay'+(coat>=4?' vaultEtch':'')+'" aria-hidden="true"></i>';
 }

@@ -1,0 +1,55 @@
+/* A promotion temporarily occupies only the miniature's display case.
+   The real token stays in the header and every dossier control remains live. */
+.eliteModelStage .rankReveal{
+  position:absolute;inset:0;z-index:3;isolation:isolate;pointer-events:none;
+  display:grid;grid-template-rows:minmax(0,1fr) auto;container-type:size;
+  color:#f5dba5;background-color:#07111d;
+  background-image:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--alloy) 32%,#07111d),transparent 70%),
+    linear-gradient(150deg,#ffffff0b,transparent 42%,#0003);
+  box-shadow:inset 0 0 0 1px #f5dba546
+}
+body:has(#onboarding[open]) .rankReveal{visibility:hidden}
+.rankReveal .rankLight{
+  display:grid;grid-template:100% / 100%;place-items:center;container-type:size;
+  background:radial-gradient(ellipse 42% 8% at 50% 98%,#000a,transparent)
+}
+.rankLight>svg,.rankLight>.artifactArt{
+  grid-area:1 / 1;width:min(95cqw,96cqh);aspect-ratio:1;min-width:0;max-width:none;
+  height:auto;display:block;pointer-events:none
+}
+.rankLight>svg{opacity:.44}
+.rankLight>.artifactArt{filter:drop-shadow(0 4px 5px #0008)}
+.eliteSheet.eliteDossier .rankLight .tokenFront{
+  position:relative;display:block;width:100%;height:100%;max-width:none
+}
+.eliteModelStage .rankReveal canvas{pointer-events:none;z-index:auto;cursor:inherit}
+.rankReveal .rankCaption{
+  display:flex;justify-content:center;align-items:center;
+  gap:.5em;padding:.5em .35em .68em;white-space:nowrap;
+  font-size:clamp(10px,min(5.7cqw,6.6cqh),19px);line-height:1.1;font-weight:650;
+  background:linear-gradient(90deg,transparent,#f6d9a98c,transparent) top center / 80% 1px no-repeat
+}
+.rankCaption svg{width:1.23em;height:1.23em;flex:none;color:var(--alloy)}
+.rankCaption span{overflow:hidden;text-overflow:ellipsis;color:#f1f5fe}
+.rankCaption b{font-weight:780;border-left:1px solid #e5c3866e;padding-left:.5em}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) .rankReveal:not([data-still]){animation:rank-appear 2.35s ease both}
+  html:not(.reduceFx) .rankReveal:not([data-still]) .rankLight>svg{animation:rank-engrave 1.5s ease-out both}
+  html:not(.reduceFx) .rankReveal:not([data-still]) .artifactArt{animation:rank-unveil 1s cubic-bezier(.18,.72,.26,1) both}
+  html:not(.reduceFx) .rankReveal:not([data-still]) .rankCaption{animation:rank-caption .42s .19s ease-out both}
+}
+@keyframes rank-appear{
+  0%,100%{opacity:0}
+  8%,86%{opacity:1}
+}
+@keyframes rank-engrave{
+  from{transform:rotate(-38deg) scale(.62);opacity:0}
+  36%{opacity:.8}
+  to{transform:rotate(0);opacity:.44}
+}
+@keyframes rank-unveil{
+  from{transform:perspective(650px) rotateY(-72deg) scale(.58)}
+  57%{transform:perspective(650px) rotateY(13deg) scale(1.02)}
+  to{transform:perspective(650px) rotateY(0) scale(1)}
+}
+@keyframes rank-caption{from{opacity:0;transform:translateY(6px)}}

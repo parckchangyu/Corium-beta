@@ -1,10 +1,9 @@
 import {readFile} from 'node:fs/promises';
-import {finishStyles} from './finishes.mjs';
 
 // Only the composed player gets the new collection surface. The stock LAB
 // engine and old snapshots never need an account or the new dialog code.
 export async function installTreasury(patch,one){
-  const [ledger,player,css,pair,relief,etch]=await Promise.all(['ledger.js','player.js','treasury.css','pair-demo.js','relief.js','etch.js']
+  const [ledger,player,css,pair,relief,etch,reveal]=await Promise.all(['ledger.js','player.js','treasury.css','pair-demo.js','relief.js','etch.js','reveal.css']
     .map(file=>readFile(new URL(file,import.meta.url),'utf8')));
   await patch('territos/v17/rewards.js',s=>{
     const normalize='    if(!data.master)data.stage=next(data,faction,data.stage);';
@@ -81,5 +80,5 @@ function tokenFront(u,personal=false,preview){
     s=one(s,report,report+'\n    CoriumTreasury.bind(panel);');
     return player+'\n'+s;
   });
-  await patch('beta-portal.css',s=>s+'\n'+css+'\n'+finishStyles());
+  await patch('beta-portal.css',s=>s+'\n'+css+'\n'+reveal);
 }

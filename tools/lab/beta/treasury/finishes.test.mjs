@@ -3,74 +3,75 @@ import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {finishStyles} from './finishes.mjs';
+import {existsSync} from 'node:fs';
 
 const teams={U:'union',B:'black_comet',A:'astra',M:'monarch'};
 const root=process.env.CORIUM_PLAYER;
-const sheet=finishStyles();
-const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
-const swatches=[null,'#9daec4','#0e9bff','#ac65ff','#ff87e2','#fd411a','#18fff0'];
 
-test('all four dies have six unique alloys, cuts and moving light tracks',()=>{
-  const plates=new Set(),tracks=new Set();
-  for(const team of Object.values(teams))for(let coat=1;coat<swatches.length;coat++){
-    const pattern='.tokenFront[data-material="'+team+'"][data-coat="'+coat+'"]>.tokenInlay{';
-    const line=sheet.split('\n').find(s=>s.startsWith(pattern));
-    assert.ok(line,pattern);
-    const images=Array.from(line.matchAll(/url\("data:image\/svg\+xml,([^"]+)"\)/g),m=>decodeURIComponent(m[1]));
-    assert.equal(images.length,2);
-    const [plate,light]=images;
-    for(const svg of images){
-      assert.match(svg,/viewBox="0 0 448 448"/);
-      assert.doesNotMatch(svg,/<(?:image|script|filter|foreignObject)|\b(?:href|onload)=/i);
-    }
-    assert.ok(plate.includes('stop-color="'+swatches[coat]+'"'));
-    assert.equal(plate.includes('id="g"'),coat>=4);
-    if(coat===4)assert.match(plate,/stop-color="#4affef"/);
-    if(coat===6)assert.match(plate,/M0 0C-13 -15/);
-    assert.match(light,/fill="none" stroke="white"/);
-    assert.doesNotMatch(light,/<(?:rect|circle)|fill="(?!none)/);
-    plates.add(plate);
-    tracks.add(light);
-  }
-  assert.equal(plates.size,24);
-  assert.equal(tracks.size,24);
-  assert.doesNotMatch(sheet,/data-coat="[07]"/);
+const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
+const sheet=read('treasury.css');
+test('every die uses six material grades, with no draw-time pixel extraction or GLB download',()=>{
+  const mint=read('mint.js');
+  for(const team of Object.values(teams))assert.ok(mint.includes("'"+team+"'"));
+  assert.match(mint,/cast\(hero,img,t\)/);
+  assert.match(mint,/wing\(base,t\)/);
+  assert.match(mint,/insignia\(trim,t\)/);
+  assert.doesNotMatch(read('relief.js'),/getImageData|WebGL|\.glb/);
+  assert.ok(sheet.includes('transform-style:preserve-3d'));
+  assert.ok(sheet.includes('prefers-reduced-motion:no-preference'));
   if(root){
     const css=readFileSync(join(root,'beta-portal.css'),'utf8');
-    assert.ok(css.includes(sheet.trim()));
-    assert.ok(css.includes('transform-style:preserve-3d'));
-    assert.doesNotMatch(css,/\.tokenFront\[data-coat\]::after/);
+    assert.ok(css.includes(sheet.trim()));assert.ok(css.includes(read('reveal.css').trim()));
+    const dir=join(root,'territos/v17/tokens/regalia');
+    // The early compatibility pass runs before the approved GLBs are rendered.
+    if(existsSync(dir)){
+      for(const f of Object.keys(teams))for(let rank=1;rank<=6;rank++){
+        const files=[f+rank+'-die',f+rank+'-trim'];
+        for(let i=1;i<=20;i++)files.push(f+String(i).padStart(2,'0')+'-'+rank);
+        for(const name of files){
+          const data=readFileSync(join(dir,name+'.webp'));
+          assert.equal(data.toString('ascii',8,12),'WEBP');
+        }
+      }
+    }
   }
 });
 
-test('only large rare+ viewers separate relief; reduced motion and ordinary taps stay intact',async()=>{
-  let listener,requests=0;
-  const reduced={value:true};
-  const handlers={};
+test('a missing trim keeps the original. Static, tilted, cached and detached tokens stay independent',async()=>{
+  let listener;
+  const urls=[],handlers={},reduced={value:true};
   const art={style:{setProperty(){},removeProperty(){}},dataset:{},
     addEventListener(event,fn,opts){assert.equal(opts.passive,true);handlers[event]=fn},
     getBoundingClientRect:()=>({width:200,height:200,left:0,top:0})};
   const document={documentElement:{classList:{contains:()=>false}},
     addEventListener(event,fn,capture){assert.equal(event,'load');assert.equal(capture,true);listener=fn}};
   runInNewContext(read('relief.js'),{document,window:{matchMedia:()=>({matches:reduced.value})},
-    URL,Image:class{decode(){requests++;return Promise.reject(Error('No die'))}}});
-  function load(coat,view){
-    const parentElement={dataset:{material:'union',coat},closest:selector=>selector===view?art:null};
-    listener({target:{parentElement,matches:()=>true,naturalWidth:448,src:'https://local.test/U03.webp'}});
+    URL,Image:class{
+      naturalWidth=448;naturalHeight=448;
+      async decode(){urls.push(this.src);if(this.src.includes('U3-trim'))throw Error('No trim')}
+    }});
+  function load(coat,connected=true){
+    const record={};
+    const parentElement={dataset:{material:'union',coat},closest:()=>art,hasAttribute:()=>false,
+      style:{setProperty:(k,v)=>record[k]=v}};
+    listener({target:{parentElement,isConnected:connected,matches:()=>true,naturalWidth:448,
+      src:'https://local.test/play/tokens/U03.webp?v=7'}});
+    return {data:parentElement.dataset,record};
   }
-  load(6,'.artifactArt');
-  reduced.value=false;
-  load(1,'.vaultLens');
-  load(2,'.inHand');
-  assert.equal(requests,0);
+  load(0);assert.equal(urls.length,0);
+  const a=load(6),b=load(6),missing=load(3),detached=load(2,false),silver=load(1);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(urls.length,12);
+  assert.equal(a.data.minted,'');assert.equal(b.data.relief,'');
+  assert.equal(a.record['--bust'],'url("https://local.test/play/tokens/regalia/U03-6.webp?v=1758")');
+  assert.equal(silver.data.minted,'');assert.equal(silver.data.relief,undefined);
+  for(const t of [missing,detached]){assert.equal(t.data.minted,undefined);assert.deepEqual(t.record,{})}
   handlers.pointermove({clientX:100,clientY:0});
+  assert.equal(art.dataset.inspect,undefined);
+  reduced.value=false;handlers.pointermove({clientX:100,clientY:0});
   assert.equal(art.dataset.inspect,'');
   handlers.pointercancel();
   assert.equal(art.dataset.inspect,undefined);
-  load(2,'.vaultLens');
-  assert.equal(requests,1);
-  await new Promise(resolve=>setImmediate(resolve));
 });
 
 test('the 80 heroes use manual promotions and preserve pins; equal rooms, opponents and previews never grant skins',{skip:!root},()=>{
@@ -90,14 +91,14 @@ test('the 80 heroes use manual promotions and preserve pins; equal rooms, oppone
     tokenUrl:u=>'tokens/'+u.id+'.webp',RankInsignia:{pin:()=>'<i class="rankClasp"></i>'},
     profileData,unitById:id=>({id,faction:teams[id[0]]}),state,FriendLink:{room:()=>({rule:'equal'})}
   });
-  assert.equal(g.ranks.length,swatches.length);
+  assert.equal(g.ranks.length,7);
   for(const [prefix,faction] of Object.entries(teams))for(let n=1;n<=20;n++){
     const id=prefix+String(n).padStart(2,'0'),u={faction,id,promoted:true};
     profileData.owned[faction]=[id];
     const plain=token(u);
     assert.doesNotMatch(plain,/data-coat|tokenInlay/);
     g.credit(profileData,id,10000);
-    for(let coat=0;coat<swatches.length;coat++){
+    for(let coat=0;coat<g.ranks.length;coat++){
       if(coat)assert.ok(g.advance(profileData,u,g.status(profileData,id).rarity));
       wins[id]=coat===0?999999:0;
       finish[id]=coat===0?3:coat===1?2:1;
@@ -117,7 +118,7 @@ test('the 80 heroes use manual promotions and preserve pins; equal rooms, oppone
       assert.ok(front.includes('data-material="'+faction+'"'));
       assert.ok(front.includes('data-coat="'+coat+'"'));
       assert.ok(front.includes('--cut:url(tokens/'+id+'.webp)'));
-      assert.match(front,/<img [^>]+><i class="tokenInlay[^"]*" aria-hidden="true"><\/i><i class="rankClasp"/);
+      assert.match(front,/<img [^>]+><i class="tokenSlab"[^>]*><\/i><i class="tokenBust"[^>]*><\/i><i class="tokenInlay[^"]*" aria-hidden="true"><\/i><i class="rankClasp"/);
       assert.equal(front.includes('vaultEtch'),coat>=4);
     }
     assert.ok(g.change(profileData,u,g.status(profileData,id).rarity,'reset'));

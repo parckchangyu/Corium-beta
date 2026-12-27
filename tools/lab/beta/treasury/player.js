@@ -53,15 +53,35 @@ globalThis.CoriumTreasury=(()=>{
     if(!free&&!setReady(f)&&state.winner!==0)return '';
     return `<div class="vaultReport">${entry(f,'report')}</div>`;
   }
-  function promote(u){
-    if(Feedback.reduced())return;
-    const badge=$('sheetToken'),stage=$('eliteExhibit');
-    badge?.animate?.([{transform:'rotateY(-80deg) scale(.7)'},{transform:'rotateY(12deg) scale(1.1)',offset:.72},{transform:'none'}],{duration:780,easing:'ease-out'});
+  let endReveal;
+  function promote(u,g){
+    endReveal?.();
+    const stage=$('eliteExhibit')?.querySelector('.eliteModelStage');
     if(!stage)return;
-    const glow=document.createElement('div');
-    glow.className='vaultHalo';glow.setAttribute('aria-hidden','true');
-    glow.style.color=SupplyReveal.tone(u.faction);glow.innerHTML=mark(u.faction);
-    stage.append(glow);setTimeout(()=>glow.remove(),1500);
+    const reveal=document.createElement('div');
+    reveal.className='rankReveal';
+    reveal.setAttribute('aria-hidden','true');
+    reveal.style.setProperty('--alloy',SupplyReveal.tone(u.faction));
+    if(Feedback.reduced())reveal.dataset.still='';
+    reveal.innerHTML=`<div class="rankLight">
+      <svg viewBox="-100 -100 200 200" fill="none" stroke="currentColor">
+        <circle r="93" stroke-width=".7" stroke-dasharray="45 5 2 5 45 44"/>
+        <circle r="89" stroke-width="3" stroke-dasharray="1 6"/>
+        <path d="M-98 0l8-4 8 4-8 4zm196 0l-8-4-8 4 8 4z" fill="currentColor" stroke="none"/>
+      </svg>
+      <div class="artifactArt">${tokenFront(EliteGrowth.stats(u,g),true)}</div>
+    </div><div class="rankCaption">${mark(u.faction)}<span>${u.name}</span><b>${g.rarity} 승급</b></div>`;
+    stage.append(reveal);
+    // No focus transfer or input capture. A drag rotates the model immediately.
+    const done=()=>{
+      clearTimeout(timer);
+      stage.removeEventListener('pointerdown',done);
+      reveal.remove();
+      endReveal=null;
+    };
+    const timer=setTimeout(done,2400);
+    endReveal=done;
+    stage.addEventListener('pointerdown',done);
   }
   // Keep the faction seal and the registration marks behind the real token.
   // No new image files, texture downloads, timers or per-frame CPU work.
@@ -128,13 +148,14 @@ globalThis.CoriumTreasury=(()=>{
     const panel=document.createElement('dialog');
     panel.className='vaultDialog';panel.setAttribute('aria-label','엘리트 수집');
     const find=q=>panel.querySelector(q);
-    let working=false,filter=false,byRank=false,note='',preview=null;
+    let working=false,filter=false,byRank=false,note='',preview=null,enlarged=false;
     function redraw(key=null){
       panel.style.setProperty('--alloy',SupplyReveal.tone(team));
       const buttons=teams().map(f=>`<button type="button" data-team="${f}" aria-pressed="${f===team}" aria-label="${tag(f)} 보유 ${tally(f)}">${mark(f)}${tag(f)}<small>${tally(f)}</small></button>`).join('');
       const tabs=Object.entries(labels).map(([key,label])=>`<button type="button" data-tab="${key}" aria-pressed="${key===tab}" ${(key==='pick'&&available(team)||key==='sets'&&setReady(team))?'data-ready':''}>${label}</button>`).join('');
       const content={pick,roster,sets,pair}[tab]();
-      panel.innerHTML=`<header>${buttons}<button type="button" data-close aria-label="닫기">×</button></header>
+      panel.toggleAttribute('data-enlarged',enlarged);
+      panel.innerHTML=enlarged?content:`<header>${buttons}<button type="button" data-close aria-label="닫기">×</button></header>
         <nav>${tabs}<output aria-live="polite">${note||tag(team)+' · '+tally(team)}</output></nav>
         <div class="vaultStage" data-page="${tab}">${content}</div>`;
       if(tab==='roster'&&!Feedback.reduced())inspectFinish(find('.vaultPlinth'));
@@ -189,6 +210,21 @@ globalThis.CoriumTreasury=(()=>{
           aria-label="${label}" ${preview===i?'data-preview':''} ${i===rank?'aria-current="true"':''}>
           ${i>rank?lock:''}${title}</button>`;
       }).join('');
+      const selected=preview??rank;
+      if(enlarged){
+        const price=EliteGrowth.costs[selected-1];
+        return `<div class="mintViewer" data-rank="${selected}">
+          <button type="button" data-enlarge aria-label="전시실로 돌아가기">‹　전시실</button>
+          <div class="mintName">${mark(team)}<small>${tag(team)}　/　${u.id}</small><b>${u.name}</b></div>
+          <div class="vaultPlinth"><div class="vaultLens">${RankInsignia.token(u,{preview})}</div></div>
+          <div class="mintCaption" aria-live="polite">
+            <small>${selected===rank?'현재 등급':selected<rank?'이전 등급':'미리보기'}</small>
+            <b>${B.finishes[selected]}</b>
+            <span>${price?'승급 조각 '+price+'개':'기본 토큰'}</span>
+          </div>
+          <button type="button" data-close aria-label="전시실 닫기">×</button>
+        </div><div class="vaultCoats" role="group" aria-label="등급별 확대 보기">${foil}</div>`;
+      }
       const source=CampaignRewards.policy.get(id),ticket=Recruitment.status(owner,team);
       const rule=source.kind==='campaign'?missionTitle(source.stage)+' 첫 승리':ticket.available?'세력 선택권 '+ticket.available+'장':tag(team)+' 상자 · 선택권 '+ticket.progress+'/10';
       const panels=all.map(v=>{
@@ -196,16 +232,20 @@ globalThis.CoriumTreasury=(()=>{
         const label=have(v.id)?'보유 · '+m.rarity:wish(v.id)?'영입 희망':'미보유';
         const badge=m.rank?`<i aria-hidden="true" data-rank="${m.rank}">${m.rarity}</i>`:'';
         return `<button type="button" data-focus="${v.id}" aria-pressed="${id===v.id}" class="${have(v.id)?'':'vacant'}" aria-label="${v.name} ${label}">
-          ${portrait(v.id)}${wish(v.id)?'<strong>★</strong>':''}${badge}<small>${v.id}</small></button>`;
+          ${have(v.id)?RankInsignia.token(v):portrait(v.id)}${wish(v.id)?'<strong>★</strong>':''}${badge}<small>${v.id}</small></button>`;
       }).join('');
       return `<article class="vaultDisplay">
         <div class="vaultPlinth" data-rank="${preview??rank}">${ring(team,progress)}
           <div class="vaultLens">${RankInsignia.token(u,{preview})}</div>
+          ${owned?`<button type="button" data-enlarge aria-label="토큰 확대">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="6.7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/>
+            </svg></button>`:''}
           ${Feedback.reduced()?'':`<svg class="vaultTouch" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 7h6M6 4 3 7l3 3m23-3h-6m3-3 3 3-3 3M13 19V6a2 2 0 0 1 4 0v8-2a2 2 0 0 1 4 0v3a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4l-3 8H15L7 19q0-3 3-2l3 2z"/>
           </svg>`}
         </div>
-        <h2>${u.name}${owned?` <small data-rank="${rank}">${rarity}</small>`:''}</h2>
+        <h2>${u.name}${owned?` <small data-rank="${rank}">${preview===null?'':'보유 '}${rarity}</small>`:''}</h2>
         <small>${u.role} · ◆ ${u.cost}　${owned?growth.cost?'조각 '+growth.fragments+'/'+growth.cost:'최고 등급':'미보유'}</small>
         ${owned?'':'<small>'+rule+'</small>'}
         <div class="vaultActions"><button type="button" data-unit="${id}" ${owned&&growth.ready?'class="vaultPrimary"':''}>${owned?growth.ready?'도감에서 승급':'도감 보기':'상세'}</button>
@@ -234,7 +274,15 @@ globalThis.CoriumTreasury=(()=>{
         <div>${scene.cast.map(k=>`<button type="button" data-view="${k}" aria-label="${unitById(k).name} 전시실">${portrait(k)}<small>${unitById(k).name.split(' ').at(k[0]==='M'?-1:0)}</small></button>`).join('')}</div>
         ${scene.orders.map((label,i)=>`<button type="button" data-order="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</article>`;
     }
-    panel.oncancel=e=>{if(working)e.preventDefault()};
+    function toggleScale(){
+      enlarged=!enlarged;
+      note='';
+      redraw('[data-enlarge]');
+    }
+    panel.oncancel=e=>{
+      if(working||enlarged)e.preventDefault();
+      if(!working&&enlarged)toggleScale();
+    };
     panel.onclose=()=>panel.remove();
     panel.onkeydown=e=>e.stopPropagation();
     panel.onclick=async e=>{
@@ -244,6 +292,7 @@ globalThis.CoriumTreasury=(()=>{
       if(!current())return panel.close();
       const a=button.dataset;
       note='';
+      if('enlarge' in a)return toggleScale();
       // A preview is transient, including when inspecting a previous rarity.
       if('finish' in a){
         const rank=Number(a.finish);

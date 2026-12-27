@@ -162,6 +162,3 @@
   #menuPanel .eliteDossierProgress:has([data-next-growth]){top:auto;bottom:0}
   #menuPanel .eliteDossierProgress:has([data-next-growth]) :is(b,[data-fragment-label]){font-size:10px}
 }
-/* Keep the faction flash behind the model, clear of stats and touch targets. */
-#main .eliteExhibit:has(.vaultHalo){contain:paint}
-#main .eliteExhibit .vaultHalo{grid-column:2;grid-row:1;z-index:0}

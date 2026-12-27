@@ -28,11 +28,18 @@
         '<span>'+g.rarity+' · 최고 희귀도</span>');
   }
   function celebrateRank(u,g){
-    toast(u.name+' · '+g.rarity+' 승급');
-    if(Feedback.reduced())return;
     const stage=$('eliteExhibit');
-    stage.querySelector('.vaultHalo')?.remove();
-    CoriumTreasury.promote(u);
+    // The first upgrade can synchronously open the optional training guide.
+    // Save the reveal for when the player can actually see the new token.
+    queueMicrotask(()=>{
+      const show=()=>{
+        if(stage?.isConnected&&EliteGrowth.status(profileData,u.id).rank===g.rank)CoriumTreasury.promote(u,g);
+      };
+      const guide=document.querySelector('#onboarding[open]');
+      if(guide)guide.addEventListener('close',show,{once:true});
+      else show();
+    });
+    if(Feedback.reduced())return;
     Feedback.play($('eliteLevel'),[{scale:'.7',opacity:.3},{scale:'1.22',offset:.52,filter:'brightness(1.6)'},{scale:'1',opacity:1}],530);
     Feedback.play(pane.querySelector('.rankTrack [data-current]'),
       [{scale:'.3'},{scale:'2',offset:.53,filter:'brightness(1.8)'},{scale:'1'}],570,null,150);
