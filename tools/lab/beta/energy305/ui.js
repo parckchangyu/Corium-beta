@@ -17,20 +17,34 @@ const EnergyHUD=(()=>{
     if(!s)return '';
     // Using the existing info route keeps the auto skill out of the drag,
     // reservation, tap-to-cast and controller focus paths.
-    return '<button type="button" data-energy-skill="'+id+'" data-info-elite="active/'+id+'" aria-label="'+s.name+' · 자동 스킬 정보">'+
-      '<strong>'+icon(s.icon||'spark')+'<b></b><small></small></strong>'+
-      '<span>'+s.name+'</span><i aria-hidden="true"></i></button>';
+    return '<button type="button" data-energy-skill="'+id+'" data-info-elite="active/'+id+'" aria-label="'+s.name+' · 스킬 정보">'+
+      CaptainHUD.dial(s.icon||'spark','energyRemaining')+'<span>'+s.name+'</span></button>';
+  }
+  function ring(button,left,total,label,suffix=''){
+    const dial=button.querySelector('.commandDial em');
+    const text=left+suffix,arc=Math.round(360*left/Math.max(1,total))+'deg';
+    if(dial.textContent!==text)dial.textContent=text;
+    if(dial.hidden)dial.hidden=false;
+    if(dial.style.getPropertyValue('--arc')!==arc)dial.style.setProperty('--arc',arc);
+    if(!button.hasAttribute('data-ring'))button.setAttribute('data-ring','');
+    if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
   }
   function sync(u,m){
+    const move=m.querySelector('[data-mode=move]');
+    if(move){
+      const max=Math.max(0,Math.floor(FieldAbilities.stat(u,'mov')));
+      const locked=u.commands?.some(k=>['guard','attack','withdraw'].includes(k));
+      const left=state.phase!=='action'?max:locked?0:Math.max(0,u.autoMoveLeft??0);
+      ring(move,left,max,'배치 · 남은 이동 '+left+'칸');
+    }
     const card=m.querySelector('[data-energy-skill]');
     if(!card)return;
     const n=amount(u),tag=condition(u);
     if(card.dataset.energy===String(n)&&card.dataset.conditionState===tag)return;
     card.dataset.energy=String(n);
     card.dataset.conditionState=tag;
-    card.style.setProperty('--energy-fill',n+'%');
-    card.querySelector('b').textContent=tag;
-    card.querySelector('small').textContent=n+'%';
+    const remaining=100-n;
+    ring(card,remaining,100,card.querySelector('span').textContent+' · 충전까지 '+remaining+'%', '%');
     card.setAttribute('aria-description','에너지 '+n+' / 100 · '+tag);
   }
   function detail(s){
@@ -40,44 +54,25 @@ const EnergyHUD=(()=>{
   }
   function orderLine(dock,u,scene){
     let line=dock.querySelector('.orderStrip');
-    if(!u.live||u.side||u.mode||scene.winner!=null||!['command','action'].includes(scene.phase)){
-      line?.remove();return;
-    }
     const planning=scene.phase==='command';
     const keys=u.commands||[],key=keys[0],goal=u.order;
-    // Display only the one order the player actually issued. Boarding is a
-    // follow-up at a friendly berth, and autonomous fire is not an order.
-    let label,kind=key||'auto';
+    if(!planning||!u.live||u.side||u.mode||scene.winner!=null||!key&&!inOrderBerth(u)){
+      line?.remove();return;
+    }
+    let label,kind=key||'move';
     if(key==='guard')label='경계 · 인접 8칸 방어';
     else if(key==='attack'){
       if(goal?.structure==='carrier')label='캐리어 공격';
       else if(goal?.structure==='rock')label='바위 공격';
       else{
-        const occupant=goal?.to&&foeAt(u,goal.to);
         const bonus=scene.economy.tactics.predicted;
-        const reward=!goal?.occupied&&bonus>1&&(planning||occupant?.id);
-        label='예측 공격 · '+(reward?'엘리트 적중 시 '+bonus+'배':
-          occupant?'지정 칸 고정':'적 진입 대기');
+        label='공격 · '+(!goal?.occupied&&bonus>1?'엘리트 적중 시 '+bonus+'배':
+          goal?.to&&foeAt(u,goal.to)?'지정 칸 고정':'적 진입 대기');
       }
     }else if(keys.includes('withdraw'))label='기지 도착 후 철수';
-    else if(planning&&inOrderBerth(u,u.route?.at(-1)||u))
+    else if(inOrderBerth(u,u.route?.at(-1)||u))
       label=key==='move'?'기지로 배치':'기지 대기 · 전장에 배치하세요';
-    else if(!planning&&inHomeBerth(u)&&currentCommand(u)!=='move')label='기지 대기';
-    else if(!planning&&u.motion?.freeAimCancelled)label='회피 후 교전';
-    else{
-      const n=planning?Math.floor(FieldAbilities.stat(u,'mov')):u.autoMoveLeft;
-      const budget=Number.isFinite(n)?' · 자율 이동 '+Math.max(0,n)+'칸':'';
-      if(planning){
-        const steps=u.route?.length||0;
-        label=key==='move'?(steps?'배치 '+steps+'칸':'제자리')+budget:'자동 전투'+budget;
-      }else{
-        kind='auto';
-        label=(u.motion?.autoMove?'자동 접근':currentCommand(u)==='move'?'이동 중':
-          goal?.autoAdvance&&!goal.freeDone?'자동 공격':'자동 전투')+budget;
-      }
-    }
-    if(!planning&&Number.isFinite(u.autoShotsLeft)&&!keys.includes('withdraw'))
-      label+=' · 남은 '+Math.max(0,u.autoShotsLeft)+'타';
+    else label='배치 '+(u.route?.length||0)+'칸';
     const signature=kind+'|'+label;
     if(line?.dataset.sequence===signature)return;
     const doc=dock.ownerDocument;
@@ -141,5 +136,5 @@ const EnergyHUD=(()=>{
     }
     g.restore();
   }
-  return {active,chip,sync,detail,plate,signs,condition,orderLine,aimLabel};
+  return {active,chip,ring,sync,detail,plate,signs,condition,orderLine,aimLabel};
 })();

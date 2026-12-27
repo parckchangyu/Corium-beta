@@ -295,7 +295,7 @@ def headquarters(p):
     assert '이미 실은 코리움은 그대로 운반합니다' in topic('채굴')
     assert topic('전투 흐름').count('30초')==2
     rules=topic('명령 선택')
-    assert all(word in rules for word in ['배치','예측 공격','경계','명령 교체'])
+    assert all(word in rules for word in ['배치','공격','경계','명령 교체'])
     assert '적중' in topic('타격 판정')
     assert p.locator('#archiveBody strong').all_inner_texts()==['100%','200%','0%','0%']
     assert '자율 교전' in topic('예측과 자율') and p.locator('.followBoards figure').count()==3

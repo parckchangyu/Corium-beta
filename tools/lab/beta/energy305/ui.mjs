@@ -29,13 +29,13 @@ export async function installEnergyUI(patch,one){
     s=one(s,"  if(name==='PHASE LOCKED'){","  if(name==='PHASE LOCKED'){\n    if(EnergyHUD.active()&&CoriumEnergy.stunned(u))return '기절 중';");
     s=one(s,"  const portrait=modal.querySelector('.commandPortrait');",`  if(EnergyHUD.active()){
     const attack=modal.querySelector('[data-mode=attack]');
-    attack.querySelector('span').textContent='예측 공격';
-    attack.setAttribute('aria-label','예측 공격');
+    attack.querySelector('span').textContent='공격';
+    attack.setAttribute('aria-label','공격');
     attack.setAttribute('aria-description','지정 칸만 공격 · 빈칸은 적 진입 대기');
     const move=modal.querySelector('[data-mode=move]');
-    move.querySelector('span').textContent='배치';
+    move.innerHTML=CaptainHUD.dial('move','moveRemaining')+'<span>배치</span>';
     move.setAttribute('aria-label','배치');
-    move.setAttribute('aria-description','배치 후 자율 이동 및 공격');
+    move.setAttribute('aria-description','배치 후 적에게 접근해 공격');
   }
   const portrait=modal.querySelector('.commandPortrait');`);
     // Fixed action timer. The separate response clock is still used by old lessons.
@@ -52,22 +52,19 @@ export async function installEnergyUI(patch,one){
     s=one(s,"    if(key==='guard')button.setAttribute('aria-pressed'", "    if(key==='guard'||EnergyHUD.active()&&button.dataset.mode)button.setAttribute('aria-pressed'");
     s=one(s,"    countdown(button,left,total,left?'공격 · 남은 타격 '",
       `    if(EnergyHUD.active()){
-      const manual=u.commands?.includes('attack');
-      const n=state.phase==='action'&&!u.side&&!manual&&!u.commands?.includes('guard')&&
-        !u.commands?.includes('withdraw')?u.autoShotsLeft:null;
-      const count=Number.isFinite(n)?Math.max(0,n):left;
-      const title=Number.isFinite(n)?'자동 공격':'예측 공격';
-      const caption=button.querySelector('span');
-      if(caption&&caption.textContent!==title)caption.textContent=title;
-      countdown(button,count,Math.max(1,count,Number.isFinite(n)?attackCount(u):total),
-        title+(state.phase==='action'&&(!u.side||count)?' · 남은 타격 '+count+'회':''));
+      const action=state.phase==='action',manual=u.commands?.includes('attack');
+      const budget=u.motion?.fireBudget??u.autoShotsLeft??0;
+      const count=!action?attackCount(u):manual?left:
+        u.commands?.includes('withdraw')?0:Math.max(0,u.autoShotsLeft??left);
+      EnergyHUD.ring(button,count,action&&manual?total:action?budget:count,
+        '공격 · 남은 타격 '+count+'회');
       return;
     }
     countdown(button,left,total,left?'공격 · 남은 타격 '`);
     s=one(s,"cancel.hidden=false;cancel.textContent=move?'이동할 칸 선택　×':'공격 대상·칸 선택　×';",
       "cancel.hidden=false;cancel.textContent=EnergyHUD.active()?EnergyHUD.aimLabel(cp,move):move?'이동할 칸 선택　×':'공격 대상·칸 선택　×';");
     s=one(s,"    if(!dropped.length)return;", `    if(EnergyHUD.active()&&state.matchMode!=='friend'){
-      const label={move:'배치',attack:'예측 공격',guard:'경계'}[key];
+      const label={move:'배치',attack:'공격',guard:'경계'}[key];
       if(label){toast(label+' 예약 취소');return}
     }
     if(!dropped.length)return;`);
