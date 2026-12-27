@@ -3713,17 +3713,27 @@ html:not(.reduceFx) #supplyReveal[data-regrouped]:not(.still)[data-phase=summary
   background:linear-gradient(150deg,#1b405d,#0b2038);
   box-shadow:inset 0 0 0 1px #5ba7ea88;
 }
-#app #modal.open.eliteDock .commandActions>button[data-energy-skill] strong{
-  display:flex;width:100%;justify-content:center;align-items:center;
-  color:var(--tone);gap:4px;line-height:1;
+#app #modal.open.eliteDock .commandActions>button[data-ring]{
+  --diameter:clamp(22px,7.1dvh,34px);
+  padding-block:2px;gap:2px;
 }
-#app #modal.open.eliteDock .commandActions>button[data-energy-skill] svg{width:16px;height:16px}
-#app #modal.open.eliteDock .commandActions>button[data-energy-skill] small{font-size:.94em;font-variant-numeric:tabular-nums}
-#app #modal.open.eliteDock .commandActions>button[data-energy-skill]>span{height:auto;min-height:1.2em}
-#app #modal.open.eliteDock .commandActions>button[data-energy-skill]>i{
-  position:absolute;inset:auto 4px 4px;height:4px;border-radius:1px;
-  background:linear-gradient(90deg,var(--tone) var(--energy-fill,0%),#021422 var(--energy-fill,0%))
+#app #modal.open.eliteDock .commandActions>button[data-mode][data-ring]:disabled{opacity:1;color:#9aafbe;background:#0d1e2bd9}
+#app #modal.open.eliteDock .commandActions>button[data-ring] .commandDial{
+  width:var(--diameter);height:var(--diameter);flex:none;
 }
+#app #modal.open.eliteDock .commandActions>button[data-ring] .commandDial svg{display:none}
+#app #modal.open.eliteDock .commandActions>button[data-ring] .commandDial em{
+  inset:0;display:grid;place-items:center;
+  background:radial-gradient(closest-side,#0a1d2e calc(100% - 2px),transparent calc(100% - 1.5px)),
+    conic-gradient(var(--tone,#98f4ec) var(--arc),#385166 0);
+  font:bold calc(var(--diameter)*.49)/1 system-ui;font-variant-numeric:tabular-nums;
+  color:#fff;letter-spacing:-.04em;
+}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill] .commandDial em{
+  font-size:calc(var(--diameter)*.34);color:var(--tone)
+}
+#app #modal.open.eliteDock .commandActions>button[data-energy="0"] .commandDial em{font-size:calc(var(--diameter)*.29)}
+#app #modal.open.eliteDock .commandActions>button[data-energy="100"] .commandDial em{box-shadow:inset 0 0 0 2px var(--tone)}
 #app #modal.open.eliteDock .commandActions>button[data-energy="100"]{--tone:#ffe976;box-shadow:inset 0 0 0 1px #ffe976aa}
 #app #modal.open.eliteDock .commandActions>button[data-energy-skill]:is([data-condition-state="발동"],[data-condition-state="시전 중"]){
   --tone:#cefbff;background:linear-gradient(120deg,#286697,#1c5263);box-shadow:inset 0 0 0 1px var(--tone)
@@ -3732,12 +3742,9 @@ html:not(.reduceFx) #supplyReveal[data-regrouped]:not(.still)[data-phase=summary
 #app #modal.open.eliteDock .commandActions>[data-energy-skill][aria-expanded=true]{box-shadow:inset 0 0 0 1px #dbfaaf}
 @media(max-width:610px){
   #app #modal.open.eliteDock .commandActions>button[data-energy-skill]{font-size:11px;padding-inline:2px}
-  #app #modal.open.eliteDock .commandActions>button[data-energy-skill] svg{width:14px;height:14px}
-  #app #modal.open.eliteDock .commandActions>button[data-energy-skill] strong{gap:2px}
 }
 
 #app #modal.open.eliteDock .orderStrip.singleOrder span::before{content:none}
-#app #modal.open.eliteDock .orderStrip.singleOrder [data-step=auto]{color:#a5f8f1}
 #app #modal.open.eliteDock .commandActions>button[data-skills=C09][data-status=READY]{
   background:#0d3e45;box-shadow:inset 0 0 0 1px #64efdb98
 }
