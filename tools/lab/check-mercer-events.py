@@ -53,8 +53,8 @@ with sync_playwright() as pw:
         if(!planAttack(ally,enemy,enemy)||ally.route.length||ally.commands.join()!=='attack')
           throw Error('Attack did not replace move');
         renderCaptain();
-        const attack=panel.querySelector('[data-mode="attack"][aria-pressed="true"][aria-label="예측 공격"]');
-        if(!attack||panel.querySelectorAll('.orderStrip span').length!==1)throw Error('Expected one selected order');
+        const attack=panel.querySelector('[data-mode="attack"][aria-pressed="true"][aria-label^="공격 · 남은 타격 "]');
+        if(!attack||attack.querySelector('span').textContent!=='공격'||attack.querySelector('em').textContent!==String(attackCount(ally))||panel.querySelectorAll('.orderStrip span').length!==1)throw Error('Expected one selected order');
         attack.click();
         if(ally.order||hasFieldOrder(ally)||panel.querySelector('[data-order],[data-mode][aria-pressed="true"]')||
            !$('toast').textContent.includes('공격 예약 취소'))throw Error('Stale attack after cancellation');
