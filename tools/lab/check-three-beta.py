@@ -173,7 +173,7 @@ try:
     report["finale"]=runpy.run_path(str(Path(__file__).with_name("check-finale.py")))["check_finale"](page)
     report["relock"]=runpy.run_path(str(Path(__file__).with_name("check-relock.py")))["check_relock"](page)
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.779 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.780 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:215,B14:215,A14:220,M09:245};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -422,6 +422,48 @@ try:
       return [...sizes];
     }""")
     page.screenshot(path=out/"unit-command-portrait.png")
+    # Isolate the real dock styles from the battle clock for repeatable action frames.
+    dock=browser.new_page(device_scale_factor=2)
+    markup=page.evaluate("""()=>{
+      const row=document.querySelector('.eliteDock .commandActions').cloneNode(true);
+      row.setAttribute('data-action','');
+      const card=(attrs,symbol,name,value,arc)=>{
+        const b=document.createElement('button');
+        for(const [key,v] of Object.entries(attrs))b.setAttribute('data-'+key,v);
+        b.innerHTML=CaptainHUD.dial(symbol,'remaining')+'<span>'+name+'</span>';
+        const e=b.querySelector('em');e.hidden=false;e.textContent=value;
+        e.style.setProperty('--arc',arc+'deg');return b;
+      };
+      row.querySelectorAll('[data-skills],[data-energy-skill],[data-ultimate]').forEach(b=>b.remove());
+      for(const [mode,key,title,n,deg] of [['move','move','이동','1',90],['attack','strike','공격','12',256]]){
+        const b=card({mode,ring:''},key,title,n,deg);b.disabled=true;
+        row.querySelector('[data-mode='+mode+']').replaceWith(b);
+      }
+      row.append(card({'energy-skill':'FB03',energy:96,ring:''},'skill-FB03','털고 튀기','4%',14),
+        card({skills:'C09',status:'COOLDOWN'},'speed','긴급 회피','2',120));
+      return [...document.querySelectorAll('link[rel=stylesheet]')].map(l=>'<link rel="stylesheet" href="'+l.href+'">').join('')+
+        '<div id="app"><div id="modal" class="open actionDock eliteDock">'+row.outerHTML+'</div></div>';
+    }""")
+    dock.set_content("<!doctype html><html lang=ko>"+markup+"</html>")
+    for width in (844,932,568):
+      dock.set_viewport_size({"width":width,"height":390})
+      dock.evaluate("""width=>{
+        if(width===568){const b=document.querySelector("[data-energy-skill]");b.dataset.energy="0";b.querySelector("em").textContent="100%";b.querySelector("span").textContent="고철 폭탄";}
+        const rect=e=>e.getBoundingClientRect(),mid=r=>r.left+r.width/2;
+        for(const b of document.querySelectorAll('.commandActions>button')){
+          const svg=rect(b.querySelector('svg')),title=rect(b.querySelector('span')),r=rect(b);
+          const em=b.querySelector('em:not([hidden])');
+          if(Math.abs(mid(svg)-mid(r))>1||svg.width<.37*r.width||title.top<svg.bottom-1||
+             title.bottom>r.bottom+1||title.width>r.width+1)throw Error('Icon/label '+b.outerHTML);
+          if(!em)continue;
+          const ring=rect(em);
+          if(Math.abs(mid(ring)-mid(svg))>1||Math.abs(ring.top+ring.height/2-svg.top-svg.height/2)>1||
+             ring.width<svg.width||ring.bottom>title.top+1||!getComputedStyle(em).backgroundImage.includes('conic-gradient'))
+            throw Error('Overlay '+b.outerHTML);
+        }
+      }""",width)
+      dock.locator('.commandActions').screenshot(path=out/f'action-dock-{width}.png')
+    dock.close()
     page.locator(".commandPortrait").click()
     page.wait_for_function("id=>{const i=document.querySelector('#recruitOverlay .tokenFront img');return i?.complete&&i.naturalWidth===448&&i.src.includes(id+'.webp?v=1419')}",arg=deployed,timeout=15000)
     page.screenshot(path=out/"unit-token-inspect.png")
