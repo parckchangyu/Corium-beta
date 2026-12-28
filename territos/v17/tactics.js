@@ -405,19 +405,21 @@ function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
     if(art&&!active.has(art)){active.add(art);inspect(art)}
     const r=Number(token.dataset.coat);
     if(!Number.isInteger(r)||r<1||r>6||token.hasAttribute('data-minted'))return;
-    const src=img.src,id=new URL(src).pathname.match(/\/([UBAM]\d{2})\.webp$/)?.[1];
+    const src=img.src,id=token.dataset.reverse||new URL(src).pathname.match(/\/([UBAM]\d{2})\.webp$/)?.[1];
     if(!id)return;
-    const url=file=>new URL('regalia/'+file+'.webp?v=1758',src).href;
+    const url=file=>new URL('regalia/'+file+'.webp?v=1781',src).href;
     const die=id[0]+r;
-    const layers=await Promise.all([die+'-die',id+'-'+r,die+'-trim'].map(name=>ready(url(name))));
+    const planes=[['--die',die+'-die'],['--trim',die+'-trim']];
+    if(!token.dataset.reverse)planes.push(['--bust',id+'-'+r]);
+    const layers=await Promise.all(planes.map(([,name])=>ready(url(name))));
     if(!img.isConnected||img.parentElement!==token||img.src!==src||Number(token.dataset.coat)!==r)return;
-    for(const [index,prop] of ['--die','--bust','--trim'].entries())
+    for(const [index,[prop]] of planes.entries())
       token.style.setProperty(prop,'url("'+layers[index].src+'")');
     if(r>=2)token.dataset.relief='';
     token.dataset.minted='';
   }
   document.addEventListener('load',e=>{
-    if(e.target.matches?.('.tokenFront>img'))mount(e.target).catch(()=>{});
+    if(e.target.matches?.('.tokenFront>img,.tokenReverse>img'))mount(e.target).catch(()=>{});
   },true);
 })();
 
@@ -427,11 +429,16 @@ function vaultEtch(coat){
     '<i class="tokenInlay'+(coat>=4?' vaultEtch':'')+'" aria-hidden="true"></i>';
 }
 
-function tokenFront(u,personal=false,preview){
+function tokenFinish(u,personal,preview){
   const basic=typeof state!=='undefined'&&state?.matchMode==='friend'&&globalThis.FriendLink?.room()?.rule==='equal';
-  if(basic&&u.promoted)u={...u,promoted:false};
+
   const coat=personal&&!basic&&(Number.isInteger(preview)&&preview>=0&&preview<TreasuryBook.finishes.length
     ?preview:TreasuryBook.unlocked(profileData,u.id));
+  return {basic,coat};
+}
+function tokenFront(u,personal=false,preview){
+  const {basic,coat}=tokenFinish(u,personal,preview);
+  if(basic&&u.promoted)u={...u,promoted:false};
   const foil=coat?'data-coat="'+coat+'" style="--cut:url('+tokenUrl(u)+')"':'';
 
   return `<span class="tokenFront" ${foil} ${u.promoted?'data-promoted':''} data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}">${coat?vaultEtch(coat):''}${basic?'':RankInsignia.pin(u.id,u.promoted)}</span>`;
@@ -451,14 +458,18 @@ function handToken(u,index){
       ${waiting?'<span class="redeployWait">다음 커맨드</span>':''}
     </button></div>`;
 }
-function tokenBack(u,selected=null){
+function tokenBack(u,selected=null,personal=false,preview){
+  const {coat}=tokenFinish(u,personal,preview);
+  const plate=coat?'data-coat="'+coat+'" data-reverse="'+u.id+'"':'';
+  const reverseLayers=coat?'<i class="tokenSlab" aria-hidden="true"></i><i class="tokenInlay" aria-hidden="true"></i>':'';
+  const caption=coat?u.id+' · '+TreasuryBook.finishes[coat]:u.id;
   const value=k=>u[k];
   const stats=[['체력',u.hp],['공격',Number(value('atk').toFixed(2))],['방어',Number((100*value('defense')).toFixed(2))+'%'],['사거리',value('rng')],['이동',value('mov')],['공속',displayAttackSpeed(value('spd'))]];
   const mark=(s,key,kind)=>`<button data-skill="${key}" data-kind="${kind}" aria-pressed="${selected===key}" aria-label="${s.name||key}">${icon(s.icon||'spark')}</button>`;
   const {passive,active}=SkillCatalog.unitSkills(u);
   const marks=passive.map(s=>mark(s,'passive-'+s.id,'passive')).join('')+
     active.map(s=>mark(s,s.id,'active')).join('');
-  return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks">${marks}</div></div></div>`;
+  return `<div class="tokenReverse" ${plate} data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}">${reverseLayers}<div class="engraving"><b class="etchedID">${caption}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div>${Number.isInteger(preview)?'':'<div class="skillMarks">'+marks+'</div>'}</div></div>`;
 }
 function inspectToken(id,acquisition=null,side=0){
   let back=false;
@@ -476,7 +487,7 @@ function inspectToken(id,acquisition=null,side=0){
   function paint(flip=false){
     const seen=acquisition?.items[acquisition.index],more=acquisition&&acquisition.index+1<acquisition.items.length;
     overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} · ${faction.n} · ${u.role}" style="--signal:${faction.color}">
-    <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u,skill):tokenFront(u,!onField||side===0)}</div>
+    <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u,skill,!onField||side===0):tokenFront(u,!onField||side===0)}</div>
     <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${faction.n} <i></i> ${u.role}</p>
     ${!back?`<p class="eliteStory">${descriptionLines(EliteStories[u.id].join('\n'))}</p>`:''}
     ${back&&!skill?`<dl class="tokenFacts">

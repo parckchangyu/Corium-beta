@@ -1,4 +1,4 @@
-import {hitSpan} from './impact-art.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a';
+import {hitSpan} from './impact-art.js?rev=15ee8909fcf04350fa45da02bbafeb3182d7b23b';
 
 // Performance direction for the signed 15-joint miniatures. Values are authored,
 // never assigned by ID order. Local +Z is forward, -X is the right side.
