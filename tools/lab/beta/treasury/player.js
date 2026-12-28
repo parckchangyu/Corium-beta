@@ -148,7 +148,7 @@ globalThis.CoriumTreasury=(()=>{
     const panel=document.createElement('dialog');
     panel.className='vaultDialog';panel.setAttribute('aria-label','엘리트 수집');
     const find=q=>panel.querySelector(q);
-    let working=false,filter=false,byRank=false,note='',preview=null,enlarged=false;
+    let working=false,filter=false,byRank=false,note='',preview=null,enlarged=false,reverse=false;
     function redraw(key=null){
       panel.style.setProperty('--alloy',SupplyReveal.tone(team));
       const buttons=teams().map(f=>`<button type="button" data-team="${f}" aria-pressed="${f===team}" aria-label="${tag(f)} 보유 ${tally(f)}">${mark(f)}${tag(f)}<small>${tally(f)}</small></button>`).join('');
@@ -216,12 +216,13 @@ globalThis.CoriumTreasury=(()=>{
         return `<div class="mintViewer" data-rank="${selected}">
           <button type="button" data-enlarge aria-label="전시실로 돌아가기">‹　전시실</button>
           <div class="mintName">${mark(team)}<small>${tag(team)}　/　${u.id}</small><b>${u.name}</b></div>
-          <div class="vaultPlinth"><div class="vaultLens">${RankInsignia.token(u,{preview})}</div></div>
+          <div class="vaultPlinth"><div class="vaultLens">${reverse?tokenBack(u,null,true,selected):RankInsignia.token(u,{preview})}</div></div>
           <div class="mintCaption" aria-live="polite">
             <small>${selected===rank?'현재 등급':selected<rank?'이전 등급':'미리보기'}</small>
             <b>${B.finishes[selected]}</b>
             <span>${price?'승급 조각 '+price+'개':'기본 토큰'}</span>
           </div>
+          <button type="button" data-turn-token aria-pressed="${reverse}">${icon('flip')} ${reverse?'앞면 보기':'뒷면 보기'}</button>
           <button type="button" data-close aria-label="전시실 닫기">×</button>
         </div><div class="vaultCoats" role="group" aria-label="등급별 확대 보기">${foil}</div>`;
       }
@@ -275,7 +276,7 @@ globalThis.CoriumTreasury=(()=>{
         ${scene.orders.map((label,i)=>`<button type="button" data-order="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</article>`;
     }
     function toggleScale(){
-      enlarged=!enlarged;
+      enlarged=!enlarged;reverse=false;
       note='';
       redraw('[data-enlarge]');
     }
@@ -293,6 +294,14 @@ globalThis.CoriumTreasury=(()=>{
       const a=button.dataset;
       note='';
       if('enlarge' in a)return toggleScale();
+      if('turnToken' in a&&enlarged){
+        reverse=!reverse;uiSound(FactionRegistry.get(team).audio.flip);
+        redraw('[data-turn-token]');
+        if(!Feedback.reduced())find('.vaultLens')?.animate([
+          {transform:'perspective(700px) rotateY('+ (reverse?-80:80)+'deg)'},
+          {transform:'perspective(700px) rotateY(0deg)'}],{duration:190,easing:'ease-out'});
+        return;
+      }
       // A preview is transient, including when inspecting a previous rarity.
       if('finish' in a){
         const rank=Number(a.finish);

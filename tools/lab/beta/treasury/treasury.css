@@ -190,9 +190,9 @@ dialog.vaultDialog{
 }
 /* Set the legacy award into the socket at the foot of the die. */
 .tokenFront[data-minted]{--foot:85.5%}
-.tokenFront[data-minted][data-material="monarch"]{--foot:83%}
-.tokenFront[data-minted][data-material="astra"]{--foot:77.5%}
-.tokenFront[data-minted][data-material="black_comet"]{--foot:83.3%}
+.tokenFront[data-minted][data-material="monarch"]{--foot:86%}
+.tokenFront[data-minted][data-material="astra"]{--foot:85.5%}
+.tokenFront[data-minted][data-material="black_comet"]{--foot:89.5%}
 .tokenFront[data-minted]>.rankClasp{
   right:45%;top:calc(var(--foot) - 5%);width:10%;bottom:auto;z-index:1
 }
@@ -310,3 +310,36 @@ dialog.vaultDialog[data-enlarged]{
 .mintViewer .mintCaption span{color:#f1dcb6}
 .vaultDialog .mintViewer button{position:absolute;top:.5em;left:.55em;border-color:#bfdeed3d;background:#0b1723;z-index:2}
 .vaultDialog .mintViewer button[data-close]{left:auto;right:.5em;width:var(--height);font-size:1.2em;padding:0}
+
+/* The die and the inlay are shared across both faces. Leave the original
+   back and its controls in place until both images are decoded. */
+.tokenReverse[data-coat]{--edge:#d6e7fb}
+.tokenReverse[data-coat="2"]{--edge:#71dcff}
+.tokenReverse[data-coat="3"]{--edge:#d8a5ff}
+.tokenReverse[data-coat="4"]{--edge:#ffdc82}
+.tokenReverse[data-coat="5"]{--edge:#ff9771}
+.tokenReverse[data-coat="6"]{--edge:#96fffc}
+.tokenReverse[data-minted]>img{opacity:0}
+.tokenReverse[data-minted]>:is(.tokenSlab,.tokenInlay){
+  position:absolute;inset:0;pointer-events:none;background:var(--die) center/contain no-repeat
+}
+.tokenReverse[data-minted]>.tokenInlay{background-image:var(--trim)}
+.tokenReverse[data-minted] .engraving{
+  width:48%;top:49%;padding:2.3cqw 1cqw;
+  box-sizing:border-box;border:1px solid color-mix(in srgb,var(--edge) 65%,transparent);
+  border-radius:5cqw;background:linear-gradient(150deg,#091424e6,#050d1cf7 70%,#142335e6);
+  box-shadow:0 0 0 .75cqw #08101b8c,0 .8cqw 3cqw #0507108c,inset 0 0 4cqw #040914a8
+}
+.tokenReverse[data-minted] .etchedID{color:var(--edge);letter-spacing:.035em;white-space:nowrap}
+.tokenReverse[data-minted] .etchedStats small{color:#c6cee0}
+.tokenReverse[data-minted] .skillMarks{width:100%;max-width:42cqw}
+.tokenReverse[data-minted] .skillMarks button{width:min(9.7cqw,34px)}
+.tokenReverse[data-minted] .skillMarks button::before{border-color:var(--edge)}
+.vaultDialog .mintViewer .tokenReverse .etchedID{display:block;font:750 3.6cqw/1 var(--mono)}
+.vaultDialog .mintViewer .tokenReverse .etchedStats small{font-size:3.8cqw}
+.vaultDialog .mintViewer .tokenReverse .etchedStats b{font:700 5cqw/1.1 var(--mono)}
+.vaultDialog .mintViewer [data-turn-token]{
+  top:auto;bottom:5%;left:auto;right:12.5%;transform:translateX(50%);
+  color:var(--rarity);border-color:currentColor;background:#071322cf;gap:.3em;padding:.4em .64em
+}
+.vaultDialog .mintViewer [data-turn-token] svg{width:1.15em;height:1.15em}

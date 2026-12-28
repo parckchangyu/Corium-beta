@@ -44,11 +44,16 @@ export async function installTreasury(patch,one){
     // Cosmetics never enter statsFor() or an opponent's token.
     s=one(s,'function tokenFront(u){',`${relief}
 ${etch}
-function tokenFront(u,personal=false,preview){
+function tokenFinish(u,personal,preview){
   const basic=typeof state!=='undefined'&&state?.matchMode==='friend'&&globalThis.FriendLink?.room()?.rule==='equal';
-  if(basic&&u.promoted)u={...u,promoted:false};
+
   const coat=personal&&!basic&&(Number.isInteger(preview)&&preview>=0&&preview<TreasuryBook.finishes.length
     ?preview:TreasuryBook.unlocked(profileData,u.id));
+  return {basic,coat};
+}
+function tokenFront(u,personal=false,preview){
+  const {basic,coat}=tokenFinish(u,personal,preview);
+  if(basic&&u.promoted)u={...u,promoted:false};
   const foil=coat?'data-coat="'+coat+'" style="--cut:url('+tokenUrl(u)+')"':'';
 `);
     s=one(s,'<span class="tokenFront" ','<span class="tokenFront" ${foil} ');
@@ -56,7 +61,16 @@ function tokenFront(u,personal=false,preview){
     s=one(s,'  function token(u){','  function token(u,options){');
     s=one(s,'tokenFront({...u,promoted:promoted(u.id)})','tokenFront({...u,promoted:promoted(u.id)},true,options?.preview)');
     s=one(s,'${tokenFront(u)}','${tokenFront(u,true)}');
-    return one(s,'tokenBack(u,skill):tokenFront(u)','tokenBack(u,skill):tokenFront(u,!onField||side===0)');
+    s=one(s,'function tokenBack(u,selected=null){',`function tokenBack(u,selected=null,personal=false,preview){
+  const {coat}=tokenFinish(u,personal,preview);
+  const plate=coat?'data-coat="'+coat+'" data-reverse="'+u.id+'"':'';
+  const reverseLayers=coat?'<i class="tokenSlab" aria-hidden="true"></i><i class="tokenInlay" aria-hidden="true"></i>':'';
+  const caption=coat?u.id+' · '+TreasuryBook.finishes[coat]:u.id;`);
+    s=one(s,'<div class="tokenReverse" ','<div class="tokenReverse" ${plate} ');
+    s=one(s,'<div class="engraving"><b class="etchedID">${u.id}</b>',
+      '${reverseLayers}<div class="engraving"><b class="etchedID">${caption}</b>');
+    s=one(s,'<div class="skillMarks">${marks}</div>',"${Number.isInteger(preview)?'':'<div class=\"skillMarks\">'+marks+'</div>'}");
+    return one(s,'tokenBack(u,skill):tokenFront(u)','tokenBack(u,skill,!onField||side===0):tokenFront(u,!onField||side===0)');
   });
   await patch('territos/v17/expedition.js',s=>{
     s=s.replaceAll('tokenFront(EliteGrowth.stats(u,next))','tokenFront(EliteGrowth.stats(u,next),true)')

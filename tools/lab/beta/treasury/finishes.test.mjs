@@ -50,20 +50,23 @@ test('a missing trim keeps the original. Static, tilted, cached and detached tok
       naturalWidth=448;naturalHeight=448;
       async decode(){urls.push(this.src);if(this.src.includes('U3-trim'))throw Error('No trim')}
     }});
-  function load(coat,connected=true){
+  function load(coat,connected=true,reverse=false){
     const record={};
-    const parentElement={dataset:{material:'union',coat},closest:()=>art,hasAttribute:()=>false,
+    const parentElement={dataset:{material:'union',coat,reverse:reverse?'U03':''},closest:()=>art,hasAttribute:()=>false,
       style:{setProperty:(k,v)=>record[k]=v}};
     listener({target:{parentElement,isConnected:connected,matches:()=>true,naturalWidth:448,
       src:'https://local.test/play/tokens/U03.webp?v=7'}});
     return {data:parentElement.dataset,record};
   }
   load(0);assert.equal(urls.length,0);
-  const a=load(6),b=load(6),missing=load(3),detached=load(2,false),silver=load(1);
+  const back=load(6,true,true),a=load(6),b=load(6),missing=load(3),detached=load(2,false),silver=load(1);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(urls.length,12);
+  assert.equal(back.data.minted,'');
+  for(const key of ['--die','--trim'])assert.equal(back.record[key],a.record[key]);
+  assert.ok(!('--bust' in back.record));
   assert.equal(a.data.minted,'');assert.equal(b.data.relief,'');
-  assert.equal(a.record['--bust'],'url("https://local.test/play/tokens/regalia/U03-6.webp?v=1758")');
+  assert.equal(a.record['--bust'],'url("https://local.test/play/tokens/regalia/U03-6.webp?v=1781")');
   assert.equal(silver.data.minted,'');assert.equal(silver.data.relief,undefined);
   for(const t of [missing,detached]){assert.equal(t.data.minted,undefined);assert.deepEqual(t.record,{})}
   handlers.pointermove({clientX:100,clientY:0});
@@ -86,14 +89,17 @@ test('the 80 heroes use manual promotions and preserve pins; equal rooms, oppone
   const profileData={growth:{},owned:{},rewardBook:{treasury:{wins:{},finish:{}}}};
   const {wins,finish}=profileData.rewardBook.treasury;
   const state={matchMode:null};
-  const {token,g}=runInNewContext(block('commander.js','EliteGrowth')+'\n;'+block('v17/rewards.js','TreasuryBook')+'\n;'+
-    js.slice(js.indexOf('function vaultEtch(coat)'),js.indexOf('function isOnboardCaptain'))+';({token:tokenFront,g:EliteGrowth})',{
+  const {token,reverse,g}=runInNewContext(block('commander.js','EliteGrowth')+'\n;'+block('v17/rewards.js','TreasuryBook')+'\n;'+
+    js.slice(js.indexOf('function vaultEtch(coat)'),js.indexOf('function isOnboardCaptain'))+'\n'+
+    js.slice(js.indexOf('function tokenBack('),js.indexOf('function inspectToken('))+';({token:tokenFront,reverse:tokenBack,g:EliteGrowth})',{
+    SkillCatalog:{unitSkills:()=>({passive:[],active:[]})},displayAttackSpeed:v=>v,
+    FactionRegistry:{get:()=>({token:'S1'})},
     tokenUrl:u=>'tokens/'+u.id+'.webp',RankInsignia:{pin:()=>'<i class="rankClasp"></i>'},
     profileData,unitById:id=>({id,faction:teams[id[0]]}),state,FriendLink:{room:()=>({rule:'equal'})}
   });
   assert.equal(g.ranks.length,7);
   for(const [prefix,faction] of Object.entries(teams))for(let n=1;n<=20;n++){
-    const id=prefix+String(n).padStart(2,'0'),u={faction,id,promoted:true};
+    const id=prefix+String(n).padStart(2,'0'),u={faction,id,promoted:true,atk:2,defense:.2,spd:4};
     profileData.owned[faction]=[id];
     const plain=token(u);
     assert.doesNotMatch(plain,/data-coat|tokenInlay/);
@@ -102,7 +108,14 @@ test('the 80 heroes use manual promotions and preserve pins; equal rooms, oppone
       if(coat)assert.ok(g.advance(profileData,u,g.status(profileData,id).rarity));
       wins[id]=coat===0?999999:0;
       finish[id]=coat===0?3:coat===1?2:1;
-      const front=token(u,true);
+      const front=token(u,true),back=reverse(u,null,true);
+      const readCoat=html=>Number(html.match(/data-coat="(\d+)"/)?.[1]||0);
+      assert.equal(readCoat(back),coat);
+      assert.equal(readCoat(reverse(u,null,false)),0);
+      assert.equal(readCoat(reverse(u,null,true,6)),6);
+      assert.equal(readCoat(reverse(u,null,true,0)),0);
+      if(coat)assert.ok(back.includes('data-reverse="'+id+'"')&&back.includes(g.ranks[coat]));
+      assert.ok(back.includes('skillMarks')&&!back.includes('tokenBust'));
       assert.equal(token(u,true,coat),front);
       assert.equal(token(u,true,7),front);
       assert.equal(token(u,true,-1),front);
@@ -111,7 +124,7 @@ test('the 80 heroes use manual promotions and preserve pins; equal rooms, oppone
       assert.equal(token(u,false,6),plain);
       assert.ok(token(u,true,6).includes('vaultEtch'));
       assert.equal(token(u,true),front);
-      state.matchMode='friend';
+      state.matchMode='friend';assert.equal(readCoat(reverse(u,null,true,6)),0);
       assert.doesNotMatch(token(u,true),/data-coat|tokenInlay|rankClasp|data-promoted/);
       state.matchMode=null;
       if(!coat){assert.equal(front,plain);continue}

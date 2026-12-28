@@ -89,6 +89,43 @@ def render(player, evidence):
         assert len(regalia) == 528
         assert set(regalia) == {path.name for path in layers.glob('*.webp')}
         assert not errors, errors
+        # Sample the production DOM for all 28 die/grade combinations.
+        review = browser.new_page(viewport={'width': 1680, 'height': 960})
+        review.goto(origin + '/', wait_until='load', timeout=90000)
+        review.evaluate("""()=>{
+          const sheet=document.createElement('div');
+          sheet.id='reviewFaces';
+          sheet.style.cssText='display:grid;grid-template-columns:repeat(7,240px);position:fixed;inset:0;z-index:2147483647;background:#0b1623';
+          for(const prefix of 'UBAM'){
+            const u=unitById(prefix+'01');
+            for(let grade=0;grade<7;grade++){
+              const item=document.createElement('div');
+              item.innerHTML=tokenFront(u,true,grade)+tokenBack(u,null,true,grade);
+              sheet.append(item);
+            }
+          }
+          document.body.append(sheet);
+        }""")
+        review.wait_for_function("""()=>document.querySelectorAll('#reviewFaces [data-minted]').length===48""",timeout=20000)
+        review.evaluate("""()=>{
+          for(const pair of document.querySelector('#reviewFaces').children){
+            const [front,back]=pair.children;
+            for(const prop of ['--die','--trim']){
+              if(front.style.getPropertyValue(prop)!==back.style.getPropertyValue(prop))
+                throw Error('Mismatched '+prop);
+            }
+            back.style.display='none';
+          }
+        }""")
+        review.screenshot(path=evidence / 'grades-front.png')
+        review.evaluate("""()=>{
+          for(const pair of document.querySelector('#reviewFaces').children){
+            pair.firstElementChild.style.display='none';
+            pair.lastElementChild.style.display='block';
+          }
+        }""")
+        review.screenshot(path=evidence / 'grades-reverse.png')
+        review.close()
         browser.close()
         server.shutdown()
     assert set(report) == expected

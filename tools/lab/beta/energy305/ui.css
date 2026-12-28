@@ -13,7 +13,7 @@
   background:linear-gradient(150deg,#1b405d,#0b2038);
   box-shadow:inset 0 0 0 1px #5ba7ea88;
 }
-#app #modal.open.eliteDock .commandActions>button[data-mode][data-ring]:disabled{opacity:1;color:#9aafbe;background:#0d1e2bd9}
+#app #modal.open.eliteDock .commandActions>button[data-mode][data-ring]:disabled{opacity:1;color:#bcd2e1;background:#0d1e2bd9}
 #app #modal.open.eliteDock .commandActions>button>i{
   position:relative;display:grid;place-items:center;isolation:isolate;
   width:var(--diameter);height:var(--diameter);padding:0;
@@ -27,7 +27,7 @@
   position:absolute;inset:0;z-index:1;pointer-events:none;
   display:grid;place-items:end;box-sizing:border-box;width:100%;height:100%;
   border-radius:50%;padding:0 0 1px;
-  background:conic-gradient(rgb(6 21 35 / .43) var(--arc,var(--charge,0deg)),rgb(6 21 35 / .13) 0);
+  background:conic-gradient(rgb(6 21 35 / .30) var(--arc,var(--charge,0deg)),rgb(6 21 35 / .13) 0);
   font:800 calc(var(--diameter)*var(--count-size,.40))/1 system-ui;font-variant-numeric:tabular-nums;
   color:white;letter-spacing:-.04em;text-shadow:0 1px 2px #041323,0 -1px 2px #041323,1px 0 2px #041323,-1px 0 2px #041323;
 }
@@ -49,7 +49,7 @@
 #app #modal.open.eliteDock .commandActions>button[data-energy-skill][data-condition-state="기절"]{--tone:#ffbb7b}
 #app #modal.open.eliteDock .commandActions>[data-energy-skill][aria-expanded=true]{box-shadow:inset 0 0 0 1px #dbfaaf}
 @media(max-width:610px){
-  #app #modal.open.eliteDock .commandActions>button:is([data-energy-skill],[data-skills],[data-ultimate]){font-size:10px}
+  #app #modal.open.eliteDock .commandActions>button:is([data-energy-skill],[data-skills],[data-ultimate]){font-size:10px;letter-spacing:-.055em;padding-inline:2px}
 }
 
 #app #modal.open.eliteDock .orderStrip.singleOrder span::before{content:none}

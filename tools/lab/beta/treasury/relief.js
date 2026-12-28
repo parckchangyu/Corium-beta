@@ -43,18 +43,20 @@
     if(art&&!active.has(art)){active.add(art);inspect(art)}
     const r=Number(token.dataset.coat);
     if(!Number.isInteger(r)||r<1||r>6||token.hasAttribute('data-minted'))return;
-    const src=img.src,id=new URL(src).pathname.match(/\/([UBAM]\d{2})\.webp$/)?.[1];
+    const src=img.src,id=token.dataset.reverse||new URL(src).pathname.match(/\/([UBAM]\d{2})\.webp$/)?.[1];
     if(!id)return;
-    const url=file=>new URL('regalia/'+file+'.webp?v=1758',src).href;
+    const url=file=>new URL('regalia/'+file+'.webp?v=1781',src).href;
     const die=id[0]+r;
-    const layers=await Promise.all([die+'-die',id+'-'+r,die+'-trim'].map(name=>ready(url(name))));
+    const planes=[['--die',die+'-die'],['--trim',die+'-trim']];
+    if(!token.dataset.reverse)planes.push(['--bust',id+'-'+r]);
+    const layers=await Promise.all(planes.map(([,name])=>ready(url(name))));
     if(!img.isConnected||img.parentElement!==token||img.src!==src||Number(token.dataset.coat)!==r)return;
-    for(const [index,prop] of ['--die','--bust','--trim'].entries())
+    for(const [index,[prop]] of planes.entries())
       token.style.setProperty(prop,'url("'+layers[index].src+'")');
     if(r>=2)token.dataset.relief='';
     token.dataset.minted='';
   }
   document.addEventListener('load',e=>{
-    if(e.target.matches?.('.tokenFront>img'))mount(e.target).catch(()=>{});
+    if(e.target.matches?.('.tokenFront>img,.tokenReverse>img'))mount(e.target).catch(()=>{});
   },true);
 })();
