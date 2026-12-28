@@ -266,7 +266,8 @@ function exercise(){
     state.corium=[3500,3500];
     const trace=[],movingShots=new Set(),approaches=new Set();
     assert.ok(CoriumEnergy.enabled());
-    for(let round=0;round<4;round++){
+    // Include reshuffled deployments, which change which side advances first.
+    for(let round=0;round<6;round++){
       AIplan(0);AIplan(1);
       phaseAction();
       const units=state.captains.filter(u=>u.live).map(u=>({u,moves:u.autoMoveLeft,shots:u.autoShotsLeft}));
@@ -282,10 +283,16 @@ function exercise(){
       }
       battleStep(BATTLE_STEP);
       assert.equal(state.phase,'command');
+      for(const side of [0,1]){
+        const pile=side?state.enemyLibrary:state.library,hand=side?state.enemyHand:state.hand;
+        const live=state.captains.filter(u=>u.live&&u.side===side).map(u=>u.id);
+        assert.deepEqual([...pile,...hand,...live].sort(),[...state.squadIds[side]].sort());
+        trace.push([round,side,...pile,'/',...hand]);
+      }
     }
     assert.equal(movingShots.size,2);
     assert.equal(approaches.size,2);
-    assert.ok(trace.some(row=>row.at(-1)));
+    assert.ok(trace.some(row=>row.length===8&&!row.includes('/')&&row.at(-1)));
     return trace;
   }
   return {idleAndMove,priorities,sight,chain,walk,approach,contest,controls,noRedirect,empty,campaign};
