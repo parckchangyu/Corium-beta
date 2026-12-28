@@ -111,7 +111,11 @@ try:
           clear();a.entryAt=state.elapsed;requireMotion('deploy');
           // Controlled terminal snapshots: observe actual renderer lifetimes
           // independently of an entire match's damage and recall eligibility.
-          clear();a.live=false;a.curhp=0;leaveBody(a,b);requireMotion('death');
+          clear();a.live=false;a.curhp=0;leaveBody(a,b);
+          if(a.disabledAt!==state.elapsed||!state.boarders.includes(a)||state.fallen.some(f=>f.id===a.id&&f.side===a.side))
+            throw Error('Knocked out elite must board without leaving a body');
+          observations.evacuation=paint();
+          if(observations.evacuation[0]!=='retreat')throw Error('Automatic recall '+JSON.stringify(observations.evacuation));
           state.elapsed+=1.5;paint();
           state.captains=state.captains.filter(u=>u!==a);
           const cell=border(state.site[0])[1],r=makeCaptain('U01',0,cell.x,cell.y);
@@ -119,13 +123,13 @@ try:
           if(!withdrawElite(0,r))throw Error('Withdrawal command rejected');requireMotion('retreat');
           state.elapsed+=.65;if(CoriumThree.actorInfo().length===0)throw Error('Unexpected empty field');
           const after=paint();if(after.includes('retreat'))throw Error('Retired actor retained');
-          return {observations,polished,after,field:CoriumThree.state(),scope:'actual guard sampled at phase entry before intercept/hit; actual commands and controlled prediction/deployment/death presentation cues; temporary C07 grant, roster restored'};
+          return {observations,polished,after,field:CoriumThree.state(),scope:'actual guard sampled at phase entry before intercept/hit; actual commands and controlled prediction/deployment/evacuation presentation cues; temporary C07 grant, roster restored'};
         }""".replace("U01",unit))
         pg.screenshot(path=str(out/f"{unit}-field-review.png"),timeout=120000)
         data.update(errors=errors,sha256=sha,approved=approved,deployed=False)
         (out/f"{unit}-field-events.json").write_text(json.dumps(data,ensure_ascii=False,indent=2))
         print("Field motions:",json.dumps(data["observations"],ensure_ascii=False),flush=True)
         assert not errors,errors
-        assert set(data["observations"])=={"idle","walk","guard","attack","hit","dodge","critical","cast","skill","heal","deploy","death","retreat"}
+        assert set(data["observations"])=={"idle","walk","guard","attack","hit","dodge","critical","cast","skill","heal","deploy","evacuation","retreat"}
         br.close()
 finally:srv.shutdown()
