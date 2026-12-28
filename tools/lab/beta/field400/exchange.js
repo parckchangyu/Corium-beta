@@ -25,8 +25,13 @@ function exchange400(s,u,now,yaw,events){
     const closing=moving&&len<1.55&&Math.hypot(v.sx-u.x,v.sy-u.y)>len?
       .56*ease((now-v.stepAt)/v.stepDuration):0;
     const alert=Math.max(pre,after,closing);
-    if(own&&Math.hypot(own.tx-v.x,own.ty-v.y)<.61&&age>=0&&age<.64&&v.impact?.serial===u.deployment&&Math.abs(v.impact.at-own.at)<.08)
-      answer=pulse(age,.16+.036*Math.cos(seed),.61)*(v.impact.result==='graze'?.35:v.impact.result==='predicted'?1.18:1);
+    if(own&&age>=0&&age<.64){
+      // Every striker can feel contact, even when a different weapon wins the
+      // target's main recoil. Read the receipt, not the target's later tile.
+      const contact=globalThis.CoriumContact400?.get(v)?.findLast(h=>h.serial===u.deployment&&Math.abs(h.at-own.at)<.08);
+      const result=contact?.kind??(v.impact?.serial===u.deployment&&Math.abs(v.impact.at-own.at)<.08?v.impact.result:null);
+      if(result)answer=pulse(age,.16+.036*Math.cos(seed),.61)*(result==='graze'?.35:result==='predicted'?1.18:1);
+    }
     if(!alert&&len>1.55)continue;
     // A visible approach can turn the head. No access to queued enemy orders.
     const near=1-ease((len-1)/.64),score=alert+.17*near;

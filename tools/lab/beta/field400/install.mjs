@@ -35,6 +35,10 @@ export async function install400(patch,one){
     if(crest+settle>0)plan.response=`],
     ['stroke303:plan.stroke303,','pressure400:plan.pressure400,stroke303:plan.stroke303,']
   ]);
+  await edit('territos/v16/world.js',[
+    ['      const r=wing?1:ease(age/.85);',
+     '      const r=wing?ease(age/1.38):ease(age/.85);']
+  ]);
   await edit('territos/v17/three-renderer.js',[
     ['  function fx(i,e,current,time,shots,showcase,low){',field+'\n  function fx(i,e,current,time,shots,showcase,low){'],
     ['    i.trails.end();','    i.trails.end();\n    if(!showcase&&!e.preview)aftermath400(i,current,time,paint);'],
@@ -109,7 +113,7 @@ export async function install400(patch,one){
        state.ready?.[0]||state.ready?.[1]||state.winner!==null||!eligible(state))return;
     if(state.captains.some(u=>!u.side&&u.live&&u.commands?.length))saveRound(state,true);
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)background400()});
+  document.addEventListener?.('visibilitychange',()=>{if(document.hidden)background400()});
   function saveRound(match,resuming=false){`],
     ['const row={build,match:structuredClone(match)};',`const row={build,match:structuredClone(match),resuming};
       if(resuming)for(const u of row.match.captains){u.mode=null;u.targetSkillId=null}`],
