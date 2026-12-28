@@ -1,3 +1,4 @@
+import {quarry,rift} from './alien.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {districtPlan,mountDistrict} from '../maps280/district.mjs';
@@ -21,6 +22,27 @@ function plan303(){
     "'파동산호','남빛 수정패','별물결 군락','여명 산호초','황혼의 진주초'");
   source=span(source,'  function shore(small){','  function quarry(small){',
     [facet303,shore,satellite303,''].join('\n'));
+  source=patch(source,"'궤도 굴착기','광석 덤프차','수직 착암기','선별 컨베이어','쌍축 파쇄기'",
+    "'청록 공명환','홍옥 첨탑','자기장 아치','쌍성 광맥','비취 결정핵'");
+  source=span(source,'  function quarry(small){','  function grove(small){',quarry+'\n');
+  source=patch(source,'  return {blocks,title,region,variant};',`
+  // Shape the existing petals, lava lips and reef plates before rasterization.
+  for(const b of blocks){
+    if(region===0&&b.motion===sea&&b.cut&&b.h>.13){
+      b.cut=Math.sign(b.cut)*Math.min(.97,Math.abs(b.cut)+.11);
+      b.glow+=.045*(1+sin(b.phase+variant));
+    }
+    if(region===2&&b.cut==null){
+      if(b.motion===bud){b.cut=.53+.19*cos(b.phase+b.y*7);b.glow=.16+.08*cos(b.phase)}
+      else if(!b.motion)b.cut=b.h>.15?-.34:.51;
+    }
+    if(region===3&&b.cut==null){
+      if(!b.motion)b.cut=.21+.17*sin(b.x*17+b.z*9);
+      if(b.motion===slag)b.cut=b.h>.1?.58:-.33;
+      if(b.motion===melt){b.cut=-.36;b.glow=.15}
+    }
+  }
+  return {blocks,title,region,variant};`);
   return patch(source,'      [shore,quarry,grove,basin][region](small);',
     '      if(region&&small)satellite303();\n      else [shore,quarry,grove,basin][region](small);');
 }
@@ -44,7 +66,9 @@ function mount303(){
           light+=facet303.y*(.48+.76*gleam+.31*activeCue)*safeGlow;
         }
         tone=instanceColor*(bright+light);`);
-  return source;
+  return patch(source,'        gl_FragColor=vec4(rgb,alpha);',`
+        vec3 ramp=floor(sqrt(max(rgb,vec3(0.)))*31.+.24+.52*grain)/31.;
+        gl_FragColor=vec4(ramp*ramp,alpha);`);
 }
 
 function scenery303(source){
@@ -57,6 +81,45 @@ function scenery303(source){
         tint+=vec3(.01,.16,.15)*weight*(.63+.36*cos(2.35*t+p.y*4.));
       }
 `);
+  source=span(source,'  function digger(k){','  function quarry(k){',rift+'\n');
+  source=span(source,'    // Cables return','  const bark=',`
+    place(k,7.69,u,'resonator');rift(k,false);
+    place(k,7.68,-1.62-.065*(variant%3),'split-vein');rift(k,true);
+  }
+`);
+  source=patch(source,'WHEEL=8,TUB=9','HEART=8,SHARD=9');
+  source=patch(source,'BRASS=13','VEIN=13');
+  source=span(source,'      vec2 tangent=vec2(outside.y,-outside.x);\n      if(drift==8.)','    #elif BIO_REGION == 2\n      if(drift==10.){',`
+      float frequency=sin(t*1.51+station);
+      if(drift==8.||drift==9.){
+        p.y+=frequency*(drift==8.?.076:.112);
+        p.xz+=vec2(outside.y,-outside.x)*.052*cos(station+t*1.51);
+        tint*=1.31+.22*frequency+.48*rimPulse;
+      }else if(drift==13.)tint*=1.44+.24*sin(t*2.2+p.y*3.);
+`);
+  source=span(source,'        // Painted, abraded','      }else{\n        col*=vec3(1.09',`
+        haze*=.52;
+        col=sceneryColor*(.87+.29*grain+.14*patchTone);
+        col+=vec3(.22,.17,.31)*step(.905,grit);
+`);
+  source=patch(source,'  uniform float coastTime,rimPulse;','  uniform float coastTime,rimPulse,quietCore;');
+  source=patch(source,"A turbine's hub, a bucket's cable station or the base of a lava jet","Floating crystals and the base of a lava jet");
+  // Pixel clusters remain attached to each surface through camera rotations.
+  source=patch(source,'    gl_FragColor=vec4(mix(col,mist,haze),fade);',`
+    vec2 texel=floor(faceUV*22.);
+    float stamp=fleck(texel);
+    #if BIO_REGION == 0
+      col+=vec3(.04,.18,.19)*step(.86,stamp)*smoothstep(-.85,.26,height);
+    #elif BIO_REGION == 2
+      float sap=abs(fract(.17*texel.x+.043*texel.y+.11*patchTone)-.5);
+      col+=vec3(.076,.17,.24)*(1.-step(.073,sap))*step(.51,grain);
+    #elif BIO_REGION == 3
+      float fracture=abs(fract(.131*texel.y+.062*texel.x+.18*grain)-.5);
+      col+=vec3(.39,.078,.021)*(1.-step(.047,fracture))*quietCore;
+    #endif
+    vec3 toned=sqrt(max(vec3(0.),mix(col,mist,haze)));
+    vec3 ramp=floor(toned*31.+.28+.44*stamp)/31.;
+    gl_FragColor=vec4(ramp*ramp,fade);`);
   // Reuse signed-distance, current and microtexture samples on the sea.
   // The glass-green fringe lies beyond sand and gets no new texture pass.
   source=patch(source,'  tide(i.water,grade,shared,art.variant);','  tide(i.water,grade,floor,art.variant);');

@@ -8,17 +8,16 @@ export async function installEnergyTraining(patch,one){
     return one(s,s.slice(start,end),content);
   }
   await patch('territos/v17/expedition.js',s=>{
-    s=one(s,'엘리트를 눌러 이동과 공격을 예약하세요.','엘리트마다 배치, 공격, 경계 중 한 가지를 정하세요.');
+    s=one(s,'엘리트를 눌러 이동과 공격을 예약하세요.','엘리트마다 이동, 공격, 경계 중 한 가지를 정하세요.');
     s=one(s,'예약한 행동이 순서대로 실행됩니다. 이동과 기본 공격은 바꿀 수 없지만 준비된 스킬은 직접 쓸 수 있습니다.',
       '30초 동안 엘리트가 명령에 따라 싸웁니다. 에너지가 차면 스킬을 자동으로 쓰고, 지휘관은 긴급 회피와 캡틴 필살기를 사용할 수 있습니다.');
     s=replaceSection(s,"      ['명령 순서',","      ['이동','어디까지",`      ['명령 선택','이번 라운드에 무엇을 맡길까요?',[
-        ['배치','지정한 칸으로 이동한 뒤 스스로 적을 찾습니다. 적에게 다가가거나 쫓아갈 때는 이동력만큼 더 움직일 수 있습니다.'],
+        ['이동','지정한 칸으로 이동한 뒤 스스로 적을 찾습니다. 적에게 다가가거나 쫓아갈 때는 이동력만큼 더 움직일 수 있습니다.'],
         ['공격','지금 위치에서 선택한 한 칸만 계속 노립니다. 그 칸에 적이 들어오면 공격하고, 빠져나가면 따라가지 않습니다.'],
-        ['경계','제자리에서 방어력을 적용받고 인접한 적에게 반격합니다.'],
+        ['경계','제자리에서 방어력을 적용받고 이미 인접해 있거나 새로 접근하는 적을 공격합니다.'],
         ['명령 교체','한 엘리트에게는 한 가지 명령만 내릴 수 있습니다. 새 명령으로 바꾸거나 예약한 명령을 다시 눌러 취소하세요.']],
-        '아군 기지에서는 공격할 수 없습니다. 기지 밖으로 배치하면 도착한 뒤 스스로 교전합니다.'],
+        '아군 기지에서는 공격할 수 없습니다. 기지 밖으로 이동하면 도착한 뒤 스스로 교전합니다.'],
 `);
-    s=one(s,'이동을 누른 뒤 표시된 칸을 고르세요.','배치를 누른 뒤 표시된 칸을 고르세요.');
     s=one(s,'공격을 누르고 적이 있는 칸이나 빈칸을 고르세요. 기본 공격은 지정한 칸을 노립니다.',
       '공격을 누르고 적이 있는 칸이나 빈칸을 고르세요. 이번 액션 내내 그 칸을 노립니다.');
     s=replaceSection(s,"        ['스침',","      ['경계','길목을",`        ['차단','장애물이나 다른 엘리트가 사선을 가리면 공격이 막힙니다. 저격 병과는 그 너머도 노릴 수 있습니다','0%'],
@@ -27,11 +26,11 @@ export async function installEnergyTraining(patch,one){
       ['예측과 자율','적이 움직이면 어떻게 되나요?',[
         ['현재 칸 공격','적이 지금 서 있는 칸을 지정하면 적이 머무는 동안 일반 피해를 줍니다. 다른 칸으로 떠나면 빈자리를 계속 지켜봅니다.'],
         ['빈칸 공격','적의 진입로를 읽고 빈칸을 지정하세요. 적 엘리트가 들어오면 예측 치명타를 줍니다.'],
-        ['자율 교전','배치 후에는 사거리 안의 적에게 기본 공격을 합니다. 적이 멀어지면 남은 이동력으로 접근하거나 다른 적을 찾습니다. 이동력과 타격 횟수는 다음 액션에 다시 채워집니다.']],
-        '적이 어디로 갈지 확실하면 공격을, 여러 길로 흩어지면 배치를 활용하세요.'],
+        ['자율 교전','이동 후에는 사거리 안의 적에게 기본 공격을 합니다. 적이 멀어지면 남은 이동력으로 접근하거나 다른 적을 찾습니다. 이동력과 타격 횟수는 다음 액션에 다시 채워집니다.']],
+        '적이 어디로 갈지 확실하면 공격을, 여러 길로 흩어지면 이동을 활용하세요.'],
 `);
     s=one(s,'기지 밖에서 경계를 누르면 이동과 공격의 순서에 관계없이 기존 명령을 모두 취소하고 현재 칸을 지킵니다. 이동이나 공격을 다시 예약하면 경계가 풀립니다.',
-      '기지 밖에서 경계를 누르면 기존 명령을 교체하고 현재 칸을 지킵니다. 배치나 공격을 예약하면 경계가 풀립니다.');
+      '기지 밖에서 경계를 누르면 기존 명령을 교체하고 현재 칸을 지킵니다. 이동이나 공격을 예약하면 경계가 풀립니다.');
     s=one(s,'양쪽 모두 경계만 예약했다면 액션은 ${volleyWindow}초 동안 이어집니다. 적이 범위에 들어와야 공격합니다.',
       '경계는 이번 액션에만 적용됩니다. 다음 라운드에도 같은 칸을 지키려면 다시 경계를 선택하세요.');
     s=one(s,'기본 공격의 표적이 전사하면 사거리와 시야 안의 다음 적에게 남은 타격을 자동으로 이어갑니다. 이동기로 원래 적을 따라붙는 추격은 모든 병과가 사용할 수 있습니다',
@@ -46,7 +45,7 @@ export async function installEnergyTraining(patch,one){
   await patch('territos/factions/roles.js',s=>one(s,
     '기본공격 대상이 죽으면 남은 타격을 사거리와 시야 안의 다음 적에게 이어갑니다',
     '자율 교전 중 기본 공격으로 적을 처치하면 다음 적에게 곧바로 남은 타격을 이어갑니다'));
-  await patch('territos/v17/skill-catalog.js',s=>one(s,'먼저 이동하고 공격을 예약하세요','적이 접근할 길목으로 배치하세요'));
+  await patch('territos/v17/skill-catalog.js',s=>one(s,'먼저 이동하고 공격을 예약하세요','적이 접근할 길목으로 이동하세요'));
   await patch('beta-portal.js',s=>{
     // Exercise setup is repeated on checkpoint review or after resuming.
     s=one(s,"    if(!state)throw Error('Invalid training squad');",`    if(!state)throw Error('Invalid training squad');
@@ -55,45 +54,41 @@ export async function installEnergyTraining(patch,one){
     s=one(s,"chains=sum('trainingChains'),casts=sum('trainingCasts')","casts=sum('trainingCasts')");
     s=replaceSection(s,"      row('전술 연계',","    ];\n    root.dataset.view='report'",String.raw`      row('공격','예측 적중 '+predictions+'타',
         predictions?'다음 교전에서도 적이 들어올 빈칸을 먼저 노려 보세요':
-        '적이 어느 길로 올지 불확실하면 배치로 접근을 맡겨 보세요'),
+        '적이 어느 길로 올지 불확실하면 이동으로 접근을 맡겨 보세요'),
       row('실시간 대응','액션 중 스킬 '+casts+'회　·　필살기 '+(state.commanders[0].spent?'사용':'미사용'),
         casts?'에너지가 100이 되면 조건에 따라 스킬이 발동해요':
         '예고된 공격을 피하려면 액션 중 긴급 회피를 눌러 보세요')
 `);
-    s=one(s,"['공격과 순서','이동과 공격 순서를 바꿔 봐요']","['배치와 공격','명령을 교체하고 자율 교전을 확인해요']");
+    s=one(s,"['공격과 순서','이동과 공격 순서를 바꿔 봐요']","['이동과 공격','명령을 교체하고 자율 교전을 확인해요']");
     s=one(s,"['공격 판정','예측 공격과 사거리 이탈을 실험해요']","['공격 판정','적이 들어올 칸을 읽고 예측 적중에 도전해요']");
     s=one(s,"['병과와 스킬','여섯 병과의 전투를 보고 스킬을 써 봐요',['병과별 전투와 스킬','명령 ① ② ③','긴급 회피와 추격']]",
       "['병과와 스킬','패시브와 자동 액티브를 익히고 위험에서 벗어나요',['병과별 전투와 패시브','에너지와 자동 액티브','긴급 회피']]");
     s=one(s,'실전 연습 · 멈춤 없이 추격','실전 연습 · 멈춤 없이 회피');
-    s=one(s,'이동과 공격, 경계, 채굴 규칙을 찾아보세요','배치와 공격, 경계, 채굴 규칙을 찾아보세요');
     // Keep controls in the same order as the actual field. Previewing the
     // assigned skill opens information and must not reserve an order.
     s=replaceSection(s,'  const skill=(key,title,text)=>tap(', '  function choose(p,label,title,text,run,done){','');
     s=replaceSection(s,"  const dash=(title,text)=>choose(target,", "  const ready=()=>tap(", '');
-    s=one(s,'①은 첫 번째 명령이에요','배치를 예약했어요');
+    s=one(s,'①은 첫 번째 명령이에요','이동을 예약했어요');
     s=one(s,'양쪽 명령이 동시에 실행돼요','실전 액션은 30초예요. 양쪽이 동시에 움직여요');
     s=one(s,"done:()=>state.phase==='action'&&b.y===3&&state.time>=1.5","done:()=>state.phase==='action'&&a.y===front.y&&b.y===target.y");
-    s=one(s,'다음 커맨드에서 이 거리를 이용해 볼게요','배치 후엔 적에게 다가가며 자동으로 공격해요');
-    s=one(s,'다음 명령을 준비하세요','배치를 마쳤어요');
+    s=one(s,'다음 커맨드에서 이 거리를 이용해 볼게요','이동 후엔 적에게 다가가며 자동으로 공격해요');
+    s=one(s,'다음 명령을 준비하세요','이동을 마쳤어요');
     s=one(s,'let a,b,injury,shots,escaped;','let a,b;');
-    s=one(s,'다시 이동을 선택하세요','다시 배치를 선택하세요');
-    s=one(s,"mode('move','이동을 누르세요','이동력 2로","mode('move','배치를 누르세요','이동력 2로");
-    s=one(s,'이동을 다시 누르세요','배치를 다시 누르세요');
     s=one(s,"function contact(){\n    setup();lock();showCaptain(a);","function contact(){\n    setup();planGuard(b);lock();showCaptain(a);");
     s=one(s,'enter(){setup();lock()},focus:other','enter(){setup();planGuard(b);lock()},focus:other');
     s=one(s,"mode('attack','공격을 누르세요','공격할 수 있는 칸이 표시돼요')","mode('attack','공격을 누르세요','노릴 수 있는 칸이 표시돼요')");
-    s=replaceSection(s,"    {checkpoint:true,title:'이동과 공격을 이어 보세요',","  const passive='[data-info-elite",String.raw`    {checkpoint:true,title:'한 번에 명령 하나',text:'배치를 누르고 옆 칸을 정하세요\n이번에는 준비 전에 명령을 바꿔 볼게요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
-    move(flank,'옆 칸에 배치하세요','옆 칸에 이동 잔상이 생겨요'),
+    s=replaceSection(s,"    {checkpoint:true,title:'이동과 공격을 이어 보세요',","  const passive='[data-info-elite",String.raw`    {checkpoint:true,title:'한 번에 명령 하나',text:'이동을 누르고 옆 칸을 정하세요\n이번에는 준비 전에 명령을 바꿔 볼게요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
+    move(flank,'옆 칸으로 이동하세요','옆 칸에 이동 잔상이 생겨요'),
     mode('attack','공격을 누르세요','지금 있는 칸에서 노릴 수 있는 곳이 보여요'),
-    fire('배치를 공격으로 바꾸세요','통뼈가 서 있는 칸을 누르세요'),
+    fire('이동을 공격으로 바꾸세요','통뼈가 서 있는 칸을 누르세요'),
     {title:'공격만 남았어요',text:'마테오는 옆 칸으로 이동하지 않아요\n지금 위치에서 선택한 칸을 계속 노려요',focus:'[data-mode="attack"]'},
     ready(),
     {title:'제자리에서 첫 타격',text:'다른 적이 다가와도 지정한 칸만 노려요',...firstHit},
-    {checkpoint:true,title:'이번엔 배치를 유지하세요',text:'배치를 누르세요\n마테오가 이동한 뒤 직접 적을 찾을 거예요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
-    move(flank,'같은 옆 칸에 배치하세요','공격을 따로 예약할 필요가 없어요'),
+    {checkpoint:true,title:'이번엔 이동을 유지하세요',text:'이동을 누르세요\n마테오가 이동한 뒤 직접 적을 찾을 거예요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
+    move(flank,'같은 옆 칸으로 이동하세요','공격을 따로 예약할 필요가 없어요'),
     ready(),
-    {title:'배치 후 공격',text:'마테오가 도착한 뒤 사거리 안의 적을 스스로 공격해요',...firstHit},
-    {title:'어디에 배치할까요?',text:'배치가 끝나면 이동력만큼 더 움직이며 싸워요\n적의 목적지가 보이면 공격을 노려 보세요'}
+    {title:'이동 후 공격',text:'마테오가 도착한 뒤 사거리 안의 적을 스스로 공격해요',...firstHit},
+    {title:'어디로 이동할까요?',text:'이동이 끝나면 이동력만큼 더 움직이며 싸워요\n적의 목적지가 보이면 공격을 노려 보세요'}
   ];
 `);
     s=replaceSection(s,"    {checkpoint:true,restore(){contact();b=h.spawn('U01',5,5)}","  // Append after the existing checkpoints",String.raw`    {checkpoint:true,title:'마테오의 자동 액티브',text:'스킬 이름을 눌러 발동 조건을 확인하세요\n명령은 예약되지 않아요',
@@ -155,7 +150,7 @@ export async function installEnergyTraining(patch,one){
       enter(){field('U01');enemy('B01',gate,rear);planAttack(hero,gate)},
       tiles:[mark(gate,'공격'),mark(rear,'도착')],next:'공격 보기'},
     watch(1.15),
-    {title:'머서는 제자리를 지켜요',text:'공격은 지정한 칸에 적이 다시 들어오길 기다려요\n이동하며 싸우려면 배치를 선택하세요',next:'빈칸 공격 보기'},
+    {title:'머서는 제자리를 지켜요',text:'공격은 지정한 칸에 적이 다시 들어오길 기다려요\n이동하며 싸우려면 이동을 선택하세요',next:'빈칸 공격 보기'},
 `);
     s=one(s,'옆 칸에 있는 통뼈에게는 스침도 발생하지 않아요','옆 칸에 있는 통뼈에게는 피해를 주지 않아요');
     s=one(s,"enter(){field();enemy('B01',side);planAttack(hero,rear)}",
@@ -169,9 +164,9 @@ export async function installEnergyTraining(patch,one){
 `);
     s=one(s,'예약한 명령은 모두 취소돼요','이전에 예약한 명령이 경계로 바뀌어요');
     s=one(s,"...mode('move','먼저 이동을 누르세요','이동과 공격을 예약한 뒤 경계로 바꿔 볼게요')",
-      "...mode('move','먼저 배치를 누르세요','옆 칸으로 이동을 예약한 뒤 경계로 바꿔 볼게요')");
+      "...mode('move','먼저 이동을 누르세요','옆 칸으로 이동을 예약한 뒤 경계로 바꿔 볼게요')");
     s=replaceSection(s,"    mode('attack','공격을 누르세요','이동 명령 뒤에","    closeUp('먼저 들어온 적을 공격해요'",String.raw`    stance(),
-    {title:'경계만 남았어요',text:'배치 대신 현재 칸을 지킬 거예요\n인접한 여덟 칸에 적이 들어오면 공격해요',focus:'[data-mode="guard"]',next:'진입 막기'},
+    {title:'경계만 남았어요',text:'이동 대신 현재 칸을 지킬 거예요\n주변 여덟 칸에 이미 있는 적도 공격해요',focus:'[data-mode="guard"]',next:'진입 막기'},
     ready(),
 `);
     s=replaceSection(s,"    {title:'장다리의 체력이 줄었어요'", "  ];\n  return {'06':shots",String.raw`    {title:'통로를 지켰어요',text:'경계는 이번 액션에만 유지돼요\n다음 라운드에도 버티려면 경계를 다시 선택하세요'}
@@ -180,7 +175,6 @@ export async function installEnergyTraining(patch,one){
     s=replaceSection(s,"    {checkpoint:true,...mode('move','적 캐리어의 체력이 5 남았어요'", "    {left:true,title:'적 캐리어를 누르세요'",String.raw`    {checkpoint:true,...mode('attack','적 캐리어의 체력이 5 남았어요','지금 위치에서 선체까지 두 칸이에요\n공격을 누르세요'),
       enter(){h.start();state.carrierHP[1]=5;hero=spawn('U10',firingLane);showCaptain(hero)}},
 `);
-    return one(s,"...mode('move','이번엔 기지 밖에 있어요','이동을 눌러 먼저 아군 기지로",
-      "...mode('move','이번엔 기지 밖에 있어요','배치를 눌러 먼저 아군 기지로");
+    return s;
   });
 }

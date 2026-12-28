@@ -18,14 +18,14 @@ export async function installEnergyUI(patch,one){
   const note=auto?(live&&state.phase==='action'?'자동 · '+EnergyHUD.condition(u).replace('자동','충전 중'):'자동 시전'):status&&commandSkillState(u,id,status);`);
     s=one(s,"    '재사용 '+s.cooldownRounds+'R'","    auto?'에너지 100':('재사용 '+s.cooldownRounds+'R')");
     s=one(s,"'<p>'+(s.brief||s.description)+'</p><small>'","'<p>'+(auto?EnergyHUD.detail(s):s.brief||s.description)+'</p><small>'");
-    s=one(s,"  CaptainHUD.sync(cp,m);","  CaptainHUD.sync(cp,m);\n  if(EnergyHUD.active())EnergyHUD.sync(cp,m);");
+    s=one(s,"  CaptainHUD.sync(cp,m);","  m.querySelector('.commandActions')?.toggleAttribute('data-action',state.phase==='action');\n  CaptainHUD.sync(cp,m);\n  if(EnergyHUD.active())EnergyHUD.sync(cp,m);");
     s=one(s,'eliteAnchor?.dataset.status,cp.curhp','eliteAnchor?.dataset.status,eliteAnchor?.dataset.conditionState,cp.curhp');
     s=one(s,'    FieldAbilities.activeList(cp).map(s=>',`    (EnergyHUD.active()?EnergyHUD.chip(cp):'')+
     FieldAbilities.activeList(cp).filter(s=>EnergyHUD.active()
       ?s.id==='C09'&&!cp.side&&state.phase==='action'
       :state.matchMode!=='tutorial').map(s=>`);
     s=one(s,"'경계 중에만 방어력 적용 · 이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음'",
-      "(EnergyHUD.active()?'경계 중 방어력 적용 · 주변 8칸 · 기본 타격의 30% · 남은 타수만큼 반격':'경계 중에만 방어력 적용 · 이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음')");
+      "(EnergyHUD.active()?'경계 중 방어력 적용 · 주변 8칸 · 기본 타격의 30% · 시작부터 인접한 적도 공격':'경계 중에만 방어력 적용 · 이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음')");
     s=one(s,"  if(name==='PHASE LOCKED'){","  if(name==='PHASE LOCKED'){\n    if(EnergyHUD.active()&&CoriumEnergy.stunned(u))return '기절 중';");
     s=one(s,"  const portrait=modal.querySelector('.commandPortrait');",`  if(EnergyHUD.active()){
     const attack=modal.querySelector('[data-mode=attack]');
@@ -33,9 +33,9 @@ export async function installEnergyUI(patch,one){
     attack.setAttribute('aria-label','공격');
     attack.setAttribute('aria-description','지정 칸만 공격 · 빈칸은 적 진입 대기');
     const move=modal.querySelector('[data-mode=move]');
-    move.innerHTML=CaptainHUD.dial('move','moveRemaining')+'<span>배치</span>';
-    move.setAttribute('aria-label','배치');
-    move.setAttribute('aria-description','배치 후 적에게 접근해 공격');
+    move.innerHTML=CaptainHUD.dial('move','moveRemaining')+'<span>이동</span>';
+    move.setAttribute('aria-label','이동');
+    move.setAttribute('aria-description','이동 후 적에게 접근해 공격');
   }
   const portrait=modal.querySelector('.commandPortrait');`);
     // Fixed action timer. The separate response clock is still used by old lessons.
@@ -64,7 +64,7 @@ export async function installEnergyUI(patch,one){
     s=one(s,"cancel.hidden=false;cancel.textContent=move?'이동할 칸 선택　×':'공격 대상·칸 선택　×';",
       "cancel.hidden=false;cancel.textContent=EnergyHUD.active()?EnergyHUD.aimLabel(cp,move):move?'이동할 칸 선택　×':'공격 대상·칸 선택　×';");
     s=one(s,"    if(!dropped.length)return;", `    if(EnergyHUD.active()&&state.matchMode!=='friend'){
-      const label={move:'배치',attack:'공격',guard:'경계'}[key];
+      const label={move:'이동',attack:'공격',guard:'경계'}[key];
       if(label){toast(label+' 예약 취소');return}
     }
     if(!dropped.length)return;`);

@@ -35,7 +35,7 @@ const EnergyHUD=(()=>{
       const max=Math.max(0,Math.floor(FieldAbilities.stat(u,'mov')));
       const locked=u.commands?.some(k=>['guard','attack','withdraw'].includes(k));
       const left=state.phase!=='action'?max:locked?0:Math.max(0,u.autoMoveLeft??0);
-      ring(move,left,max,'배치 · 남은 이동 '+left+'칸');
+      ring(move,left,max,'이동 · 남은 이동 '+left+'칸');
     }
     const card=m.querySelector('[data-energy-skill]');
     if(!card)return;
@@ -71,8 +71,8 @@ const EnergyHUD=(()=>{
       }
     }else if(keys.includes('withdraw'))label='기지 도착 후 철수';
     else if(inOrderBerth(u,u.route?.at(-1)||u))
-      label=key==='move'?'기지로 배치':'기지 대기 · 전장에 배치하세요';
-    else label='배치 '+(u.route?.length||0)+'칸';
+      label=key==='move'?'기지로 이동':'기지 대기 · 전장으로 이동하세요';
+    else label='이동 '+(u.route?.length||0)+'칸';
     const signature=kind+'|'+label;
     if(line?.dataset.sequence===signature)return;
     const doc=dock.ownerDocument;
@@ -87,7 +87,7 @@ const EnergyHUD=(()=>{
   }
   function aimLabel(u,move){
     const replacing=u.commands?.length?'확정 시 교체 · ':'';
-    return replacing+(move?'배치할 칸 선택':'공격할 칸 고정 · 빈칸은 진입 대기')+'　×';
+    return replacing+(move?'이동할 칸 선택':'공격할 칸 고정 · 빈칸은 진입 대기')+'　×';
   }
   function plate(g,u,b){
     const n=amount(u),r=n/100,h=Math.max(1.9,Math.min(3,b.height*.62));

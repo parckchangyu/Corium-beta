@@ -50,9 +50,9 @@ const FieldDesk400=(()=>{
         '<select aria-label="'+u.name+' 교전 방식">'+options(stances,item.posture)+'</select></div>';
     });
     const d=modal('교전 지침 · 스쿼드 '+activePreset,
-      '<p>캠페인에서 배치 후 적용 · 직접 지정한 공격과 경계가 우선합니다.</p>'+
+      '<p>캠페인에서 이동 후 적용 · 직접 지정한 공격과 경계가 우선합니다.</p>'+
       '<div class="columns400"><b>전투 기록</b><b>우선 목표</b><b>교전 방식</b></div>'+items.join('')+
-      '<p>대형 유지　아군과 2칸 이내를 유지하며 추격<br>위험 회피　경고 구역 진입 금지<br>자리 사수　배치한 칸에서 사거리 안의 적만 공격</p>'+
+      '<p>대형 유지　아군과 2칸 이내를 유지하며 추격<br>위험 회피　경고 구역 진입 금지<br>자리 사수　도착한 칸에서 사거리 안의 적만 공격</p>'+
       '<footer><button data-default>기본값</button><button data-trends>작전 분석</button><small role="status"></small><button data-apply>저장</button></footer>');
     d.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>history(b.dataset.history));
     d.querySelector('[data-trends]').onclick=trends;

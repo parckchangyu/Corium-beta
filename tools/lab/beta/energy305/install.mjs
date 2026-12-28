@@ -96,6 +96,12 @@ function battle(src,energy,worker){
     if(CoriumEnergy.stunned(cp))return;
     if(currentCommand(cp)==='attack'&&!cp.order?.autoAdvance){tileFire305(cp,hits);return}
   }`);
+  // Acquire from the settled board at action entry. Revalidate on every
+  // scheduled shot, with damage still resolved in the usual initiative batch.
+  after('cp.guardFocus=null;cp.nextGuardAt=null;cp.intercepts=0;',
+    '  if(CoriumEnergy.enabled())cp.guardFocus=findGuardTarget(cp);');
+  put('const eligible=u=>u&&u.side!==cp.side&&targetAlive(u)&&attackDistance(cp,u)>=1',
+      'const eligible=u=>u&&u.side!==cp.side&&targetAlive(u)&&!baseImmune(u)&&attackDistance(cp,u)>=1');
   put("if(!cp.live||cp.order?.kind!=='guard'||", "if(!cp.live||CoriumEnergy.enabled()&&(CoriumEnergy.stunned(cp)||cp.autoShotsLeft<=0)||cp.order?.kind!=='guard'||");
   put('cp.intercepts++;cp.nextGuardAt=firedAt+volleyWindow/volleys;',
     'cp.intercepts++;if(CoriumEnergy.enabled())cp.autoShotsLeft--;cp.nextGuardAt=firedAt+(CoriumEnergy.enabled()?CFG.action:volleyWindow)/volleys;');

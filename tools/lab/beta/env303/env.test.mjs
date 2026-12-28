@@ -149,3 +149,20 @@ check('coastal detail follows quality and reduced motion, with BETA rockfall tim
     else globalThis.CORIUM_VIEW=prior;
   }
 });
+
+check('quarry has only resonators and split mineral veins above the rock shelves',()=>{
+  const art=readFileSync(file('assets/three/region-scenery.js'),'utf8');
+  assert.doesNotMatch(near+art,/굴착기|덤프차|착암기|컨베이어|파쇄기|excavator|cableway|function digger|function ropeway/i);
+  for(const stage of stages.slice(5,10)){
+    const {sections,position,motion,linkage}=scenery.makeScenery(stage);
+    assert.equal(linkage.length,position.length/3);
+    for(const label of ['resonator','split-vein']){
+      const instances=sections.filter(s=>s.label===label);
+      assert.equal(instances.length,4);
+      for(const {first,count} of instances){
+        const ids=new Set(motion.slice(first,first+count));
+        for(const id of [8,9,13])assert.ok(ids.has(id));
+      }
+    }
+  }
+});

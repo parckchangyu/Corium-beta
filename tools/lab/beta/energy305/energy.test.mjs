@@ -29,6 +29,38 @@ function exercise(run){
     return t;
   }
   switch(run){
+    case 'return':{
+      s.corium=[9000,9000];
+      for(const side of [0,1]){
+        const hand=side?s.enemyHand:s.hand,pile=side?s.enemyLibrary:s.library;
+        const id=hand[0],tile={x:3,y:side?0:7},rest=hand.slice(1);
+        assert.ok(deployElite(side,id,tile));
+        const u=s.captains.at(-1);
+        Object.assign(u,{x:3,y:4,curhp:1});
+        const other=side?s.library:s.enemyLibrary,before=other.slice();
+        if(!side){
+          const attacker=add('A03',4,4,1);
+          queueHit(null,attacker,u,9999,'shot');
+          s.captains.pop();
+        }else{
+          Object.assign(s.environment,{warning:{x:3,y:4,size:1},rules:{damage:99}});
+          RegionEnvironment.finish();
+        }
+        assert.ok(!u.live&&s.boarders.includes(u)&&u.disabledAt!=null);
+        assert.equal(s.fallen.length,0);assert.equal(manifestFallen(side,id),false);
+        leaveBody(u,u);
+        assert.equal(pile.filter(k=>k===id).length,1);
+        assert.deepEqual(other,before);assert.deepEqual(hand,rest);
+        assert.deepEqual([...hand,...pile].sort(),[...s.squadIds[side]].sort());
+        while(!hand.includes(id)){assert.ok(pile.length);draw(side);if(!hand.includes(id))hand.shift()}
+        const cost=deployCost(side,id),ore=s.corium[side];
+        assert.ok(deployElite(side,id,tile));
+        const fresh=s.captains.at(-1);
+        assert.equal(fresh.curhp,fresh.hp);assert.ok(fresh.live&&fresh!==u);
+        assert.equal(s.corium[side],ore-cost);
+      }
+      break;
+    }
     case 'replace':{
       const u=add('U05',3,4);
       assert.ok(planMove(u,{x:4,y:4}));
@@ -61,6 +93,28 @@ function exercise(run){
       assert.deepEqual(u.order.to,{x:4,y:4});
       t.y=4;advance(20);
       assert.equal(s.skillMetrics.C01.casts,1);assert.ok(u.energy<10);
+      break;
+    }
+    case 'planted':{
+      const u=add('U05',3,4),t=target(4,5);
+      assert.ok(planMove(u,{x:2,y:4}));assert.ok(planGuard(u));begin();
+      assert.equal(u.guardFocus,t);const shots=u.autoShotsLeft;
+      advance(1);
+      assert.equal(u.guardFocus,t);assert.equal(u.intercepts,1);assert.ok(t.curhp<t.hp);
+      advance(2);assert.equal(u.autoShotsLeft,shots-1);
+      assert.deepEqual(tilePosition(t),{x:4,y:5});
+      assert.deepEqual(tilePosition(u),{x:3,y:4});
+      break;
+    }
+    case 'protected':{
+      const u=add('U05',3,1);
+      spawnTrooper(1);spawnTrooper(1);
+      const [shielded,open]=s.troops;
+      Object.assign(shielded,{x:3,y:0,carry:1});
+      Object.assign(open,{x:4,y:1});
+      assert.ok(planGuard(u));begin();advance(1);
+      assert.equal(u.guardFocus,open);assert.ok(open.hp<open.maxhp);
+      assert.equal(shielded.hp,shielded.maxhp);
       break;
     }
     case 'guard':{
@@ -136,3 +190,7 @@ test('Union crossfire follows a stunned target at 150% damage',()=>{
   const plain=scenario('base'),bonus=scenario('chain');
   assert.ok(plain>0&&Math.abs(bonus-plain*1.5)<1e-8);
 });
+
+test('Guard engages a stationary diagonal target on the first tick after replacing a move',()=>scenario('planted'));
+test('Protected cargo cannot absorb guard shots meant for a stationary legal target',()=>scenario('protected'));
+test('Knockout by a hit or map pulse boards and reshuffles one token on its own side, then redeploys at normal cost',()=>scenario('return'));
