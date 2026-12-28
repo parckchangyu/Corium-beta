@@ -295,7 +295,7 @@ globalThis.CoriumFeed=(()=>{
       const killed=u.curhp<=0;
       if(!u.live&&(killed?u.removedAt:u.boardAt)!=null){
         record.departed=true;
-        add(killed?'loss':'launch',u.side,record.name+(killed?' 전사':' 철수'));
+        add(killed?'loss':'launch',u.side,record.name+(killed?' 전투 불능 · 캐리어 귀환':' 철수'));
       }
     }
     resources(s);
@@ -614,7 +614,7 @@ function syncManifest(){
     const id=button.dataset.unit,dead=manifestFallen(0,id);
     if(button.dataset.fallen===String(dead))continue;
     button.dataset.fallen=String(dead);
-    button.setAttribute('aria-label',(isOnboardCaptain(id)?'캡틴 · ':'')+unitById(id).name+(dead?' · 전사':''));
+    button.setAttribute('aria-label',(isOnboardCaptain(id)?'캡틴 · ':'')+unitById(id).name+(dead?' · 전투 불능':''));
   }
 }
 function showManifest(){
@@ -660,7 +660,7 @@ const EnergyHUD=(()=>{
       const max=Math.max(0,Math.floor(FieldAbilities.stat(u,'mov')));
       const locked=u.commands?.some(k=>['guard','attack','withdraw'].includes(k));
       const left=state.phase!=='action'?max:locked?0:Math.max(0,u.autoMoveLeft??0);
-      ring(move,left,max,'배치 · 남은 이동 '+left+'칸');
+      ring(move,left,max,'이동 · 남은 이동 '+left+'칸');
     }
     const card=m.querySelector('[data-energy-skill]');
     if(!card)return;
@@ -696,8 +696,8 @@ const EnergyHUD=(()=>{
       }
     }else if(keys.includes('withdraw'))label='기지 도착 후 철수';
     else if(inOrderBerth(u,u.route?.at(-1)||u))
-      label=key==='move'?'기지로 배치':'기지 대기 · 전장에 배치하세요';
-    else label='배치 '+(u.route?.length||0)+'칸';
+      label=key==='move'?'기지로 이동':'기지 대기 · 전장으로 이동하세요';
+    else label='이동 '+(u.route?.length||0)+'칸';
     const signature=kind+'|'+label;
     if(line?.dataset.sequence===signature)return;
     const doc=dock.ownerDocument;
@@ -712,7 +712,7 @@ const EnergyHUD=(()=>{
   }
   function aimLabel(u,move){
     const replacing=u.commands?.length?'확정 시 교체 · ':'';
-    return replacing+(move?'배치할 칸 선택':'공격할 칸 고정 · 빈칸은 진입 대기')+'　×';
+    return replacing+(move?'이동할 칸 선택':'공격할 칸 고정 · 빈칸은 진입 대기')+'　×';
   }
   function plate(g,u,b){
     const n=amount(u),r=n/100,h=Math.max(1.9,Math.min(3,b.height*.62));
@@ -774,7 +774,7 @@ function slotConditions(u){
     detail:'혼자 있으면 피해 절반 · 폭발까지 '+Math.max(0,fuse.until-state.elapsed).toFixed(1)+'초'});
   // Overwatch stays active until cancellation or the round ends; firing has no shot cap.
   if(u.live&&(state.phase==='action'||!u.side&&state.phase==='command')&&u.order?.kind==='guard'){
-    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+(EnergyHUD.active()?'경계 중 방어력 적용 · 주변 8칸 · 기본 타격의 30% · 남은 타수만큼 반격':'경계 중에만 방어력 적용 · 이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음')});
+    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+(EnergyHUD.active()?'경계 중 방어력 적용 · 주변 8칸 · 기본 타격의 30% · 시작부터 인접한 적도 공격':'경계 중에만 방어력 적용 · 이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음')});
   }
   if(u.teamBonus>0)effects.push({id:'cooperation',name:'협동',icon:'skill-cooperation',detail:'인접한 아군 효과로 공격력 · 방어력 '+Math.round(u.teamBonus*100)+'% 증가'});
   if(berthProtection(u))effects.push({id:'berth',name:'기지 보호',icon:'guard',detail:'정박한 캐리어의 베이스에서 받는 공격 피해 50% 감소'});
@@ -956,7 +956,7 @@ const DeploymentHUD=(()=>{
     if(royalInk)b.style.setProperty('--royal-ink',royalInk);
     else b.style.removeProperty('--royal-ink');
     b.disabled=u?!u.live:!mine;
-    b.setAttribute('aria-label',(mine?'아군 ':'적군 ')+(u?[u.name,u.live?'선택':'전사',
+    b.setAttribute('aria-label',(mine?'아군 ':'적군 ')+(u?[u.name,u.live?'선택':'귀환 중',
       health==='critical'?'위급':health==='warning'?'주의':'',...effects.map(e=>e.name),
       mark==='✓'?'명령 예약됨':mark].filter(Boolean).join(' · '):'빈 출격 슬롯 '+(index+1)));
     if(u)b.setAttribute('aria-pressed',String(selection===u));else b.removeAttribute('aria-pressed');
@@ -1385,6 +1385,7 @@ function syncCaptain(){
       button.setAttribute('aria-label',order?order+'번째 '+label:label);
     }
   }
+  m.querySelector('.commandActions')?.toggleAttribute('data-action',state.phase==='action');
   CaptainHUD.sync(cp,m);
   if(EnergyHUD.active())EnergyHUD.sync(cp,m);
   if(EnergyHUD.active())EnergyHUD.orderLine(m,cp,state);
@@ -1439,9 +1440,9 @@ function renderCaptain(){
     attack.setAttribute('aria-label','공격');
     attack.setAttribute('aria-description','지정 칸만 공격 · 빈칸은 적 진입 대기');
     const move=modal.querySelector('[data-mode=move]');
-    move.innerHTML=CaptainHUD.dial('move','moveRemaining')+'<span>배치</span>';
-    move.setAttribute('aria-label','배치');
-    move.setAttribute('aria-description','배치 후 적에게 접근해 공격');
+    move.innerHTML=CaptainHUD.dial('move','moveRemaining')+'<span>이동</span>';
+    move.setAttribute('aria-label','이동');
+    move.setAttribute('aria-description','이동 후 적에게 접근해 공격');
   }
   const portrait=modal.querySelector('.commandPortrait');
   // A phase change rebuilds the dock while its token dialog can still be open.
@@ -1666,7 +1667,7 @@ const CaptainHUD=(()=>{
   function cancel(u,key){
     const dropped=cancelCommand(u,key);
     if(EnergyHUD.active()&&state.matchMode!=='friend'){
-      const label={move:'배치',attack:'공격',guard:'경계'}[key];
+      const label={move:'이동',attack:'공격',guard:'경계'}[key];
       if(label){toast(label+' 예약 취소');return}
     }
     if(!dropped.length)return;

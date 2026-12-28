@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href),import(new URL('strike-art.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href),import(new URL('skill-objects.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href),import(new URL('battle-life.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href),import(new URL('field-weather.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href),import(new URL('field-light.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href),import(new URL('strike-art.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href),import(new URL('skill-objects.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href),import(new URL('battle-life.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href),import(new URL('field-weather.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href),import(new URL('field-light.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -951,7 +951,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -965,7 +965,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href),import(new URL('region-scenery.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href),import(new URL('coast-relief.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href),import(new URL('region-scenery.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href),import(new URL('coast-relief.js?rev=2ebeaddd58f91c91bebf0de76c02ca8004191e5a',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -1474,7 +1474,7 @@ function districtPlan(stage){
   const region=Math.floor((stage-1)/5),variant=(stage-1)%5;
   const title=[
     '파동산호','남빛 수정패','별물결 군락','여명 산호초','황혼의 진주초',
-    '궤도 굴착기','광석 덤프차','수직 착암기','선별 컨베이어','쌍축 파쇄기',
+    '청록 공명환','홍옥 첨탑','자기장 아치','쌍성 광맥','비취 결정핵',
     '이끼 우산버섯','등불 초롱꽃','청록 나선초','금빛 수액송이','자수정 겹꽃',
     '현무암 분기공','용암 계단','쌍둥이 분화구','부유 화산탄','흑요석 화맥'
   ][stage-1];
@@ -1590,57 +1590,36 @@ function satellite303(){
       region===2?0xffe291:0xff9037,-a,.55,region===2?pollen:cinder,.81,.26,j*1.37);
   }
 }
-  function quarry(small){
-    const paint=[0xe58f38,0xd46639,0xe2a94f,0xb87950,0xd79649][(variant+side)%5];
-    if(!small){
-      for(const end of [-1,1]){
-        block(0,.094,.18*end,.94,.236,.171,ink);
-        for(let k=0;k<5;k++)block(k*.19-.38,.097,.272*end,.125,.132,.034,k%2?steel:0x826451,0,0,.34);
-      }
-      block(0,.26,0,1.02,.117,.481,paint);
-      block(-.31,.434,0,.326,.253,.39,steel);
-      block(-.31,.485,0,.34,.107,.402,0x68a5a4);
-      block(-.31,.587,0,.402,.084,.444,paint);
-      block(-.31,.67,0,.085,.086,.085,gold,lamp);
-      for(const sign of [-1,1])block(-.31,.462,sign*.205,.03,.188,.024,ink);
-      if(variant===0){
-        rod(.05,.33,.392,.702,0,.124,paint);
-        rod(.397,.706,.712,.31,0,.098,paint);
-        rod(.195,.353,.45,.584,-.078,.046,bone);
-        block(.69,.219,0,.22,.18,.30,steel,piston,0,.4);
-        block(.615,.126,0,.19,.059,.30,ink,piston,0,.29);
-      }else if(variant===1){
-        block(.199,.437,0,.69,.255,.52,paint,0,0,-.18);
-        for(const sign of [-1,1]){
-          rod(.188,.254,.339,.354,sign*.275,.053,steel);
-          rod(.339,.354,.458,.441,sign*.275,.037,bone,piston);
-        }
-        for(let j=0;j<5;j++){
-          block(j*.122-.06,.563-j*.015,0,.188,.14+.052*cos(j),.32,j%2?ink:0x914434,0,j*.34);
-          block(j*.122-.06,.446-j*.021,0,.043,.21,.539,0x914434,0,0,-.18);
-        }
-      }else if(variant===2){
-        block(.369,.46,0,.262,.473,.30,paint);
-        block(.56,.46,0,.095,.67,.15,ink);
-        block(.606,.67,0,.236,.16,.272,steel);
-        block(.641,.345,0,.09,.443,.101,bone,piston);
-        block(.641,.176,0,.146,.166,.151,ink,piston);
-      }else if(variant===3){
-        rod(-.07,.36,.645,.64,0,.163,ink);
-        for(let j=0;j<6;j++)block(j*.13,.47+j*.052,0,.1,.101,.25,j%2?steel:paint,piston,0,.4);
-      }else{
-        for(const s of [-1,1]){
-          block(.242+s*.21,.512,0,.098,.42,.35,paint,0,0,-s*.28);
-          block(.242+s*.079,.449,0,.159,.15,.384,steel,piston,0,s*.65);
-        }
-        block(.231,.607,0,.197,.155,.186,0x984b3e,piston,.33,.4);
-      }
-    }else{
-      for(let j=0;j<5;j++)block(.12*j-.36,.09,.1*sin(j),.22,.23+.16*cos(j),.25,j%2?0x874231:0x663637,0,j*.47,.18);
-    }
-    for(let j=0;j<5;j++)block((small?.35:.64)+.064*cos(j*5),.025,.183*sin(j),.08,.079,.067,
-      j%2?0xa96347:0xeaa152,rubble,j,j*.57,1.34*j);
+function quarry(){
+  const light=[0x71ebef,0xffb7ea,0x9b9fff,0xffbf79,0xb0ffcb][variant];
+  const stone=[0x513452,0x423452,0x352945,0x533344,0x312f42][variant];
+  const spin=phase*.3,centers=variant===3?[-.22,.22]:[0];
+  for(let j=0;j<7;j++){
+    const a=spin+2*PI*j/7;
+    facet303(.49*cos(a),.04,.26*sin(a),.32,.19+.07*cos(a*4),.24,
+      j%2?stone:0x8c4843,-a,.28*sin(a),0,.62);
   }
+  for(const sign of [-1,1]){
+    const n=[4,3,5,3,4][variant];
+    for(let j=0;j<n;j++){
+      const f=j/(n-1),sweep=[.37,.16,.47,.12,.32][variant];
+      const x=sign*(.57-sweep*f*f),y=.17+f*(variant===2?.51:.47);
+      const z=.13*sin(spin+f*3)*sign,tilt=sign*(.1+f*1.12);
+      facet303(x,y,z,.175,.215,.216,stone,spin,tilt,0,.39);
+      facet303(x-sign*.038,y+.031,z-.093,.079,.13,.061,light,spin,tilt,0,.51,.47,f);
+    }
+  }
+  for(const x of centers){
+    const h=variant===1?.36:.228,w=variant===3?.182:.269;
+    for(const sign of [-1,1])
+      facet303(x,.442+sign*(.027+h/2),0,w,h,w,sign>0?light:0x875da1,spin,0,piston,.96*sign,.28);
+    facet303(x,.442,0,w*.85,.028,w*.85,0xffeed9,spin,0,piston,0,.63);
+  }
+  for(let j=0;j<5;j++){
+    const a=j*2.4+spin;
+    facet303(.37*cos(a),.21+.10*sin(a),.23*sin(a),.057,.106,.055,light,-a,.6,rubble,.87,.34,j*1.38);
+  }
+}
   function grove(small){
     const petal=[0x4285ae,0x9575d6,0x36aa9d,0xdb824d,0x9a6bd2][variant];
     const sap=[0xaaefff,0xffcbaa,0xabffd9,0xffd572,0xf1c8ff][variant];
@@ -1728,6 +1707,23 @@ function satellite303(){
       }
       if(region&&small)satellite303();
       else [shore,quarry,grove,basin][region](small);
+    }
+  }
+
+  // Shape the existing petals, lava lips and reef plates before rasterization.
+  for(const b of blocks){
+    if(region===0&&b.motion===sea&&b.cut&&b.h>.13){
+      b.cut=Math.sign(b.cut)*Math.min(.97,Math.abs(b.cut)+.11);
+      b.glow+=.045*(1+sin(b.phase+variant));
+    }
+    if(region===2&&b.cut==null){
+      if(b.motion===bud){b.cut=.53+.19*cos(b.phase+b.y*7);b.glow=.16+.08*cos(b.phase)}
+      else if(!b.motion)b.cut=b.h>.15?-.34:.51;
+    }
+    if(region===3&&b.cut==null){
+      if(!b.motion)b.cut=.21+.17*sin(b.x*17+b.z*9);
+      if(b.motion===slag)b.cut=b.h>.1?.58:-.33;
+      if(b.motion===melt){b.cut=-.36;b.glow=.15}
     }
   }
   return {blocks,title,region,variant};
@@ -1836,7 +1832,9 @@ function mountDistrict(T,i,stage){
           alpha=.54*(1.-smoothstep(.28,1.,dot(cell,cell)));
           if(alpha<.022)discard;
         }
-        gl_FragColor=vec4(rgb,alpha);
+
+        vec3 ramp=floor(sqrt(max(rgb,vec3(0.)))*31.+.24+.52*grain)/31.;
+        gl_FragColor=vec4(ramp*ramp,alpha);
         #include <colorspace_fragment>
       }`,
     defines:{DISTRICT:region}

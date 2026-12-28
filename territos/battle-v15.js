@@ -561,7 +561,7 @@ function canToggleReady(){
   return canManageField()&&state.phase==='command'&&state.winner===null;
 }
 function manifestFallen(side,id){
-  return state.captains.some(cp=>cp.side===side&&cp.id===id&&!cp.live&&cp.curhp<=0);
+  return state.captains.some(cp=>cp.side===side&&cp.id===id&&!cp.live&&cp.curhp<=0&&cp.disabledAt==null);
 }
 // Each path excludes its origin. Planning, overlays and step resolution use the same cells.
 function movementRoutes(cp,allowFriendlyTransit=true){
@@ -1727,6 +1727,7 @@ function phaseAction(){
     if(state.tacticalStats){const row=state.tacticalStats.units[cp.id]??={moves:0,arrivals:0,guards:0,orders:0,landed:0,damage:0,guardDamage:0};if(cp.route.length)row.moves++;if(cp.order?.kind==='guard')row.guards++;if(cp.order?.kind==='attack')row.orders++}
     if(cp.order?.kind==='guard'){
       cp.guardFocus=null;cp.nextGuardAt=null;cp.intercepts=0;
+    if(CoriumEnergy.enabled())cp.guardFocus=findGuardTarget(cp);
       cp.order.volleys=attackCount(cp);
       // Volleys define the cadence and damage of ten seconds of overwatch,
       // not a per-round ammunition limit. Actual phase duration limits firing.
@@ -2190,9 +2191,27 @@ function animateStrike(source,target,counter=false,aim=null,result=null,spread=f
     life:duration,duration,kind,counter,result,bypass});
   const impact=result==='graze'?b:CombatArt.position(target,now);vfx('hit',impact.x,impact.y,source.side,target.lane);
 }
+function evacuateElite(u){
+  const side=u.side,pile=side?state.enemyLibrary:state.library,hand=side?state.enemyHand:state.hand;
+  u.disabledAt=u.boardAt=u.recalledAt=u.removedAt=state.elapsed;
+  u.live=false;u.moving=false;u.route=[];u.commands=[];u.windup=u.ultimatePlan=u.guardFocus=null;
+  state.castQueue=state.castQueue.filter(c=>c.unit!==u&&c.target!==u);
+  state.formationDirty=true;state.boarders.push(u);state.hatchAt[side]=state.elapsed;
+  audio('return/'+u.faction,u);queueMotionCue(.53,'boarding',u,side);
+  // An isolated random stream keeps a replay repeatable without changing
+  // weather, AI rolls or the opponent's draws. Never mint a scenario-only card.
+  if(!state.squadIds[side].includes(u.id)||hand.includes(u.id)||pile.includes(u.id))return;
+  const seeds=state.evacuationSeeds??=[state.environment.seed^0x9e3779b9,state.environment.seed^0x4f1bbcdc];
+  pile.push(u.id);
+  shuffle(pile,()=>{
+    seeds[side]=(Math.imul(seeds[side],1664525)+1013904223)>>>0;
+    return seeds[side]/4294967296;
+  });
+}
 function leaveBody(unit,source) {
   if(unit.fell)return;
   unit.fell=true;
+  if(unit.id)return evacuateElite(unit);
   const pos=CombatArt.position(unit,state.elapsed),from=CombatArt.position(source,state.elapsed);
   state.fallen.push({x:pos.x,y:pos.y,sx:from.x,sy:from.y,at:state.elapsed,
     lastHit:unit.impact?.at===state.elapsed?{...unit.impact}:null,serial:unit.serial,
@@ -2567,7 +2586,7 @@ function orderedStrike(cp,outcome,to,hits,power){
 function findGuardTarget(cp){
   if(inHomeBerth(cp))return null;
   const radius=1; // fixed adjacent eight cells, independent of weapon range
-  const eligible=u=>u&&u.side!==cp.side&&targetAlive(u)&&attackDistance(cp,u)>=1&&attackDistance(cp,u)<=radius&&lineOfSight(cp,u);
+  const eligible=u=>u&&u.side!==cp.side&&targetAlive(u)&&!baseImmune(u)&&attackDistance(cp,u)>=1&&attackDistance(cp,u)<=radius&&lineOfSight(cp,u);
   if(eligible(cp.guardFocus))return cp.guardFocus;
   const rank=u=>u.id?0:u.carry>0?1:2;
   let best=null;

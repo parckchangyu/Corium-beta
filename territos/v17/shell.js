@@ -3155,9 +3155,9 @@ const FieldDesk400=(()=>{
         '<select aria-label="'+u.name+' 교전 방식">'+options(stances,item.posture)+'</select></div>';
     });
     const d=modal('교전 지침 · 스쿼드 '+activePreset,
-      '<p>캠페인에서 배치 후 적용 · 직접 지정한 공격과 경계가 우선합니다.</p>'+
+      '<p>캠페인에서 이동 후 적용 · 직접 지정한 공격과 경계가 우선합니다.</p>'+
       '<div class="columns400"><b>전투 기록</b><b>우선 목표</b><b>교전 방식</b></div>'+items.join('')+
-      '<p>대형 유지　아군과 2칸 이내를 유지하며 추격<br>위험 회피　경고 구역 진입 금지<br>자리 사수　배치한 칸에서 사거리 안의 적만 공격</p>'+
+      '<p>대형 유지　아군과 2칸 이내를 유지하며 추격<br>위험 회피　경고 구역 진입 금지<br>자리 사수　도착한 칸에서 사거리 안의 적만 공격</p>'+
       '<footer><button data-default>기본값</button><button data-trends>작전 분석</button><small role="status"></small><button data-apply>저장</button></footer>');
     d.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>history(b.dataset.history));
     d.querySelector('[data-trends]').onclick=trends;
@@ -3526,14 +3526,14 @@ function showBattleReport(pane){
     <div class="reportBody"><section><h3>전투 요약</h3><div class="reportScroll" role="region" aria-label="전투 요약 통계" tabindex="0">${state.receipt?reportReward(state.receipt):state.rewardFailed?'<button id="retryReward">보상 저장 재시도</button>':state.settling?'보상 저장 중':''}
     <p class="reportNote">${descriptionLines(note)}</p>${CampaignMissions.result(state)}<table class="matchTotals"><thead><tr><th>아군 · ${home.faction}</th><td></td><th>적군 · ${away.faction}</th></tr></thead><tbody>${rows.map(metric).join('')}</tbody></table></div></section>
     <section class="squadReport"><div class="reportSwitch"><h3>스쿼드 기록</h3><div>${['아군','적군'].map((label,i)=>`<button type="button" data-report-side="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div></div><div class="reportRoster reportScroll" role="region" aria-label="엘리트별 전투 기록" tabindex="0"></div></section></div></article>`;
-  const statuses={active:'생존',fallen:'전사',recalled:'철수',reserve:'미출격'};
+  const statuses={active:'생존',fallen:'전투 불능 · 귀환',recalled:'철수',reserve:'미출격'};
   function roster(side){
     const entries=report.sides[side].roster;
     for(const b of pane.querySelectorAll('[data-report-side]'))b.setAttribute('aria-pressed',String(+b.dataset.reportSide===side));
     const row=r=>`<tr data-unit-state="${r.state}"><th scope="row"><img alt="" src="${PortraitArt.url(r.id)}"><span>${unitById(r.id).name}<small>${statuses[r.state]}${r.count>1?' · 출격 '+r.count+'회':''}${r.count?' · <span aria-label="출격 비용 '+number(r.cost)+' 코리움">◆'+number(r.cost)+'</span>':''}</small>${globalThis.CoriumFieldUX?.role(state,report.sides[side].side,r.id)||''}</span></th>${[r.dealt,r.taken,r.blocked,r.kills].map(v=>`<td>${r.count?number(v):'—'}</td>`).join('')}</tr>`;
     const host=pane.querySelector('.reportRoster');
     host.scrollTop=0;
-    host.innerHTML=BattleMerit.banner(state,report.sides[side])+FieldDesk400.recap(state,report.sides[side])+`<table><thead><tr><th scope="col">엘리트</th><th scope="col">준 피해</th><th scope="col">받은 피해</th><th scope="col">막은 피해</th><th scope="col" title="엘리트 처치">처치</th></tr></thead><tbody>${entries.map(row).join('')}</tbody></table>`;
+    host.innerHTML=BattleMerit.banner(state,report.sides[side])+FieldDesk400.recap(state,report.sides[side])+`<table><thead><tr><th scope="col">엘리트</th><th scope="col">준 피해</th><th scope="col">받은 피해</th><th scope="col">막은 피해</th><th scope="col" title="엘리트 전투 불능">제압</th></tr></thead><tbody>${entries.map(row).join('')}</tbody></table>`;
   }
   for(const b of pane.querySelectorAll('[data-report-side]'))b.onclick=()=>roster(+b.dataset.reportSide);
   roster(0);ExpeditionProgress.bindReport(pane);

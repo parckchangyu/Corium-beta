@@ -3705,34 +3705,40 @@ html:not(.reduceFx) #supplyReveal[data-regrouped]:not(.still)[data-phase=summary
 
 #app .carrierDock .mineRoutes [data-mine] .routePhase301{font:700 11px/1.2 system-ui;white-space:nowrap}
 
-/* A two-cell gauge keeps the same width through every phase of a cast. */
+/* Same slot for every action. Keep each symbol visible beside its live count. */
+#app #modal.open.eliteDock .commandActions>button{
+  --diameter:clamp(20px,calc(var(--cell)*.52),29px);
+  display:grid;grid-template-columns:100%;grid-template-rows:var(--diameter) 2.25em;
+  justify-items:center;align-content:center;gap:1px;padding:1px;
+}
 #app #modal.open.eliteDock .commandActions>button[data-energy-skill]{
-  --tone:#89ceff;
-  grid-column:span 2;
-  color:#e3f4ff;position:relative;overflow:hidden;gap:3px;padding:3px 4px 7px;
+  --tone:#89ceff;color:#e3f4ff;position:relative;
   background:linear-gradient(150deg,#1b405d,#0b2038);
   box-shadow:inset 0 0 0 1px #5ba7ea88;
 }
-#app #modal.open.eliteDock .commandActions>button[data-ring]{
-  --diameter:clamp(22px,7.1dvh,34px);
-  padding-block:2px;gap:2px;
-}
 #app #modal.open.eliteDock .commandActions>button[data-mode][data-ring]:disabled{opacity:1;color:#9aafbe;background:#0d1e2bd9}
-#app #modal.open.eliteDock .commandActions>button[data-ring] .commandDial{
-  width:var(--diameter);height:var(--diameter);flex:none;
+#app #modal.open.eliteDock .commandActions>button>i{
+  display:flex;align-items:center;justify-content:center;gap:1px;
+  width:100%;height:var(--diameter);
 }
-#app #modal.open.eliteDock .commandActions>button[data-ring] .commandDial svg{display:none}
-#app #modal.open.eliteDock .commandActions>button[data-ring] .commandDial em{
-  inset:0;display:grid;place-items:center;
-  background:radial-gradient(closest-side,#0a1d2e calc(100% - 2px),transparent calc(100% - 1.5px)),
-    conic-gradient(var(--tone,#98f4ec) var(--arc),#385166 0);
-  font:bold calc(var(--diameter)*.49)/1 system-ui;font-variant-numeric:tabular-nums;
-  color:#fff;letter-spacing:-.04em;
+#app #modal.open.eliteDock .commandActions>button svg{
+  display:block;visibility:visible;width:19px;height:19px;
 }
-#app #modal.open.eliteDock .commandActions>button[data-energy-skill] .commandDial em{
-  font-size:calc(var(--diameter)*.34);color:var(--tone)
+#app #modal.open.eliteDock .commandActions>button>i::before,
+#app #modal.open.eliteDock .commandActions>button>i>em{display:none}
+#app #modal.open.eliteDock .commandActions[data-action]>button:is([data-ring],[data-counting],[data-status=COOLDOWN])>i svg{
+  width:min(18px,calc(var(--cell) - var(--diameter) - 5px));height:auto;
 }
-#app #modal.open.eliteDock .commandActions>button[data-energy="0"] .commandDial em{font-size:calc(var(--diameter)*.29)}
+#app #modal.open.eliteDock .commandActions[data-action]>button:is([data-ring],[data-counting],[data-status=COOLDOWN])>i>em:not([hidden]){
+  position:static;flex:none;display:grid;place-items:center;width:var(--diameter);height:var(--diameter);
+  border-radius:50%;background:radial-gradient(closest-side,#0a1d2e calc(100% - 2px),transparent calc(100% - 1.5px)),
+    conic-gradient(var(--tone,#98f4ec) var(--arc,var(--charge,0deg)),#385166 0);
+  font:750 calc(var(--diameter)*var(--count-size,.48))/1 system-ui;font-variant-numeric:tabular-nums;
+  color:#fff;letter-spacing:-.05em;
+}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill]{--count-size:.345}
+#app #modal.open.eliteDock .commandActions>button[data-energy="0"]{--count-size:.29}
+#app #modal.open.eliteDock .commandActions>button:is([data-ultimate],[data-status=COOLDOWN]){--tone:#ffd398}
 #app #modal.open.eliteDock .commandActions>button[data-energy="100"] .commandDial em{box-shadow:inset 0 0 0 2px var(--tone)}
 #app #modal.open.eliteDock .commandActions>button[data-energy="100"]{--tone:#ffe976;box-shadow:inset 0 0 0 1px #ffe976aa}
 #app #modal.open.eliteDock .commandActions>button[data-energy-skill]:is([data-condition-state="발동"],[data-condition-state="시전 중"]){
@@ -3741,7 +3747,7 @@ html:not(.reduceFx) #supplyReveal[data-regrouped]:not(.still)[data-phase=summary
 #app #modal.open.eliteDock .commandActions>button[data-energy-skill][data-condition-state="기절"]{--tone:#ffbb7b}
 #app #modal.open.eliteDock .commandActions>[data-energy-skill][aria-expanded=true]{box-shadow:inset 0 0 0 1px #dbfaaf}
 @media(max-width:610px){
-  #app #modal.open.eliteDock .commandActions>button[data-energy-skill]{font-size:11px;padding-inline:2px}
+  #app #modal.open.eliteDock .commandActions>button[data-energy-skill]{font-size:10px}
 }
 
 #app #modal.open.eliteDock .orderStrip.singleOrder span::before{content:none}

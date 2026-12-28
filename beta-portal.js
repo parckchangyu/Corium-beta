@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.769',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.779',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -1003,7 +1003,7 @@ globalThis.TrainingProfile=(()=>{
       ['[data-stage][aria-pressed=true],.arenaZones [aria-pressed=true]','전장 선택','지역마다 지형이 달라요\n캠페인에서는 한 스테이지를 깨면 같은 지역의 다음 스테이지가 열려요'],
       ['#go','출격 준비','같은 세력의 엘리트 5명을 편성하면 출격할 수 있어요']],
     archive:[
-      ['.guideLayout nav button[aria-pressed=true]','궁금한 규칙 찾기','주제 목록을 옆으로 밀어 배치와 공격, 경계, 채굴 규칙을 찾아보세요'],
+      ['.guideLayout nav button[aria-pressed=true]','궁금한 규칙 찾기','주제 목록을 옆으로 밀어 이동과 공격, 경계, 채굴 규칙을 찾아보세요'],
       ['.guidePager','교범 넘기기','화살표를 누르거나 본문을 옆으로 밀어 다음 주제로 넘어가세요']],
     deck:[
       ['.factionTabs [aria-pressed=true]','세력 선택','한 세력에서 5명을 고르세요\n대기 명단의 ＋로 태우고 탑승 명단의 −로 내릴 수 있어요'],
@@ -1343,19 +1343,19 @@ globalThis.TrainingProfile=(()=>{
         if(!a.live){h.goto(0);h.note('철수한 마테오를 다시 출격시켰어요');return false}
         return selection===a;
       }},
-    mode('move','배치를 누르세요','이동력 2로 갈 수 있는 칸을 확인할게요'),
+    mode('move','이동을 누르세요','이동력 2로 갈 수 있는 칸을 확인할게요'),
     move({x:4,y:6},'한 칸 앞으로','가로와 세로는 한 칸에 이동력 1을 써요\n대각선 한 칸은 2가 필요해요'),
-    {title:'배치를 예약했어요',text:'반투명한 잔상이 도착 지점이에요',focus:'[data-mode="move"]'},
+    {title:'이동을 예약했어요',text:'반투명한 잔상이 도착 지점이에요',focus:'[data-mode="move"]'},
     {title:'잔상을 눌러 보세요',text:'도착할 칸의 잔상에서도 명령을 수정할 수 있어요',enter:hidePanels,
       tiles:()=>[{x:4,y:6,label:'잔상',click:()=>showCaptain(a)}],done:()=>selection===a},
-    tap('배치를 다시 누르세요','예약한 명령을 다시 누르면 취소돼요','[data-mode="move"]',()=>!a.route.length),
-    {...mode('move','다시 배치를 선택하세요','이번에는 이동력을 모두 쓸 거예요'),checkpoint:true,
+    tap('이동을 다시 누르세요','예약한 명령을 다시 누르면 취소돼요','[data-mode="move"]',()=>!a.route.length),
+    {...mode('move','다시 이동을 선택하세요','이번에는 이동력을 모두 쓸 거예요'),checkpoint:true,
       restore(){movementSetup();showCaptain(a)}},
     move(front,'두 칸 앞으로','표시된 칸까지 이동을 예약하세요'),
     ready(),
     {title:'이제 액션이에요',text:'실전 액션은 30초예요. 양쪽이 동시에 움직여요\n앞쪽에서 적도 다가오고 있어요',play:true,
       done:()=>state.phase==='action'&&a.y===front.y&&b.y===target.y},
-    {title:'배치를 마쳤어요',text:'적과 두 칸 떨어졌어요\n배치 후엔 적에게 다가가며 자동으로 공격해요'}
+    {title:'이동을 마쳤어요',text:'적과 두 칸 떨어졌어요\n이동 후엔 적에게 다가가며 자동으로 공격해요'}
   ];
   // Stop between the first and second shots, after the recoil is visible.
   const firstHit={play:true,hold:true,speed:.2,follow:.35,done:()=>b.curhp<b.hp};
@@ -1369,18 +1369,18 @@ globalThis.TrainingProfile=(()=>{
     ready(),
     {title:'첫 타격을 지켜보세요',text:'적이 그 자리에 남아 있어요',...firstHit},
     {title:'첫 타격 성공',text:'적군 초상 옆에 타격이 떴어요\n적이 그 칸에 남아 있으면 연속으로 맞아요',focus:other},
-    {checkpoint:true,title:'한 번에 명령 하나',text:'배치를 누르고 옆 칸을 정하세요\n이번에는 준비 전에 명령을 바꿔 볼게요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
-    move(flank,'옆 칸에 배치하세요','옆 칸에 이동 잔상이 생겨요'),
+    {checkpoint:true,title:'한 번에 명령 하나',text:'이동을 누르고 옆 칸을 정하세요\n이번에는 준비 전에 명령을 바꿔 볼게요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
+    move(flank,'옆 칸으로 이동하세요','옆 칸에 이동 잔상이 생겨요'),
     mode('attack','공격을 누르세요','지금 있는 칸에서 노릴 수 있는 곳이 보여요'),
-    fire('배치를 공격으로 바꾸세요','통뼈가 서 있는 칸을 누르세요'),
+    fire('이동을 공격으로 바꾸세요','통뼈가 서 있는 칸을 누르세요'),
     {title:'공격만 남았어요',text:'마테오는 옆 칸으로 이동하지 않아요\n지금 위치에서 선택한 칸을 계속 노려요',focus:'[data-mode="attack"]'},
     ready(),
     {title:'제자리에서 첫 타격',text:'다른 적이 다가와도 지정한 칸만 노려요',...firstHit},
-    {checkpoint:true,title:'이번엔 배치를 유지하세요',text:'배치를 누르세요\n마테오가 이동한 뒤 직접 적을 찾을 거예요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
-    move(flank,'같은 옆 칸에 배치하세요','공격을 따로 예약할 필요가 없어요'),
+    {checkpoint:true,title:'이번엔 이동을 유지하세요',text:'이동을 누르세요\n마테오가 이동한 뒤 직접 적을 찾을 거예요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
+    move(flank,'같은 옆 칸으로 이동하세요','공격을 따로 예약할 필요가 없어요'),
     ready(),
-    {title:'배치 후 공격',text:'마테오가 도착한 뒤 사거리 안의 적을 스스로 공격해요',...firstHit},
-    {title:'어디에 배치할까요?',text:'배치가 끝나면 이동력만큼 더 움직이며 싸워요\n적의 목적지가 보이면 공격을 노려 보세요'}
+    {title:'이동 후 공격',text:'마테오가 도착한 뒤 사거리 안의 적을 스스로 공격해요',...firstHit},
+    {title:'어디로 이동할까요?',text:'이동이 끝나면 이동력만큼 더 움직이며 싸워요\n적의 목적지가 보이면 공격을 노려 보세요'}
   ];
   const passive='[data-info-elite="passive"]';
   const info=[
@@ -1534,7 +1534,7 @@ globalThis.TacticsTraining=function(h){
       enter(){field('U01');enemy('B01',gate,rear);planAttack(hero,gate)},
       tiles:[mark(gate,'공격'),mark(rear,'도착')],next:'공격 보기'},
     watch(1.15),
-    {title:'머서는 제자리를 지켜요',text:'공격은 지정한 칸에 적이 다시 들어오길 기다려요\n이동하며 싸우려면 배치를 선택하세요',next:'빈칸 공격 보기'},
+    {title:'머서는 제자리를 지켜요',text:'공격은 지정한 칸에 적이 다시 들어오길 기다려요\n이동하며 싸우려면 이동을 선택하세요',next:'빈칸 공격 보기'},
     {checkpoint:true,title:'빈칸 옆에 적이 있어요',text:'이번에는 마테오가 빈칸을 공격해요\n통뼈는 그 옆에서 움직이지 않아요',
       enter(){field();const u=enemy('B01',side);state.ready[1]=false;planGuard(u);state.ready[1]=true;planAttack(hero,rear)},
       tiles:[mark(rear,'공격')],next:'공격 보기'},
@@ -1598,11 +1598,11 @@ globalThis.TacticsTraining=function(h){
         first=enemy('B06',rear,gate,1);
         second=enemy('B07',side,right,12);
       },tiles:()=>guardPreview(hero),next:'명령 예약하기'},
-    {...mode('move','먼저 배치를 누르세요','옆 칸으로 이동을 예약한 뒤 경계로 바꿔 볼게요'),enter(){showCaptain(hero)}},
+    {...mode('move','먼저 이동을 누르세요','옆 칸으로 이동을 예약한 뒤 경계로 바꿔 볼게요'),enter(){showCaptain(hero)}},
     {title:'옆 칸으로 이동을 예약하세요',text:'표시된 칸을 누르세요',
       tiles:[mark(left,'이동',()=>{if(planMove(hero,left))finishTargeting(hero)})],done:()=>hero.route.length>0},
     stance(),
-    {title:'경계만 남았어요',text:'배치 대신 현재 칸을 지킬 거예요\n인접한 여덟 칸에 적이 들어오면 공격해요',focus:'[data-mode="guard"]',next:'진입 막기'},
+    {title:'경계만 남았어요',text:'이동 대신 현재 칸을 지킬 거예요\n주변 여덟 칸에 이미 있는 적도 공격해요',focus:'[data-mode="guard"]',next:'진입 막기'},
     ready(),
     closeUp('먼저 들어온 적을 공격해요','경계 범위 안에 들어온 적을 자동으로 공격해요\n한 번에 기본 타격의 30%를 줘요',()=>!first.live),
     {title:'첫 번째 적이 쓰러졌어요',text:'오른쪽에 장다리가 남아 있어요\n마테오가 다음에 누구를 노리는지 보세요',next:'계속 지켜보기'},
@@ -1694,7 +1694,7 @@ globalThis.AdvancedTraining=function(h){
       done:()=>!hero.live,choices:[['철수 시범',()=>withdrawElite(0,hero)]]},
     {title:'마테오가 손패에 돌아왔어요',text:'커맨드에서 바로 철수했으니 다음 라운드부터 재출격할 수 있어요\n다시 철수하려면 3라운드를 기다려요',
       enter(){showDrawer()},focus:'[data-deploy="U10"] .redeployWait',next:'이동 후 철수'},
-    {checkpoint:true,...mode('move','이번엔 기지 밖에 있어요','배치를 눌러 먼저 아군 기지로 돌아갈 경로를 정하세요'),enter(){injured(front)}},
+    {checkpoint:true,...mode('move','이번엔 기지 밖에 있어요','이동을 눌러 먼저 아군 기지로 돌아갈 경로를 정하세요'),enter(){injured(front)}},
     moveTo(home,'기지로 복귀하세요','표시한 아군 정박지 칸을 누르세요\n도착할 칸에 마테오의 잔상이 생겨요'),
     {title:'잔상을 캐리어로 끌어 놓으세요',text:'기지에 있는 잔상을 끌면 도착 후 철수를 예약해요\n다시 끌면 예약이 취소돼요',
       enter(){hidePanels()},focus:'#stage',tiles:[here(home,'잔상')],done:()=>hero.commands.includes('withdraw'),
@@ -2023,7 +2023,7 @@ globalThis.TrainingMock=(()=>{
         '출격한 엘리트를 잃지 않았어요\n다음에는 어느 수송로에 지원이 필요한지도 살펴보세요'),
       row('공격','예측 적중 '+predictions+'타',
         predictions?'다음 교전에서도 적이 들어올 빈칸을 먼저 노려 보세요':
-        '적이 어느 길로 올지 불확실하면 배치로 접근을 맡겨 보세요'),
+        '적이 어느 길로 올지 불확실하면 이동으로 접근을 맡겨 보세요'),
       row('실시간 대응','액션 중 스킬 '+casts+'회　·　필살기 '+(state.commanders[0].spent?'사용':'미사용'),
         casts?'에너지가 100이 되면 조건에 따라 스킬이 발동해요':
         '예고된 공격을 피하려면 액션 중 긴급 회피를 눌러 보세요')
@@ -2261,7 +2261,7 @@ globalThis.Training=(()=>{
     ['코리움 채굴','광산을 지정하고 수송대를 따라가요'],
     ['첫 출격','토큰을 뒤집고 엘리트를 출격시켜요'],
     ['이동과 명령','이동 경로와 동시 행동을 확인해요'],
-    ['배치와 공격','명령을 교체하고 자율 교전을 확인해요'],
+    ['이동과 공격','명령을 교체하고 자율 교전을 확인해요'],
     ['공격 판정','적이 들어올 칸을 읽고 예측 적중에 도전해요'],
     ['경계','경계 전후의 피해를 비교해요'],
     ['병과와 스킬','패시브와 자동 액티브를 익히고 위험에서 벗어나요',['병과별 전투와 패시브','에너지와 자동 액티브','긴급 회피']],

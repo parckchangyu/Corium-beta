@@ -36,7 +36,7 @@ const SkillCatalog=(()=>{
     shell:['Ranged Armor','방어','멀리서 들어오는 사격을 받아낼 자리에 세우세요'],
     linked:['Cross Sights','공격','아군과 인접한 채 같은 전선을 공격하세요'],
     drill:['Armor Break','공격','방어력이 높은 적을 우선 표적으로 삼으세요'],
-    charge:['Entry Shock','공격 이동','적이 접근할 길목으로 배치하세요'],
+    charge:['Entry Shock','공격 이동','적이 접근할 길목으로 이동하세요'],
     sight:['Range Calibration','공격','긴 사선을 확보한 뒤 공격하세요'],
     cargo:['Cargo Hunter','공격','적재한 트루퍼의 귀환로를 노리세요'],
     finish:['Exploit Opening','공격','체력이 낮은 적부터 마무리하세요'],

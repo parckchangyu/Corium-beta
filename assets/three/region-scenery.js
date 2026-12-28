@@ -14,9 +14,9 @@ const grades=[
 ];
 const SWELL=1,LEAF=2,SAP=3,EMBER=4,SLATE=5,LANTERN=6,KELP=7;
 // Rigid local motions are encoded once in the same batch as their supports.
-// A turbine's hub, a bucket's cable station or the base of a lava jet never
+// Floating crystals and the base of a lava jet never
 // depend on frame count. The simulation only supplies an event timestamp.
-const WHEEL=8,TUB=9,NECKLACE=10,MAGMA=11,VENT=12,BRASS=13,TENDRIL=14,ORCHID=15;
+const HEART=8,SHARD=9,NECKLACE=10,MAGMA=11,VENT=12,VEIN=13,TENDRIL=14,ORCHID=15;
 const rgbCache=new Map();
 function rgb(hex){
   if(!rgbCache.has(hex)){
@@ -188,78 +188,34 @@ function fanReef303(k){
   // Red, stepped cuts and core-drill marks visible along the silhouette.
   const ironBands=[0x593446,0x84423c,0xb05b39,0xd98046,0xe39763];
   const basalt=[0x241f33,0x2f2841,0x523b53,0x855962];
-  function digger(k){
-    const bed=0x342938,frame=0x874337,brass=0xd48532,edge=0xffcf83;
-    const x0=.58,y0=.59,rad=.55,arc=(a,r,z=.29)=>[x0+cos(a)*r,y0+sin(a)*r/.82,z];
-    // A counterweighted bucket-wheel excavator. Both tracks bite into a
-    // ledge; the rear truss feeds the cable bins on the adjacent wall.
-    for(const s of [-1,1]){
-      block(-.50,.036,.21*s,1.08,.24,.18,bed);
-      for(let p=0;p<6;p++)block(-.95+.18*p,.041,.32*s,.094,.14,.04,frame);
-    }
-    block(-.47,.20,0,1.15,.17,.66,frame);
-    block(-.66,.39,0,.58,.33,.53,brass);
-    block(-.66,.45,.28,.45,.151,.04,0x202637);
-    block(-.66,.57,0,.65,.052,.62,edge);
-    block(-.13,.41,-.14,.22,.45,.36,bed);
-    for(const v of [-.16,.10]){
-      const beam0=[-1.46,.54,v],beam1=[x0,y0,v];
-      rod(beam0,beam1,.095,bed);
-      rod([-1.46,.73,v],[x0,y0+.19,v],.062,brass);
-      rod([-.95,.24,v],[-.55,1.18,v],.087,frame);
-      rod([-.14,.24,v],[-.55,1.18,v],.087,frame);
-      rod([-.55,1.18,v],[x0,y0+.17,v],.022,bed);
-      for(let n=0;n<8;n++){
-        const p=mix(beam0,beam1,n/8),q=mix(beam0,beam1,(n+1)/8);
-        (n%2?p:q)[1]+=.19;
-        rod(p,q,.038,brass);
-      }
-    }
-    station=x0+shift;drive=WHEEL;
-    for(let n=0;n<16;n++){
-      const a=n*TAU/16,b=a+TAU/16;
-      rod(arc(a,rad),arc(b,rad),.104,frame);
-      if(n%2===0){
-        rod(arc(a,.07),arc(a,rad),.072,brass);
-        rod(arc(a,rad),arc(a+.11,rad+.113),.133,bed);
-        rod(arc(a+.11,rad+.113),arc(a+.26,rad+.109),.078,edge);
-      }
-    }
-    station=0;drive=BRASS;
-    rod(arc(0,0,-.25),arc(0,0,.38),.29,brass);
-    rod(arc(0,0,.38),arc(0,0,.43),.13,bed);
-    block(-1.37,.53,0,.33,.42,.42,bed);
-    for(let j=0;j<3;j++)rod([-1.48+.11*j,.49,.22],[-1.43+.11*j,.66,.22],.046,brass);
-    block(-.55,1.18,0,.095,.09,.10,k>1?0xffb75e:0xffedac,LANTERN);
+function rift(k,mirror){
+  const hue=[0x6afff4,0xffa9dc,0xbda6ff,0xffc790,0x9fffc1][variant];
+  const slate=[0x251e36,0x493451,0x86516b,0xad7074];
+  const arc=[1.09,.73,1.34,.95,1.17][variant],turn=variant*1.13+k*.73;
+  const n=mirror?5:7;
+  for(let j=0;j<n;j++){
+    const f=j/(n-1),x=(f-.5)*2.16,z=.135*cos(turn+f*6);
+    const rise=.48+.52*Math.abs(2*f-1)+.19*sin(turn+j*3);
+    strata(x,-.44,z,.34,rise+.38,.38,slate,[[0,1],[.54,.84],[1,.35,-x*.47]],0,5,.13);
+    rod([x,.01,z+.26],[x*.89,rise-.12,z+.18],.057,hue,VEIN,.018);
   }
-  function ropeway(){
-    const ochre=0xd77c39,iron=0x443545,bevel=0xfab761;
-    const cable=x=>.81+.135*x;
-    for(const u of [-1.37,1.37]){
-      const y=cable(u);
-      for(const sign of [-1,1]){
-        rod([u+sign*.23,-.24,0],[u+sign*.10,y+.15,0],.118,iron);
-        rod([u+sign*.22,-.10,0],[u-sign*.11,y,0],.048,ochre);
-      }
-      block(u,y+.04,0,.49,.12,.49,ochre);
-      block(u,y+.16,.04,.43,.15,.29,iron);
-      block(u,y+.25,.04,.5,.045,.37,bevel);
-      block(u,y+.17,.205,.32,.069,.029,0xffca77,LANTERN);
-    }
-    for(const v of [-.13,.23]){
-      rod([-1.4,cable(-1.4),v],[1.4,cable(1.4),v],.04,iron);
-      rod([-1.4,cable(-1.4)+.095,v],[1.4,cable(1.4)+.095,v],.018,bevel);
-    }
-    for(let j=0;j<3;j++){
-      const x=-1.35+.9*j,y=cable(x);
-      station=j/3;drive=TUB;
-      rod([x,y,.23],[x,y-.21,.23],.04,iron);
-      block(x,y-.30,.23,.35,.19,.30,ochre);
-      block(x,y-.205,.23,.39,.048,.33,bevel);
-      block(x,y-.181,.23,.30,.07,.27,iron);
-      drive=BRASS;station=0;
+  for(const sign of [-1,1]){
+    const point=(j,r)=>[sign*r*cos(j*arc/5),.39+.94*r*sin(j*arc/5),sign*.18*sin(turn+j*.68)];
+    for(let j=0;j<5;j++){
+      const r=mirror?.72:1.04;
+      rod(point(j,r),point(j+.89,r),.27-.018*j,slate[1+j%2],0,.19-.016*j);
+      rod(point(j,r-.14),point(j+.78,r-.14),.046,hue,VEIN,.024);
     }
   }
+  for(let j=0;j<(mirror?3:5);j++){
+    station=j*2.4+turn;
+    const r=j?.47:0,x=r*cos(station),z=.37*sin(station);
+    const h=j?.15:.39,y=j?.77+.23*sin(station):.84;
+    for(const sign of [-1,1])rod([x,y+.019*sign,z],[x,y+h*sign,z],h*.85,
+      j?0xc28ca7:sign>0?hue:0x896bc1,j?SHARD:HEART,.012);
+  }
+  station=0;
+}
   function quarry(k){
     const u=1.35+.075*((variant+2*k)%4);
     place(k,7.77,0,'mineworks');
@@ -271,14 +227,10 @@ function fanReef303(k){
       strata(x+.18,-1.35,.41,r,1.20+cap-random()*.15,.43,ironBands,
         [[0,1],[.44,.89],[.87,.72],[1,.46]],0,5,.098);
     }
-    // Cables return on the other side of every ridge. In the diagonal
-    // framing one cut shows the working wheel and the other the loaded bins.
-    place(k,7.69,u,'excavator');
-    drive=BRASS;digger(k);drive=0;
-    place(k,7.68,-1.62-.065*(variant%3),'cableway');
-    drive=BRASS;ropeway();drive=0;
-  }
 
+    place(k,7.69,u,'resonator');rift(k,false);
+    place(k,7.68,-1.62-.065*(variant%3),'split-vein');rift(k,true);
+  }
   const bark=[0x302638,0x4e3842,0x674144,0xa37562];
   const iris=[0x302a63,0x594493,0x9168d2,0xd7b8ff];
   const periwinkle=[0x192a43,0x236871,0x408eb1,0x92cfef];
@@ -553,22 +505,13 @@ const landmarkVertex=`
         tint+=vec3(.01,.16,.15)*weight*(.63+.36*cos(2.35*t+p.y*4.));
       }
     #elif BIO_REGION == 1
-      vec2 tangent=vec2(outside.y,-outside.x);
-      if(drift==8.){
-        // The whole wheel turns around the axle in the vertical plane.
-        // Reaction changes phase briefly without integrating any deltas.
-        float a=-.69*t-.072*rimPulse;
-        vec2 spoke=vec2(dot(p.xz,tangent)-station,p.y-(.59*.82-.43));
-        vec2 delta=mat2(cos(a),sin(a),-sin(a),cos(a))*spoke-spoke;
-        p.xz+=delta.x*tangent;
-        p.y+=delta.y;
-      }else if(drift==9.){
-        float u=fract(station+t*.097);
-        float travel=2.7*(u-station);
-        p.xz+=travel*tangent;
-        p.y+=travel*.135*.82;
-        covered=smoothstep(0.,.06,u)*(1.-smoothstep(.94,1.,u));
-      }
+
+      float frequency=sin(t*1.51+station);
+      if(drift==8.||drift==9.){
+        p.y+=frequency*(drift==8.?.076:.112);
+        p.xz+=vec2(outside.y,-outside.x)*.052*cos(station+t*1.51);
+        tint*=1.31+.22*frequency+.48*rimPulse;
+      }else if(drift==13.)tint*=1.44+.24*sin(t*2.2+p.y*3.);
     #elif BIO_REGION == 2
       if(drift==10.){
         float light=.5+.5*sin(1.82*t+dot(outside,p.zx)*3.);
@@ -604,7 +547,7 @@ const landmarkVertex=`
 const landmarkFragment=`
   varying vec3 sceneryColor,lithicPos;
   varying float profileMode,visibility;
-  uniform float coastTime,rimPulse;
+  uniform float coastTime,rimPulse,quietCore;
   float fleck(vec2 cell){
     vec3 v=fract(cell.xyx*vec3(.1739,.1993,.2137));
     v+=dot(v,v.yzx+13.73);
@@ -640,11 +583,10 @@ const landmarkFragment=`
       haze=.13+.67*(1.-smoothstep(-.61,-.27,height));
       float seam=fract(8.*(height+.035*local.x)+.15*grain);
       if(profileMode>5.5){
-        // Painted, abraded tool steel. No rock strata on rotating parts.
-        haze*=.45;
-        col=sceneryColor*(.75+.36*grain);
-        col+=vec3(.104,.069,.046)*step(.94,grit);
-        col+=vec3(.29,.12,.025)*rimPulse*step(.7,patchTone);
+
+        haze*=.52;
+        col=sceneryColor*(.87+.29*grain+.14*patchTone);
+        col+=vec3(.22,.17,.31)*step(.905,grit);
       }else{
         col*=vec3(1.09,.69,.74)*(.73+.21*patchTone+.33*seam);
         col+=vec3(.138,.051,.021)*step(.914,seam);
@@ -697,7 +639,21 @@ const landmarkFragment=`
       fade*=smoothstep(.11,.30,height);
     #endif
     if(fade<.01)discard;
-    gl_FragColor=vec4(mix(col,mist,haze),fade);
+
+    vec2 texel=floor(faceUV*22.);
+    float stamp=fleck(texel);
+    #if BIO_REGION == 0
+      col+=vec3(.04,.18,.19)*step(.86,stamp)*smoothstep(-.85,.26,height);
+    #elif BIO_REGION == 2
+      float sap=abs(fract(.17*texel.x+.043*texel.y+.11*patchTone)-.5);
+      col+=vec3(.076,.17,.24)*(1.-step(.073,sap))*step(.51,grain);
+    #elif BIO_REGION == 3
+      float fracture=abs(fract(.131*texel.y+.062*texel.x+.18*grain)-.5);
+      col+=vec3(.39,.078,.021)*(1.-step(.047,fracture))*quietCore;
+    #endif
+    vec3 toned=sqrt(max(vec3(0.),mix(col,mist,haze)));
+    vec3 ramp=floor(toned*31.+.28+.44*stamp)/31.;
+    gl_FragColor=vec4(ramp*ramp,fade);
     #include <colorspace_fragment>
   }
 `;
