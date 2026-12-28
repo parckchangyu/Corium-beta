@@ -180,7 +180,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":3},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3},"FU03":{"range":3,"radius":0,"power":0.85,"duration":0,"castTime":0.22,"cooldownRounds":2},"FU04":{"range":3,"radius":0,"power":0.54,"duration":3,"castTime":0.15,"cooldownRounds":3},"FB03":{"range":2,"radius":0,"power":0.5,"duration":0,"castTime":0.2,"cooldownRounds":3},"FB04":{"range":1,"radius":0,"power":0.68,"duration":4,"castTime":0.2,"cooldownRounds":2},"FA03":{"range":3,"radius":0,"power":0.56,"duration":0,"castTime":0.18,"cooldownRounds":2},"FA04":{"range":0,"radius":2,"power":0.68,"duration":0,"castTime":0.25,"cooldownRounds":3},"FM03":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.18,"cooldownRounds":3},"FM04":{"range":1,"radius":0,"power":0.76,"duration":0,"castTime":0.16,"cooldownRounds":2},"FU05":{"range":3,"radius":1,"power":0,"duration":0.6,"castTime":0.2,"cooldownRounds":3},"FB05":{"range":3,"radius":1,"power":0.6,"duration":1.5,"castTime":0.25,"cooldownRounds":3},"FA05":{"range":3,"radius":0,"power":0.65,"duration":8,"castTime":0.15,"cooldownRounds":3},"FM05":{"range":2,"radius":1,"power":0.55,"duration":0,"castTime":0.15,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":1,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.759","balanceVersion":"c5f1dd9c89d9eba168bce94a88c776c7296435fb95ec0de9051bd12613ae4b28"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":3},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3},"FU03":{"range":3,"radius":0,"power":0.85,"duration":0,"castTime":0.22,"cooldownRounds":2},"FU04":{"range":3,"radius":0,"power":0.54,"duration":3,"castTime":0.15,"cooldownRounds":3},"FB03":{"range":2,"radius":0,"power":0.5,"duration":0,"castTime":0.2,"cooldownRounds":3},"FB04":{"range":1,"radius":0,"power":0.68,"duration":4,"castTime":0.2,"cooldownRounds":2},"FA03":{"range":3,"radius":0,"power":0.56,"duration":0,"castTime":0.18,"cooldownRounds":2},"FA04":{"range":0,"radius":2,"power":0.68,"duration":0,"castTime":0.25,"cooldownRounds":3},"FM03":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.18,"cooldownRounds":3},"FM04":{"range":1,"radius":0,"power":0.76,"duration":0,"castTime":0.16,"cooldownRounds":2},"FU05":{"range":3,"radius":1,"power":0,"duration":0.6,"castTime":0.2,"cooldownRounds":3},"FB05":{"range":3,"radius":1,"power":0.6,"duration":1.5,"castTime":0.25,"cooldownRounds":3},"FA05":{"range":3,"radius":0,"power":0.65,"duration":8,"castTime":0.15,"cooldownRounds":3},"FM05":{"range":2,"radius":1,"power":0.55,"duration":0,"castTime":0.15,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":1,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.769","balanceVersion":"c5f1dd9c89d9eba168bce94a88c776c7296435fb95ec0de9051bd12613ae4b28"});
 const UNITS = [
   {
     "id": "U01",
@@ -6935,22 +6935,64 @@ function freeLock305(u,v){
   const o=u.order;
   return o?.autoAdvance&&(v.id?v.deployment===o.originalDeployment:v.serial===o.originalSerial);
 }
+// Pure campaign policy. A command and line of sight always beat doctrine.
+function doctrine400(s,u){
+  if(s.matchMode!=='campaign'||s.rival||!s.energyCombat)return null;
+  if(!u.side)return s.orders400?.[u.id]||null;
+  if(!s.campaignDifficulty)return null;
+  const faction=s.teams?.[1],leader=s.squadIds?.[1]?.[0];
+  const behind=s.corium[0]-s.corium[1]>1200;
+  const focus=behind?'cargo':faction==='black_comet'?'troop':faction==='monarch'?'weak':'elite';
+  const posture=behind?'press':faction==='astra'&&u.curhp<u.hp*.45?'hold':
+    faction==='union'?'line':u.id===leader?'line':'press';
+  return {focus,posture};
+}
+function preference400(policy,u,v,s){
+  const hp=v.id?v.curhp:v.hp;
+  const kind=v.id?0:v.carry>0?1:2;
+  if(policy.focus==='troop')return v.id?2:v.carry>0?0:1;
+  if(policy.focus==='cargo')return !v.id&&v.carry>0?0:v.id?1:2;
+  if(policy.focus==='weak')return hp;
+  if(policy.focus==='assist'){
+    for(const a of s.captains){
+      if(a===u||!a.live||a.side!==u.side||Math.max(Math.abs(a.x-u.x),Math.abs(a.y-u.y))>2)continue;
+      if(a.order?.kind==='attack'&&a.order.to?.x===v.x&&a.order.to?.y===v.y)return -1;
+    }
+  }
+  return kind;
+}
+function follow400(s,u,policy,p){
+  if(!policy||policy.posture==='press')return true;
+  if(policy.posture==='hold')return false;
+  const w=s.environment?.warning;
+  if(w&&p.x>=w.x&&p.y>=w.y&&p.x<w.x+w.size&&p.y<w.y+w.size)return false;
+  if(policy.posture!=='line')return true;
+  const gap=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+  let closest=Infinity,next=Infinity;
+  for(const a of s.captains){
+    if(a===u||!a.live||a.side!==u.side||a.hidden)continue;
+    closest=Math.min(closest,gap(a,u));next=Math.min(next,gap(a,p));
+  }
+  return !Number.isFinite(closest)||next<=2||next<closest;
+}
+
 function freeTarget305(u,origin,range){
+  const policy=doctrine400(state,u);
   // Resolve a stacked tile to the same recipient as a basic attack.
   let best=null,rank=Infinity,gap=Infinity;
   for(const group of [state.captains,state.troops]){
     for(const v of group){
       if(v.side===u.side||!targetAlive(v)||baseImmune(v)||!basicAttackInRange(origin,v,range))continue;
-      const priority=v.id?0:v.carry>0?1:2,d=attackDistance(origin,v);
+      const priority=policy?preference400(policy,u,v,state):v.id?0:v.carry>0?1:2,d=attackDistance(origin,v);
       if(!v.id&&foeAt(u,v)!==v||!basicAttackSight(origin,v,false,null,u))continue;
       if(origin===u&&freeLock305(u,v))return v;
       if(priority>rank||priority===rank&&d>gap)continue;
-      if(priority===rank&&d===gap&&(v.id?v.id>=best.id:v.serial>=best.serial))continue;
+      if(priority===rank&&d===gap&&(v.id?best.id&&v.id>=best.id:best.id||v.serial>=best.serial))continue;
       best=v;rank=priority;gap=d;
     }
-    if(best)return best;
+    if(best&&(!policy||policy.focus==='elite'))return best;
   }
-  return null;
+  return best;
 }
 function freeFire305(u,hits){
   if(!freeReady305(u))return;
@@ -6995,6 +7037,8 @@ function freeFire305(u,hits){
   orderedStrike(u,{result:'hit',target:v},o.to,hits,volleyPower(u,m.fireBudget));
 }
 function freeStep305(u,occupied,range){
+  const policy=doctrine400(state,u);
+  if(policy?.posture==="hold")return null;
   // Search for a legal firing cell, even if the whole path costs more than
   // this phase allows. Only its first orthogonal step is ever committed.
   const queue=[{at:u,first:null}],seen=new Set(occupied);
@@ -7006,7 +7050,7 @@ function freeStep305(u,occupied,range){
   for(let i=0;i<queue.length;i++){
     const {at,first}=queue[i];
     for(const p of neighbors(at.x,at.y)){
-      if(!valid(p.x,p.y)||seen.has(cellKey(p))||inHomeBerth(u,p))continue;
+      if(!valid(p.x,p.y)||seen.has(cellKey(p))||inHomeBerth(u,p)||!follow400(state,u,policy,p))continue;
       seen.add(cellKey(p));
       if(freeTarget305(u,p,range))return first||p;
       queue.push({at:p,first:first||p});

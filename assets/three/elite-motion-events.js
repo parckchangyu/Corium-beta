@@ -1,6 +1,6 @@
-import {hitSpan} from './impact-art.js?rev=10414abd7fde9b9948f54e377c4672f1bff3cea1';
-import {afterStrikeStep} from './battle-life.js?rev=10414abd7fde9b9948f54e377c4672f1bff3cea1';
-import {forcedFrame} from './forced-motion.js?rev=10414abd7fde9b9948f54e377c4672f1bff3cea1';
+import {hitSpan} from './impact-art.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69';
+import {afterStrikeStep} from './battle-life.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69';
+import {forcedFrame} from './forced-motion.js?rev=feebedd505b2b38a3f93be90588ec4c0b7511a69';
 // Pure presentation selector. All timestamps use the battle elapsed clock.
 export const COMMON_CLIPS=Object.freeze(['idle','walk','attack','guard','hit','dodge','critical','heal','death','deploy','retreat','cast','skill']);
 const elapsed=(now,at)=>Number.isFinite(at)?now-at:Infinity;

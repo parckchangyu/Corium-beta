@@ -907,6 +907,10 @@ start=function(scenario={}){
     mode:scenario.rival?'arena':state.matchMode,faction:state.teams[0],seasonId:'s1',stageId:state.stageId,version:CampaignRewards.version,
     fragmentsOnly:practice,test:!!(scenario.test||scenario.tacticalStudy||scenario.openingFunds||scenario.economy)||scenario.mode!=='campaign'||(!practice&&!scenario.rival&&!CampaignRewards.allowed(profileData,prefFaction,state.stageId))});
   if(scenario.encounter)state.encounter=scenario.encounter;
+  if(state.matchMode==='campaign'&&!state.rival&&!state.attempt.test&&typeof FieldDesk400!=='undefined'){
+    state.orders400=FieldDesk400.orders();
+    state.shine400=deck.filter(id=>EliteGrowth.status(profileData,id).rank===6);
+  }
   globalThis.CoriumRecovery?.saveRound(state);
 };
 const pendingKey=()=>PROFILE_DB+'-pending-'+activeProfile;
@@ -933,6 +937,7 @@ async function settleMatch(match){
   if(attempt.result==='win'&&!attempt.fragmentsOnly)
     attempt.participants=TreasuryBook.deployed(match);
   match.settling=true;if(match.encounter&&!attempt.fragmentsOnly)attempt.engagement=RivalRecord.snapshot(match);
+  if(!attempt.fragmentsOnly&&typeof Service400!=='undefined')attempt.service400=Service400.snapshot(match);
   const log250=globalThis.CoriumLog250?.snapshot(match,attempt);
   cachePending(log250?{...attempt,log250}:attempt);
   try{

@@ -2214,6 +2214,21 @@ function queueHit(hits,source,target,damage,cue,counter=false,rawPower=damage){
   hit.damage=FieldAbilities.impact(source,target,damage,hit);
   if(hits)hits.push(hit);else settleHits([hit]);
 }
+// Store every direction in a simultaneous batch without altering the turn snapshot.
+const contact400=new WeakMap();
+globalThis.CoriumContact400=contact400;
+function receipt400(s,target,hit,loss){
+  if(!(loss>0)||!target.id||!hit.source?.id||hit.source.side===target.side||
+      s.phase!=='action'||globalThis.CORIUM_SKILL_PREVIEW||globalThis.CORIUM_VIEW?.reduceMotion)return;
+  const origin=CombatArt.position(hit.source,s.elapsed),to=CombatArt.position(target,s.elapsed);
+  const x=origin.x-to.x,y=origin.y-to.y,len=Math.hypot(x,y);
+  if(!(len>.001))return;
+  let rows=contact400.get(target);
+  if(!rows)contact400.set(target,rows=[]);
+  while(rows.length&&(rows.length>=10||s.elapsed-rows[0].at>.65||s.elapsed<rows[0].at))rows.shift();
+  rows.push({at:s.elapsed,kind:hit.result,dx:x/len,dy:y/len,loss,near:len<1.6,serial:hit.source.deployment});
+}
+
 function damageReceipt(unit){
   let receipt=state.damageCues.get(unit);
   if(receipt?.at!==state.elapsed){
@@ -2267,6 +2282,7 @@ function settleHits(hits){
         if(hit.fullyRedirected)damageReceipt(hit.protecting).protected=true;
       }else if(actual>0){
         directLoss+=actual;
+        receipt400(state,target,hit,actual);
         const receipt=damageReceipt(target);
         const kind=hit.result==='predicted'&&target.id&&!hit.spread&&state.economy.tactics.predicted>1?'predicted':
           hit.result==='intercept'||hit.result==='graze'?hit.result:'hit';
@@ -2630,22 +2646,64 @@ function freeLock305(u,v){
   const o=u.order;
   return o?.autoAdvance&&(v.id?v.deployment===o.originalDeployment:v.serial===o.originalSerial);
 }
+// Pure campaign policy. A command and line of sight always beat doctrine.
+function doctrine400(s,u){
+  if(s.matchMode!=='campaign'||s.rival||!s.energyCombat)return null;
+  if(!u.side)return s.orders400?.[u.id]||null;
+  if(!s.campaignDifficulty)return null;
+  const faction=s.teams?.[1],leader=s.squadIds?.[1]?.[0];
+  const behind=s.corium[0]-s.corium[1]>1200;
+  const focus=behind?'cargo':faction==='black_comet'?'troop':faction==='monarch'?'weak':'elite';
+  const posture=behind?'press':faction==='astra'&&u.curhp<u.hp*.45?'hold':
+    faction==='union'?'line':u.id===leader?'line':'press';
+  return {focus,posture};
+}
+function preference400(policy,u,v,s){
+  const hp=v.id?v.curhp:v.hp;
+  const kind=v.id?0:v.carry>0?1:2;
+  if(policy.focus==='troop')return v.id?2:v.carry>0?0:1;
+  if(policy.focus==='cargo')return !v.id&&v.carry>0?0:v.id?1:2;
+  if(policy.focus==='weak')return hp;
+  if(policy.focus==='assist'){
+    for(const a of s.captains){
+      if(a===u||!a.live||a.side!==u.side||Math.max(Math.abs(a.x-u.x),Math.abs(a.y-u.y))>2)continue;
+      if(a.order?.kind==='attack'&&a.order.to?.x===v.x&&a.order.to?.y===v.y)return -1;
+    }
+  }
+  return kind;
+}
+function follow400(s,u,policy,p){
+  if(!policy||policy.posture==='press')return true;
+  if(policy.posture==='hold')return false;
+  const w=s.environment?.warning;
+  if(w&&p.x>=w.x&&p.y>=w.y&&p.x<w.x+w.size&&p.y<w.y+w.size)return false;
+  if(policy.posture!=='line')return true;
+  const gap=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+  let closest=Infinity,next=Infinity;
+  for(const a of s.captains){
+    if(a===u||!a.live||a.side!==u.side||a.hidden)continue;
+    closest=Math.min(closest,gap(a,u));next=Math.min(next,gap(a,p));
+  }
+  return !Number.isFinite(closest)||next<=2||next<closest;
+}
+
 function freeTarget305(u,origin,range){
+  const policy=doctrine400(state,u);
   // Resolve a stacked tile to the same recipient as a basic attack.
   let best=null,rank=Infinity,gap=Infinity;
   for(const group of [state.captains,state.troops]){
     for(const v of group){
       if(v.side===u.side||!targetAlive(v)||baseImmune(v)||!basicAttackInRange(origin,v,range))continue;
-      const priority=v.id?0:v.carry>0?1:2,d=attackDistance(origin,v);
+      const priority=policy?preference400(policy,u,v,state):v.id?0:v.carry>0?1:2,d=attackDistance(origin,v);
       if(!v.id&&foeAt(u,v)!==v||!basicAttackSight(origin,v,false,null,u))continue;
       if(origin===u&&freeLock305(u,v))return v;
       if(priority>rank||priority===rank&&d>gap)continue;
-      if(priority===rank&&d===gap&&(v.id?v.id>=best.id:v.serial>=best.serial))continue;
+      if(priority===rank&&d===gap&&(v.id?best.id&&v.id>=best.id:best.id||v.serial>=best.serial))continue;
       best=v;rank=priority;gap=d;
     }
-    if(best)return best;
+    if(best&&(!policy||policy.focus==='elite'))return best;
   }
-  return null;
+  return best;
 }
 function freeFire305(u,hits){
   if(!freeReady305(u))return;
@@ -2690,6 +2748,8 @@ function freeFire305(u,hits){
   orderedStrike(u,{result:'hit',target:v},o.to,hits,volleyPower(u,m.fireBudget));
 }
 function freeStep305(u,occupied,range){
+  const policy=doctrine400(state,u);
+  if(policy?.posture==="hold")return null;
   // Search for a legal firing cell, even if the whole path costs more than
   // this phase allows. Only its first orthogonal step is ever committed.
   const queue=[{at:u,first:null}],seen=new Set(occupied);
@@ -2701,7 +2761,7 @@ function freeStep305(u,occupied,range){
   for(let i=0;i<queue.length;i++){
     const {at,first}=queue[i];
     for(const p of neighbors(at.x,at.y)){
-      if(!valid(p.x,p.y)||seen.has(cellKey(p))||inHomeBerth(u,p))continue;
+      if(!valid(p.x,p.y)||seen.has(cellKey(p))||inHomeBerth(u,p)||!follow400(state,u,policy,p))continue;
       seen.add(cellKey(p));
       if(freeTarget305(u,p,range))return first||p;
       queue.push({at:p,first:first||p});

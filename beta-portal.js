@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.759',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.769',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -535,6 +535,10 @@
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()});
   window.addEventListener('corium-training-saved',checkpoint);
+  window.addEventListener('online',()=>{
+    if(!user||!cloudReady||closing||conflict||retryAt===Infinity||syncing||activeProfile!==':beta:'+user.id)return;
+    retryAt=0;checkpoint();
+  });
   function accountView(){
     const {lv,amount,cost}=levelState();
     panel(user.name,`<section><b>지휘관 Lv.${lv}　·　${amount} / ${cost} XP</b>
@@ -2415,6 +2419,8 @@ globalThis.Training=(()=>{
   function leave(action){
     if(!session)return;
     const {root,abort,previous,previousExit}=session;
+    if(!session.replay&&session.index<session.steps.length&&typeof FieldDesk400!=='undefined')
+      FieldDesk400.drill(session.id,session.index+1,'left');
     clearPointer();abort.abort();root.remove();unfocus();cleanField();
     $('fieldName').textContent=previous;delete app.dataset.training;session=null;
     if(previousExit)previousExit(action);else showMenu('training');
@@ -2469,6 +2475,7 @@ globalThis.Training=(()=>{
     session={root,id,steps,replay,timed,previousExit,abort,previous:$('fieldName').textContent,
       coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks'),tip:root.querySelector('.trainPointer')};
     if(trialOptions?.guest)root.dataset.guest='true';
+    if(!replay&&typeof FieldDesk400!=='undefined')FieldDesk400.drill(id,entry,'visits');
     document.body.append(root);app.dataset.training=id;
     if(id==='D1'||id==='D2')root.classList.add('oneOrder');
     if(id==='D2')root.classList.add('districtTrial');
@@ -2625,7 +2632,10 @@ globalThis.Training=(()=>{
           if(!active()&&owner===profileData&&menu==='training')renderMenu();
           return;
         }
-        if(ok){s.saved=true;go(index);return}
+        if(ok){
+          if(typeof FieldDesk400!=='undefined')FieldDesk400.drill(s.id,index,'finished');
+          s.saved=true;go(index);return
+        }
         s.coach.querySelector('h3').textContent='훈련 저장 실패';
         s.coach.insertAdjacentHTML('beforeend','<footer><button type="button" data-save-retry>다시 저장</button></footer>');
       });
@@ -2810,7 +2820,13 @@ globalThis.CoriumRecovery=(()=>{
       a.mode==='campaign'&&match.matchMode==='campaign'&&a.epoch===profileData.rewardBook.epoch&&
       !Object.hasOwn(profileData.rewardBook.attempts,a.id));
   }
-  function saveRound(match){
+  function background400(){
+    if(typeof state==='undefined'||!state||state.phase!=='command'||state.settlingCommand||state.pause||
+       state.ready?.[0]||state.ready?.[1]||state.winner!==null||!eligible(state))return;
+    if(state.captains.some(u=>!u.side&&u.live&&u.commands?.length))saveRound(state,true);
+  }
+  document.addEventListener?.('visibilitychange',()=>{if(document.hidden)background400()});
+  function saveRound(match,resuming=false){
     if(!eligible(match)||match.phase!=='command'||match.winner!==null)return;
     const failed=()=>{
       if(!warned){warned=true;toast('이 기기에서 라운드를 저장할 수 없어요')}
@@ -2818,7 +2834,8 @@ globalThis.CoriumRecovery=(()=>{
     try{
       // Clone immediately at the boundary. A transaction may not start until
       // after the next action, and targets, Sets and Maps must keep identity.
-      const row={build,match:structuredClone(match)};
+      const row={build,match:structuredClone(match),resuming};
+      if(resuming)for(const u of row.match.captains){u.mode=null;u.targetSkillId=null}
       transaction(true,s=>s.put(row,match.attempt.profile)).then(()=>{
         savedId=match.attempt.id;
       }).catch(failed);
@@ -2868,8 +2885,8 @@ globalThis.CoriumRecovery=(()=>{
       const m=row.match;
       if(!valid(row)){clear(m);return}
       prompt('중단한 작전을 이어갈까요?',FactionRegistry.get(m.teams[0]).n+' · '+missionTitle(m.stageId)+
-        '\n'+m.round+'라운드 커맨드 시작 시점 · 코리움 '+m.corium[0]+' / '+m.corium[1]+
-        '\n이 라운드에서 내렸던 명령은 다시 지정해 주세요',[
+        '\n'+m.round+(row.resuming?'라운드 명령 저장 시점':'라운드 커맨드 시작 시점')+' · 코리움 '+m.corium[0]+' / '+m.corium[1]+
+        (row.resuming?'\n저장된 명령을 확인한 뒤 전투를 이어가세요':'\n이 라운드에서 내렸던 명령은 다시 지정해 주세요'),[
         ['이어하기',()=>{
           if(!valid(row)||activeProfile!==owner||state?.winner===null)return;
           // Only the battlefield is restored. Keep all newer account data.

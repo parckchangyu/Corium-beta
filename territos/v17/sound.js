@@ -956,6 +956,10 @@ function weight303(fresh,kind,unit,clock,gear){
       }};
       voice.layers.add(record);
       howl.once('end',record.done,id);howl.once('playerror',record.done,id);
+      if(!custom&&kind.startsWith('receive/')&&actor?.id){
+        const contacts=globalThis.CoriumContact400?.get(actor);
+        if(contacts?.length>1&&contacts.at(-1).at-contacts.at(-2).at<.16) speed*=.91;
+      }
       howl.rate(speed,id);howl.volume(clamp(record.level*volume()*voice.gain),id);
       howl.stereo?.(howl===engagementBank&&sprite.startsWith('far')?(sp.reflectedPan??sp.pan):pan,id);
       played++;if(custom)customPlayed++;
@@ -1196,7 +1200,13 @@ const FieldMusic=(()=>{
     const ascii=(at,s)=>{for(let i=0;i<s.length;i++)bytes[at+i]=s.charCodeAt(i)};
     ascii(0,'RIFF');v.setUint32(4,bytes.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ascii(36,'data');v.setUint32(40,n*2,true);
     const profile=({'violet-tide':[66,.26,.12],'oxide-freight':[77,.30,.26],'sapwood-echo':[54,.28,.08],'core-watcher':[45,.40,.16]})[scene]||[58,.27,.14];
-    let seed=74431,low=0,slow=0;const pulses=[.24,1.32,2.77,3.58,5.04,6.21,7.04];
+    let seed=74431,low=0,slow=0;
+    // Add the player's faction cadence to the existing sector percussion bus.
+    const faction=phaseMatch?.teams?.[phaseMatch?.viewSide||0];
+    const pulses=({union:[.24,.48,2.24,2.48,4.24,4.48,6.24,6.48],
+      black_comet:[.19,.51,1.32,2.73,3.19,4.48,5.67,6.05,6.98],
+      astra:[.42,1.73,3.06,4.43,5.72,7.08],
+      monarch:[.22,1.22,1.72,2.22,4.22,5.22,5.72,6.22]})[faction]||[.24,1.32,2.77,3.58,5.04,6.21,7.04];
     for(let i=0;i<n;i++){
       const t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;const noise=seed/2147483648-1;low+=.035*(noise-low);slow+=.006*(noise-slow);
       let sample=(low*.35+slow*.64)*(.65+.35*Math.sin(2*Math.PI*t/seconds)**2);
