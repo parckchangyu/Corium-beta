@@ -62,7 +62,7 @@ export function ultimatePan(scene,time,center,rotation,scale,w,h){
         if(inside(t)){dx+=t.x;dy+=t.y;n++}
       }
       if(!n)continue;
-      const r=wing?1:ease(age/.85);
+      const r=wing?ease(age/1.38):ease(age/.85);
       a+=(dx/n-a)*r;b+=(dy/n-b)*r;
     }else if(cue.faction==='black_comet'){
       if(inside(cue.bank)){

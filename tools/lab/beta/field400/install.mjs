@@ -35,10 +35,6 @@ export async function install400(patch,one){
     if(crest+settle>0)plan.response=`],
     ['stroke303:plan.stroke303,','pressure400:plan.pressure400,stroke303:plan.stroke303,']
   ]);
-  await edit('territos/v16/world.js',[
-    ['      const r=wing?1:ease(age/.85);',
-     '      const r=wing?ease(age/1.38):ease(age/.85);']
-  ]);
   await edit('territos/v17/three-renderer.js',[
     ['  function fx(i,e,current,time,shots,showcase,low){',field+'\n  function fx(i,e,current,time,shots,showcase,low){'],
     ['    i.trails.end();','    i.trails.end();\n    if(!showcase&&!e.preview)aftermath400(i,current,time,paint);'],
