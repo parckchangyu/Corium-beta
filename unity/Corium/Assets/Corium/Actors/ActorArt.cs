@@ -222,10 +222,11 @@ namespace Corium.V2
                     if (source.HasProperty(property)) { mat.SetColor("_Color",source.GetColor(property)); break; }
                 if (v.id.kind!=Kind.Member)
                 {
-                    // Draw authored elite skins and carriers without procedural
-                    // deformation or a projected insignia, before the stencil.
+                    // Paint elites first. Their silhouette writes stencil at +50.
+                    // At +75 the hull uses the same per-pixel overlap pass as
+                    // squads without fading the entire ship or its shadow.
                     mat.SetFloat("_Gait",-1);
-                    mat.renderQueue=(int)RenderQueue.Geometry;
+                    mat.renderQueue=(int)RenderQueue.Geometry+(v.id.kind==Kind.Carrier?75:0);
                     mats[n]=mat;
                     continue;
                 }
