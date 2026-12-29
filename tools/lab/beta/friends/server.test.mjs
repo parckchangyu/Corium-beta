@@ -128,15 +128,15 @@ for(const rule of ['owned','equal'])test('Private match » '+rule+' ready, lock,
     for(const key of ['hp','atk','defense','mov','rng','cost'])assert.equal(seat.eliteStats[0][id][key],u[key]);
   }
   assert.equal((await a.call('act',{seq:1,op:{type:'ready',round:2,phase:'command'}})).type,'error');
-  const action={seq:2,op:{type:'ready',round:1,phase:'command'}};
+  const action={seq:2,op:{type:'mine',index:0,round:1,phase:'command'}};
   assert.equal((await a.call('act',action)).type,'ok');
   assert.equal((await a.call('act',action)).type,'error');
   a.ws.terminate();await once(a.ws,'close');
   assert.equal((await c.call('resume',{code,token})).seq,2);
-  const restored=await c.state();assert.equal(restored.ready[0],true);
+  const restored=await c.state();assert.equal(restored.mineSelection[0][0],!x.mineSelection[0][0]);
   assert.equal(restored.eliteStats[0].U01.hp,x.eliteStats[0].U01.hp);
   await b.call('act',action);
-  await c.read(m=>m.type==='state'&&(decode(m.data).phase==='action'||decode(m.data).round>1));
+  assert.equal((await c.state()).phase,'command');
   await b.call('surrender');
   const end=m=>m.type==='result';
   assert.equal((await b.read(end)).winner,1);assert.equal((await c.read(end)).winner,0);
@@ -223,7 +223,7 @@ for(const bestOf of [1,3])test('Both seats confirm each rematch; series and stal
   assert.deepEqual(fresh.squadIds[0],initial.squadIds[0]);
   assert.equal(fresh.round,1);assert.equal(fresh.left,30);
   assert.deepEqual(fresh.ready,[false,false]);assert.ok(!fresh.receipt);
-  const act={seq:1,op:{type:'ready',phase:'command',round:1}};
+  const act={seq:1,op:{type:'mine',index:0,phase:'command',round:1}};
   assert.equal((await b.call('act',{match:1,...act})).type,'error');
   assert.equal((await b.call('act',{match:2,...act})).type,'ok');
   assert.equal((await b.call('surrender')).type,'error');

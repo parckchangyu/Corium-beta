@@ -18,8 +18,8 @@ function deploy(e,side){
   return e.state().captains.find(u=>u.live&&u.side===side&&u.id==='U03');
 }
 function commit(e){
-  for(const side of [0,1])assert.equal(e.act(side,{type:'ready'}),true);
-  e.step(.05);
+  for(const side of [0,1])assert.equal(e.act(side,{type:'ready'}),false);
+  e.step(e.state().left);
   assert.equal(e.state().phase,'action');
 }
 
@@ -160,10 +160,10 @@ for(const side of [0,1]){
     assert.equal(e.act(side,{type:'cancel',id:u.id,key:'move'}),true);
     assert.equal(u.route.length,0);
     assert.equal(e.act(side,move),true);
-    assert.equal(e.act(side,{type:'ready'}),true);
-    for(const type of ['move','withdraw','upgrade','mine','trooper','shuffle','skill','attack','cancel'])
-      assert.equal(e.act(side,{...move,type,index:0,key:'move'}),false);
-    assert.equal(e.act(side,{type:'ready'}),true);
+    assert.equal(e.act(side,{type:'ready'}),false);
+    e.step(29.95);
+    assert.equal(e.act(side,{type:'cancel',id:u.id,key:'move'}),true);
+    assert.equal(e.act(side,move),true);
     commit(e);
     assert.equal(e.act(side,move),false);
     assert.equal(e.act(side,{type:'ready'}),false);
@@ -343,4 +343,39 @@ test('captain bonus and ultimate use the actual commander, the round lock and a 
   assert.equal(s.wings.length,1);
   e.step(2.1);
   assert.equal(s.wings.length,0);
+});
+
+for(const side of [0,1])test('seat '+side+' · reserve a hull salvo only after a real move onto an enemy dock',()=>{
+  const e=room(),s=e.state(),u=deploy(e,side),foe=1-side;
+  s.troops=[];s.obstacles=[];s.wallCells.clear();s.environment.rocks=[];
+  Object.assign(u,stepOut(foe),{rng:2});
+  const move={type:'move',id:u.id,...dock(foe)},fire={type:'hull',id:u.id};
+  assert.ok(e.act(side,{...move,...stepOut(foe),x:4}));
+  assert.equal(e.act(side,fire),false);
+  assert.ok(e.act(side,move)&&e.act(side,fire));
+  assert.deepEqual(u.commands,['move','attack']);
+  assert.ok(e.act(side,{type:'cancel',id:u.id,key:'attack'}));
+  assert.deepEqual(u.commands,['move']);
+  assert.ok(e.act(side,fire));
+  assert.ok(e.act(side,{type:'cancel',id:u.id,key:'move'}));
+  assert.deepEqual(u.commands,[]);
+  assert.ok(e.act(side,move)&&e.act(side,fire));
+  const hp=s.carrierHP[foe];
+  commit(e);e.step(.15);
+  assert.equal(s.carrierHP[foe],hp);
+  e.step(1);
+  assert.equal(u.y,dock(foe).y);
+  assert.ok(s.carrierHP[foe]<hp);
+});
+for(const conflict of ['blocked','sail'])test('A '+conflict+' approach never deals remote siege damage',()=>{
+  const e=room(),s=e.state(),u=deploy(e,0);
+  s.troops=[];s.obstacles=[];s.wallCells.clear();s.environment.rocks=[];
+  Object.assign(u,stepOut(1),{rng:3});
+  assert.ok(e.act(0,{type:'move',id:u.id,...dock(1)}));
+  assert.ok(e.act(0,{type:'hull',id:u.id}));
+  if(conflict==='blocked')s.wallCells.add(7*8+3);
+  else assert.ok(e.act(1,{type:'sail',index:1}));
+  const hp=s.carrierHP[1];
+  commit(e);e.step(5);
+  assert.equal(s.carrierHP[1],hp);
 });

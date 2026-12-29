@@ -14,14 +14,15 @@ const room=()=>createEngine({source,stage:1,seed:42,players});
 const wire=(s,seat)=>JSON.stringify(project(s,seat));
 const read=(s,seat)=>FriendCodec.decode(JSON.parse(wire(s,seat)));
 test('Monarch tint and pending trails survive both views until a different ally enters',()=>{
-  const team={faction:'monarch',squad:[1,2,3,4,5].map(n=>({id:'M0'+n,level:1}))};
+  // M01 now jumps to allies automatically and consumes the mark before the test crossing.
+  const team={faction:'monarch',squad:[8,2,3,4,5].map(n=>({id:'M0'+n,level:1}))};
   const e=createEngine({source,stage:1,seed:42,players:[team,team]}),s=e.state(),sides=[0,1];
   const cell=(side,x,depth)=>({x,y:side?7-depth:depth});
   const hand=side=>side?s.enemyHand:s.hand;
   const follow=sides.map(side=>hand(side)[1]);
   const deploy=(side,id,x)=>assert(e.act(side,{type:'deploy',id,...cell(side,x,0)}));
   const move=(side,id,x,depth=1)=>assert(e.act(side,{type:'move',id,...cell(side,x,depth)}));
-  const start=()=>{for(const side of sides)assert(e.act(side,{type:'ready'}));e.step(1)};
+  const start=()=>{e.step(s.left+1)};
   const finish=()=>{
     for(let n=0;s.phase==='action'&&n<1000;n++)e.step(.05);
     assert.equal(s.phase,'command');
@@ -138,7 +139,7 @@ for(const seat of [0,1]){
 
   test('seat '+seat+' sees public execution, hidden mines only at detonation, and correct match outcome',()=>{
     const e=room(),s=e.state();deploy(e);
-    for(const side of [0,1])assert(e.act(side,{type:'ready'}));
+    e.step(s.left);
     e.step(.05);
     assert.equal(s.phase,'action');
     const owner=s.captains[1-seat],secret='concealed target';

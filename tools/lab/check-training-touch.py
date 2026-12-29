@@ -83,7 +83,8 @@ def verify(page):
       return [+$('training').dataset.step,hero.commands,hero.order?.to];
     }""")
     assert result == [first+2, ['attack'], {'x': 4, 'y': 4}], result
-    page.locator('#readyBtn').tap()
+    assert not page.locator('#readyBtn').count()
+    page.locator('#training [data-next]').tap()
     # Require real playback to start, then finish the example using the same
     # fixed steps as the game. Software-rendered frames may take seconds.
     page.wait_for_function("""([n,t])=>+$('training').dataset.step===n &&
@@ -118,7 +119,8 @@ def check_energy(page):
     assert page.evaluate("eliteInfo==='active/PU05' && !state.captains[0].commands?.length")
     page.locator('#training [data-next]').tap()
     step(2)
-    page.locator('#readyBtn').tap()
+    assert not page.locator('#readyBtn').count()
+    page.locator('#training [data-next]').tap()
     step(3)
     page.evaluate("""()=>{
         for(let i=0;i<180 && Training.playing();i++)Training.step(BATTLE_STEP);

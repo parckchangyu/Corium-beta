@@ -106,11 +106,7 @@ function launchRoom(mapId,seed,players){
     if(side!==0&&side!==1||!op||typeof op.type!=='string'||!canManageField()||state.winner!==null||
       op.round!==undefined&&op.round!==state.round||op.phase!==undefined&&op.phase!==state.phase)return false;
     const command=state.phase==='command';
-    if(op.type==='ready'){
-      if(!command)return false;
-      state.ready[side]=!state.ready[side];
-      return true;
-    }
+    if(op.type==='ready')return false;
     if(command&&state.ready[side])return false;
     const point=cell(op.target??op);
     switch(op.type){
