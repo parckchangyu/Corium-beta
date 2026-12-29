@@ -104,6 +104,7 @@ const FieldAbilities = (() => {
     return state.cooldownClock=Math.max(state.cooldownClock||0,state.round+fraction);
   }
   function status(u,id,planning=false){
+    if(waitingForCommand(u))return {name:'PHASE LOCKED'};
     if(CoriumEnergy.enabled()){
       if(CoriumEnergy.stunned(u))return {name:'PHASE LOCKED'};
       if(id!=='C09'){

@@ -572,7 +572,7 @@ function renderDrawer(){
         if(Math.hypot(e.clientX-held.x,e.clientY-held.y)<12)return;
         dragged=true;
         const id=b.dataset.deploy;
-        if(!canManageField()||state.phase!=='command'||!state.hand.includes(id))return;
+        if(!canDeployNow(0)||!state.hand.includes(id))return;
         if(!canRedeploy(0,id)){rejectAction('다음 라운드 출격');return}
         if(state.corium[0]<deployCost(0,id)){rejectAction('출격할 코리움이 부족합니다');return}
         selectedTag=id;$('toast').classList.remove('show');uiSound('select');
@@ -942,7 +942,7 @@ const DeploymentHUD=(()=>{
     b.toggleAttribute('data-royal-dot',!!royalInk);
     if(royalInk)b.style.setProperty('--royal-ink',royalInk);
     else b.style.removeProperty('--royal-ink');
-    b.disabled=u?!u.live:!mine||state.phase!=='command';
+    b.disabled=u?!u.live:!mine||!canDeployNow(0);
     b.setAttribute('aria-label',(mine?'아군 ':'적군 ')+(u?[u.name,u.live?'선택':'전사',
       health==='critical'?'위급':health==='warning'?'주의':'',...effects.map(e=>e.name),
       mark==='✓'?'명령 예약됨':mark].filter(Boolean).join(' · '):'빈 출격 슬롯 '+(index+1)));
@@ -961,8 +961,7 @@ const DeploymentHUD=(()=>{
     b.onclick=()=>{
       if(u?.live)showCaptain(u);
       else if(!u&&mine){
-        if(state.phase!=='command'||state.ready[0])return;
-        else showDrawer();
+        if(canDeployNow(0))showDrawer();
       }
     };
   }
@@ -1108,7 +1107,7 @@ const CorpsDock=(()=>{
     more:'M4 14l8-8 8 8M4 20l8-8 8 8'
   };
   const glyph=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+art[k]+'"/></svg>';
-  const names={ops:'배치',up:'업그레이드',buy:'생산'};
+  const names={ops:'채굴',buy:'생산',up:'업그레이드',sail:'이동'};
   const size=['','소형','중형','대형'];
   const cost=n=>n==null?'최대':'◆ '+n;
   const txt=(n,v)=>{if(n.textContent!==String(v))n.textContent=v};
@@ -1122,6 +1121,28 @@ const CorpsDock=(()=>{
       counts[t.duty]=(counts[t.duty]||0)+1;
     }
     return Object.keys(duties).filter(k=>counts[k]).map(k=>duties[k]+' '+counts[k]).join(' · ')||'전황에 따라 이동합니다';
+  }
+  const voyage=()=>state.events.find(e=>e.type==='carrier'&&e.side===0)?.site;
+  const adjacent=site=>Number.isInteger(site)&&site>=0&&site<4&&!state.site.includes(site)&&Math.abs(site-state.site[0])%2===1;
+  function sail(site){
+    if(!canPlanCarrier()||!adjacent(site))return;
+    const cancel=voyage()===site;
+    if(state.matchMode==='friend'){
+      FriendField.send(cancel?{type:'cancel',key:'sail'}:{type:'sail',index:site});
+      return;
+    }
+    state.events=state.events.filter(e=>e.type!=='carrier'||e.side!==0);
+    if(!cancel)state.events.push({type:'carrier',side:0,site});
+    const cancelled=[];
+    for(const cp of state.captains){
+      if(!cp.live||cp.side!==0)continue;
+      const labels=reviewBerthOrders(cp);
+      if(labels.length)cancelled.push(cp.name+' '+labels.join('·'));
+    }
+    updateSlots();uiSound('confirm');sync();
+    const message='정박지 '+'ABCD'[site]+(cancel?' 이동 취소':' 이동 예약');
+    if(cancelled.length)toast(message+' · '+cancelled.join(', ')+' 예약 취소','error');
+    else toast(message);
   }
   let role='mining',owner,key='';
   function build(enemy=false){
@@ -1152,52 +1173,59 @@ const CorpsDock=(()=>{
       if(b.classList.contains('cmdClose'))return hidePanels();
       if(enemy)return;
       if(b.hasAttribute('data-hand'))return showDrawer();
+      if(b.hasAttribute('data-sail'))return sail(Number(b.dataset.sail));
       if(b.dataset.carrierPage||b.dataset.corpsRole){
         if(b.dataset.carrierPage)carrierPage=b.dataset.carrierPage;
         if(b.dataset.corpsRole)role=b.dataset.corpsRole;
         uiSound('open');sync();return;
       }
       const action=b.dataset.corpsAction,index=Number(b.dataset.target);
-      if(!action||(action==='target'&&role!=='mining'))return;
-      const on=action==='target'?!state.corps[0][role].targets[index]:undefined;
-      if(!TrooperCorps.order(0,role,action,index,on))return rejectAction('현재 명령을 확인하세요');
+      if(!action)return;
+      const chosen=action==='target'?'mining':role;
+      const on=action==='target'?!state.corps[0][chosen].targets[index]:undefined;
+      if(!TrooperCorps.order(0,chosen,action,index,on))return rejectAction('현재 명령을 확인하세요');
       Feedback.confirm(b);
       uiSound(action==='buy'?'produce':action==='target'||action==='recall'?'route':'upgrade');
       if(state.matchMode!=='friend')updateHUD();
     };
     key='';sync(enemy);
   }
-  function layout(n,r){
+  function layout(n){
     n.dataset.page=carrierPage;
-    n.dataset.orders=r.role==='mining'?'mining':'auto';
     if(carrierPage==='ops'){
-      const controls=r.role==='mining'?state.mines.map((_,i)=>
-        '<button data-corps-action="target" data-target="'+i+'" data-mine="'+i+'"><b>'+glyph('mine')+(i+1)+'번</b><small data-assigned></small></button>').join(''):
-        '<div class="squadFacts squadAuto"><b>AI 자동 교전</b><small></small></div>';
-      n.innerHTML=controls+'<button data-corps-action="recall"><b>'+glyph('recall')+'귀환</b><small></small></button>';
+      n.innerHTML=state.mines.map((_,i)=>
+        '<button data-corps-action="target" data-target="'+i+'" data-mine="'+i+'"><b>'+glyph('mine')+(i+1)+'번 '+(i?'소형':'대형')+'</b><small data-assigned></small></button>').join('');
+    }else if(carrierPage==='sail'){
+      n.innerHTML=[...'ABCD'].map((letter,i)=>
+        '<button data-sail="'+i+'"><b>'+letter+'</b><small></small></button>').join('');
     }else if(carrierPage==='up'){
       n.innerHTML=['cap','tier'].map(action=>'<button data-corps-action="'+action+'">'+glyph('more')+
         '<span><b>'+(action==='cap'?'분대 증원':'규모 강화')+'</b><small></small></span><em></em></button>').join('');
     }else{
       n.innerHTML='<div class="squadFacts"><b></b><small></small></div>'+
-        '<button data-corps-action="buy" data-recruit><b></b><em></em></button>';
+        '<button data-corps-action="buy" data-recruit><b></b><em></em></button>'+
+        '<button data-corps-action="recall"><b>'+glyph('recall')+'귀환</b><small></small></button>';
     }
   }
   function sync(enemy=false){
     const m=$('modal'),side=enemy?1:0;
     if(!m.classList.contains('corpsDock'))return build(enemy);
     const data=TrooperCorps.roles.map(k=>TrooperCorps.info(side,k));
-    const r=data.find(x=>x.role===role),bank=Math.floor(state.corium[side]),vein=state.environment.kind==='vein'?state.environment:null;
+    const r=data.find(x=>x.role===(carrierPage==='ops'?'mining':role)),bank=Math.floor(state.corium[side]),vein=state.environment.kind==='vein'?state.environment:null;
     const live=canManageField()&&state.phase==='command'&&!state.ready[side];
-    const manual=role==='mining',status=!enemy&&!manual&&carrierPage==='ops'?orders(r):'';
-    const next=[enemy,role,carrierPage,state.site[side],state.phase,live,bank,vein?.current,vein?.next,status,
+    const deploy=canDeployNow(side);
+    const manual=r.role==='mining',status=!enemy&&!manual&&carrierPage==='buy'?orders(r):'';
+    const route=voyage();
+    const next=[enemy,role,carrierPage,...state.site,route,state.phase,live,deploy,bank,vein?.current,vein?.next,status,
       ...data.map(d=>[d.tier,d.level,d.count,d.returnable,d.repairing].join('/')),...r.targets,...r.assigned].join('|');
     if(next===key)return;
     key=next;
     txt(m.querySelector('[data-berth]'),'ABCD'[state.site[side]]);
     const funds=m.querySelector('[data-balance]');txt(funds,'◆ '+bank.toLocaleString('ko-KR'));
     funds.setAttribute('aria-label','보유 코리움 '+bank);
-    for(const d of data){
+    const strip=m.querySelector('.squadStrip');
+    strip.hidden=!enemy&&!['buy','up'].includes(carrierPage);
+    if(!strip.hidden)for(const d of data){
       const b=m.querySelector('[data-corps-role="'+d.role+'"]');
       if(enemy)b.disabled=true;
       else b.setAttribute('aria-pressed',String(role===d.role));
@@ -1211,13 +1239,12 @@ const CorpsDock=(()=>{
     }
     if(enemy)return;
     for(const b of m.querySelectorAll('[data-carrier-page]'))b.setAttribute('aria-pressed',String(b.dataset.carrierPage===carrierPage));
-    m.querySelector('[data-hand]').disabled=!live;
+    m.querySelector('[data-hand]').disabled=!deploy;
     const n=m.querySelector('.squadTools');
-    if(n.dataset.page!==carrierPage||(carrierPage==='ops'&&manual!==(n.dataset.orders==='mining')))layout(n,r);
+    if(n.dataset.page!==carrierPage)layout(n);
     const label=r.label+' '+size[r.tier],count=r.size+'기',note=m.querySelector('.squadNote');
     let detail='';
     if(carrierPage==='ops'){
-      if(!manual)txt(n.querySelector('.squadAuto small'),status);
       for(const b of n.querySelectorAll('[data-target]')){
         const i=Number(b.dataset.target),assigned=r.assigned[i];
         b.disabled=!live;b.setAttribute('aria-pressed',String(r.targets[i]));
@@ -1225,14 +1252,18 @@ const CorpsDock=(()=>{
         txt(b.querySelector('small'),phase+assigned+'분대');
         b.setAttribute('aria-label',coriumMineName(i)+' · '+phase+assigned+'분대');
       }
-      const back=n.querySelector('[data-corps-action="recall"]');
-      back.disabled=!live||!r.returnable;
-      txt(back.querySelector('small'),r.returnable+'분대');
-      back.setAttribute('aria-label','아군 캐리어로 귀환 · 체력 50% 이하 '+r.returnable+'분대');
-      const goals=manual?r.targets.filter(Boolean).length:0;
-      detail=(!manual?'전선 분담 · 채굴 분대와 엘리트 호위 · 적 트루퍼 공격':
-        !goals?'채굴할 광산을 선택하세요':goals>Math.max(1,r.count-r.repairing)?'분대가 부족하면 마지막 선택을 우선':'선택한 광산에 자동 분배')+'　·　체력 50% 이하만 귀환'+
-        (r.repairing?'　·　귀환·정비 '+r.repairing+'분대':'');
+      const goals=r.targets.filter(Boolean).length;
+      detail='채굴 '+r.count+' / '+r.cap+'분대　·　'+(!goals?'채굴할 광산을 선택하세요':
+        goals>r.count-r.repairing?'분대가 부족하면 마지막 선택을 우선합니다':'선택한 광산에 자동 분배합니다');
+    }else if(carrierPage==='sail'){
+      for(const b of n.querySelectorAll('[data-sail]')){
+        const i=Number(b.dataset.sail),pending=route===i,valid=adjacent(i);
+        b.disabled=!live||!valid;
+        b.setAttribute('aria-pressed',String(pending));
+        b.dataset.berthState=pending?'pending':i===state.site[0]?'home':i===state.site[1]?'enemy':valid?'open':'far';
+        txt(b.querySelector('small'),{home:'현재 위치',enemy:'적 캐리어',far:'이동 불가',open:'이동 예약',pending:'예약 취소'}[b.dataset.berthState]);
+      }
+      detail=route==null?'이웃한 빈 정박지를 선택하세요':'정박지 '+'ABCD'[route]+' 이동 예약　·　다시 누르면 취소합니다';
     }else if(carrierPage==='up'){
       const cap=n.querySelector('[data-corps-action="cap"]'),tier=n.querySelector('[data-corps-action="tier"]');
       txt(cap.querySelector('small'),r.capCost==null?'최대 10분대':r.cap+' → '+[3,6,10][r.level]+'분대');
@@ -1247,14 +1278,21 @@ const CorpsDock=(()=>{
       txt(n.querySelector('.squadFacts small'),'1기 체력 '+r.hp+(r.range?'　공격 '+r.atk+'　사거리 '+r.range:'　채굴·운반 전용'));
       const b=n.querySelector('[data-recruit]');
       txt(b.querySelector('b'),'1분대 생산');txt(b.querySelector('em'),cost(r.cost));
-      b.disabled=!live||r.count>=r.cap||bank<r.cost;b.classList.toggle('lack',bank<r.cost);
-      detail=r.count>=r.cap?(r.capCost==null?'최대 분대 수에 도달했습니다':'정원 도달　·　업그레이드에서 분대를 증원하세요'):
-        bank<r.cost?'코리움 '+(r.cost-bank)+' 부족':!manual?'생산하면 AI가 전선을 정하고 자동으로 교전합니다':
+      b.disabled=!deploy||r.count>=r.cap||bank<r.cost;b.classList.toggle('lack',bank<r.cost);
+      const back=n.querySelector('[data-corps-action="recall"]');
+      back.disabled=!live||!r.returnable;
+      txt(back.querySelector('small'),r.returnable+'분대 · 체력 50% 이하');
+      back.setAttribute('aria-label','아군 캐리어로 귀환 · 체력 50% 이하 '+r.returnable+'분대');
+      detail=bank<r.cost&&r.count<r.cap?'코리움 '+(r.cost-bank)+' 부족':
+        !manual?'AI 자동 교전　·　'+status:r.count>=r.cap?
+        (r.capCost==null?'최대 분대 수에 도달했습니다':'정원 도달　·　업그레이드에서 분대를 증원하세요'):
         r.targets.some(Boolean)?'생산 후 선택한 광산으로 이동합니다':'광산을 선택할 때까지 대기합니다';
+      if(r.repairing)detail+='　·　정비 '+r.repairing+'분대';
+      if(!live&&deploy)detail+='　·　귀환은 커맨드에서';
     }
-    txt(note,!live?(state.ready[0]?'준비를 취소하면 명령할 수 있습니다':'커맨드 단계에서 명령할 수 있습니다'):detail);
+    txt(note,live||carrierPage==='buy'&&deploy?detail:deploy?'액션 중에는 생산과 손패 출격만 가능합니다':state.ready[0]?'준비를 취소하면 명령할 수 있습니다':'현재 명령할 수 없습니다');
   }
-  return {build,sync};
+  return {build,sync,sail};
 })();
 
 let carrierPage='ops',carrierReadout='';
@@ -1870,7 +1908,7 @@ requestAnimationFrame(frame);
 // Input and drawing stay outside the deterministic combat worker.
 const CaptainHUD=(()=>{
   const mark=u=>u.side===0&&state.phase==='command'?(hasFieldOrder(u)?'✓':EnergyHUD.active()?'':'미지정'):'';
-  const identity=u=>(u.side?'적군':'아군')+' · '+u.role;
+  const identity=u=>waitingForCommand(u)?'다음 커맨드':(u.side?'적군':'아군')+' · '+u.role;
   const special=u=>CaptainOrders.specials[u.faction];
   function cancel(u,key){
     const dropped=cancelCommand(u,key);

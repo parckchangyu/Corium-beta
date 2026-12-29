@@ -85,7 +85,7 @@ const CoriumEnergy=(()=>{
       if(dist(u,p)>u.autoMoveLeft)return false;
     }
     if(['swap','rescue','evac'].includes(s.effect)&&t!==u&&
-       (fixed(t)||t.motion?.freeAimCancelled||currentCommand(t)==='move'||t.commands?.includes('withdraw')))return false;
+       (waitingForCommand(t)||fixed(t)||t.motion?.freeAimCancelled||currentCommand(t)==='move'||t.commands?.includes('withdraw')))return false;
     return true;
   }
   function target(u,s){
@@ -125,7 +125,7 @@ const CoriumEnergy=(()=>{
   }
   function step(dt){
     for(const u of state.captains){
-      if(!u.live||!skill(u))continue;
+      if(!u.live||waitingForCommand(u)||!skill(u))continue;
       if(stunned(u)){
         if(u.actionAt!=null)u.actionAt+=dt;
         if(u.nextMoveAt!=null)u.nextMoveAt+=dt;
@@ -378,7 +378,10 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     const t={side,role,faction:state.teams[side],serial,lane,foreman:false,variant:(serial+1)%7,
       x:p.x,y:p.y,ix:p.x,iy:p.y,carry:0,progress:0,mode:'to',mine:null,move:0,hit:0,repairing:false};
     if(!opening)t.crewSpawnAt=state.elapsed;
-    members(t,stat);state.troops.push(t);allocate(side,role);
+    members(t,stat);
+    // Launch from the berth on the next simulation step, keeping normal travel time.
+    if(!opening&&state.phase==='action')t.move=speed(t);
+    state.troops.push(t);allocate(side,role);
     return true;
   }
   const carrier=()=>state.mines.length;
@@ -431,9 +434,12 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
       t.mine=index;resetWork(t);
     }
   }
+  function canOrder(side,action){
+    return state.phase==='command'?!state.ready[side]:state.phase==='action'&&action==='buy';
+  }
   function apply(side,role,action,index,on){
     if(!state?.corps||!(side===0||side===1)||!roles.includes(role)||state.winner!=null||
-       state.phase!=='command'||state.ready[side]||state.pause||state.settlingCommand||state.carrierHP[side]<=0)return false;
+       !canOrder(side,action)||state.pause||state.settlingCommand||state.carrierHP[side]<=0)return false;
     const record=state.corps[side][role],data=info(side,role);
     if(action==='target'){
       if(role!=='mining'||!Number.isInteger(index)||index<0||index>=carrier()||
@@ -468,7 +474,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     return true;
   }
   function order(side,role,action,index,on){
-    if(!canManageField()||state.phase!=='command'||state.ready[side])return false;
+    if(!canManageField()||!canOrder(side,action))return false;
     if(action==='target'&&role!=='mining')return false;
     if(state.matchMode==='friend'&&typeof FriendField!=='undefined')
       return !side&&FriendField.send({type:'corps',role,action,...(action==='target'?{index,on}:{})});
@@ -1088,7 +1094,7 @@ function mineWorkTiles(mines,stageId,openingSite=0){
   const center=cross?(openingSite%2?'NS':'WE'):(pattern[0]==='H'?'WE':'NS');
   return mines.map(([x,y],i)=>{
     const dirs=i===0?center:
-      openingSite%2?(x<(mines.length===5?5:4)?'W':'E'):(y<(mines.length===5?5:4)?'N':'S');
+      openingSite%2?(x<fieldSize()/2?'W':'E'):(y<fieldSize()/2?'N':'S');
     return [...dirs].map(d=>({x:x+offsets[d][0],y:y+offsets[d][1]}));
   });
 }
@@ -1220,7 +1226,7 @@ function produceTrooper(side){
   return true;
 }
 function cssPortrait(id){return PortraitArt.style(id)}
-function hidePanels(){pointer.preview=null;if(selection)selection.mode=null;selection=null;drawer=false;$('drawer').classList.remove('open');$('modal').classList.remove('open');popup='';selectedTag=null}function showDrawer(){if(!canManageField()||state.phase!=='command')return;hidePanels();drawer=true;selection=null;uiSound('open');$('drawer').classList.add('open');renderDrawer()}
+function hidePanels(){pointer.preview=null;if(selection)selection.mode=null;selection=null;drawer=false;$('drawer').classList.remove('open');$('modal').classList.remove('open');popup='';selectedTag=null}function showDrawer(){if(!canDeployNow(0))return;hidePanels();drawer=true;selection=null;uiSound('open');$('drawer').classList.add('open');renderDrawer()}
 let lastSlots='';
 function canManageField(){
   return !!state && !state.pause && !state.settlingCommand && (state.phase==='command'||state.phase==='action');
@@ -1301,21 +1307,32 @@ const CoriumLead=globalThis.CoriumLead=(function installOpeningRules(){
   }
   return Object.freeze({start,describe,active,bonus});
 })();
+function waitingForCommand(u){
+  return !!u&&state.phase==='action'&&u.waitingRound===state.round;
+}
+function canDeployNow(side){
+  return canManageField()&&state.winner===null&&(state.phase==='command'?!state.ready[side]:!!state.corps);
+}
 function deployElite(side,id,t){
-  if(!canManageField()||state.phase!=='command'||state.ready[side])return false;
+  if(!canDeployNow(side))return false;
   const hand=side===0?state.hand:state.enemyHand, index=hand.indexOf(id);
   if(index<0 || !canRedeploy(side,id) || !deploymentCell(side,t) || state.captains.filter(cp=>cp.live&&cp.side===side).length>=3)return false;
   const cost=deployCost(side,id);
   if(state.corium[side]<cost)return false;
   if(state?.matchMode==='friend')return !side&&FriendField.send({type:'deploy',id,x:t.x,y:t.y});
   const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;
+  if(state.phase==='action'){
+    cp.waitingRound=state.round;cp.commands=[];cp.actionIndex=0;
+    cp.autoMoveLeft=cp.autoShotsLeft=0;
+    cp.motion=motionPlan(cp);cp.motion.fireBudget=0;
+  }
   if(state.tacticalStats){const a=state.tacticalStats.sides[side];a.spent+=cost;a.deployments.push(id);}
 cp.isSquadCaptain=state.squadIds[side][0]===id;CaptainOrders.deployed(cp);CoriumLead.start(cp);
   spendCorium(side,cost,1);hand.splice(index,1);state.captains.push(cp);if(cp.faction==='monarch')Succession.deployed(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
   state.boarders=state.boarders.filter(u=>u.side!==side||u.id!==id);
   audio('deploy',cp);queueMotionCue(({union:.58,black_comet:.58,astra:.58,monarch:.38})[cp.faction]??.45,'landing',cp,side,'deploy');
-  if(side===0){hidePanels();toast(cp.name+' 출격');updateHUD()}
+  if(side===0){hidePanels();toast(cp.name+(waitingForCommand(cp)?' 출격 · 다음 커맨드부터 명령 가능':' 출격'));updateHUD()}
   return true;
 }
 const cellKey=p=>p.y*fieldSize()+p.x;
@@ -1630,6 +1647,7 @@ function planWithdraw(cp){
   recordCommand(cp,'withdraw');return true;
 }
 function canWithdraw(cp){
+  if(waitingForCommand(cp))return false;
   return canManageField() && cp?.live && state.captains.includes(cp) && !recallRemaining(cp) && berthProtection(cp) && (state.phase!=='command'||!state.ready[cp.side]);
 }
 function resolveQueuedWithdrawals(){
@@ -2022,6 +2040,7 @@ function handPrice(side=0){
   return state.handExchanges?.[side]?CFG.tokenSwapCost:0;
 }
 function handEligible(side=0){
+  if(state.phase!=='command')return false;
   const hand=side?state.enemyHand:state.hand,pile=side?state.enemyLibrary:state.library;
   return canManageField()&&state.winner===null&&!(state.phase==='command'&&state.ready[side])&&
     hand.length>=2&&pile.length>0&&state.corium[side]>=handPrice(side);
@@ -2641,7 +2660,7 @@ function stepElites(movers,clock=state.elapsed){
     if(!terrain&&!opposed&&winner===intent&&holder?.side===cp.side&&!exchange&&!pushed.has(cp)&&!pushed.has(holder)&&
       !RolePassives.suppressed(holder)&&!SeasonActives.current(holder,'bind')&&!(clock+1e-8<holder.stepAt+holder.stepDuration)){
       const stationary=!intents.has(holder)&&!holder.route?.length&&(!holder.motion||holder.motion.status==='done');
-      if(stationary&&!holder.motion?.forcedSteps?.length){
+      if(stationary&&!waitingForCommand(holder)&&!holder.motion?.forcedSteps?.length){
         const to=alliedPushCell(cp,holder,occupied,claims,reserved);
         if(to){pushed.set(holder,{to,mover:cp});reserved.add(cellKey(to));accepted.push({...intent,exchange:false});continue}
       }
@@ -3496,6 +3515,7 @@ function pursuitLeft786(u){
   return Math.max(0,(until||0)-state.round);
 }
 function canPursue786(u){
+  if(waitingForCommand(u))return false;
   return !!(CoriumEnergy.enabled()&&state.phase==='action'&&state.winner===null&&!state.pause&&
     u?.live&&u.actionCommands?.includes('pursue')&&u.motion?.status==='done'&&
     !inHomeBerth(u)&&!u.order?.structure&&u.order?.kind!=='guard'&&
@@ -3882,6 +3902,7 @@ function battleTick(dt){
   const groups=new Map();
   for(const cp of state.captains){
     if(!cp.live)continue;
+    if(waitingForCommand(cp))continue;
     const speed=FieldAbilities.stat(cp,'spd');
     if(!groups.has(speed))groups.set(speed,[]);
     groups.get(speed).push(cp);
@@ -4295,12 +4316,13 @@ function handleTap(x,y) {
     if(!selection?.mode&&onCarrierHull(x,y)){showCarrier();return}
     if(!selection?.mode&&onCarrierHull(x,y,1)){inspectEnemyCarrier();return}
   }
-  if (popup==='carrier' && canPlanCarrier()) {
+  if (popup==='carrier' && (!state.corps||carrierPage==='sail') && canPlanCarrier()) {
     for (let site=0;site<4;site++) {
       if (site===state.site[0] || site===state.site[1] || Math.abs(site-state.site[0])===2) continue;
       const marks=border(site).map(p=>env.gridPoint(p.x,p.y));
       const mid=marks.reduce((sum,p)=>({x:sum.x+p.x/4,y:sum.y+p.y/4}),{x:0,y:0});
       if (Math.hypot(mid.x-x,mid.y-y)<Math.max(20,22*viewEnv().scale)) {
+  if(state.corps){CorpsDock.sail(site);return}
   if(state?.matchMode==='friend'){FriendField.sail(site);return}
         state.events=state.events.filter(event=>event.type!=='carrier'||event.side!==0);
         state.events.push({type:'carrier',side:0,site});
@@ -4781,6 +4803,7 @@ const CaptainOrders=(()=>{
     return u?.id&&record?.id===u.id&&u.faction===state.teams[u.side]?record:null;
   }
   function available(u){
+  if(waitingForCommand(u))return false;
     const r=owner(u);
     return !!(r&&u.live&&state.captains.includes(u)&&!r.spent&&state.round>=unlock&&
       canManageField()&&state.winner===null&&(state.phase==='action'||!state.ready[u.side]));

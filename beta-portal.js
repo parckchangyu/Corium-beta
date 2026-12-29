@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.797',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.798',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -1238,7 +1238,7 @@ globalThis.TrainingProfile=(()=>{
     carrier(1,'적 캐리어 정찰','건너편 적 함선을 누르세요'),
     {title:'적의 강화 현황이에요',text:'적이 각 병과를 얼마나 강화했는지\n언제든 이렇게 확인할 수 있어요',left:true,focus:'#modal .squadStrip',next:'광산 찾기'},
     findMine([0],'가운데 1번 광산을 누르세요','보랏빛 결정이 코리움이에요\n전장 가운데에 가장 큰 광산이 있어요'),
-    findMine([1,2,3,4],'작은 광산도 찾아보세요','2~5번은 소형 광산이에요. 한 곳을 눌러 보세요.'),
+    findMine([1,2],'작은 광산도 찾아보세요','2번과 3번은 소형 광산이에요\n둘 중 한 곳을 눌러 보세요'),
     {title:'바닥의 선을 보세요',text:'병력은 이 선으로 나뉜 칸을 따라 움직여요\n공격할 때도 한 칸을 콕 집어 노려요',next:'시점 돌리기'},
     {checkpoint:true,restore:start,title:'전장을 돌려 보세요',focus:'#stage',
       text:'전장에 두 손가락을 대고 비튼 뒤 떼세요\n아래 회전 버튼을 눌러도 돼요',
@@ -1258,7 +1258,7 @@ globalThis.TrainingProfile=(()=>{
     {checkpoint:true,title:'채굴 분대가 출발을 기다려요',text:'소형 채굴병 3기가 한 분대로 움직여요.',
       enter:sendTeam,tiles:()=>[{x:leader.x,y:leader.y,label:'채굴'}]},
     {title:'1번 광산에는 채굴 칸이 2개예요',tiles:faces([0]),text:'대형 광산에서 소형 채굴병 한 기는 코리움 20을 옮겨요.'},
-    {title:'2~5번 광산에는 한 칸씩 있어요',tiles:faces([1,2,3,4]),text:'소형 광산에서는 한 기가 코리움 10을 옮겨요.'},
+    {title:'2·3번 광산에는 한 칸씩 있어요',tiles:faces([1,2]),text:'소형 광산에서는 한 기가 코리움 10을 옮겨요.'},
     {checkpoint:true,restore:sendTeam,title:'가까운 광산으로 출발',text:'분대가 채굴 칸에 도착하는 걸 지켜보세요.',play:true,done:()=>leader.mode==='mining'},
     {title:'채굴 시작',text:'채굴이 끝나면 스스로 돌아와요.',play:true,done:()=>leader.mode==='back'&&leader.carry>0},
     {title:'짐을 실었어요',text:'운반 중인 코리움은 아직 쓸 수 없어요.',tiles:()=>[{x:leader.x,y:leader.y,label:'운반 중'}]},
@@ -1269,7 +1269,7 @@ globalThis.TrainingProfile=(()=>{
         hidePanels();
         if(activeTroops(0).length===1){TrooperCorps.apply(0,'mining','cap');TrooperCorps.apply(0,'mining','buy')}
       }},
-    {title:'1번 광산을 켜세요',text:'배치 탭에서 1번 광산을 눌러 보세요.',focus:'[data-mine="0"]',done:()=>state.mineSelection[0][0]},
+    {title:'1번 광산을 켜세요',text:'채굴 탭에서 1번 광산을 눌러 보세요.',focus:'[data-mine="0"]',done:()=>state.mineSelection[0][0]},
     {title:'두 광산에 한 분대씩 배치됐어요',text:'1번을 한 번 더 눌러 경로를 끄세요.',focus:'[data-mine="0"]',done:()=>!state.mineSelection[0][0]},
     {title:'한 광산에 두 분대가 모였어요',text:'같은 채굴 칸에서 네 분대 이상이 일하면 속도가 느려집니다.',focus:'.squadNote'}
   ];
@@ -1641,11 +1641,11 @@ globalThis.AdvancedTraining=function(h){
     operations:[
       {checkpoint:true,title:'아군 캐리어를 누르세요',text:'채굴 분대만 광산에 배치하세요. 전투 분대는 AI가 지휘해요.',
         enter(){h.start()},focus:'#stage',tiles:[h.ship(0,'캐리어')],done:()=>popup==='carrier'},
-      {title:'채굴 1 / 1',text:'지금은 소형 3기가 한 분대예요.\n앞은 현재 분대 수, 뒤는 최대 분대 수예요.',focus:'[data-corps-role="mining"]'},
+      {title:'채굴 경로',text:'광산 세 곳을 바로 선택할 수 있어요. 1번은 대형, 2번과 3번은 소형이에요.',focus:'[data-mine="0"]'},
+      tab('buy','생산을 누르세요','액션 중에도 분대를 생산하면 바로 움직입니다.'),
       {title:'화력을 선택하세요',text:'채굴 분대를 지킬 화력 분대를 만들어 볼게요.',focus:'[data-corps-role="fire"]',done:()=>active('fire')},
-      tab('buy','생산을 누르세요','선택한 병과의 체력과 사거리를 확인할 수 있어요.'),
       {title:'화력 1분대를 생산하세요',text:'코리움을 써서 소형 병사 3기를 출격시켜요.',focus:'[data-recruit]',done:()=>info('fire').count===1},
-      tab('ops','배치에서 임무를 확인하세요','전투 분대는 전선을 나눠 맡아요.\n채굴 분대와 엘리트를 지키고 적 트루퍼를 공격해요.'),
+      {title:'자동 교전',text:'전투 분대는 전선을 나눠 맡아요. 채굴 분대와 엘리트를 지키고 적 트루퍼를 공격해요.',focus:'.squadNote'},
       {title:'귀환을 누르세요',text:'화력 분대가 다쳤어요. 체력이 절반 이하인 분대만 기지로 돌아와요.',
         enter(){
           const t=activeTroops(0).find(u=>u.role==='fire');
@@ -1662,7 +1662,7 @@ globalThis.AdvancedTraining=function(h){
       {title:'채굴 1분대를 생산하세요',text:'새 분대는 다른 분대와 따로 움직여요.',focus:'[data-recruit]',done:()=>info('mining').count===2},
       tab('up','업그레이드로 돌아가세요','두 분대를 함께 강화할게요.'),
       {title:'규모 강화를 누르세요',text:'소형 3기에서 중형 2기로 바뀌어요.\n한 분대가 더 많은 코리움을 옮깁니다.',focus:'[data-corps-action="tier"]',done:()=>info('mining').tier===2},
-      tab('ops','배치를 누르세요','채굴 분대가 두 곳으로 나뉘는 걸 확인할게요.'),
+      tab('ops','채굴을 누르세요','채굴 분대가 두 곳으로 나뉘는 걸 확인할게요.'),
       {title:'1번 광산을 선택하세요',text:'분대 수를 입력할 필요 없이 선택한 곳에 고르게 나뉘어요.',
         focus:'[data-target="0"]',done:()=>info('mining').assigned[0]===1},
       {title:'광산 두 곳에 한 분대씩 배치됐어요',text:'후속 분대도 선택한 경로에 자동으로 배정됩니다.',focus:'[data-mine]'}
@@ -1705,8 +1705,9 @@ globalThis.AdvancedTraining=function(h){
     {title:'기지 안의 제약',text:'아군 기지 안에서는 기본 공격과 경계를 할 수 없어요\n스틸윙은 기지 보호와 보호막을 무시해요',next:'정박지 이동'},
     {title:'아군 캐리어를 선택하세요',text:'커맨드 중에 캐리어를 눌러 빈 부두로 이동을 예약할 수 있어요',
       focus:'#stage',tiles:[ship(0,'캐리어')],done:()=>popup==='carrier'},
+    {title:'이동을 누르세요',text:'현재 정박지와 적 캐리어 위치를 확인하세요.',focus:'[data-carrier-page="sail"]',done:()=>carrierPage==='sail'},
     {title:'비어 있는 B 부두를 누르세요',text:'정박지를 옮기면 출격 위치와 트루퍼의 복귀 경로가 바뀌어요',
-      tiles:[here({x:9,y:4.5},'B 부두',sail)],done:()=>state.events.some(e=>e.type==='carrier'&&!e.side&&e.site===1)},
+      focus:'[data-sail="1"]',done:()=>state.events.some(e=>e.type==='carrier'&&!e.side&&e.site===1)},
     ready('액션이 시작되면 B 부두로 출항해요\n기존 기지에 남은 마테오의 보호도 사라져요'),
     run('캐리어 이동 중','새 정박지 네 칸이 아군 기지가 돼요',()=>dockedSite(state,0)===1),
     {left:true,title:'적 캐리어를 눌러 보세요',text:'공격 대상을 고르기 전에 적 캐리어를 누르면 강화 단계를 볼 수 있어요',

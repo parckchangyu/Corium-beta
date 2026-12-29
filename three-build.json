@@ -1,7 +1,7 @@
 {
-  "source": "c1d7d71c593522d032b95cc6eddad14511a51271",
+  "source": "751dd88d307ce210188cd84eeefbde800b72ea05",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.797",
+  "version": "1.798",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -253,7 +253,7 @@
   "corps": {
     "models": 84,
     "board": 10,
-    "mines": 5,
+    "mines": 3,
     "roles": 7,
     "groupSizes": [
       3,

@@ -2867,7 +2867,7 @@ function missionSurvey(n){
     '반복 승리 · '+reward.repeatXP+' XP　◇'+reward.repeat:
     '첫 승리 · '+reward.xp+' XP　◇'+reward.first+(reward.units.length?'　'+unitById(reward.units[0]).name+
       (profileData.owned[prefFaction].includes(reward.units[0])?' 보유 중':' 합류'):''));
-  return `<section class="missionSurvey"><svg viewBox="-6 -3.5 12 7" role="img" aria-label="금색 대형 광산 1곳, 보라색 소형 광산 4곳, 고정 장애물 ${obstacles.length}개">
+  return `<section class="missionSurvey"><svg viewBox="-6 -3.5 12 7" role="img" aria-label="금색 대형 광산 1곳, 보라색 소형 광산 2곳, 고정 장애물 ${obstacles.length}개">
       <g transform="matrix(.568 .32 -.568 .32 0 -3.2)">
         <rect width="10" height="10" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width=".1"/>
         <path d="${grid}" stroke="currentColor" stroke-opacity=".33" stroke-width=".055"/>

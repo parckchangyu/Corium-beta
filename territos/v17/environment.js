@@ -5,7 +5,7 @@ const RegionEnvironment=(()=>{
     const durability=1;
     if(kind==='rockfall')rules.hits=durability;
     const rocks=obstacles.map(([x,y])=>({x,y,hp:durability,maxHP:durability}));
-    return {kind,rules,seed:seed>>>0,roundSeen:0,resolved:0,rocks,durability,order:Array.from({length:state?.mines?.length||5},(_,i)=>i),
+    return {kind,rules,seed:seed>>>0,roundSeen:0,resolved:0,rocks,durability,order:Array.from({length:state?.mines?.length||3},(_,i)=>i),
       current:null,next:null,warning:null,revision:0,cues:[]};
   }
   function pick(env,length){
@@ -18,8 +18,7 @@ const RegionEnvironment=(()=>{
     const sound={fall:'rockfall',break:'rockBreak',bloom:'vein',pulse:'corePulse'}[type];
     if(sound)audio(sound,position);
   }
-  function connected(mines,obstacles){
-    const n=mines.length===3?8:10;
+  function connected(mines,obstacles,n=fieldSize()){
     const blocked=new Set([...mines,...obstacles].map(([x,y])=>y*n+x));
     let first=0;while(first<n*n&&blocked.has(first))first++;
     if(first===n*n)return false;
