@@ -639,7 +639,7 @@ const EnergyHUD=(()=>{
     if(CoriumEnergy.stunned(u))return '기절';
     if(CoriumEnergy.casting(u))return '시전 중';
     if(pulse(u))return '발동';
-    return amount(u)===100?'준비':'자동';
+    return amount(u)===100?'준비':'충전 중';
   }
   function chip(u){
     const id=CoriumEnergy.skill(u),s=id&&FieldAbilities.skillFor(u,id);
@@ -669,9 +669,15 @@ const EnergyHUD=(()=>{
     const card=m.querySelector('[data-energy-skill]');
     if(!card)return;
     const n=amount(u),tag=condition(u);
-    if(card.dataset.energy===String(n)&&card.dataset.conditionState===tag)return;
+    if(card.dataset.energy===String(n)&&card.dataset.conditionState===tag&&card.dataset.phase===state.phase)return;
     card.dataset.energy=String(n);
-    card.dataset.conditionState=tag;
+    card.dataset.conditionState=tag;card.dataset.phase=state.phase;
+    if(n===100&&!u.side&&state.phase==='action'){
+      card.removeAttribute('data-ring');
+      card.querySelector('em').textContent='';
+      card.setAttribute('aria-label',card.querySelector('span').textContent+' · '+tag);
+      card.setAttribute('aria-description','눌러서 사용');return;
+    }
     const remaining=100-n;
     ring(card,remaining,100,card.querySelector('span').textContent+' · 충전까지 '+remaining+'%', '%');
     card.setAttribute('aria-description','에너지 '+n+' / 100 · '+tag);
@@ -788,8 +794,8 @@ function slotConditions(u){
     const active=SeasonActives.current(u,kind);if(!active||kind==='shield'&&active.strength<=0)continue;
     const rule=SeasonActives.entries.get(active.id)?.rule;if(!rule)continue;
     const percent=Math.round(active.strength*100)+'%';
-    const detail={shield:'남은 보호막 '+Math.ceil(active.strength),boost:'공격력 '+percent+' 증가',cover:'받는 피해 '+percent+' 감소',mark:'받는 피해 '+percent+' 증가',bind:'이동 불가',flash:'실명 · 기본 공격과 경계 차단'}[kind]||rule.description;
-    effects.push({id:active.id,name:rule.name,icon:rule.icon,detail:detail+' · '+(active.expiresRound!=null?(active.expiresRound===state.round+1?'이번 턴 종료까지':(active.expiresRound-state.round)+'턴 남음'):Math.ceil(active.until-state.elapsed)+'초 남음'),debuff:['mark','bind','flash'].includes(kind)});
+    const detail={shield:'남은 보호막 '+Math.ceil(active.strength),boost:'공격력 '+percent+' 증가',cover:'받는 피해 '+percent+' 감소',mark:'받는 피해 '+percent+' 증가',weaken:'공격력 '+percent+' 감소',bind:'이동 불가',flash:'실명 · 기본 공격과 경계 차단'}[kind]||rule.description;
+    effects.push({id:active.id,name:rule.name,icon:rule.icon,detail:detail+' · '+(active.expiresRound!=null?(active.expiresRound===state.round+1?'이번 턴 종료까지':(active.expiresRound-state.round)+'턴 남음'):Math.ceil(active.until-state.elapsed)+'초 남음'),debuff:['mark','bind','flash','weaken'].includes(kind)});
   }
   return effects;
 }
@@ -1223,7 +1229,7 @@ function activeDescription(u,id){
   const live=u.live&&state?.captains?.includes(u);
   const status=live?FieldAbilities.status(u,id,!u.side&&state.phase==='command'):null;
   const auto=id!=='C09'&&(!live||EnergyHUD.active());
-  const note=auto?(live&&state.phase==='action'?'자동 · '+EnergyHUD.condition(u).replace('자동','충전 중'):'자동 시전'):status&&commandSkillState(u,id,status);
+  const note=auto?(live&&state.phase==='action'?EnergyHUD.condition(u):'액션 중 직접 사용'):status&&commandSkillState(u,id,status);
   const bonus={mark:'피해 +',cover:'피해 −',boost:'공격력 +',overdrive:'공격력 +'}[s.effect];
   const delayed=['flash','fuse','orbital','bomb','bell'].includes(s.effect);
   const stats=[
@@ -1276,7 +1282,7 @@ function infoContent(cp){
   if(eliteInfo.startsWith('active/')){
     const id=eliteInfo.slice(7);
     return activeDescription(cp,id)+(id!=='C09'&&EnergyHUD.active()?
-      '<p class="energyHint">액션 중 시간·공격·피격으로 충전<br>100이 되면 조건을 만족할 때 자동 발동</p>':'');
+      '<p class="energyHint">액션 중 시간·공격·피격으로 충전<br>100이 되면 스킬을 눌러 사용</p>':'');
   }
   const num=n=>Number(n.toFixed(2));
   return `<div class="statLine"><span>체력</span><b>${Math.ceil(cp.curhp)} / ${cp.hp}</b></div>`+
@@ -1324,7 +1330,16 @@ function bindEliteInfo(button){
     eliteAnchor=button;button.setAttribute('aria-describedby','elitePopover');
     placeEliteInfo();
   }
-  button.onclick=()=>eliteInfo===kind?closeEliteInfo():openEliteInfo(kind,button);
+  button.onclick=()=>{
+    const id=button.dataset.energySkill,u=selection;
+    if(id&&u&&u.side===0&&state.phase==='action'&&CoriumEnergy.value(u)>=100){
+      closeEliteInfo();
+      if(!FieldAbilities.playerSkill(0,u,null,id))toast(CoriumEnergy.stunned(u)?'기절 중':CoriumEnergy.casting(u)?'시전 중':'지금은 사용할 수 없어요');
+      else EnergyHUD.sync(u,$('modal'));
+      return;
+    }
+    return eliteInfo===kind?closeEliteInfo():openEliteInfo(kind,button);
+  };
 }
 function orderStrip(dock,unit,scene,resolveSkill){
   let strip=dock.querySelector('.orderStrip');

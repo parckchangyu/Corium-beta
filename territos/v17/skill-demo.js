@@ -342,6 +342,13 @@ function drawCaptainDemo(g,e,project,badge){
   }
   function trigger(){
     if(customTrigger){attempted=customTrigger()!==false;return}
+    if(skill?.owner){
+      if(skill.shape==='rim')enemy.x=4;
+      if(skill.shape==='convoy')crew(0,3,4);
+      actor.curhp=Math.min(actor.curhp,actor.hp*.8);
+      target=SeasonActives.candidates(actor,skill)[0];
+      attempted=!!target&&FieldAbilities.request(0,actor,target,spec.id);return;
+    }
     if(skill&&FieldAbilities.isAutomatic(spec.id)){
       attempted=FieldAbilities.playerSkill(0,actor,null,spec.id);
       if(attempted&&spec.id==='C09')target=tilePosition(actor);

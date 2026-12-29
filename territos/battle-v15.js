@@ -13,7 +13,7 @@ const SKILL_RESPONSE_SECONDS=3;
 const EnergyRoster=Object.freeze({
   skill(u){
     const ids=u?.activeSkills||[];
-    return ids.find(id=>id.startsWith('F')||id.startsWith('S'))||
+    return ids.find(id=>id==='P'+u?.id)||ids.find(id=>id.startsWith('F')||id.startsWith('S'))||
       ids.find(id=>id.startsWith('C')&&id!=='C09')||'';
   }
 });
@@ -41,7 +41,7 @@ const CoriumEnergy=(()=>{
   const casting=u=>!!state?.castQueue?.some(r=>r.unit===u);
   const stunned=u=>!!u?.live&&state?.phase==='action'&&u.stunEnd>state.elapsed+1e-8;
   function stun(target,s,at){
-    const seconds=controls[s.id]?.[1];
+    const seconds=s.stunSeconds||controls[s.id]?.[1];
     if(!seconds||!target?.id||!target.live||!enabled()||state.phase!=='action'||
        at&&dist(target,at)||baseImmune(target)||target.stunImmune>state.elapsed)return;
     target.stunEnd=state.elapsed+seconds;
@@ -74,6 +74,7 @@ const CoriumEnergy=(()=>{
   }
   function allowed(u,s,t){
     if(!t||!s)return false;
+    if(s.owner)return true;
     // Revalidate the fixed tile on release too. A moving target cannot pull
     // a queued cast off a predicted cell or outside the guard perimeter.
     if(fixed(u)&&['area','enemy'].includes(s.target)&&!['grove','cover'].includes(s.effect)){
@@ -89,6 +90,7 @@ const CoriumEnergy=(()=>{
     return true;
   }
   function target(u,s){
+    if(s.owner)return SeasonActives.candidates(u,s).find(v=>FieldAbilities.valid(u.side,u,v,s.id))||null;
     const enemies=[...state.captains,...state.troops].filter(v=>v.side!==u.side&&targetAlive(v)&&!baseImmune(v));
     const choices=s.target==='self'?[u]:s.target==='enemy'?enemies:s.target==='ally'?
       [...state.captains,...state.troops].filter(v=>v.side===u.side&&targetAlive(v)):attackCells(u,s.range);
@@ -135,7 +137,7 @@ const CoriumEnergy=(()=>{
       gain(u,dt*(slow?3.6:4.8));
       if(value(u)<100||u.energyNext>state.elapsed||casting(u))continue;
       u.energyNext=state.elapsed+.2;
-      attempt(u);
+      if(state.matchMode!=='friend'&&state.skillSides?.includes(u.side))attempt(u);
     }
   }
   function released(u,s,t,from){
@@ -231,7 +233,7 @@ function initialCarrierSites(scenario={}){
 function statsFor(id,side=0){
   // Growth never changes role, basic range or movement. Older duel snapshots may still carry pre-patch values.
   const base=unitById(id);
-  return {...(state?.eliteStats?.[side]?.[id]??base),role:base.role,rng:base.rng,mov:base.mov,attack_type:base.attack_type};
+  return {...(state?.eliteStats?.[side]?.[id]??base),personalPassives:[],activeSkills:base.activeSkills.slice(),skillId:base.skillId,role:base.role,rng:base.rng,mov:base.mov,attack_type:base.attack_type};
 }
 function makeCaptain(id,side,x,y){let u=statsFor(id,side);
   if(CoriumEnergy.enabled()){
@@ -2349,7 +2351,12 @@ function settleHits(hits){
     for(const hit of group)totals.set(hit.source,(totals.get(hit.source)||0)+Math.max(0,hit.damage));
     const source=[...totals].sort(([a,x],[b,y])=>y-x||(FieldAbilities.key(a)<FieldAbilities.key(b)?-1:1))[0][0];
     if(state.missionStats&&source.side===0&&target.side===1&&!target.id&&target.carry>0)state.missionStats.convoy++;
-    if(source.id&&target.id&&source.side!==target.side)source.eliteKills=(source.eliteKills||0)+1;
+    if(source.id&&target.id&&source.side!==target.side){
+      source.eliteKills=(source.eliteKills||0)+1;
+      if(source.skillId==='PM12')CoriumEnergy.gain(source,25);
+      if(source.skillId==='PB06'&&source.eliteKills<=5)
+        source.feedback={at:state.elapsed,text:'공격력 +'+source.eliteKills*6+'%',color:'#ffbe6e'};
+    }
     if(source.id&&!target.id&&source.side!==target.side&&target.carry)globalThis.CoriumFieldUX?.credit(state,source,'stopped',target.carry);
     if(target.id)state.formationDirty=true;else lostCrew.add(target.side);
     if(!target.id&&state.fieldRecord){

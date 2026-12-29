@@ -1,6 +1,6 @@
 // Render-side history only. Coordinates are grid x/y until vertices are emitted.
-import {firstBoot,bootBeats,retreatPrint} from './walk-cycle.js?rev=998b863475d422002e1d2c5f726168f180d80670';
-import {breeze} from './battle-life.js?rev=998b863475d422002e1d2c5f726168f180d80670';
+import {firstBoot,bootBeats,retreatPrint} from './walk-cycle.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
+import {breeze} from './battle-life.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
 const {sin,cos,PI,abs}=Math;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const fract=x=>x-Math.floor(x);

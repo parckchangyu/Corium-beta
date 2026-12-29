@@ -2,7 +2,7 @@
 const SkillCatalog=(()=>{
   const alphabet=new Intl.Collator('ko-KR');
   const compare=(a,b)=>alphabet.compare(a.name,b.name)||(a.id<b.id?-1:a.id>b.id?1:0);
-  const categories={passive:['세력','병과','개인'],active:['공통','세력 전용'],ultimate:['캡틴']};
+  const categories={passive:['세력','병과'],active:['공통','고유'],ultimate:['캡틴']};
   const factions=['union','black_comet','astra','monarch'],roles=['수호','돌격','화력','저격','제어','지원'];
   const rank=(values,key)=>{const i=values.indexOf(key);return i<0?values.length:i};
   const factionOrder=(a,b)=>rank(factions,a.id)-rank(factions,b.id);
@@ -86,6 +86,7 @@ const SkillCatalog=(()=>{
         const factionId=s.faction||FactionRegistry.all().find(f=>f.passives.includes(s.id))?.id;
         if(!visible(s,seasons)||factionId&&!factions.some(f=>f.id===factionId))continue;
         const holders=(owners.get(s.id)||[]).sort(compare);
+        if(!holders.length)continue;
         const info=traits[s.id]||[],meta=s.catalog||{},template=meta.previewTemplate||s.effect||s.id;
         // A shared passive may scale differently for each assigned elite.
         const extra=kind==='active'&&s.id!=='C09'?CoriumEnergy.detail(s.id):'';
@@ -110,7 +111,7 @@ const SkillCatalog=(()=>{
   function searchUnits(pool,query){
     const q=normalized(query);
     if(!q)return pool;
-    const linked=new Set(entries().filter(s=>[s.id,s.name,s.english,s.extra].some(v=>normalized(v).includes(q)))
+    const linked=new Set(entries().filter(s=>[s.id,s.name,s.english,s.extra,s.description].some(v=>normalized(v).includes(q)))
       .flatMap(s=>s.holders.map(u=>u.id)));
     return pool.filter(u=>matchesUnit(u,q)||linked.has(u.id));
   }
@@ -149,7 +150,7 @@ const SkillCatalog=(()=>{
   function activeSummary(s){
     return s.brief?[s.brief,s.extra].filter(Boolean).join(' · '):s.description;
   }
-  function trigger(s){
+  function trigger(s){if(s.owner)return '액션 중 에너지 100에서 직접 사용';
     if(s.id==='C09')return '';
     if(['dash','breakthrough','swap','heist','backstep'].includes(s.effect))
       return '자율 이동력이 남아 있어야 합니다. 예측 공격이나 경계 중에는 발동하지 않습니다.';

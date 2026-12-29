@@ -782,5 +782,277 @@ function mineLine(u,t,enemies){
       }
     }
   }
-  return {entries,chainHint,chainTarget,score,defaults,configured,feedback,landing,shiftCell,dock,spotter,patients,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells,evadeDanger};
+  // Owner, name, range, formation, action sequence, short player-facing rule.
+// h damage, s shield, r repair and v siphon scale with ATK in hundredths.
+// b boost, m mark, w weaken and c cover use percentage points. k is stun in tenths.
+const signatures784=[
+['U01','방패 전개',1,'guard','s85 c25','방패를 펼쳐 자신과 뒤쪽 아군을 4초간 보호'],
+['U02','기동 엄호',3,'patient','join s90','가장 위태로운 아군에게 한 칸 접근해 보호막 부여'],
+['U03','순찰 밀기',1,'sweep','h55 push','방패를 휘둘러 인접한 적들을 밖으로 밀기'],
+['U04','방폭 격벽',2,'squad','c32 clean','근처 아군의 표식과 속박을 지우고 4초간 피해 감소'],
+['U05','철갑 분쇄',1,'single','strip h120 k9','보호막을 파괴하고 120% 피해와 0.9초 기절'],
+['U06','교차 발도',1,'pair','h70 h42','쌍날로 인접한 적 최대 둘을 두 번 베기'],
+['U07','지반 파쇄',1,'blast','h78 k5','망치 충격파로 표적 주변까지 0.5초 기절'],
+['U08','저지창',2,'line','h80 bind','직선상의 적을 꿰뚫고 2초간 발 묶기'],
+['U09','숨 멎는 선',3,'far','h112 m25','가장 먼 적을 저격해 4초간 받는 피해 25% 증가'],
+['U10','십자 탄막',2,'single','cross h105','기절하거나 표식이 있는 적에게 위력 1.5배'],
+['U11','진지 사격',2,'cone','h65 w20','전방 부채꼴 제압 사격으로 공격력 20% 감소'],
+['U12','철심 탄두',3,'line','strip h98','한 줄로 장갑을 뚫고 보호막 제거'],
+['U13','이탈 사격',2,'pair','h85 retreat','두 표적에 사격 후 한 칸 후퇴'],
+['U14','장갑 보강',2,'patient','s115 c20','체력 비율이 가장 낮은 아군에게 추가 장갑과 피해 감소'],
+['U15','무전 차단',2,'blast','drain25 w25','적 무리의 에너지 25 차감과 공격력 25% 감소'],
+['U16','채굴 봉쇄',2,'cargo','bind h90','운반 중인 적을 우선해 속박하고 타격'],
+['U17','긴급 지혈',3,'patient','critical r105','가장 위급한 아군 치료. 체력 절반 미만이면 회복량 두 배'],
+['U18','반발 장갑',1,'single','push wall h85 self75','적을 밀고 자신에게 보호막. 밀지 못하면 피해 두 배'],
+['U19','현장 보급',2,'convoy','r55 s48','근처 트루퍼를 일괄 수리하고 보호막 부여. 없으면 자신에게 사용'],
+['U20','돌입 신호',3,'lead','b42 e20','가장 전진한 다른 아군의 공격력 42% 증가와 에너지 20 지급'],
+['B01','해치 잠금',0,'self','s125 count','주변 적 수에 따라 두꺼워지는 해치 보호막'],
+['B02','화물 덮치기',2,'cargo','dash h110 steal','화물에 접근해 타격하고 보호막을 가로채기'],
+['B03','증기 분출',1,'sweep','h66 w30','주변에 증기를 내뿜어 공격력 30% 감소'],
+['B04','전기 곤봉',1,'single','h88 k12 drain15','충격봉으로 1.2초 기절시키고 에너지 15 차감'],
+['B05','리벳 터뜨리기',1,'single','shatter h100 m15','보호막이 있으면 부수고 위력 두 배. 이후 약점 노출'],
+['B06','끝가위',1,'weak','finish h95','가장 약한 적을 베어 체력 35% 이하면 피해 두 배'],
+['B07','꼬치 꿰기',2,'line','h85 pull','일렬로 선 적들을 찍어 한 칸씩 당기기'],
+['B08','과열 돌진',3,'far','dash h100 burn','최대 두 칸 돌진. 달려간 칸마다 피해 35% 증가'],
+['B09','폐철 도탄',3,'chain','h82','장총 탄환이 인접한 적에게 최대 두 번 도탄'],
+['B10','턱밑 산탄',2,'cone','close h73','부채꼴 산탄 발사. 인접한 적에게 피해 두 배'],
+['B11','폐함 일제사',2,'blast','h96 push','포탄이 터지며 표적과 주변 적을 밀어냄'],
+['B12','축전 방전',1,'chain','h64 drain20','최대 세 명을 잇는 방전으로 에너지 20 소거'],
+['B13','끌어 뜯기',3,'far','pull h75 bind','먼 적에게 갈고리를 걸어 당긴 뒤 속박'],
+['B14','발목 덫',1,'pair','bind m30','가까운 두 적의 발을 묶고 받는 피해 30% 증가'],
+['B15','주파수 절도',2,'charged','drain35 h70','가장 충전된 적의 에너지 35 제거 후 타격'],
+['B16','틈새 송곳',1,'weak','h88 m42','부상자 우선 타격 후 4초간 받는 피해 42% 증가'],
+['B17','땜질',2,'patient','r73 stealguard','부상자를 수리하고 초과 회복분은 보호막으로 전환'],
+['B18','후퇴 금지',2,'far','bind w35 h55','가장 먼 적의 발을 묶고 공격력 35% 약화'],
+['B19','입력 오류',2,'charged','k8 push drain12','충전량이 높은 적을 밀어내고 0.8초 기절과 에너지 감소'],
+['B20','비상 전지',3,'battery','e48 s45','충전량이 가장 낮은 다른 엘리트에게 에너지 48과 보호막'],
+['A01','성채 뿌리',1,'sweep','bind self110','주변 적을 묶고 자신을 감싸는 뿌리 보호막 생성'],
+['A02','반월 호위',1,'sweep','h70 team45','반월 궤도로 주변을 베고 인접 아군에게 보호막'],
+['A03','나무껍질 비',2,'squad','s62','범위 안의 모든 아군에게 수피 보호막 부여'],
+['A04','파수의 망치',1,'single','k8 h90 nurse55','망치로 적을 기절시키고 근처 부상자 한 명 회복'],
+['A05','잔향',1,'single','h73 echo','참격 후 대상이 고립돼 있으면 같은 피해 반복'],
+['A06','가시 울타리',1,'cone','bind h64 push','전방을 가시로 밀어내고 2초간 속박'],
+['A07','옹이 난타',1,'single','h44 h44 h44 push','권갑으로 세 번 치고 마지막에 밀어내기'],
+['A08','반달의 온기',2,'guard','r66 b22','자신과 뒤쪽 아군을 회복하고 공격력 22% 증가'],
+['A09','별빛 활시위',3,'far','distance h66','먼 적 우선. 거리 한 칸마다 화살 위력 40% 증가'],
+['A10','심재 포격',2,'blast','h82 m18','포탄에 맞은 적 무리에 4초간 약점 표식'],
+['A11','분광 회전',1,'chain','h70 nurse35','원반이 적 사이를 튕길 때마다 근처 부상자를 치료'],
+['A12','수액 화살',3,'line','h82 leech','직선으로 뚫은 적마다 공격력의 35%만큼 자신 회복'],
+['A13','광맥 얽기',2,'blast','bind h58','밀집한 적 밑에 뿌리를 펼쳐 일제히 속박'],
+['A14','빛 굴절',2,'patient','s86 b35','위태로운 아군에게 굴절막과 공격력 35% 부여'],
+['A15','나이테 파동',2,'rim','h88 pull w18','두 칸 거리의 적을 안으로 끌며 약화'],
+['A16','잔광 추적',2,'pair','m20 h63 reveal','두 적을 표식으로 드러내고 기존 표식은 피해 두 배'],
+['A17','맥동',2,'squad','r58 clean','범위 내 아군을 회복하고 속박과 약점 해제'],
+['A18','수피 엮기',2,'duo','s67 r35','부상이 큰 두 아군에게 수피를 엮어 보호하고 치료'],
+['A19','꽃길',3,'convoy','clean r67 b25','운반대의 속박과 표식을 풀고 치료와 공격력 증폭'],
+['A20','한목소리',2,'squad','b22 e12','함께 있는 아군 공격력 22% 증가와 다른 엘리트 충전'],
+['M01','문장 교대',2,'patient','join s72 clean','부상자 쪽으로 이동해 약화 해제와 문장 보호막 부여'],
+['M02','쌍기 진군',2,'guard','b32 c12','뒤따르는 아군과 자신에게 공격력 증가와 피해 감소'],
+['M03','날개 방진',1,'squad','s58 count','인접 아군 전체에 적 수에 비례한 날개 장갑 전개'],
+['M04','평행 동력',2,'duo','c25 e18','부상이 큰 두 아군에게 피해 감소와 동력 공급'],
+['M05','가속 관통',3,'far','dash h95 push','가속기로 최대 두 칸 접근해 적을 밀어내기'],
+['M06','물려받은 칼',2,'weak','dash h85 inherit','약한 적에게 접근해 참격. 근처 동료가 있으면 위력 1.6배'],
+['M07','공전 참격',2,'single','dash h80 spin','한 칸 접근해 베고 착지점 주변 다른 적도 타격'],
+['M08','단독 결투',1,'single','h95 alone','주위에 다른 아군이 없으면 위력 1.8배'],
+['M09','금면 돌파',3,'single','dash h90 self65','최대 두 칸 접근 후 타격하고 돌파용 보호막 생성'],
+['M10','사자 포효',1,'cone','h93 k6','전방에 방열파를 내뿜어 0.6초 기절'],
+['M11','초승달 궤적',2,'weak','dash h105 retreat','약한 적에게 파고들어 베고 한 칸 이탈'],
+['M12','조준환',3,'far','m22 h104 retreat','먼 적을 표식으로 조준해 쏜 뒤 후퇴'],
+['M13','쌍안 포화',2,'pair','h60 h39','두 표적을 향해 주포와 보조포를 연속 발사'],
+['M14','진입 금지',2,'line','push bind','가로 또는 세로 한 줄의 적을 밀고 속박'],
+['M15','공진 분열',1,'sweep','push wall h61','사방으로 적을 밀고 밀리지 않는 적에게 피해 두 배'],
+['M16','외곽 격리',2,'rim','bind m27','두 칸 거리의 적만 속박하고 약점 표시'],
+['M17','삼중 차광',1,'sweep','w32 drain16','주변 적들의 공격력을 낮추고 에너지 16 제거'],
+['M18','후열 침묵',3,'far','k10 drain24','가장 먼 엘리트의 충전을 깎고 1초 기절'],
+['M19','궤도 복원',3,'lead','r85 e25 clean','전방 아군을 수리하고 에너지 공급과 속박 해제'],
+['M20','시종 호송',2,'convoy','s72 c18','주변 트루퍼에 보호막과 피해 감소. 없으면 자신 보호']
+];
+
+// Registered inside SeasonActives. Reuse the same mitigation, initiative, board
+// occupancy and feedback paths as basic combat. No DOM or random calls.
+const archivedOrders=new Map(UNITS.map(u=>[u.id,Object.freeze(u.activeSkills.slice())]));
+const intrinsic={
+  B06:'적 엘리트 격파마다 공격력 +6% · 출격당 최대 5회',
+  B01:'체력이 절반 아래일 때 기본 공격력 +20%',
+  B08:'잃은 체력 10%마다 공격력 +3%',
+  U09:'체력이 가득 찬 동안 공격력 +15%',
+  U18:'보호막 유지 중 공격력 +18%',
+  A05:'체력 30% 이하에서 공격력 +25%',
+  A17:'자신이 받는 회복량 +25%',
+  M08:'인접 아군이 없을 때 공격력 +15%',
+  M12:'적 엘리트 격파마다 에너지 25 회수'
+};
+function innate(u){
+  if(!u?.live||!u.skillId||u.skillId!=='P'+u.id)return 0;
+  const life=u.curhp/u.hp;
+  switch(u.id){
+    case 'B06':return .06*Math.min(5,u.eliteKills||0);
+    case 'B01':return life<.5?.2:0;
+    case 'B08':return .03*Math.floor((1-life)*10+1e-8);
+    case 'U09':return life>=1?.15:0;
+    case 'U18':return current(u,'shield')?.strength>0?.18:0;
+    case 'A05':return life<=.30?.25:0;
+    case 'M08':return living().some(v=>v!==u&&v.side===u.side&&attackDistance(u,v)<=1)?0:.15;
+    default:return 0;
+  }
+}
+const proximity=(u,v)=>attackDistance(u,v);
+const health=v=>hp(v)/maxHP(v);
+const weakFirst=(a,b)=>health(a)-health(b);
+const supply=new Set(['self','guard','patient','lead','battery','squad','duo','convoy']);
+function candidates(u,s){
+  const {shape,range}=s;
+  if(shape==='self')return [u];
+  const allies=supply.has(shape);
+  const pool=living().filter(v=>(v.side===u.side)===allies&&(allies||!baseImmune(v))&&
+    proximity(u,v)<=range&&(u===v||lineOfSight(u,v))&&
+    (shape!=='rim'||proximity(u,v)===range)&&(shape!=='line'||u.x===v.x||u.y===v.y));
+  const others=pool.filter(v=>v!==u&&v.id);
+  const closest=(a,b)=>Number(!!b.id)-Number(!!a.id)||proximity(u,a)-proximity(u,b)||weakFirst(a,b);
+  switch(shape){
+    case 'guard':{
+      const foes=living().filter(v=>v.side!==u.side).sort(closest),front=foes[0];
+      return pool.filter(v=>!front||(v.x-u.x)*(front.x-u.x)+(v.y-u.y)*(front.y-u.y)<=0).sort((a,b)=>Number(b===u)-Number(a===u));
+    }
+    case 'convoy':return pool.some(v=>!v.id)?pool.filter(v=>!v.id):[u];
+    case 'battery':return others.sort((a,b)=>(a.energy||0)-(b.energy||0));
+    case 'lead':return (others.length?others:[u]).sort((a,b)=>Math.min(...border(orderSite(1-u.side)).map(p=>dist(p,a)))-Math.min(...border(orderSite(1-u.side)).map(p=>dist(p,b))));
+    case 'patient':case 'duo':return pool.filter(v=>v.id).sort(weakFirst);
+    case 'far':return pool.sort((a,b)=>Number(!!b.id)-Number(!!a.id)||proximity(u,b)-proximity(u,a));
+    case 'charged':return pool.filter(v=>v.id).sort((a,b)=>(b.energy||0)-(a.energy||0));
+    case 'cargo':return pool.sort((a,b)=>(b.carry||0)-(a.carry||0)||closest(a,b));
+    case 'weak':return pool.sort(weakFirst);
+    case 'blast':{
+      const n=t=>pool.filter(v=>inArea(t,v,1)).length;
+      return pool.sort((a,b)=>n(b)-n(a)||closest(a,b));
+    }
+    default:return pool.sort(closest);
+  }
+}
+function targets784(u,t,s){
+  const {shape}=s,rest=candidates(u,s).filter(v=>v!==t);
+  const near=(p,v)=>v!==u&&v.side!==u.side&&!baseImmune(v)&&inArea(p,v,1);
+  const dx=t.x-u.x,dy=t.y-u.y;
+  switch(shape){
+    case 'duo':case 'pair':return [t,...rest.slice(0,1)];
+    case 'blast':return [t,...living().filter(v=>v!==t&&near(t,v))];
+    case 'sweep':case 'guard':case 'squad':case 'rim':case 'convoy':return [t,...rest];
+    case 'line':return [t,...rest.filter(v=>(v.x-u.x)*dx+(v.y-u.y)*dy>0)];
+    case 'cone':return [t,...rest.filter(v=>{
+      const x=v.x-u.x,y=v.y-u.y;return dx*x+dy*y>=Math.abs(dx*y-dy*x);
+    })];
+    case 'chain':{
+      const chain=[t];
+      while(chain.length<3){
+        const next=living().find(v=>!chain.includes(v)&&near(chain.at(-1),v));
+        if(!next)break;chain.push(next);
+      }
+      return chain;
+    }
+    default:return [t];
+  }
+}
+function resolve784(u,t,s,hits){
+  const group=targets784(u,t,s),cue=feedback(u,t,s,'release'),metric=row(s);
+  metric.casts++;
+  const ops=s.actions,atk=FieldAbilities.stat(u,'atk');
+  const around=(p,side)=>living().filter(v=>v!==p&&v.side===side&&inArea(p,v,1));
+  const affect=(v,effect,power,duration=4)=>status(v,{...s,effect,source:u,power,duration});
+  const shield=(v,n)=>affect(v,'shield',n/100);
+  const step=(v,p)=>{
+    if(v.id&&RolePassives.suppressed(v)||!vacancy(p,v)||!lineOfSight(v,p)||inHomeBerth(v,p)||inHomeBerth({side:1-v.side},p))return false;
+    relocate(v,p);metric.moves++;return true;
+  };
+  const travel=(sign,n)=>{
+    if(u.order?.kind==='guard'||u.order?.kind==='attack'&&!u.order.autoAdvance||RolePassives.suppressed(u)||current(u,'bind')||inHomeBerth(u))return 0;
+    let moved=0;
+    while(moved<n&&(u.autoMoveLeft??2)>0&&dist(u,t)>(sign===1?1:0)){
+      const p=shiftCell(t,u,sign===1);
+      if(!step(u,p))break;
+      u.autoMoveLeft=Math.max(0,(u.autoMoveLeft??2)-1);moved++;
+    }
+    if(moved)cue.arrival=tilePosition(u);
+    return moved;
+  };
+  const path=group.map(v=>tilePosition(v));
+  cue.points=path;cue.shape=s.shape;cue.glyph=s.glyph;
+  const moved=ops.includes('dash')?travel(1,s.range-1):ops.includes('join')?travel(1,1):0;
+  const count=around(u,1-u.side).length;
+  for(const [i,v] of group.entries()){
+    const start=tilePosition(v),origin=s.shape==='chain'&&i?path[i-1]:s.shape==='blast'&&i?path[0]:u;
+    let mult=s.shape==='chain'?.8**i:1,blocked=false,overflow=0,last=0;
+    const hit=n=>{last=n;deal(u,v,{...s,power:n*mult/100},hits,origin)};
+    const tagged=current(v,'mark');
+    if(ops.includes('burn'))mult+=.35*moved;
+    if(ops.includes('alone')&&!around(u,u.side).length)mult*=1.8;
+    if(ops.includes('inherit')&&around(u,u.side).length)mult*=1.6;
+    if(ops.includes('reveal')&&tagged)mult*=2;
+    for(const op of ops){
+      const [,kind,value]=/^([a-z]+)(\d*)$/.exec(op),n=Number(value);
+      switch(kind){
+        case 'h':hit(n);break;
+        case 'e':if(v!==u&&v.id)CoriumEnergy.gain(v,n);break;
+        case 'drain':if(v.id)v.energy=Math.max(0,(v.energy||0)-n);break;
+        case 'r':overflow=Math.max(0,n*mult-(maxHP(v)-hp(v))*100/atk);heal(u,v,atk*n*mult/100,s);break;
+        case 'stealguard':if(overflow)shield(v,overflow);break;
+        case 'critical':if(health(v)<.5)mult*=2;break;
+        case 's':shield(v,n+(ops.includes('count')?count*23:0));break;
+        case 'c':affect(v,'cover',n/100);break;
+        case 'm':affect(v,'mark',n/100);break;
+        case 'w':affect(v,'weaken',n/100);break;
+        case 'b':affect(v,'boost',n/100);break;
+        case 'k':CoriumEnergy.stun(v,s);break;
+        case 'bind':affect(v,'bind',0,2);break;
+        case 'clean':if(v.activeEffects)for(const key of ['mark','weaken','bind'])delete v.activeEffects[key];break;
+        case 'team':if(!i)for(const a of around(u,u.side))shield(a,n);break;
+        case 'self':if(!i)shield(u,n);break;
+        case 'leech':heal(u,u,atk*.35,s);break;
+        case 'nurse':heal(u,[u,...around(u,u.side)].sort(weakFirst)[0],atk*n/100,s);break;
+        case 'pull':case 'push':blocked=!step(v,shiftCell(u,v,kind==='pull'));break;
+        case 'wall':if(blocked)mult*=2;break;
+        case 'strip':case 'shatter':case 'steal':{
+          const old=current(v,'shield');
+          if(old?.strength>0){
+            if(kind==='shatter')mult*=2;
+            if(kind==='steal')shield(u,100*old.strength/atk);
+            delete v.activeEffects.shield;
+          }
+          break;
+        }
+        case 'cross':if(tagged||CoriumEnergy.stunned(v))mult*=1.5;break;
+        case 'close':if(proximity(u,v)===1)mult*=2;break;
+        case 'distance':mult+=.4*proximity(u,v);break;
+        case 'finish':if(health(v)<=.35)mult*=2;break;
+        case 'echo':if(!around(v,v.side).length)hit(last);break;
+        case 'spin':for(const a of around(u,1-u.side))if(a!==t&&!baseImmune(a)){
+          deal(u,a,{...s,power:.62},hits);path.push(tilePosition(a));
+        }break;
+        case 'retreat':if(!i)travel(-1,1);break;
+      }
+    }
+    if(dist(v,start))path[i].end=tilePosition(v);
+  }
+}
+for(const [owner,name,range,shape,sequence,brief] of signatures784){
+  const unit=UNITS.find(v=>v.id===owner);
+  const id='P'+owner,actions=sequence.split(' '),friendly=supply.has(shape);
+  const glyph=actions.some(k=>k.startsWith('r')&&k!=='retreat')?'heal':friendly?actions.some(k=>/^b\d/.test(k))?'boost':'shield':
+    actions.includes('dash')?'dash':actions.includes('pull')?'pull':actions.includes('push')?'push':actions.includes('bind')?'bind':
+    actions.some(k=>k.startsWith('drain'))?'drain':unit.rng===3?'shot':unit.rng===2?'burst':'slash';
+  const icon={heal:'FA01',boost:'C08',shield:'C07',dash:'C03',pull:'FB01',push:'C04',bind:'C05',drain:'FB04',shot:'FU03',burst:'SU01',slash:'C01'}[glyph];
+  const tuning={range,radius:['blast','chain','sweep'].includes(shape)?1:0,power:0,duration:0,castTime:glyph==='shot'?.32:.25,cooldownRounds:shape==='blast'||shape==='squad'?3:2};
+  const description=brief+(intrinsic[owner]?' · 상시 효과 — '+intrinsic[owner]:'');
+  const rule={id,owner,name,shape,actions,glyph,brief:description,description,category:'고유',faction:unit.faction,
+    target:shape==='self'?'self':friendly?'ally':'enemy',effect:friendly?'heal':'damage',sfx:friendly?'shield':unit.rng>1?'shot':'slash',
+    ...tuning,policy:'액션 중 직접 사용',durationUnit:'second',stunSeconds:Number(actions.find(k=>k.startsWith('k'))?.slice(1)||0)/10,
+    condition:(u,t)=>u.id===owner&&candidates(u,rule).includes(t),
+    apply:(u,t,hits)=>resolve784(u,t,rule,hits)};
+  rule.catalog={tags:[friendly?'지원':'공격',...(/기절|밀어|당기|묶|속박|차감|약화/.test(description)?['제어']:[]),
+    ...(actions.some(a=>['dash','join','retreat'].includes(a))?['이동']:[]),...(intrinsic[owner]?['상시 효과']:[])]};
+  entries.set(id,{rule,tuning});
+  FieldAbilities.registerSkill(rule);rule.baseIcon='skill-'+icon;
+  unit.personalPassives=[];unit.activeSkills=['C09',id];unit.skillId=id;
+}
+
+  return {archivedOrders,innate,candidates,entries,chainHint,chainTarget,score,defaults,configured,feedback,landing,shiftCell,dock,spotter,patients,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells,evadeDanger};
 })();

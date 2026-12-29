@@ -193,7 +193,7 @@ globalThis.CoriumFieldUX=(()=>{
     if(data)data.lessons.set(id,(data.lessons.get(id)||0)+1);
   }
   const courses=[
-    ['08B','스킬 발동 조건','에너지와 자동 액티브'],
+    ['08B','스킬 발동 조건','에너지와 고유 스킬'],
     ['06','빈칸 공격 불발','공격 판정'],
     ['07','경계로 기존 명령 취소','경계']
   ];
@@ -443,10 +443,10 @@ const RivalDirector=(()=>{
   // A fraction of opponents deliberately field a pair from the squad guide.
   // The captain still comes from the full faction, and no skill is added here.
   const pairings={
-    union:[['FU02','FU04'],['FU01','FU03'],['FU05','돌격'],['FU02','SU02']],
-    black_comet:[['FB03','C05'],['SB02','FB01'],['FB04','C01'],['FB05','FB01']],
-    astra:[['FA04','FA03'],['FA01','SA02'],['FA05','FA02'],['FA01','수호']],
-    monarch:[['FM05','FM02'],['FM01','FM02'],['FM03','FM04'],['FM02','SM01']]
+    union:[['PU01','PU08'],['PU09','PU10'],['PU05','돌격'],['PU05','PU10']],
+    black_comet:[['PB02','PB06'],['PB13','PB10'],['PB16','PB06'],['PB05','PB10']],
+    astra:[['PA10','PA16'],['PA17','PA18'],['PA13','PA10'],['PA17','수호']],
+    monarch:[['PM05','PM19'],['PM16','PM12'],['PM15','PM08'],['PM05','PM02']]
   };
   const fits=(unit,key)=>unit.role===key||CoriumEnergy.skill(unit)===key;
   function title(team,choice){return names[team]?.[choice]||FieldStudy.labels[choice]}
@@ -2004,6 +2004,25 @@ swap:'<path d="M3 8h16l-4-4m6 12H5l4 4"/>',
 Object.assign(symbols,{"skill-FU03":"<path d=\"M3 4l7 5m4 6 7 5M3 20l7-5m4-6 7-5M12 7l5 5-5 5-5-5zM2 2v5m20 10v5M2 17v5M22 2v5\"/>","skill-FU04":"<path d=\"M3 3h6v6H3zM6 6l6 6v4a4 4 0 1 0 8 0v-2l-3 2M12 4h8v8m0-8-6 6M4 13v7h6\"/>","skill-FB03":"<path d=\"M3 11l5-5v3h5v4H8v3zM15 4l5-2 3 5-5 3-3-6ZM15 14l5-2 3 5-5 4-3-7ZM3 20h8\"/>","skill-FB04":"<path d=\"M3 4l7-2v7l-4 4 4 2v7l-7-8ZM21 4l-7-2v7l4 4-4 2v7l7-8ZM6 12h12\"/>","skill-FA03":"<path d=\"M12 2Q8 9 5 12a7 7 0 1 0 14 0Q16 9 12 2ZM8 14h8m-4-4v8M3 3v4M1 5h4m14 0h4m-2-2v4\"/>","skill-FA04":"<path d=\"M12 21V9M12 9Q3 10 2 3q9-1 10 6ZM12 9q9 1 10-6-9-1-10 6ZM2 17h7M5.5 13.5v7M15 17h7m-3.5-3.5v7\"/>","skill-FM03":"<path d=\"M3 4l5 4 4-6 4 6 5-4-2 9H5ZM6 16h12M6 20h9m-2-2 2 2-2 2\"/>","skill-FM04":"<path d=\"M5 17 15 4l6-2-2 6L7 19ZM3 13l8 8M2 22l5-5m6 0h9l-3-3m3 3-3 3\"/>","skill-FU05":"<path d=\"M3 4l3 3m6-5v4m9-2-3 3M2 11h4m12 0h4M5 18l3-3m11 3-3-3M12 7l-1 3-3 1 3 1 1 4 1-4 3-1-3-1zM12 19v3\"/>","skill-FB05":"<path d=\"M13 7a7 7 0 1 0 4 4l2-2-4-4zM17 7c2-1-1-4 3-4m0 3 2 1M8 11l3 3-2 1 3 3M13 7l4 4\"/>","skill-FA05":"<path d=\"M3 4l4 5-4 1 6 5-4 1 7 5 7-5-4-1 6-5-4-1 4-5M12 3l-3 7 3 4 3-4-3-7ZM12 14v7\"/>","skill-FM05":"<path d=\"M2 6l4 3 3-5 3 5 4-3-2 8H4L2 6ZM5 17h7m2 3 7-5-4-3M2 21h6\"/>"});
 Object.assign(symbols,{"skill-sight":"<path d=\"M2 12Q12 0 22 12Q12 24 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M12 2v3m0 14v3\"/>","skill-succession":"<path d=\"M4 18l8-6 8 6M4 12l8-6 8 6M12 2v3m0 11v6\"/>","skill-resonance":"<path d=\"M12 7l3 5-3 5-3-5ZM6 6q-6 6 0 12M18 6q6 6 0 12M8 9q-3 3 0 6m8-6q3 3 0 6\"/>","skill-mine":"<path d=\"M3 20l3-9 4 6 4-11 4 9 3-2v7ZM2 6h4M4 4v4M18 2h3m-1.5-1.5v3\"/>","skill-root":"<path d=\"M12 12Q3 12 3 3q9 0 9 9ZM12 12q0-9 9-9 0 9-9 9Zm0 0v9m0-6-6 2-3 4m9-6 6 2 3 4M8 20l4-3 4 3\"/>","skill-linked":"<path d=\"M2 3h6M5 3v5M16 3h6m-3 0v5M5 5l14 14M19 5 5 19m-3-3v6h6m8 0h6v-6\"/>","skill-aid":"<path d=\"M10 2h4v3h3v4h-3v3h-4V9H7V5h3ZM2 16l5-2 6 2h5l3-2q1 2-1 4l-7 3H8l-6-2\"/>","skill-lone":"<path d=\"M3 15 6 6l6-4 6 4 3 9-5 6-4-2-4 2ZM7 12l3 1m7-1-3 1m-2 3v2\"/>","skill-charge":"<path d=\"M2 10h5L4 6l10 6-10 6 3-4H2M12 3l4 5 5-2-2 6 2 6-5-2-4 5\"/>","skill-plunder":"<path d=\"M4 10a8 7 0 1 1 16 0l-1 5-3 1v5H8v-5l-3-1ZM8 10l2 2m6-2-2 2m-4 6v3m4-3v3\"/>","skill-screen":"<path d=\"M2 17v-4a10 10 0 1 1 20 0v4M5 17v-4a7 7 0 1 1 14 0v4M2 20h20m-10-9v5m-3-2.5h6\"/>","skill-rage":"<path d=\"M5 17a8 8 0 1 1 13 0M2 13l3 4 4-3M14 6 9 13h4l-3 9 7-11h-5z\"/>","skill-shell":"<path d=\"M4 4h14l3 4-3 4H4l-2-4ZM4 12l-2 4 3 4h13l3-4-3-4M7 8h1m7 8h1\"/>","skill-medic":"<path d=\"M3 8h18v13H3ZM8 8V4h8v4M12 11v7m-3.5-3.5h7\"/>","skill-drill":"<path d=\"M3 2h18v5H3ZM6 7l6 11 6-11M7 11l10-2M3 16l4 5h2m6 0h2l4-5\"/>","skill-suppression":"<path d=\"M4 3h16M5 7v5l7 5 7-5V7l-7 5ZM4 21h16\"/>","skill-cooperation":"<path d=\"M10 7l2-2a5 5 0 0 1 7 7l-3 3M8 9l-3 3a5 5 0 1 0 7 7l2-2M8 16l8-8\"/>","skill-sacrifice":"<path d=\"M12 2 3 5v6q0 7 9 11 9-4 9-11V5ZM12 7v10M8 11h8\"/>","skill-pursuit":"<path d=\"M3 17l7-7-4-4h12v12l-4-4-7 7M2 11l3-3M14 22l4-4\"/>","skill-splash":"<path d=\"M12 5v14M5 12h14M4 4l4 4M16 16l4 4M4 20l4-4M16 8l4-4M9 2h6M9 22h6\"/>","skill-brace":"<path d=\"M4 3 2 12l2 9M10 3l-2 9 2 9M22 12H13m4-4-4 4 4 4\"/>","skill-cargo":"<path d=\"M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7 5l9 5v4\"/>","skill-finish":"<path d=\"M2 9V3h6m8 0h6v6M2 15v6h6m8 0h6v-6M14 6l-5 7h5l-4 5\"/>","skill-workshop":"<path d=\"M14 4a6 6 0 0 0-6 8L2 18l4 4 6-6a6 6 0 0 0 8-7l-4 4-4-4 4-5Z\"/>","skill-C01":"<path d=\"M3 16l8-8-2-2 4-4 9 9-4 4-2-2-8 8ZM4 4l2 2m-4 4h3m13 8 3 3\"/>","skill-C03":"<path d=\"M3 5l7 7-7 7m9-14 7 7-7 7M2 12h3\"/>","skill-C04":"<path d=\"M2 12h14l-6-6m6 6-6 6M21 3v18M2 8h3M2 16h3\"/>","skill-C05":"<path d=\"M7 10V7a5 5 0 1 1 10 0v3M4 10h16v12H4ZM12 14v4\"/>","skill-C07":"<path d=\"M12 2 3 6v6q1 6 9 10 8-4 9-10V6ZM12 6 7 8v4q1 3 5 6 4-3 5-6V8Z\"/>","skill-C08":"<path d=\"M11 2q6 4 5 10l4-4q5 12-8 14Q0 21 5 8l4 4q4-4 2-10ZM12 15l-3 5m3-5 3 5\"/>","skill-C09":"<path d=\"M2 14 13 3M5 20 21 4M13 21l9-9\"/>","skill-FU01":"<path d=\"M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M2 12h6m8 0h6M12 2v6m0 8v6m0-10h.1\"/>","skill-FU02":"<path d=\"M2 10l10-7 10 7M5 13l7-5 7 5M5 17v4m7-8v8m7-4v4\"/>","skill-FB01":"<path d=\"M13 2v3m3 3a3 3 0 1 1-6 0 3 3 0 1 1 6 0m-3 3v4a6 6 0 1 1-12 0v-3l5 4M19 3h3m-1 4h2\"/>","skill-FB02":"<path d=\"M15 14a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM11 7l3-3 3 3-3 3M16 5l3-3m0 6 3 2M5 15l3-4v6l3-4\"/>","skill-FA01":"<path d=\"M12 21V9M12 14Q2 14 2 4q10 0 10 10Zm0-4q1-8 10-8-1 8-10 8ZM6 21h12m0-8v6m-3-3h6\"/>","skill-FA02":"<path d=\"M2 21h20M5 21 3 7l5 6 4-11 4 11 5-6-2 14M8 21l4-6 4 6\"/>","skill-SU01":"<path d=\"M7 4a6 6 0 0 1 10 0M12 5l-2 10h4ZM5 10l-3 6m17-6 3 6M2 21l4-3h12l4 3\"/>","skill-SU02":"<path d=\"M3 12 12 3l9 9m-3-3v12H6V9m6 2v7m-3-3h6\"/>","skill-SB01":"<path d=\"M4 19a10 10 0 1 1 16 0M12 6v2M5 10l2 1m10 0 2-1M12 16l6-7M3 20h18\"/>","skill-SB02":"<path d=\"M3 18a9 6 0 0 1 18 0ZM2 21h20M12 2v6M2 6l4 4m16-4-4 4M9 16h6\"/>","skill-SA01":"<path d=\"M12 2Q4 12 4 15a8 7 0 0 0 16 0Q20 12 12 2ZM8 15h8m-4 0 3-3m-3 3 3 3\"/>","skill-SA02":"<path d=\"M3 8h17l-5-5m5 5-5 5M21 16H4l5 5m-5-5 5-5\"/>","skill-FM01":"<path d=\"M5 22V3l14 2v10l-14-3M2 22h7M12 6l-2 3 3 2 2-3Z\"/>","skill-FM02":"<path d=\"M4 20 17 7M2 16l6 6M12 7l10-5-5 10-6 1ZM2 9l5-5m8 18 5-5\"/>","skill-SM01":"<path d=\"M14 5 10 3 3 6v5q0 6 7 10 6-3 7-9M7 17 21 3m-6 1 6-1-1 6M7 11l6 6\"/>","skill-SM02":"<path d=\"M2 18h20l-3-4v-4a7 7 0 0 0-14 0v4ZM10 21h4M12 1v2M2 4l-1 3m21-3 1 3\"/>","skill-union":"<path d=\"M12 2l2 3v4l8 5v3l-8-3v4l2 2v2l-4-1-4 1v-2l2-2v-4l-8 3v-3l8-5V5Z\"/>","skill-black_comet":"<path d=\"M3 9h18v10l-9 3-9-3ZM3 9l14-7 2 3-8 4M9 13l6 5m0-5-6 5\"/>","skill-astra":"<path d=\"M5 12a8 8 0 1 0 3-6L3 10M3 4v6h6M13 8l3 5-3 4-3-4Z\"/>","skill-monarch":"<path d=\"M12 2l8 5v10l-8 5-8-5V7ZM8 15l4-7 4 7M8 19l4-7 4 7\"/>"});
 symbols['skill-ricochet']='<path d="M2 15C3 2 19 2 21 15m-5-3 5 3 1-5M8 20v-7h7v7z"/>';
+// The large stroke encodes the effect, the secondary mark the footprint.
+for(const {rule:s} of SeasonActives.entries.values()){
+  if(!s.owner)continue;
+  const form={
+    self:'M7 8a5 5 0 1 0 10 0a5 5 0 1 0-10 0',
+    guard:'M3 9V4l9-2 9 2v5',squad:'M2 7V2h5m10 0h5v5M2 17v5h5m10 0h5v-5',
+    patient:'M10 4h4m-2-2v4',duo:'M3 5h4M5 3v4m12-2h4m-2-2v4',lead:'M3 8l4-5 4 5',battery:'M18 2l-3 4h5l-3 4',
+    pair:'M2 16l5 5m-5-9 9 9',single:'M2 7V2h5m10 20h5v-5',weak:'M2 5l3 4 3-4',charged:'M2 8l4-6 1 5 3-3',
+    sweep:'M3 16Q12 26 21 16',cone:'M2 8l10-6 10 6',far:'M14 2h8v8m-5-3 5-5',
+    line:'M2 20L20 2',blast:'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5',
+    chain:'M2 17l4 4 4-4 4 4 6-6',rim:'M2 8Q12-4 22 8',cargo:'M2 4l4-2 4 2-4 3z',convoy:'M2 15l4 3v4l-4-3zm5 3 4-3v4l-4 3z'
+  }[s.shape];
+  const frame={U:'M4 22h6',B:'M3 22l3-3 3 3',A:'M2 22q1-5 7-4-2 5-7 4',M:'M3 18l3 4 3-4'}[s.owner[0]];
+  const inner=s.actions.includes('join')?'M15 3h6m-3 3 3-3-3-2':s.actions.includes('finish')?'M18 3l4 5m0-5-4 5':s.actions.includes('spin')?'M16 15q7-1 5 6':s.actions.includes('strip')?'M17 2l-4 4':s.actions.includes('retreat')?'M3 9l3-3m-3 3 3 3':
+    s.actions.includes('bind')?'M17 18h5m-5 3h5':s.actions.includes('clean')?'M20 15v6m-3-3h6':
+    s.actions.some(a=>/^k\d/.test(a))?'M16 18l4-3-2 5 4-2':'';
+  symbols[s.icon]='<g transform="translate(3 3) scale(.75)">'+symbols[s.baseIcon]+'</g><path d="'+form+frame+inner+'"/>';
+}
+
 function icon(key){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${symbols[key]}</svg>`}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const tokenBase='./territos/v17/tokens/';
@@ -2020,50 +2039,37 @@ const squadNames=['알파','베타','오메가'],squadCodes=['A','B','C'];
 // highlighted follow-ups have additional combat rules, resolved at cast time.
 const FormationTactics=(()=>{
   const themes={
-    union:[['십자 화망','FU01','FU03','저격','수호','지원'],['엄호 전진','FU02','FU04','돌격','FU05','지원']],
-    black_comet:[['고철 덫','SB02','FB01','지원','돌격','FB05'],['수송대 습격','FB03','FB04','제어','돌격','지원']],
-    astra:[['순환 회복','FA01','SA02','수호','저격','FA05'],['생명 분배','FA04','FA03','수호','화력','돌격']],
-    monarch:[['기사 교대','FM05','FM02','FM01','지원','화력'],['연쇄 계승','FM03','FM04','FM05','지원','화력']]
+    union:[['십자 화망','PU09','PU10','제어','수호','지원'],['엄호 전진','PU01','PU08','돌격','화력','지원']],
+    black_comet:[['갈고리 매복','PB13','PB10','지원','돌격','수호'],['수송대 습격','PB02','PB06','제어','화력','지원']],
+    astra:[['순환 회복','PA17','PA18','수호','저격','제어'],['광맥 봉쇄','PA13','PA10','수호','저격','지원']],
+    monarch:[['선봉 교대','PM05','PM19','수호','화력','제어'],['외곽 봉쇄','PM16','PM12','수호','지원','돌격']]
   };
-  // Require two different actors, even if one hero has both actions.
   const sequences=[
-    ['FU05','돌격','섬광 돌입','경계 중인 적에게 섬광탄을 터뜨린 뒤 돌입'],
-    ['FB05','FB01','불붙은 미끼','도화선이 붙은 적을 무리로 끌어오기'],
-    ['FA05','FA02','가시 길목','장벽으로 우회로를 막고 좁은 길에 덫 설치'],
-    ['FM05','FM02','기사 교대','각인에 돌파해 인접한 적 한 기 추가 타격'],
-    ['FM05','FM04','연속 참격','선봉이 비운 칸에서 계승 후 왕로 개척'],
-    ['FU01','FU03','십자 화망','표식 적을 협공해 옆 적 한 기에도 표식'],
-    ['FU02','FU04','엄호 전진','위험한 아군을 엄호 범위로 당기기'],
-    ['FB03','C05','수송대 습격','운반병 속박 후 퇴로를 비우고 화물 약탈'],
-    ['FB03','FB04','약탈 분담','운반병의 화물과 호위병의 보호막을 동시에 탈취'],
-    ['FB04','C01','장갑 탈취','보호막을 뜯은 적에게 강타'],
-    ['FA04','FA03','생명 분배','체력을 나눈 대원을 이슬 정화로 회복'],
-    ['FM03','FM04','연쇄 계승','계승 후 왕로 개척 · 다음 라운드부터 표식 활성'],
-    ['SB02','FB01','한 칸의 함정','아군 지뢰로 끌어와 폭발 후 2초 속박'],
-    ['FA01','SA02','순환 회복','씨앗 위로 부상자 교대 · 즉시 추가 회복'],
-    ['FM01','FM02','왕실 선봉','깃발을 세운 뒤 빈 직선으로 돌파'],
-    ['FM01','C03','기동 계승','직선상에 깃발 설치 후 다른 기사로 돌진'],
-    ['FM02','SM01','돌파 호위','돌파한 기사에게 왕실 호위 · 보호막 ×1.5'],
-    ['FU01','C01','일점 돌파','표식을 찍은 적에게 접근 후 강타'],
-    ['FU05','SU01','섬광 포격','광산에 모인 적에게 실명과 광역 폭격'],
-    ['C05','FB02','폭탄 봉쇄','속박한 적의 발밑에 폭탄 투척'],
-    ['C05','SM02','집행 예고','속박한 적을 심판의 종 한가운데로 지정'],
-    ['FU02','SU02','후송 전선','엄호 중인 아군 중 부상자만 후송'],
-    ['FA01','수호','생명의 방벽','길목을 지키는 수호병 발밑에 씨앗 설치'],
+    ['PU09','PU10','십자 화망','표식이 남은 적에게 십자 탄막을 집중'],
+    ['PU01','PU08','엄호 전진','방패 뒤에서 장창으로 적을 묶기'],
+    ['PU05','PU10','파쇄 사격','기절시킨 적에게 십자 탄막으로 추가 피해'],
+    ['PB13','PB10','갈고리 매복','당겨온 적을 가까이서 산탄으로 타격'],
+    ['PB02','PB06','수송대 습격','화물을 공격하고 호위병을 끝가위로 마무리'],
+    ['PB16','PB06','틈새 절단','약점을 드러낸 적의 체력이 낮을 때 마무리'],
+    ['PA17','PA18','순환 회복','광역 정화 후 부상자 둘을 수피로 보호'],
+    ['PA13','PA10','광맥 봉쇄','뿌리에 묶인 적 무리에 심재 포격'],
+    ['PA10','PA16','잔광 포착','포격으로 표식을 찍고 두 적을 추적'],
+    ['PM05','PM19','선봉 교대','먼저 들어간 기사에게 수리와 에너지 공급'],
+    ['PM16','PM12','외곽 봉쇄','바깥쪽 적을 묶고 조준환 사격'],
+    ['PM15','PM08','전열 분리','적을 밀어낸 뒤 고립된 제른으로 결투'],
     ['수호','저격','방패 너머','수호병 뒤에서 적 후열 저격'],
-    ['C05','돌격','추격 봉쇄','운반병 속박 후 돌격병으로 귀환로 차단'],
     ['수호','지원','인접 지원','액션 종료까지 수호병 곁에 지원병 배치'],
-    ['C05','화력','고정 사격','적을 속박하고 주변까지 타격']
+    ['제어','화력','집중 사격','이동이 제한된 적에게 화력 집중']
   ];
   const skills=u=>FieldAbilities.activeList(u).filter(s=>s.id!=='C09'&&(!globalThis.CoriumEnergy||s.id===CoriumEnergy.skill(u)));
   const action=(u,key)=>skills(u).find(s=>s.id===key)?.name||key;
   const fits=(u,key)=>u.role===key||skills(u).some(s=>s.id===key);
-  const followUps={'FU01/FU03':'표식 전파','SB02/FB01':'지뢰 속박','FA01/SA02':'즉시 개화','FM05/FM02':'교대 참격'};
+  const followUps={'PU09/PU10':'표식 사격','PB13/PB10':'근접 산탄','PA17/PA18':'정화 후 보호','PM05/PM19':'돌파 후 수리'};
   const coverage={
-    '기동':u=>u.mov>=4||['C03','SA02','FM02','FM05'].some(k=>fits(u,k)),
+    '기동':u=>u.mov>=4||skills(u).some(s=>s.actions?.some(a=>['dash','retreat','join'].includes(a))),
     '원거리':u=>u.rng>=2,
-    '제어':u=>u.role==='제어'||['C04','C05','FU05','FA02','FA05','FB01'].some(k=>fits(u,k)),
-    '보호':u=>['지원','수호'].includes(u.role)||['SM01','FU04','FU02','FA03','FA04','FA01','SU02'].some(k=>fits(u,k))
+    '제어':u=>u.role==='제어'||skills(u).some(s=>s.actions?.some(a=>/^(bind|push|pull|k[0-9])/.test(a))),
+    '보호':u=>['지원','수호'].includes(u.role)||skills(u).some(s=>s.actions?.some(a=>/^[scr][0-9]/.test(a)))
   };
   function combos(units){
     const result=[];
@@ -2385,7 +2391,7 @@ function reserveDrag290(button,roster,preview) {
       if(!s)return '';
       const condition=SkillCatalog.conditions?.[s.effect];
       const text=[s.brief||s.description,globalThis.CoriumEnergy?.detail(s.id),condition,SkillCatalog.trigger?.(s)].filter(Boolean).join(' · ');
-      return '<p class="fgAuto"><b>'+s.name+'</b> · '+(s.faction?'세력 전용':'공통')+' · 에너지 100에 자동 발동<br>'+text+'</p>';
+      return '<p class="fgAuto"><b>'+s.name+'</b> · '+(s.owner?'고유':'공통')+' · 액션 중 100에 직접 사용<br>'+text+'</p>';
     }
     function comparison(){
       const out=work[seat],to=candidate;
@@ -2425,7 +2431,7 @@ function reserveDrag290(button,roster,preview) {
       const opts=sorted.filter(u=>!work.includes(u.id)&&(!filter||u.role===filter||tags(u).includes(filter.slice(1))&&filter.startsWith('#'))&&(!mineOnly||owned().includes(u.id)));
       return `<section class="fgSwap"><div><div class="fgControls"><select aria-label="병과와 전술 태그" data-role>
         <option value="">병과·태그 전체</option><optgroup label="병과">${options(roles)}</optgroup>
-        <optgroup label="자동 액티브">${options(effects.map(t=>'#'+t))}</optgroup></select>
+        <optgroup label="고유 스킬">${options(effects.map(t=>'#'+t))}</optgroup></select>
         <button data-mine aria-pressed="${mineOnly}">보유만</button></div>
         <div class="fgOptions">${opts.map(u=>`<button data-add="${u.id}" aria-pressed="${candidate===u.id}">
           ${face(u.id,owned().includes(u.id)?'':'fgLocked')}<span><b>${u.name}</b><small>${u.role} · ◆${u.cost}${owned().includes(u.id)?'':' · 미보유'}</small></span></button>`).join('')||'<p>조건에 맞는 대원이 없어요</p>'}</div></div>

@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.783',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.784',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -803,7 +803,7 @@
       const names=items=>items.map(s=>s.name).join(' · ');
       $('labAbilities').textContent=teamName(u.faction)+' · '+u.role+' · 출격 '+u.cost+' · 체력 '+u.hp+' · 공격 '+u.atk+
         ' · 방어 '+Math.round(u.defense*100)+'% · 속도 '+u.spd+' · 이동 '+u.mov+' · 사거리 '+u.rng+
-        '\n패시브　'+names(FieldAbilities.list(u))+'\n자동　'+names(SkillCatalog.unitSkills(u).active.filter(s=>s.id!=='C09'))+'　·　수동　긴급 회피';
+        '\n패시브　'+names(FieldAbilities.list(u))+'\n고유　'+names(SkillCatalog.unitSkills(u).active.filter(s=>s.id!=='C09'))+'　·　수동　긴급 회피';
     }
     function listUnits(){
       units.replaceChildren();
@@ -1013,7 +1013,7 @@ globalThis.TrainingProfile=(()=>{
       ['.houseTabs [aria-pressed=true],.eliteFactionLine','세력과 엘리트','엘리트를 고르고 스킬을 눌러 시연을 보세요'],
       ['#eliteQuery,#sheetInfo','모집과 승급','이름이나 스킬로 찾아보세요\n엘리트 정보에서 획득 경로를 확인하고 전용 조각으로 승급하세요']],
     skills:[
-      ['.bookTabs [aria-pressed=true],.bookDetail h2','스킬 분류','패시브와 자동 액티브, 직접 쓰는 긴급 회피와 캡틴 필살기를 살펴보세요'],
+      ['.bookTabs [aria-pressed=true],.bookDetail h2','스킬 분류','패시브와 고유 스킬, 직접 쓰는 긴급 회피와 캡틴 필살기를 살펴보세요'],
       ['#skillSearch,.demoBox','시연 보기','스킬을 골라 시연을 보세요\n+0.1초로 한 장면씩 살펴볼 수 있어요']],
     shop:[
       ['[data-pack="mixed"][data-count="1"]','통합 상자','여러 세력에서 한 명을 모집해요\n열기 전에 횟수와 골드 비용을 확인하세요'],
@@ -1389,11 +1389,11 @@ globalThis.TrainingProfile=(()=>{
     {title:'세력과 병과',text:'연합군은 세력 패시브 협동을 공유해요\n화력 병과의 마테오 레온에게는 병과 패시브 확산도 있어요'},
     tap('존 머서를 선택하세요','두 번째 아군 초상을 눌러 다른 병과와 비교해 보세요','#left [data-slot="1"]',()=>selection===b),
     tap('패시브를 다시 열어 보세요','존 머서는 수호 병과예요',passive,()=>eliteInfo==='passive'),
-    {title:'유닛마다 다른 개인 패시브',text:'존 머서는 협동과 수호 병과의 희생에 더해 개인 패시브 충격 분산도 있어요\n개인 패시브가 없는 엘리트도 있어요'},
-    {checkpoint:true,title:'마테오의 자동 액티브',text:'스킬 이름을 눌러 발동 조건을 확인하세요\n명령은 예약되지 않아요',
+    {title:'방패 전개',text:'존 머서는 협동과 수호 병과의 희생을 갖고 있어요. 고유 스킬로 뒤쪽 아군을 보호해요.'},
+    {checkpoint:true,title:'마테오의 고유 스킬',text:'스킬 이름을 눌러 발동 조건을 확인하세요\n명령은 예약되지 않아요',
       enter:contact,focus:'[data-energy-skill]',done:()=>eliteInfo==='active/'+CoriumEnergy.skill(a)},
-    {title:'엘리트마다 자동 액티브 하나',text:'공통 또는 세력 전용 스킬을 하나씩 갖고 있어요\n에너지가 100이고 조건이 맞으면 스스로 사용해요'},
-    {title:'전투에서 알아볼까요?',text:'세력과 병과 패시브는 그대로 적용돼요\n개인 패시브는 보유한 엘리트에게만 있어요'}
+    {title:'엘리트마다 고유 스킬 하나',text:'각자 다른 기술을 하나씩 갖고 있어요\n에너지가 100이면 액션 중 스킬을 눌러요'},
+    {title:'전투에서 알아볼까요?',text:'세력과 병과 패시브는 그대로 적용돼요\n일부 고유 스킬에는 상시 효과도 있어요'}
   ];
   // Append after the existing checkpoints so saved 08A progress still resumes correctly.
   let ally,back,injured;
@@ -1459,12 +1459,12 @@ globalThis.TrainingProfile=(()=>{
     showCaptain(a);
   }
   const queue=[
-    {checkpoint:true,title:'충전까지 6% 남았어요',text:'강타를 눌러 조건을 확인하세요\n원의 숫자가 0%가 되면 충전 완료예요',
-      enter:powerLesson,focus:'[data-energy-skill="C01"]',done:()=>eliteInfo==='active/C01'},
+    {checkpoint:true,title:'충전까지 6% 남았어요',text:'철갑 분쇄를 눌러 조건을 확인하세요\n원의 숫자가 0%가 되면 충전 완료예요',
+      enter:powerLesson,focus:'[data-energy-skill="PU05"]',done:()=>eliteInfo==='active/PU05'},
     {title:'공격과 피격으로 충전',text:'액션 중에는 시간이 흘러도 에너지가 차요\n스킬을 예약하지 않고 전투를 시작해 보세요'},
     {...ready(),enter:hidePanels},
-    {title:'강타 자동 발동',text:'에너지 100에서 가까운 적에게 강타를 써요\n적이 잠시 기절하는 모습을 보세요',play:true,hold:true,follow:.3,
-      done:()=>a.energyPulse?.id==='C01'},
+    {title:'철갑 분쇄를 누르세요',text:'충전이 끝나면 직접 눌러 적을 기절시키세요',play:true,enter:()=>showCaptain(a),focus:'[data-energy-skill]',hold:true,follow:.3,
+      done:()=>a.energyPulse?.id==='PU05'},
     {title:'에너지를 다시 모아요',text:'스킬을 쓰면 에너지를 소모해요\n남은 에너지는 다음 라운드로 이어져요',enter:()=>showCaptain(a),focus:'[data-energy-skill]'}
   ];
   function incoming(){
@@ -1478,7 +1478,7 @@ globalThis.TrainingProfile=(()=>{
     {title:'노린 칸을 벗어났어요',text:'적의 공격은 처음 정한 칸만 노려요\n자리를 옮긴 마테오를 따라가지 않아요',play:true,hold:true,speed:.5,done:()=>state.time>.65},
     {title:'다시 쓰려면 3라운드',text:'안전한 칸이 없으면 주변 빈칸 중 한 곳으로 이동해요\n빈칸이 없으면 발동하지 않아요'},
     {checkpoint:true,title:'다시 한 번 피하세요',text:'이번엔 설명을 기다리지 않고 직접 눌러 보세요',enter:incoming,focus:dodge,done:escaped},
-    {title:'회피 성공',text:'자동 스킬과 별개로 긴급 회피를 쓸 수 있어요\n훈련 목록에서 멈춤 없이 연습해 보세요'}
+    {title:'회피 성공',text:'고유 스킬과 별개로 긴급 회피를 쓸 수 있어요\n훈련 목록에서 멈춤 없이 연습해 보세요'}
   ];
   const timed=[
     {title:'실전 연습',text:'액션이 시작되면 3초 안에 긴급 회피를 누르세요',next:'도전 시작',enter:contact},
@@ -2025,7 +2025,7 @@ globalThis.TrainingMock=(()=>{
         predictions?'다음 교전에서도 적이 들어올 빈칸을 먼저 노려 보세요':
         '적이 어느 길로 올지 불확실하면 이동으로 접근을 맡겨 보세요'),
       row('실시간 대응','액션 중 스킬 '+casts+'회　·　필살기 '+(state.commanders[0].spent?'사용':'미사용'),
-        casts?'에너지가 100이 되면 조건에 따라 스킬이 발동해요':
+        casts?'에너지가 100이 되면 직접 눌러 사용해요':
         '예고된 공격을 피하려면 액션 중 긴급 회피를 눌러 보세요')
     ];
     root.dataset.view='report';root.dataset.outcome=win?'win':tie?'draw':'loss';
@@ -2264,7 +2264,7 @@ globalThis.Training=(()=>{
     ['이동과 공격','명령을 교체하고 자율 교전을 확인해요'],
     ['공격 판정','적이 들어올 칸을 읽고 예측 적중에 도전해요'],
     ['경계','경계 전후의 피해를 비교해요'],
-    ['병과와 스킬','패시브와 자동 액티브를 익히고 위험에서 벗어나요',['병과별 전투와 패시브','에너지와 자동 액티브','긴급 회피']],
+    ['병과와 스킬','패시브와 고유 스킬을 익히고 위험에서 벗어나요',['병과별 전투와 패시브','에너지와 고유 스킬','긴급 회피']],
     ['캐리어와 자원','캐리어를 지키고 수송을 지휘해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
     ['캡틴과 필살기','캡틴을 정하고 필살기를 써 봐요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
     ['실전 모의전','엘리트 5기를 편성해 초급 AI를 이기세요']
@@ -4164,7 +4164,7 @@ globalThis.FriendField=(()=>{
   }
   function skill(u,t,id,retarget=false){
     // Send only the intent. The authoritative board may already have changed.
-    if(FieldAbilities.isAutomatic(id))return !retarget&&scene?.phase==='action'&&FieldAbilities.status(u,id).name==='READY'&&
+    if(FieldAbilities.isAutomatic(id)||id==='P'+u.id)return !retarget&&scene?.phase==='action'&&FieldAbilities.status(u,id).name==='READY'&&
       order(u,'skill',{skill:id});
     const spec=FieldAbilities.skillFor(u,id);
     const at=spec.target==='tile'||spec.target==='area'?tilePosition(t):target(t);

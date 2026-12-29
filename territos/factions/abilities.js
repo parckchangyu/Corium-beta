@@ -3,19 +3,18 @@ const FieldAbilities = (() => {
   const passives=new Map(), skills=new Map();
   const key=u=>u.side+'/'+(u.id||'trooper-'+u.serial);
   function list(u){
-    const ids=[...FactionRegistry.get(u.faction).passives,RolePassives.get(u.role)?.id,...(u.personalPassives||[])];
+    const ids=[...FactionRegistry.get(u.faction).passives,RolePassives.get(u.role)?.id,];
     return [...new Set(ids)].map(id=>passives.get(id)).filter(p=>p?.enabled);
   }
   function settings(u){return state?.factionBalance?.[u.faction]||globalThis.CORIUM_RELEASE?.economy?.factions?.[u.faction]||FactionRegistry.get(u.faction).balance}
   function recoveryAmount(target,amount){
     const missing=target.id?target.hp-target.curhp:target.maxhp-target.hp;
-    return Math.max(0,Math.min(missing,amount*(target.healingReceived??1)*(1+CoriumLead.bonus(target,"heal"))));
+    return Math.max(0,Math.min(missing,amount*(target.skillId==='PA17'?1.25:1)*(target.healingReceived??1)*(1+CoriumLead.bonus(target,"heal"))));
   }
   function emit(event,u,detail){
     if(!u?.id)return;
     for(const id of FactionRegistry.get(u.faction).passives){const p=passives.get(id);if(p?.enabled)p.events?.[event]?.(u,detail)}
     RolePassives.get(u.role)?.events?.[event]?.(u,detail);
-    for(const id of u.personalPassives||[])if(!FactionRegistry.get(u.faction).passives.includes(id)){const p=passives.get(id);if(p?.enabled)p.events?.[event]?.(u,detail)}
   }
   function modifier(u,name,sources){
     let sum=0;
@@ -25,7 +24,6 @@ const FieldAbilities = (() => {
       if(rule?.enabled&&rule.modify)add(id,rule.modify(u,name));
     }
     for(const effect of u.modifiers||[])if(effect.stat===name)add(effect.source,(effect.flat||0)+u[name]*(effect.relative||0));
-    for(const id of u.personalPassives||[]){const p=passives.get(id);if(p?.enabled&&p.modify&&!FactionRegistry.get(u.faction).passives.includes(id))add(id,p.modify(u,name))}
     return sum;
   }
   function defenseOnHit(u){
@@ -33,6 +31,11 @@ const FieldAbilities = (() => {
   }
   function stat(u,name,sources){
     let n=u[name]+modifier(u,name,sources)+CoriumLead.bonus(u,name,sources);
+    if(name==='atk'){
+      const bonus=SeasonActives.innate(u),loss=SeasonActives.current(u,'weaken')?.strength||0;
+      if(bonus&&sources)sources.push({id:u.skillId,delta:n*bonus});
+      n*=(1+bonus)*(1-loss);
+    }
     const boost=name==='atk'&&u.activeEffects&&SeasonActives.current(u,'boost');
     if(boost){const delta=n*boost.strength;n+=delta;if(sources)sources.push({id:boost.id,delta})}
     if(name==='mov')return Math.max(0,RolePassives.movement(u,n,sources));
@@ -85,13 +88,10 @@ const FieldAbilities = (() => {
         damage=next;
       }
     }
-    for(const id of source.personalPassives||[])apply(source,id,passives.get(id)?.outgoing);
-    for(const id of target.personalPassives||[])apply(target,id,passives.get(id)?.incoming);
     // Only one allied screen covers a target, including a trooper sharing the provider's tile.
     let screen;
     for(const ally of state.captains){
       if(!ally.live||ally===target||preview&&ally===target.planningUnit||ally.side!==target.side||attackDistance(ally,target)>1)continue;
-      if(ally.personalPassives?.includes('screen')&&(!screen||ally.id<screen.id))screen=ally;
     }
     if(screen)apply(screen,'screen',passives.get('screen').cover);
     return damage;
@@ -241,6 +241,11 @@ function quickTarget(u,id){
   return pick;
 }
   function playerSkill(side,u,target,id){
+    if(id&&id==='P'+u?.id){
+      if(side!==u.side||state.phase!=='action'||!CoriumEnergy.enabled()||id!==CoriumEnergy.skill(u))return false;
+      if(state.matchMode==='friend'&&typeof FriendField!=='undefined')return side===0&&FriendField.skill(u,null,id);
+      return CoriumEnergy.attempt(u);
+    }
     if(CoriumEnergy.enabled()&&id!=='C09')return false;
     if(state?.matchMode==='friend')return !side&&(FieldAbilities.isAutomatic(id)||valid(side,u,target,id,state.phase==='command'))&&FriendField.skill(u,target,id);
     if(isAutomatic(id)){

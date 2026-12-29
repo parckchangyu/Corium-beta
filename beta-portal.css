@@ -3741,6 +3741,12 @@ html:not(.reduceFx) #supplyReveal[data-regrouped]:not(.still)[data-phase=summary
   margin:6px 0 0;border-top:1px solid #9ad9ff33;padding-top:6px;
   color:#abd8ff;font-size:11px;line-height:1.4
 }
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill][data-phase=action][data-condition-state="준비"]{
+  --tone:#8dffe4;color:#e4fff8;border-color:#77f5d2;background:linear-gradient(#124848db,#082932e8);
+}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill][data-phase=action][data-condition-state="준비"] svg{
+  opacity:1;filter:drop-shadow(0 0 3px #3cdcb577);
+}
 
 dialog.fieldDesk400{box-sizing:border-box;width:min(540px,90vw);max-height:89dvh;overflow:auto;overscroll-behavior:contain;padding:0 16px 12px;background:linear-gradient(145deg,#122c3c,#081521 68%);color:#e8f5ff;border:1px solid #497283;border-radius:12px;box-shadow:0 16px 50px #0009;font:500 13px/1.42 system-ui;word-break:keep-all}
 .fieldDesk400::backdrop{background:#000a}
