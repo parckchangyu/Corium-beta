@@ -12,11 +12,13 @@ function exercise(id,stageId=1,team='union',enemy='astra'){
   launch();
   const s=state,role=(r,i=0)=>s.troops.filter(t=>t.role===r&&t.side===i);
   const send=(r,a,x,on)=>corps.order(0,r,a,x,on);
-  const cycle=(t,n=1,dt=.05)=>{
+  const combat=corps.roles.filter(r=>r!=='mining');
+  const cycle=(squads,n=1,dt=.05)=>{
     for(let i=0;i<n;i++){
       s.elapsed+=dt;
       const hits=[];
-      troopStep(t,dt,null,hits);corps.retaliation(hits);settleHits(hits);
+      for(const t of Array.isArray(squads)?squads:[squads])troopStep(t,dt,null,hits);
+      corps.retaliation(hits);settleHits(hits);
     }
   };
   const position=(t,x,y)=>Object.assign(t,{x,y,ix:x,iy:y,move:0});
@@ -31,8 +33,8 @@ function exercise(id,stageId=1,team='union',enemy='astra'){
     assert.equal(send('mining','target',5,true),false);
     assert.equal(send('fire','target',6,true),false);
     assert.equal(send('garbage','buy'),false);
-    assert.equal(send('fire','target',0,'true'),false);
-    assert.equal(send('fire','target',-1,true),false);
+    assert.equal(send('mining','target',0,'true'),false);
+    assert.equal(send('mining','target',-1,true),false);
     const price=corps.info(0,'fire').cost;
     s.corium[0]=price-1;
     assert.equal(send('fire','buy'),false);
@@ -78,20 +80,161 @@ function exercise(id,stageId=1,team='union',enemy='astra'){
   }
   s.corium=[100000,100000];
   if(id==='single'){
-    assert.ok(send('guard','target',5,true));
-    assert.ok(send('guard','buy'));
-    const squad=role('guard')[0];
-    assert.equal(squad.mine,5);
-    assert.ok(send('guard','target',0,true));
+    const squad=role('mining')[0];
+    assert.ok(send('mining','target',4,true));
+    assert.equal(squad.mine,4);
+    assert.ok(send('mining','target',0,true));
     assert.equal(squad.mine,0);
     corps.hurt(squad,squad.hp/2);
-    assert.ok(send('guard','recall'));
-    assert.ok(send('guard','target',5,false));
-    assert.ok(send('guard','target',5,true));
+    assert.ok(send('mining','recall'));
+    assert.ok(send('mining','target',4,false));
+    assert.ok(send('mining','target',4,true));
     assert.equal(squad.mine,null);
     cycle(squad,85);
-    assert.equal(squad.mine,5);
+    assert.equal(squad.mine,4);
     assert.equal(squad.hp,squad.maxhp);
+    for(const i of [0,3,4])assert.ok(send('mining','target',i,false));
+    assert.equal(squad.mine,null);
+    const [enemy]=role('mining',1);
+    corps.hurt(enemy,enemy.hp);corps.replenish(new Set([1]));
+    assert.ok(corps.apply(1,'mining','target',2,true));
+    assert.ok(corps.apply(1,'mining','buy'));
+    assert.equal(role('mining',1)[0].mine,2);
+    for(const i of [1,2,4])assert.ok(send('mining','target',i,true));
+    assert.ok(send('mining','cap'));assert.ok(send('mining','cap'));
+    for(let n=0;n<4;n++)assert.ok(send('mining','buy'));
+    assert.deepEqual(corps.info(0,'mining').assigned.filter(Boolean).sort(),[1,2,2]);
+    return;
+  }
+  if(id==='automatic'){
+    assert.equal(combat.length,6);
+    for(const side of [0,1]){
+      const [miner]=role('mining',side);
+      assert.ok(corps.apply(side,'mining','target',miner.mine,false));
+      assert.equal(miner.mine,null);
+      for(const r of combat){
+        assert.ok(corps.apply(side,r,'buy'));
+        const record=structuredClone(s.corps[side][r]);
+        for(let index=0;index<=s.mines.length;index++)for(const on of [true,false]){
+          assert.equal(corps.apply(side,r,'target',index,on),false);
+          if(!side)assert.equal(send(r,'target',index,on),false);
+        }
+        assert.deepEqual(s.corps[side][r],record);
+      }
+    }
+    const funds=s.corium.slice(),fighters=s.troops.filter(t=>t.role!=='mining');
+    const leftHome=new Set();
+    for(let i=0;i<100;i++){
+      cycle(fighters);
+      for(const t of fighters)if(!inHomeBerth(t))leftHome.add(t);
+    }
+    assert.equal(fighters.length,12);
+    for(const t of fighters){
+      assert.ok(Number.isInteger(t.mine)&&t.mine>=0&&t.mine<=s.mines.length);
+      assert.ok(leftHome.has(t),t.role+' must leave home even without any mining routes');
+    }
+    assert.deepEqual(s.corium,funds);
+    assert.ok(s.mineSelection.every(slots=>!slots.some(Boolean)));
+    assert.ok(s.troops.filter(t=>t.role==='mining').every(t=>t.mine==null));
+    return;
+  }
+  if(id==='traffic'){
+    for(const side of [0,1]){
+      const [miner]=role('mining',side);
+      assert.ok(corps.apply(side,'mining','target',miner.mine,false));
+      for(const r of combat)assert.ok(corps.apply(side,r,'buy'));
+    }
+    const army=s.troops.filter(t=>t.role!=='mining'),left=new Set();
+    for(let n=0;n<300;n++){
+      cycle(army);
+      const load=new Map();
+      for(const t of army){
+        if(t.hp<=0||inHomeBerth(t))continue;
+        left.add(t);
+        const key=t.side+'/'+cellKey(t);
+        load.set(key,(load.get(key)||0)+1);
+        assert.ok(load.get(key)<=2,'stage '+stageId+' clump at '+key+' tick '+n);
+      }
+    }
+    assert.equal(left.size,12,'stage '+stageId+' stuck on the dock');
+    for(const side of [0,1])assert.ok(army.some(t=>t.side===side&&t.members.some(m=>m.strike)));
+    return;
+  }
+  if(id==='line'){
+    for(const r of combat)assert.ok(send(r,'buy'));
+    const fighters=combat.map(r=>role(r)[0]);
+    const [miner]=role('mining');
+    const {mine}=miner;
+    cycle(fighters,130);
+    // A single friendly mine must not become the sole rally point of the army.
+    assert.equal(miner.mine,mine);
+    assert.ok(new Set(fighters.map(t=>t.post)).size>=4);
+    assert.ok(new Set(fighters.map(cellKey)).size>=4);
+    assert.ok(new Set(fighters.map(t=>t.x)).size>=3);
+    for(const t of fighters){
+      assert.ok(Number.isInteger(t.post)&&valid(t.post%s.boardSize,Math.floor(t.post/s.boardSize)));
+      assert.ok(!inHomeBerth(t));
+    }
+    return;
+  }
+  if(id==='defense'){
+    // Hold the protected units and the raiders still to isolate the squad AI.
+    // The front line must split between opposite flanks, not follow one raider.
+    const [miner]=role('mining');
+    const face=s.mineFaces[miner.mine][0];
+    position(miner,face.x,face.y);miner.mode='mining';miner.face=cellKey(face);
+    const elite=makeCaptain(deck[0],0,1,5);
+    elite.commands=['guard'];
+    s.captains.push(elite);
+    for(const r of combat)assert.ok(send(r,'buy'));
+    const fighters=combat.map(r=>role(r)[0]);
+    assert.ok(corps.apply(1,'rush','cap'));
+    for(let n=0;n<2;n++)assert.ok(corps.apply(1,'rush','buy'));
+    const [east,west]=role('rush',1);
+    s.phase='action';
+    cycle(fighters,65); // Raiders leave protected berths after the initial orders.
+    position(east,face.x+1,face.y);position(west,1,6);
+    assert.ok(attackDistance(east,west)>4);
+    for(let i=0;i<240&&(east.hp===east.maxhp||west.hp===west.maxhp);i++)cycle(fighters);
+    assert.ok(east.hp<east.maxhp,'intercept the enemy beside the miner');
+    assert.ok(west.hp<west.maxhp,'intercept the enemy beside the elite');
+    assert.ok(fighters.some(t=>attackDistance(t,west)<=t.rng));
+    assert.equal(miner.mode,'mining');
+    assert.equal(miner.face,cellKey(face));
+    assert.deepEqual(elite.commands,['guard']);
+    for(const raider of [east,west])if(raider.hp>0)corps.hurt(raider,raider.hp);
+    corps.replenish(new Set([1]));
+    cycle(fighters,35);
+    assert.ok(!fighters.some(t=>t.duty==='intercept'),'return to the line when both raiders are gone');
+    assert.ok(fighters.some(t=>t.duty==='escort'));
+    return;
+  }
+  if(id==='phases'){
+    assert.ok(send('guard','buy'));
+    const guard=position(role('guard')[0],3,3);
+    const enemy=makeCaptain(s.squadIds[1][0],1,3,4);
+    s.captains.push(enemy);
+    cycle(guard,14);
+    assert.equal(s.phase,'command');assert.equal(enemy.curhp,enemy.hp);
+    s.phase='action';cycle(guard,12);
+    assert.ok(enemy.curhp<enemy.hp,'elites become valid targets in action');
+    return;
+  }
+  if(id==='screen'){
+    for(const r of combat)assert.ok(send(r,'buy'));
+    const fighters=combat.map(r=>role(r)[0]);
+    const [miner]=role('mining'),face=s.mineFaces[miner.mine][0];
+    position(miner,face.x,face.y);miner.mode='mining';miner.face=cellKey(face);
+    corps.hurt(miner,15);
+    assert.ok(corps.apply(1,'rush','buy'));
+    position(role('rush',1)[0],face.x+1,face.y);
+    cycle(fighters);
+    const intercept=fighters.filter(t=>t.duty==='intercept');
+    assert.ok(intercept.length>0&&intercept.length<=2,'one threat cannot pull in the entire team');
+    assert.equal(role('support')[0].duty,'aid');
+    assert.ok(fighters.some(t=>t.duty==='front'||t.duty==='push'));
+    cycle(fighters,100);
+    assert.ok(miner.hp>miner.maxhp-15,'support must reach and heal the wounded miner');
     return;
   }
   if(id==='priority'){
@@ -129,10 +272,11 @@ function exercise(id,stageId=1,team='union',enemy='astra'){
     for(const side of [0,1])for(const r of corps.roles){
       for(let n=0;n<3;n++)assert.ok(corps.apply(side,r,'cap'));
       while(role(r,side).length<10)assert.ok(corps.apply(side,r,'buy'));
-      for(let i=0;i<(r==='mining'?5:6);i++)if(!corps.info(side,r).targets[i])
-        assert.ok(corps.apply(side,r,'target',i,true));
-      const counts=corps.info(side,r).assigned.slice(0,r==='mining'?5:6);
-      assert.ok(Math.max(...counts)-Math.min(...counts)<=1);
+      if(r==='mining'){
+        for(let i=0;i<s.mines.length;i++)if(!corps.info(side,r).targets[i])
+          assert.ok(corps.apply(side,r,'target',i,true));
+        assert.deepEqual(corps.info(side,r).assigned.slice(0,s.mines.length),[2,2,2,2,2]);
+      }
     }
     assert.equal(s.troops.length,140);
     assert.equal(s.troops.flatMap(t=>t.members).length,420);
@@ -174,27 +318,27 @@ function exercise(id,stageId=1,team='union',enemy='astra'){
     send('rush','cap');send('rush','cap');
     for(let i=0;i<5;i++)assert.ok(send('rush','buy'));
     const first=role('rush')[0],second=role('rush')[1],third=role('rush')[2];
-    const startMine=first.mine;
-    send('rush','target',0,true);send('rush','target',5,true);
-    const nonempty=()=>corps.info(0,'rush').assigned.filter(Boolean).sort();
-    assert.deepEqual(nonempty(),[1,2,2]);
+    const assigned=()=>corps.info(0,'rush').assigned.reduce((a,b)=>a+b,0);
+    cycle(role('rush'),2);assert.equal(assigned(),5);
     position(first,5,6);
     corps.hurt(first,80);corps.hurt(second,54);corps.hurt(third,53);
     assert.equal(first.members.filter(m=>m.hp>0).length,1);
     assert.equal(corps.info(0,'rush').returnable,2);
     assert.ok(send('rush','recall'));assert.ok(first.repairing&&second.repairing&&!third.repairing);
-    assert.equal(nonempty().reduce((a,b)=>a+b,0),3);assert.equal(first.mine,null);
+    assert.equal(assigned(),3);assert.equal(first.mine,null);
     const before=third.hp;
-    send('rush','target',0,false);send('rush','target',startMine,false);
+    assert.equal(send('rush','target',0,false),false);
+    assert.ok(send('mining','target',0,true));
     assert.equal(first.mine,null);
     cycle(first,1);assert.equal(first.hp,28);
     for(let i=0;i<500&&first.mode!=='repair';i++)cycle(first);
     assert.equal(first.mode,'repair');assert.ok(first.hp<first.maxhp);
     cycle(first,180);
     assert.equal(third.hp,before);assert.equal(first.repairing,false);
-    assert.equal(first.hp,first.maxhp);assert.equal(first.mine,5);
+    assert.equal(first.hp,first.maxhp);assert.ok(Number.isInteger(first.mine));
+    assert.ok(Number.isInteger(first.post));assert.equal(second.mine,null);
     assert.equal(first.members.every(m=>m.hp===m.maxhp),true);
-    assert.deepEqual(nonempty(),[4]);
+    assert.equal(assigned(),4);
     return;
   }
   if(id==='combat'){
@@ -227,7 +371,7 @@ function exercise(id,stageId=1,team='union',enemy='astra'){
   }
   if(id==='carrier'){
     send('rush','buy');const t=role('rush')[0];
-    send('rush','target',t.mine,false);send('rush','target',5,true);
+    assert.equal(send('rush','target',5,true),false);
     position(t,4,0);
     const original=t.hp;
     cycle(t,22);assert.equal(s.carrierHP[1],s.carrierMaxHP-18);
@@ -269,14 +413,23 @@ const run=new Function('self','globalThis','Math','setTimeout','performance','as
   code+';return ('+exercise.toString()+')')({}, {},Object.create(Math),()=>{},{now:()=>0},assert);
 for(const [id,name] of Object.entries({
   opening:'Opening, mining, surviving members, no automatic depot repair and invalid orders',
-  single:'A lone squad honors the last selected target, including after a purchase or repair',
+  single:'The manually routed miner honors the newest choice after a purchase or repair',
+  automatic:'Both sides auto-deploy all six combat roles independently of mining, reject manual orders and never auto-spend',
+  line:'Fighters form a spread-out front despite having just one friendly mining route',
+  defense:'Split the force to intercept hostile troopers threatening an allied miner and elite at once',
+  screen:'A single raider draws limited interceptors, support treats wounded workers, others hold the line or push',
+  phases:'Automatic fire on enemy elites respects the command / action boundary',
   priority:'Role-specific elite and squad targeting, common caps and faction properties',
   full:'Seven full formations per side with 140 separate squads and 420 troops',
   upgrade:'All seven separate reinforcement caps and three scale levels, wounds remain proportional',
-  recall:'Five squads split 2/2/1, only half-HP squads return and rejoin current objectives independently',
+  recall:'Only half-HP fighters return and independently resume automatic deployment after repair',
   combat:'Individual volleys and wounds, living-only aid, slowing, mining noncombatants, paid replacement',
   carrier:'Carrier counterfire reaches squads and elites via shared hit resolution',
   fallen:'Fatal weapon and map hits remove the elite through match end, voluntary withdrawal remains legal'
 }))test(name,()=>run(id));
 for(const [stage,team,enemy] of [[1,'union','astra'],[6,'black_comet','monarch'],[11,'astra','union'],[16,'monarch','black_comet']])
   test('Paid, bounded two-sided squad AI on region '+stage,()=>run('smoke',stage,team,enemy));
+
+test('All 20 maps release both lines, fight and avoid columns piling up in a chokepoint',()=>{
+  for(let i=1;i<=20;i++)run('traffic',i);
+});

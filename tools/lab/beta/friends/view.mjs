@@ -60,7 +60,10 @@ export function project(state,seat){
     frame.corps[1]=Object.fromEntries(Object.entries(frame.corps[1]).map(([role,record])=>
       [role,{tier:record.tier,level:record.level,targets:record.targets.map(()=>false)}]));
     if(frame.mineSelection)frame.mineSelection[1]=frame.mineSelection[1].map(()=>false);
-    for(const t of state.troops)if(t.side===enemy)objects.set(t,{...t,mine:null,face:null});
+    for(const t of state.troops)if(t.side===enemy){
+      const {post,duty,focusKey,...seen}=t;
+      objects.set(t,{...seen,mine:null,face:null});
+    }
   }
   if(frame.eliteLosses)frame.eliteLosses[1]=frame.eliteLosses[1].filter(id=>deployed.has(id));
 

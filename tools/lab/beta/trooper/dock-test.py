@@ -46,18 +46,42 @@ def exercise(page,out):
             if out and (w==844 or w==568 or w==1366):
                 page.screenshot(path=out/f'dock-{w}-{tab}.png')
             check_layout(page)
+            if tab=='ops':
+                assert page.locator('#modal [data-target]').count()==5
+                assert page.locator('#modal [data-target]:not([data-mine])').count()==0
+                tap('[data-corps-role=guard]')
+                assert page.locator('#modal [data-target]').count()==0
+                check_layout(page)
+                tap('[data-corps-role=mining]')
     assert page.locator('#modal [data-recruit]').is_disabled()
-    # Drive production and targeting with real touch events.
+    # Combat squads only expose their automatic orders and optional recall.
+    # Switching roles must never mutate the mining route.
+    routes=page.evaluate('state.mineSelection[0].slice()')
     tap('[data-corps-role=fire]');tap('[data-recruit]')
     assert page.evaluate("TrooperCorps.info(0,'fire').count===1")
     tap('[data-carrier-page=up]');tap('[data-corps-action=cap]');tap('[data-corps-action=tier]')
     assert page.evaluate("TrooperCorps.info(0,'fire').tier===2&&TrooperCorps.info(0,'fire').cap===3")
     tap('[data-carrier-page=buy]');tap('[data-recruit]');tap('[data-carrier-page=ops]')
-    tap('[data-target="5"]')
-    assert page.evaluate("TrooperCorps.info(0,'fire').assigned[5]===1")
+    for role in ['guard','rush','control','sniper','support','fire']:
+        tap('[data-corps-role='+role+']')
+        assert page.locator('#modal [data-target]').count()==0
+        assert page.locator('#modal .squadAuto b').text_content()=='AI 자동 교전'
+        assert page.locator('#modal [data-corps-action=recall]').is_disabled()
+    assert page.evaluate('state.mineSelection[0]')==routes
+    if out:page.screenshot(path=out/'dock-combat.png')
     page.evaluate("TrooperCorps.hurt(state.troops.find(t=>t.role==='fire'),60);updateHUD()")
     tap('[data-corps-action=recall]')
     assert page.evaluate("TrooperCorps.info(0,'fire').repairing===1")
+    tap('[data-corps-role=mining]')
+    assert page.locator('#modal .squadAuto').count()==0
+    tap('[data-target="0"]')
+    assert page.evaluate('state.mineSelection[0]')==[not routes[0],*routes[1:]]
+    tap('[data-corps-role=sniper]')
+    assert page.locator('#modal [data-target]').count()==0
+    tap('.cmdClose')
+    page.evaluate('showCarrier()')
+    assert page.locator('#modal [data-corps-role=mining]').get_attribute('aria-pressed')=='true'
+    assert page.locator('#modal [data-target="0"]').get_attribute('aria-pressed')==str(not routes[0]).lower()
     tap('[data-hand]')
     assert page.evaluate("drawer")
     page.evaluate('inspectEnemyCarrier()')
@@ -83,7 +107,7 @@ def train(page,names):
                                 'answer0','next','play','deploy']),
                          ('01',['next','tile','next','tile','next','tile','tile','next','turn','next']),
                          ('09A',['tile','next','[data-corps-role=fire]','[data-carrier-page=buy]','[data-recruit]',
-                                '[data-carrier-page=ops]','[data-target="5"]','[data-corps-action=recall]','play']),
+                                '[data-carrier-page=ops]','[data-corps-action=recall]','play']),
                          ('09B',['[data-carrier-page=up]','[data-corps-action=cap]','[data-carrier-page=buy]',
                                 '[data-recruit]','[data-carrier-page=up]','[data-corps-action=tier]',
                                 '[data-carrier-page=ops]','[data-target="0"]']),
