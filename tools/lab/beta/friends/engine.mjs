@@ -66,7 +66,7 @@ function launchRoom(mapId,seed,players){
     environmentSeed:seed>>>0,deckRandom:[seeded(seed+1),seeded(seed+2)]});
   if(!state||state.matchMode!=='friend')throw Error('Friend battle unavailable');
   const random=[seeded(seed+3),seeded(seed+4)];
-  const cell=p=>Number.isInteger(p?.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<8&&p.y<8
+  const cell=p=>Number.isInteger(p?.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<(state.boardSize||8)&&p.y<(state.boardSize||8)
     ?{x:p.x,y:p.y}:null;
   const find=(side,id)=>state.captains.find(u=>u.live&&u.side===side&&u.id===id);
 
@@ -114,8 +114,15 @@ function launchRoom(mapId,seed,players){
         // Two taps on the free button must not silently buy a paid redraw.
         if(op.drawCount!==undefined&&op.drawCount!==state.handExchanges[side])return false;
         return swapFullHand(side,random[side]);
-      case 'trooper':return produceTrooper(side);
+      case 'corps':{
+        if(!state.corps||typeof TrooperCorps==='undefined'||!command||
+           !TrooperCorps.roles.includes(op.role)||
+           !['target','buy','cap','tier','recall'].includes(op.action))return false;
+        return TrooperCorps.apply(side,op.role,op.action,op.index,op.on);
+      }
+      case 'trooper':return !state.corps&&produceTrooper(side);
       case 'mine':{
+        if(state.corps)return false;
         const i=op.index;
         if(!Number.isInteger(i)||i<0||i>=state.mines.length||op.on!==undefined&&typeof op.on!=='boolean')return false;
         const on=op.on??!state.mineSelection[side][i];
@@ -124,6 +131,7 @@ function launchRoom(mapId,seed,players){
         return state.mineSelection[side][i]===on;
       }
       case 'upgrade':{
+        if(state.corps)return false;
         const i=op.index===undefined?['hp','atk','capacity'].indexOf(op.key):op.index;
         return Number.isInteger(i)&&i>=0&&i<=2&&applyTrooperUpgrade(side,i);
       }

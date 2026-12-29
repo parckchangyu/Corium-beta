@@ -72,7 +72,7 @@ jobs:
           echo '54e3d93170aa1ff95ae2716d07dcf32c9952c17ba115ccdbb80d166e5f87c5d2  approvals.json' | sha256sum -c -
           jq -r '.approved[] | .sha256 + "  " + .id + ".glb"' approvals.json | sha256sum -c -
       - name: Build the real Three.js player and continuous coastal floor
-        run: CORIUM_MAP_PYTHON="$RUNNER_TEMP/three-qa/bin/python" node tools/build-three-pages.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-native" "$RUNNER_TEMP/three-npm/package"
+        run: CORIUM_MAP_PYTHON="$RUNNER_TEMP/three-qa/bin/python" node tools/build-three-pages.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-native" "$RUNNER_TEMP/three-npm/package" --legacy-regression
       - name: Install Chromium WebGL browser
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" -m playwright install --with-deps chromium
@@ -191,6 +191,15 @@ jobs:
             ${{ runner.temp }}/command-evidence/
           if-no-files-found: warn
           retention-days: 14
+      - name: Assemble the 10x10 campaign and exercise squads, mobile controls and WebGL
+        run: |
+          set -euo pipefail
+          export CORIUM_PLAYER="$RUNNER_TEMP/three-player"
+          node tools/lab/beta/trooper/install.mjs "$CORIUM_PLAYER"
+          node --test tools/lab/beta/trooper/*.test.mjs
+          for check in map-check dock-test render-check; do
+            "$RUNNER_TEMP/three-qa/bin/python" "tools/lab/beta/trooper/$check.py" "$CORIUM_PLAYER" "$RUNNER_TEMP/corps-evidence/$check"
+          done
       - name: Upload verified playable BETA
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -257,7 +266,7 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.786'
+          test "$(jq -r .version "$review/three-build.json")" = '1.796'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
           jq -e '(.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$review/assets/three/elite-glb-manifest.json" >/dev/null
           python3 -m venv "$RUNNER_TEMP/facing"
@@ -299,7 +308,13 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.786'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.796'
+          jq -e '.corps.models==84 and .corps.board==10 and .corps.mines==5 and .corps.eliteRevival==false' "$RUNNER_TEMP/three-player/three-build.json" >/dev/null
+          (
+            cd "$RUNNER_TEMP/three-player/assets/three/squads"
+            jq -e '(.models | length)==84' manifest.json >/dev/null
+            jq -r '.models[] | .sha256 + "  " + .file' manifest.json | sha256sum -c -
+          )
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
           echo "f5188b7c3d80596d168e4b6c326fccb07f217825c13d9678645a20bfc8ebea09  $manifest" | sha256sum -c -
           jq -e '.style=="miniature-5" and (.reviewOnly|not) and (.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$manifest" >/dev/null
@@ -369,7 +384,7 @@ jobs:
                   fi
                 done
                 if [ "$all_match" != true ]; then sleep 5; continue; fi
-                for file in beta-portal.js beta-portal.css territos/commander.js territos/v16/world.js territos/v17/sound.js assets/three/{strike-art,final-pose}.js territos/captains.js campaign-study.js territos/battle-v15.js territos/v17/{tactics,shell}.js territos/v17/hq/supply-crate.webp territos/v17/hq/art/{union,black_comet,astra,monarch}/{01..06}.webp territos/v17/territos-orbit.webp territos/v17/regions-v1350/{quay,quarry,grove,core}.webp assets/three/carriers/{banner,sky}-{union,black_comet,astra,monarch}.webp assets/three/carriers/{black_comet,astra,monarch}.glb assets/three/region-art.mjs assets/three/regions/opening.webp assets/three/regions/grove-0.webp assets/three/regions/grove-1.webp assets/three/regions/grove-2.webp assets/three/regions/grove-3.webp assets/three/carriers/union.glb assets/three/carrier-glb-manifest.json assets/three/elite-identity-manifest.json assets/three/union-carrier.js assets/three/elite-glb-loader-v1.js assets/three/union-action-polish.js territos/v17/elite-dossier-viewer.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier.css territos/v17/expedition.js; do
+                for file in assets/three/squads/manifest.json assets/three/squads/{union,monarch,black_comet,astra}-guard-1.glb beta-portal.js beta-portal.css territos/commander.js territos/v16/world.js territos/v17/sound.js assets/three/{strike-art,final-pose}.js territos/captains.js campaign-study.js territos/battle-v15.js territos/v17/{tactics,shell}.js territos/v17/hq/supply-crate.webp territos/v17/hq/art/{union,black_comet,astra,monarch}/{01..06}.webp territos/v17/territos-orbit.webp territos/v17/regions-v1350/{quay,quarry,grove,core}.webp assets/three/carriers/{banner,sky}-{union,black_comet,astra,monarch}.webp assets/three/carriers/{black_comet,astra,monarch}.glb assets/three/region-art.mjs assets/three/regions/opening.webp assets/three/regions/grove-0.webp assets/three/regions/grove-1.webp assets/three/regions/grove-2.webp assets/three/regions/grove-3.webp assets/three/carriers/union.glb assets/three/carrier-glb-manifest.json assets/three/elite-identity-manifest.json assets/three/union-carrier.js assets/three/elite-glb-loader-v1.js assets/three/union-action-polish.js territos/v17/elite-dossier-viewer.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier.css territos/v17/expedition.js; do
                   if ! curl -fsS --max-time 20 "$base/$file?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-verified" || ! cmp -s "$RUNNER_TEMP/live-verified" "$RUNNER_TEMP/three-player/$file"; then
                     all_match=false
                     break

@@ -14,25 +14,35 @@ class Quiet(SimpleHTTPRequestHandler):
         except (BrokenPipeError,ConnectionResetError):pass
 srv=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(site)))
 threading.Thread(target=srv.serve_forever,daemon=True).start()
+def launch_review(pw,errors,cold):
+    # Keep at most six posed GLBs in each browser. Closing it also frees
+    # the software renderer's shader and texture caches.
+    browser=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage","--num-raster-threads=1"])
+    pg=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
+    pg.on("pageerror",lambda e:errors.append(str(e)))
+    pg.on("console",lambda m:errors.append(m.text) if m.type=="error" and any(k in m.text for k in ("[CORIUM THREE]","[CORIUM elite]","THREE.WebGLProgram","Shader Error")) else None)
+    delayed=[]
+    # Hold a real approved U20 download until the first deployed frame is rendered.
+    # This ensures the legacy-flash regression is not masked by a warmed cache.
+    if cold:pg.route("**/assets/three/elites/U20.glb*",lambda route:delayed.append(route))
+    pg.goto(f"http://127.0.0.1:{srv.server_port}/")
+    pg.wait_for_function("CoriumThree.state().loadState==='ready'")
+    pg.locator("#homeStart").click()
+    if pg.locator('[data-stage="1"]').is_visible():pg.locator('[data-stage="1"]').click()
+    pg.locator("#go").click()
+    if pg.locator("#cinemaSkip").is_visible():pg.locator("#cinemaSkip").click()
+    pg.wait_for_function("CoriumThree.state().stage===1 && CoriumThree.state().frames>3")
+    # All samples below draw the live renderer at an explicit timestamp.
+    # Stop the unsampled background loop after three normal gameplay frames.
+    pg.evaluate("()=>{frame=()=>{}}")
+    return browser,pg,delayed
+
 try:
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
-        pg=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
-        errors=[];pg.on("pageerror",lambda e:errors.append(str(e)))
-        pg.on("console",lambda m:errors.append(m.text) if m.type=="error" and any(k in m.text for k in ("[CORIUM THREE]","[CORIUM elite]","THREE.WebGLProgram","Shader Error")) else None)
-        delayed=[];cold_checked=False
-        # Hold a real approved U20 download until the first deployed frame is rendered.
-        # This ensures the legacy-flash regression is not masked by a warmed cache.
-        pg.route("**/assets/three/elites/U20.glb*",lambda route:delayed.append(route))
-        pg.goto(f"http://127.0.0.1:{srv.server_port}/")
-        pg.wait_for_function("CoriumThree.state().loadState==='ready'")
-        pg.locator("#homeStart").click()
-        if pg.locator('[data-stage="1"]').is_visible():pg.locator('[data-stage="1"]').click()
-        pg.locator("#go").click()
-        if pg.locator("#cinemaSkip").is_visible():pg.locator("#cinemaSkip").click()
-        pg.wait_for_function("CoriumThree.state().stage===1 && CoriumThree.state().frames>3")
+        errors=[];cold_checked=False
         records=[]
         for group in range(7):
+            browser,pg,delayed=launch_review(pw,errors,group==6)
             info=pg.evaluate("""([home,group])=>{
               const ids=Array.from({length:Math.min(3,20-group*3)},(_,n)=>'U'+String(group*3+n+1).padStart(2,'0'));
               state.pause=true;state.phase='command';state.ready=[false,false];
@@ -63,7 +73,8 @@ try:
               for(const want of expected){
                 const carrier=carriers.find(p=>p.side===want.side);
                 if(!carrier)throw Error('Rendered carrier missing');
-                want.wx=carrier.center.x+3.5;want.wy=carrier.center.z+3.5;
+                want.mid=((state.boardSize??8)-1)/2;
+                want.wx=carrier.center.x+want.mid;want.wy=carrier.center.z+want.mid;
                 want.yaw=Math.atan2(want.cell.x-want.wx,want.cell.y-want.wy);
               }
               return {expected,first:CoriumThree.actorInfo().filter(r=>ids.includes(r.id)),t,ids};
@@ -95,8 +106,8 @@ try:
                     yaw=want["yaw"]
                     lateral=-.12*math.sin(math.pi*f)
                     forward=-.51*(1-f*f*(3-2*f))
-                    px=want["cell"]["x"]-3.5+lateral*math.cos(yaw)+forward*math.sin(yaw)
-                    pz=want["cell"]["y"]-3.5-lateral*math.sin(yaw)+forward*math.cos(yaw)
+                    px=want["cell"]["x"]-want["mid"]+lateral*math.cos(yaw)+forward*math.sin(yaw)
+                    pz=want["cell"]["y"]-want["mid"]-lateral*math.sin(yaw)+forward*math.cos(yaw)
                     assert abs(got["position"][0]-px)<1e-5 and abs(got["position"][2]-pz)<1e-5,(stage,want,got)
             check(info["first"],info["expected"],"first")
             if "U20" in info["ids"]:
@@ -126,7 +137,8 @@ try:
             # Verify a queued order cannot turn a freshly landed unit before
             # actual movement, and a real strike cue releases the facing lock.
             turn=pg.evaluate("""([t,ids])=>{
-              const a=state.captains.find(u=>u.side===0),target={x:7-a.x,y:7-a.y};
+              const a=state.captains.find(u=>u.side===0),last=(state.boardSize??8)-1;
+              const target={x:last-a.x,y:last-a.y};
               a.order={kind:'attack',to:target};
               TerritosWorld.render(c,W,H,state,1,cam,t+1.25,false,DPR);
               const queued=CoriumThree.actorInfo().find(r=>r.id===a.id&&r.side===0);
@@ -140,9 +152,13 @@ try:
             assert abs(math.atan2(math.sin(turn["active"]["yaw"]-turn["expected"]),math.cos(turn["active"]["yaw"]-turn["expected"])))<1e-6,turn
             records.append({"group":group,"turn":turn})
             pg.screenshot(path=str(out/f"site-{start}-group-{group}.png"))
+            browser.close()
+        deployed={(a['id'],a['side']) for row in records if row.get('age')==0 for a in row['actors']}
+        assert deployed=={(f"U{i:02d}",side) for i in range(1,21) for side in [0,1]}
+        samples=sum(len(row.get('actors',[])) for row in records)
+        assert samples==320 and sum('turn' in row for row in records)==7
         assert cold_checked,"No forced cold-load coverage"
         assert not errors,errors
-        (out/"deployment-heading-report.json").write_text(json.dumps({"site":start,"deployments":40,"samples":320,"records":records,"browserErrors":errors,"legacyFlashFrames":0,"forcedColdU20":cold_checked,"deployed":False},indent=2))
+        (out/"deployment-heading-report.json").write_text(json.dumps({"site":start,"deployments":len(deployed),"samples":samples,"records":records,"browserErrors":errors,"legacyFlashFrames":0,"forcedColdU20":cold_checked,"deployed":False},indent=2))
         print(f"site {start}: 40 actual elite deployments; 320 facing samples; queued/active turn handoff verified")
-        browser.close()
 finally:srv.shutdown()

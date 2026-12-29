@@ -1,0 +1,98 @@
+/* A single bottom dock. Keep the board interactive above it, including
+   taps on empty berths. There are no scrolling tabs or per-unit controls. */
+#app #modal.open.actionDock.corpsDock{
+  --accent:#93f8df;--ink:#eff8ff;--muted:#b5cddc;--ore:#dfc0ff;
+  --rim:#7295ae55;--gap:clamp(3px,.49vw,6px);--font:clamp(12px,1.46vw,15px);
+  --head:clamp(36px,7.6vh,43px);--row:clamp(48px,10vh,64px);--action:clamp(44px,8vh,52px);
+  display:block;pointer-events:auto;left:50%;bottom:max(5px,env(safe-area-inset-bottom,0px));
+  min-width:0;width:min(920px,96vw);height:auto;min-height:0;max-height:none;
+  padding:7px 9px 5px;box-sizing:border-box;overflow:visible;color:var(--ink);
+  background:linear-gradient(90deg,#a3ffdf,#6cbfea40 53%,transparent) left top/76% 2px no-repeat,
+    linear-gradient(131deg,#0c2a40f7 0%,#081c2df7 42%,#041421f5 100%);
+  box-shadow:inset 0 0 0 1px #7eb5df54,0 4px 16px #00142163;
+  border:0;border-radius:7px;text-shadow:none;font-variant-numeric:tabular-nums
+}
+#app #modal.corpsDock :is(.squadPanel,.squadStrip,.squadBar,.squadTools,.squadTabs){
+  display:grid;grid-auto-flow:row;gap:var(--gap);align-items:stretch;min-width:0
+}
+#app #modal.corpsDock .squadPanel{grid-template-columns:minmax(0,1fr)}
+#app #modal.corpsDock .squadBar{grid-template-columns:minmax(max-content,1fr) minmax(185px,39%) 1fr max-content var(--head);height:var(--head);align-items:center}
+#app #modal.corpsDock.corpsRead .squadBar{grid-template-columns:1fr auto 1fr var(--head)}
+#app #modal.corpsDock .squadTitle{
+  display:flex;gap:6px;align-items:center;font-size:var(--font);padding-left:6px;white-space:nowrap
+}
+#app #modal.corpsDock svg{display:block;width:1.2em;height:1.2em;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#app #modal.corpsDock .squadTitle svg{color:var(--accent);width:1.56em;height:1.56em}
+#app #modal.corpsDock.corpsRead{--accent:#ff9880}
+#app #modal.corpsDock .squadTitle small{font:700 .88em/1 system-ui;color:var(--accent);background:#8cb6d41c;padding:4px 5px;border-radius:3px}
+#app #modal.corpsDock .squadBank{color:var(--ore);font-size:var(--font);font-weight:700;justify-self:end;padding-right:8px;white-space:nowrap}
+#app #modal.corpsDock .squadTabs{grid-template-columns:1fr 1.48fr 1fr;height:100%;gap:2px}
+#app #modal.corpsDock .squadStrip,#app #modal.corpsDock .squadTools{grid-template-columns:repeat(7,minmax(0,1fr));height:var(--row)}
+#app #modal.corpsDock button{
+  display:flex;align-items:center;justify-content:center;gap:4px;position:relative;inset:auto;
+  margin:0;min-width:0;max-width:none;min-height:0;width:100%;height:100%;padding:2px;
+  line-height:1.14;font-weight:650;font-size:var(--font);letter-spacing:-.035em;white-space:nowrap;
+  background:#21435c58;color:var(--ink);border:1px solid var(--rim);box-shadow:none;border-radius:4px;
+  touch-action:manipulation;clip-path:none;text-shadow:none;opacity:1;transition:background-color .1s,border-color .1s;
+}
+#app #modal.corpsDock button>*{pointer-events:none}
+#app #modal.corpsDock [data-hand]{width:clamp(46px,6.5vw,67px)}
+#app #modal.corpsDock .cmdClose{font-size:23px;padding:0;background:none;border-color:transparent;line-height:1}
+#app #modal.corpsDock .squadTabs button{background:none;color:var(--muted);border-color:transparent;border-radius:3px}
+#app #modal.corpsDock .squadTabs button[aria-pressed=true]{background:var(--field-key,#95f1d8);color:#032323;font-weight:850}
+#app #modal.corpsDock .squadStrip button{text-align:left;gap:0;overflow:hidden}
+#app #modal.corpsDock button[aria-pressed=true]{
+  border-color:var(--accent);color:var(--accent);box-shadow:inset 0 -2px currentColor;
+  background:linear-gradient(125deg,#236057b8,#164a57a8)
+}
+#app #modal.corpsDock .troopArt{width:49%;height:100%;position:relative;display:grid;place-items:center}
+#app #modal.corpsDock .troopArt img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+#app #modal.corpsDock .troopArt svg{width:1.77em;height:1.77em;opacity:.88}
+#app #modal.corpsDock .troopLabel{display:grid;grid-template-columns:1fr;gap:4px;min-width:0;justify-items:start;padding-right:3px}
+#app #modal.corpsDock .squadStrip i{position:absolute;right:4px;top:4px;font-style:normal;font-size:10px;color:#aac2d7;line-height:1}
+#app #modal.corpsDock .squadStrip [data-tier="2"] i{color:#a0cffa}
+#app #modal.corpsDock .squadStrip [data-tier="3"] i{color:#ffd790}
+#app #modal.corpsDock button small,#app #modal.corpsDock .squadFacts small{display:block;font-size:clamp(11px,1.24vw,13px);color:var(--muted);line-height:1.18;letter-spacing:-.025em}
+#app #modal.corpsDock [aria-pressed=true] small{color:var(--accent)}
+#app #modal.corpsDock .squadTools{height:var(--action)}
+#app #modal.corpsDock .squadTools[data-page=ops] button{flex-direction:column;gap:3px}
+#app #modal.corpsDock .squadTools b{display:flex;align-items:center;gap:3px;justify-content:center}
+#app #modal.corpsDock .squadTools [data-target] svg{width:1em;height:1em;color:#dfbbff}
+#app #modal.corpsDock .squadTools [data-target="5"] svg{color:#ffa692}
+#app #modal.corpsDock [data-corps-action=recall]{color:#f8d892;border-color:#d5a5508a;background-color:#55442c85}
+#app #modal.corpsDock .squadTools[data-page=up]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#app #modal.corpsDock .squadTools[data-page=buy]{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}
+#app #modal.corpsDock .squadTools:not([data-page=ops]) button{gap:clamp(6px,1.4vw,18px);background-color:#19555e99;border-color:#7cd6d88f}
+#app #modal.corpsDock .squadTools:not([data-page=ops]) button svg{color:var(--accent);width:1.6em;height:1.6em}
+#app #modal.corpsDock .squadTools:not([data-page=ops]) small{padding-top:2px}
+#app #modal.corpsDock .squadFacts{display:flex;align-items:center;justify-content:center;gap:1.4vw;font-size:var(--font);white-space:nowrap}
+#app #modal.corpsDock button em{font-size:var(--font);color:var(--ore);font-style:normal}
+#app #modal.corpsDock .squadNote{min-height:1.2em;text-align:center;font-size:clamp(10px,1.28vw,12px);color:#b0c7da;line-height:1.3}
+#app #modal.corpsDock:not(.corpsRead) button:disabled{opacity:.6;color:#bed1dc;cursor:default;filter:saturate(.65)}
+#app #modal.corpsDock button.lack em{color:#ff9c85}
+#app #modal.corpsDock button:enabled:active{background-color:#286378}
+#app #modal.corpsDock button:focus-visible{outline:2px solid #ffe59d;outline-offset:1px;z-index:2}
+#app #modal.corpsDock .enemyTitle{font-size:var(--font);font-weight:600;color:var(--muted)}
+@media (max-width:790px),(max-height:400px){
+  #app #modal.open.actionDock.corpsDock{--font:12px;--head:34px;--row:44px;--action:42px;--gap:3px;padding:4px 5px}
+  #app #modal.corpsDock .squadBar{grid-template-columns:max-content 1.65fr minmax(max-content,.6fr) max-content var(--head)}
+  #app #modal.corpsDock .squadTitle{padding-left:3px;gap:4px;padding-right:4px}
+  #app #modal.corpsDock .squadBank{padding-right:4px}
+  #app #modal.corpsDock .squadStrip i{right:2px;top:2px;font-size:9px}
+  #app #modal.corpsDock .troopLabel{gap:2px;padding-right:5px}
+}
+@media (max-width:680px){
+  #app #modal.corpsDock .squadTitle svg{display:none}
+  #app #modal.corpsDock .squadFacts{display:grid;gap:2px;text-align:center;align-content:center}
+  #app #modal.corpsDock .squadStrip i{display:none}
+  #app #modal.corpsDock .troopLabel{padding-right:2px}
+  #app #modal.corpsDock .squadTools [data-corps-action] svg{display:none}
+  #app #modal.corpsDock .troopArt svg{width:1.35em;height:1.35em}
+}
+@media (max-width:510px){
+  #app #modal.open.actionDock.corpsDock{--font:11px}
+  #app #modal.corpsDock .troopArt,#app #modal.corpsDock .squadTitle small{display:none}
+}
+#app[data-training]:has(#modal.open.corpsDock)~#training .trainCoach:not(.wide){
+  top:7px;bottom:auto;max-height:calc(100% - 170px);overflow-y:auto
+}
