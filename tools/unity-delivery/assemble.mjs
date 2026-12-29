@@ -9,6 +9,7 @@ import {attachRemote} from './remote.mjs';
 import {recoverMiners} from './miner-recovery.mjs';
 import {updateTraining} from './squad-training.mjs';
 import {guardWeapons} from './weapon-guards.mjs';
+import {stepSeconds} from './pace.mjs';
 import {enablePhaseOrders} from './phase-orders.mjs';
 import {polishSquadGait} from './squad-gait.mjs';
 import {buildFigureArt} from './figure-art.mjs';
@@ -269,7 +270,7 @@ put('online.js',['choreography.js','elite-action.js','combat-motion.js','skill-s
 put('command.html',shell.replace('<head>','<head>'+init));
 put('index.html',shell);
 put('sw.js',get('sw.js').replace('fetch(event.request).catch','fetch(event.request,{cache:"no-cache"}).catch'));
-const record={version,release:id,art,goal:5000,stepSeconds:.5,interface:'account',renderer:stage?'unity':'three',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:stage&&capable?'unity':'three'},corps:web.corps};
+const record={version,release:id,art,goal:5000,stepSeconds,interface:'account',renderer:stage?'unity':'three',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:stage&&capable?'unity':'three'},corps:web.corps};
 put('three-build.json',JSON.stringify({...web,webVersion:web.webVersion??web.version,version,release:id,engine,unity:u.source},null,2)+'\n');
 put('beta-build.json',JSON.stringify({...beta,version,release:id,engine,unity:u.source})+'\n');
 put('release.json',JSON.stringify(record,null,2)+'\n');

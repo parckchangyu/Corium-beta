@@ -7,6 +7,7 @@ import {polishSquadGait} from './squad-gait.mjs';
 
 const read=name=>readFileSync(join(process.env.CORIUM_PLAYER||'.',name),'utf8');
 const source=read('territos/v17/stage-renderer.js');
+const position=runInNewContext(read('territos/v17/combat-art.js')+'\nCombatArt.position');
 const roster=JSON.parse(read('assets/three/squads/manifest.json')).models;
 const bridge=readFileSync(new URL('./poses.js',import.meta.url),'utf8');
 const slice=(a,b)=>{
@@ -35,7 +36,7 @@ function vec(){
 const node=()=>({position:vec(),rotation:vec(),scale:vec(),visible:true,userData:{unitArt:{}}});
 function fixture({faction='union',role='fire',tier=1,locomotion='foot'}={}){
   const members=Array.from({length:4-tier},(_,index)=>({index,hp:30,progress:0}));
-  const u={x:1,y:2,ix:1,iy:1,serial:1,side:0,tier,role,members,rng:role==='rush'||role==='guard'?1:2};
+  const u={x:1,y:2,ix:1,iy:1,stepDuration:1,serial:1,side:0,tier,role,members,rng:role==='rush'||role==='guard'?1:2};
   const tank=locomotion==='track'||locomotion==='wheel';
   const model={locomotion,depth:.4,bind:{points:Array.from({length:7},vec),hull:tank,wing:locomotion==='hover',beast:locomotion==='beast'}};
   const platoon=members.map(({index})=>({index,h:.66,model,tank,deck:node(),pivot:node(),shadow:node(),swing:node(),flash:node(),
@@ -48,24 +49,51 @@ test('the packaged renderer uses one member movement pass',()=>{
   assert.ok(source.includes('The formation follows the route.'));
   assert.ok(polishSquadGait(source)===source);
 });
-test('every member crosses once in 0.5 seconds, with stagger and fixed foot plants',()=>{
+test('every member crosses once in one second, with stagger and fixed foot plants',()=>{
   assert.equal(roster.length,84);
   for(const spec of roster){
-    const a=fixture(spec),before=JSON.stringify(a.u);
-    const poses=k=>a.at(k/60,{x:1,y:1+k/30,moving:true,travel:k/30});
+    const a=fixture(spec);
+    a.u.stepAt=0;
+    const before=JSON.stringify(a.u);
+    const poses=k=>a.at(k/60,position(a.u,k/60));
     const start=poses(0),ys=start.map(v=>v.y);
-    for(let k=1;k<=30;k++){
+    for(let k=1;k<=60;k++){
       const p=poses(k);
       p.forEach((v,j)=>{
         assert.ok([v.x,v.y,v.yaw,v.dx,v.dy,v.dz,v.pitch,v.twist,v.roll,v.scale].every(Number.isFinite));
         assert.ok(v.y>ys[j]);ys[j]=v.y;
       });
-      if(k===15)assert.equal(new Set(p.map((v,j)=>(v.y-start[j].y).toFixed(4))).size,p.length);
+      if(k===30)assert.equal(new Set(p.map((v,j)=>(v.y-start[j].y).toFixed(4))).size,p.length);
     }
     ys.forEach((y,j)=>assert.ok(Math.abs(y-start[j].y-1)<1e-7));
     assert.equal(JSON.stringify(a.u),before);
   }
 });
+test('walking and slowed marches keep three weight transfers per cell for every squad size',()=>{
+  for(const tier of [1,2,3])for(const duration of [.5,1,1.5]){
+    const {u,at,platoon}=fixture({tier});
+    u.stepAt=0;u.stepDuration=duration;
+    const legs=platoon.map(()=>[]),frames=duration*120;
+    const marks=[];
+    for(let k=0;k<=frames;k++){
+      at(k/120,position(u,k/120));
+      platoon.forEach((n,j)=>legs[j].push(n.skeleton.bones[3].rotation.x));
+    }
+    for(const leg of legs){
+      assert.ok(Math.abs(leg[0])<1e-7&&Math.abs(leg.at(-1))<1e-7);
+      const peaks=[];
+      for(let k=1;k<leg.length-1;k++){
+        const a=Math.abs(leg[k]);
+        if(a>Math.abs(leg[k-1])&&a>=Math.abs(leg[k+1]))peaks.push(k);
+      }
+      assert.equal(peaks.length,3);
+      marks.push(peaks.join('/'));
+    }
+    assert.equal(new Set(marks).size,4-tier);
+    assert.ok(platoon.every(n=>duration===.5?n.loading===1:n.loading<1));
+  }
+});
+
 test('opposite targets turn soldiers independently without pulling the formation around',()=>{
   const {u,i,at}=fixture();
   u.mode='combat';
@@ -100,8 +128,8 @@ test('different legs and root velocities stay in formation across frame rates an
     const {u,i,at}=fixture();
     const members=structuredClone(u.members);
     const begin=at(0,{x:1,y:1,moving:true,travel:0});
-    for(let step=1;step<=fps/2;step++){
-      const travel=step/(fps/2);
+    for(let step=1;step<=fps;step++){
+      const travel=step/fps;
       // Match the per-snapshot replacement of soldiers in a network room.
       u.members=structuredClone(members);
       const frame=at(step/fps,{x:1,y:1+travel,moving:true,travel});

@@ -60,10 +60,10 @@ test('a scoped unit opens distance while returning fire',()=>{
   const {e,buy}=room();
   const sniper=buy(0,'sniper',5,3);
   const rush=buy(1,'rush',5,4);
-  e.step(.55);
+  e.step(1.05);
   assert.ok(sniper.members[0].strike);
   assert.ok(Math.max(Math.abs(sniper.x-rush.x),Math.abs(sniper.y-rush.y))>1);
-  assert.equal(sniper.stepDuration,.5);
+  assert.equal(sniper.stepDuration,1);
 });
 
 test('medical triage protects a critically wounded soldier before routine damage',()=>{
@@ -94,7 +94,8 @@ test('a manual assault remains effective on every map, for all attack distances'
     const {e,s,buy,order}=room(stage);
     const t=buy(0,role),before=s.carrierHP[1];
     assert.ok(order(t,3));
-    e.step(12);
+    // Allow the same twelve-tile approach plus the original firing window.
+    for(let i=0;i<480&&s.carrierHP[1]===before;i++)e.step(.05);
     assert.ok(s.carrierHP[1]<before,'stage '+stage+' '+role);
     assert.equal(t.directive,3);
   }

@@ -16,7 +16,7 @@ export function polishSquadGait(source){
     if(i<0||j<i)throw Error('Squad motion section: '+a);
     swap(text.slice(i,j),after+'\n');
   };
-  // Keep a stagger inside each half-second crossing. Both endpoints agree
+  // Keep a stagger inside each one-second crossing. Both endpoints agree
   // with CombatArt.position. The wave and member position use the same phase.
   swap("for(const k of ['faced','from','target','start','lastTime'])row[k]=prior[k];",
     "for(const k of ['faced','target','lastTime','slotX','slotZ','tight','bearings','arcs','postures'])row[k]=prior[k];");
@@ -54,7 +54,7 @@ export function polishSquadGait(source){
   section('      const f=p.travel??p.progress??0;', '      const ax=(u.ix-u.x||0)*lag',`
       // Each fireteam has a point, a steady pace and a tail. Swap the
       // flanks on alternate deployments. The derivative stays positive,
-      // and all roots cross the same cell boundary on the half-second.
+      // and the stagger eases out before the next shared foot plant.
       if(n.pace==null){
         const left=(u.serial+u.side)%2===0?1:-1;
         const slot=count===1?0:count===2?(n.index===0?left:-left):
@@ -66,8 +66,9 @@ export function polishSquadGait(source){
         n.hand=hash(n.seed,19)<.5?-1:1;
       }
       const f=clamp(p.travel??p.progress??0);
+      const staggerEnvelope=4*f*(1-f);
       const lag=!e.reduced&&started&&m.hp>0?
-        -4*f*(1-f)*(n.offset+.009*Math.sin(TAU*f+n.phase)):0;
+        -staggerEnvelope*staggerEnvelope*(n.offset+.009*Math.sin(TAU*f+n.phase)):0;
       n.travel=f-lag;`);
   section('      const shot=m.strike,recent=', '      pose(n,row,u,m,p,e,time,current,exit,goal);',`
       const shot=m.strike,age=time-(shot?.at??-100);
@@ -204,7 +205,11 @@ export function polishSquadGait(source){
     const cock=smooth(windup/.42)*(1-smooth((windup-.47)/.53));
     const aim=ranged?Math.max(prepare,attack):0;
     const cycle=n.travel,plant=Math.sin(cycle*Math.PI);
-    const drive=walking?smooth(plant*4):0;
+    // Three weight transfers per tile, now three per second at walking
+    // pace. Preserve reach while softening the run's lift and forward lean.
+    // Only locomotion responds to slow terrain, never work or combat beats.
+    const loading=n.loading=.52+.48*clamp(.5/(u.stepDuration||1));
+    const drive=walking?smooth(plant*4)*loading:0;
     const swingPhase=Math.PI*(3*cycle+(u.ix||0)+(u.iy||0)+index)+
       plant*(n.pace*3.7+.36*Math.sin(n.phase));
     const stride=walking?Math.sin(swingPhase):0;
@@ -236,7 +241,7 @@ export function polishSquadGait(source){
       support?.19*follow-.16*prepare:control?.16*attack-.15*prepare:
       (sniper?.031:.079)*attack-.063*follow;
     const altitude=wing&&!dead?.084+(still?0:.038*inhale+.018*Math.sin(breath*1.81)):0;
-    const spring=walking&&!tank&&!wing?(beast?.047:.031)*stride*stride:0;
+    const spring=walking&&!tank&&!wing?(beast?.047:.031)*stride*stride*loading:0;
     // The base has regained its footing before the shoulder or barrel
     // finishes damping. Only the upper gesture continues into the hold.
     const slide=ranged?-profile.kick*(kick*1.18-.2*settle)*smooth((.36-elapsed)/.15):
@@ -322,7 +327,7 @@ export function polishSquadGait(source){
   swap('const advance=beast?.202:.255;',`const advance=beast?.202:.255;
       // Counter the body's vertical travel on the supporting foot. The
       // opposite diagonal continues to lift on a four-legged miniature.
-      const rise=h*(beast?.047:.031)*step*step;
+      const rise=h*(beast?.047:.031)*step*step*n.loading;
       leg.position.y-=rise;if(beast)arm.position.y-=rise;`);
   swap('arm.rotation.set(-lead*.144-.16*fire', 'arm.rotation.set(-lead*.144*(1-.85*Math.max(aim,fire))-.16*fire');
   return source.slice(0,start)+text+source.slice(end);

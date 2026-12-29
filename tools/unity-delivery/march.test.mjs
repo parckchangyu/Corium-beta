@@ -26,7 +26,7 @@ test('4999 is below the target, 5000 wins for either seat, hull destruction stil
     assert.equal(k.s.winner,side);assert.equal(k.s.endReason,'carrier-destroyed');
   }
 });
-test('every faction, role and rank uses the same 500 ms step on a clear route',()=>{
+test('every faction, role and rank uses the same one second step on a clear route',()=>{
   for(const pair of [0,2]){
     const roles=Object.keys(room(pair).s.corps[0]);
     for(const role of roles)for(const tier of [1,2,3]){
@@ -39,9 +39,9 @@ test('every faction, role and rank uses the same 500 ms step on a clear route',(
         assert.equal(t.members.length,4-tier);
         assert.ok(e.act(side,{type:'squad',serial:t.serial,index:role==='mining'?0:3}));
       }
-      e.step(.55);
+      e.step(1.05);
       for(const t of s.troops.filter(t=>t.role===role)){
-        assert.equal(t.stepDuration,.5,[pair,t.side,role,tier,t.x,t.y].join(' '));
+        assert.equal(t.stepDuration,1,[pair,t.side,role,tier,t.x,t.y].join(' '));
       }
     }
   }
@@ -56,9 +56,9 @@ function action(){
   }
   s.left=.05;e.step(.1);
   const [a,b]=s.captains;
-  assert.equal(a.stepDuration,.5);assert.equal(b.stepDuration,.5);
+  assert.equal(a.stepDuration,1);assert.equal(b.stepDuration,1);
   assert.deepEqual(point(a),[4,1]);assert.deepEqual(point(b),[4,8]);
-  e.step(.5);
+  e.step(1);
   for(const u of [a,b]){
     u.autoShotsLeft=0;u.stepAt=null;u.order=null;u.strike=null;u.windup=null;u.commands=[];
   }
@@ -69,15 +69,15 @@ test('finished elite walks independently round a rock while the other is still a
   Object.assign(a,{x:1,y:1});s.wallCells.add(12);
   Object.assign(b,{x:3,y:8,autoShotsLeft:3,order:{kind:'guard'},commands:['guard'],actionIndex:0});
   let steps=0,last=-1;
-  for(let n=0;n<64;n++){
+  for(let n=0;n<120;n++){
     const prev={...a};
     e.step(.05);
     assert.ok(dist(a,prev)<=1);
     assert.notDeepEqual(point(a),[2,1]);
     if(dist(a,prev)){
-      assert.equal(a.stepDuration,.5);assert.equal(a.locomotion.regroup,true);
+      assert.equal(a.stepDuration,1);assert.equal(a.locomotion.regroup,true);
       assert.deepEqual([a.sx,a.sy],point(prev));
-      if(last>=0)assert.ok(Math.abs(a.stepAt-last-.5)<1e-6);
+      if(last>=0)assert.ok(Math.abs(a.stepAt-last-1)<1e-6);
       last=a.stepAt;steps++;
     }
   }
@@ -96,10 +96,10 @@ test('a late displacement crosses into planning on foot and preserves the next o
     for(const seat of [0,1]){
       const frame=FriendCodec.decode(project(s,seat));
       const u=frame.captains.find(v=>v.side===seat);
-      assert.deepEqual(point(u),[2+i,1]);assert.equal(u.stepDuration,.5);
+      assert.deepEqual(point(u),[2+i,1]);assert.equal(u.stepDuration,1);
       assert.equal(u.sx,1+i);
     }
-    e.step(.45);
+    e.step(.95);
   }
   e.step(.1);assert.deepEqual(point(a),[4,1]);assert.ok(!a.rejoining);
   assert.deepEqual(a.route,[{x:4,y:2}]);
@@ -110,4 +110,27 @@ test('two returning elites exchange cells with matched passing strides',()=>{
   e.step(.05);assert.deepEqual(point(a),[4,1]);assert.deepEqual(point(b),[3,1]);
   assert.ok(a.passing&&b.passing);assert.equal(a.stepAt,b.stepAt);
   assert.equal(s.phase,'action');
+});
+
+test('a legal five-tile move retains the final tile and the full stride in both seat projections',()=>{
+  const pair=[['black_comet','B'],['astra','A']].map(([faction,p])=>({
+    faction,captain:p+'06',squad:[6,2,3,4,5].map(i=>({id:p+'0'+i,level:1}))
+  }));
+  const e=createEngine({source,stage:1,seed:42,players:pair}),s=e.state();
+  s.troops=[];s.obstacles=[];s.wallCells=new Set();s.environment.rocks=[];s.corium=[1500,1500];
+  const id='B06';
+  assert.ok(e.act(0,{type:'deploy',id,x:4,y:0}));
+  assert.ok(e.act(0,{type:'move',id,x:9,y:0}));
+  s.left=.05;e.step(.1);
+  const a=s.captains[0],start=a.stepAt;
+  for(let i=0;i<5;i++){
+    for(const seat of [0,1]){
+      const u=FriendCodec.decode(project(s,seat)).captains.find(c=>c.id===id);
+      assert.deepEqual([u.sx,u.x,u.y,u.stepDuration],[4+i,5+i,0,1]);
+      assert.ok(Math.abs(u.stepAt-start-i)<1e-6);
+    }
+    e.step(1);
+  }
+  assert.equal(a.motion.status,'done');
+  assert.equal(a.x,9);assert.ok(!a.motion.failure);
 });
