@@ -2,11 +2,12 @@
 // native resolution, with its original framing, relief and coverage.
 ;(()=>{
   const sides={U:'union',B:'black_comet',A:'astra',M:'monarch'};
+  // Common, silver, gold, sapphire, amethyst, emerald, holographic.
   const metals=[null,
     ['080f1b','26323e','596d7f','a8bdcc','e3e9ee','fffdf7'],
+    ['160a04','452209','915313','e39d2c','ffe697','ffffed'],
     ['050c1f','0c2349','185195','408ddc','9fe2ff','f4fdff'],
     ['10071b','311848','653692','ae6bd9','f2baff','fff6ec'],
-    ['160a04','452209','915313','e39d2c','ffe697','ffffed'],
     ['001613','02372f','047056','1bc594','93ffde','fffee5'],
     ['0b0d20','212343','505c86','8faacc','cfe8fa','ffffff']
   ].map(p=>p?.map(hex=>[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16))));
