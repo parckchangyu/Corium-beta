@@ -314,6 +314,12 @@ namespace Corium.V2
         Stripe(R(r.x+r.width*.28f,r.y,38,4),Fade(line,.68f));
     }
     void OnGUI(){
+        if(sharedStage){
+#if UNITY_WEBGL && !UNITY_EDITOR
+            ReportRepaint();
+#endif
+            return;
+        }
         if(Event.current.type==EventType.Layout)return;
         Layout();
         if(Portrait||error!=""){

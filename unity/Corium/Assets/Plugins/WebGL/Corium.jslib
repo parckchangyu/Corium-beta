@@ -4,6 +4,8 @@ mergeInto(LibraryManager.library,{
     window['coriumOnlineCapable']=1;
     window['coriumReady']='2.000';
   },
+  CoriumIsStage: function(){return window['CoriumStage']===true?1:0;},
+  CoriumStageFailed: function(){window['coriumStageFailed']=1;},
   CoriumIsOnline: function(){return window['CoriumOnline']===true?1:0;},
   CoriumOpenPortal: function(friends){
     var route=friends?'friends':'hq';

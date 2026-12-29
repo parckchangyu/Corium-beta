@@ -24,6 +24,26 @@ namespace Corium.V2
         Transform land, props;
         int stage, region, lastView = -1;
         float manual, bearing;
+        int boardSize=Size, builtSize;
+        bool webCamera;
+        float stageTurn;
+        Vector2 stageOrigin, stageSpan;
+        float Mid => (boardSize-1)*.5f;
+
+        // The browser has already resolved pan, zoom, carrier travel, cinematics
+        // and the fractional orbit. Units are quarter turns, a top-left
+        // normalized origin and two visible spans in cells. Call before Show.
+        public void StageCamera(float turn,float x,float y,float width,float height,int span=Size)
+        {
+            if (!(width>0 && height>0) || float.IsNaN(turn+x+y+width+height) ||
+                float.IsInfinity(turn+x+y+width+height))
+                throw new ArgumentException("Invalid stage projection");
+            stageOrigin = new Vector2(x,y);
+            stageSpan = new Vector2(width,height);
+            stageTurn = turn;
+            boardSize = span==8 ? 8 : Size;
+            webCamera = true;
+        }
         Vector2Int selection = new Vector2Int(-1, -1);
         Color32[] marks = new Color32[Size * Size];
         Color32[] nextMarks = new Color32[Size * Size];
@@ -88,6 +108,8 @@ namespace Corium.V2
             renderer.receiveShadows = material == ground;
             renderer.lightProbeUsage = LightProbeUsage.Off;
             renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            if (parent == props && !casts && boardSize != Size)
+                p.localScale = new Vector3(boardSize/(float)Size,1,boardSize/(float)Size);
             return p;
         }
 
@@ -112,7 +134,7 @@ namespace Corium.V2
 
         public Vector3 Point(float x, float y)
         {
-            float u = x - Centre, v = Centre - y;
+            float u = x - Mid, v = Mid - y;
             return new Vector3(u, Height(u,v), v);
         }
 
@@ -120,13 +142,31 @@ namespace Corium.V2
         // Sampling those actual triangles keeps footsteps attached to the terrain.
         float Height(float x, float z)
         {
+            x *= Size/(float)boardSize;
+            z *= Size/(float)boardSize;
             if (Mathf.Abs(x) >= Half || Mathf.Abs(z) >= Half) return 0;
             float u = (Half + x) * ((Samples-1f)/Size);
             float v = (Half - z) * ((Samples-1f)/Size);
+            // The original coastal painter eases between the 8x8 stand
+            // heights. They are the centres of the authored 12-step cells.
+            if (webCamera && region==0)
+            {
+                float a0=u/12f-.5f, b0=v/12f-.5f;
+                if (a0<=0 || b0<=0 || a0>=7 || b0>=7) return 0;
+                int ix=(int)a0, iy=(int)b0;
+                int start=6+12*ix+(6+12*iy)*Samples, next=start+12*Samples;
+                float fx=Mathf.SmoothStep(0,1,(a0-ix-.15f)/.7f);
+                float fy=Mathf.SmoothStep(0,1,(b0-iy-.15f)/.7f);
+                return Mathf.Lerp(Mathf.Lerp(bed[start],bed[start+12],fx),
+                                  Mathf.Lerp(bed[next],bed[next+12],fx),fy);
+            }
             int i = Mathf.Min(Samples-2,(int)u), j = Mathf.Min(Samples-2,(int)v);
             float a = u-i, b = v-j;
             int k = j * Samples + i;
             float h = bed[k], diag = bed[k+Samples+1];
+            if (webCamera)
+                return a+b<=1 ? (1-a-b)*h+a*bed[k+1]+b*bed[k+Samples]
+                              : (a+b-1)*diag+(1-a)*bed[k+Samples]+(1-b)*bed[k+1];
             return a >= b ? h*(1-a) + bed[k+1]*(a-b) + diag*b
                           : h*(1-b) + bed[k+Samples]*(b-a) + diag*a;
         }
@@ -142,15 +182,16 @@ namespace Corium.V2
             // Bound the hit to the field's vertical envelope, excluding props.
             float near = (.4f-ray.origin.y)/ray.direction.y;
             float far = (-.4f-ray.origin.y)/ray.direction.y;
-            for (int i=0; i<17; ++i)
+            if (webCamera) near=far=-ray.origin.y/ray.direction.y;
+            for (int i=0; !webCamera && i<17; ++i)
             {
                 float t = (near+far)*.5f;
                 var p = ray.GetPoint(t);
                 if (p.y > Height(p.x,p.z)) near=t; else far=t;
             }
             var hit = ray.GetPoint((near+far)*.5f);
-            int col = Mathf.FloorToInt(hit.x + Half), row = Mathf.FloorToInt(Half - hit.z);
-            if ((uint)col >= Size || (uint)row >= Size) return false;
+            int col = Mathf.FloorToInt(hit.x + boardSize*.5f), row = Mathf.FloorToInt(boardSize*.5f - hit.z);
+            if ((uint)col >= boardSize || (uint)row >= boardSize) return false;
             x=col; y=row;
             return true;
         }
@@ -166,7 +207,7 @@ namespace Corium.V2
         }
         public void Select(int x,int y)
         {
-            var p = (uint)x < Size && (uint)y < Size ? new Vector2Int(x,y) : new Vector2Int(-1,-1);
+            var p = (uint)x < boardSize && (uint)y < boardSize ? new Vector2Int(x,y) : new Vector2Int(-1,-1);
             if (selection == p) return;
             selection = p;
             SetFocus();
@@ -188,9 +229,10 @@ namespace Corium.V2
             if (frame == null || !Camera) return;
             int nextStage = Mathf.Clamp(frame.stage,1,20);
             var home = frame.houses != null && frame.houses.Length > 0 ? frame.houses[0] : null;
-            bool reload = stage != nextStage;
+            bool reload = stage != nextStage || builtSize != boardSize;
             if (reload)
             {
+                builtSize = boardSize;
                 stage = nextStage;
                 region = (stage-1)/5;
                 lastView = -1;
@@ -198,6 +240,7 @@ namespace Corium.V2
                 Select(-1,-1);
                 Retire(land,landAssets);
                 land = Child("Region " + RegionNames[region] + " / " + stage,transform);
+                land.localScale=new Vector3(boardSize/(float)Size,1,boardSize/(float)Size);
                 ground.SetFloat("_Region",region);
                 Array.Clear(views,0,views.Length);
                 if (region == 0) Coast(); else Plateau();
@@ -205,7 +248,8 @@ namespace Corium.V2
             }
             // Read the animated carrier position, not the target berth. This
             // follows its departure clock through a turn, pause or replay.
-            bearing = home == null ? 0 : Mathf.Atan2(home.x-Centre,home.y-Centre)*Mathf.Rad2Deg;
+            bearing = webCamera ? -90f*stageTurn :
+                home == null ? 0 : Mathf.Atan2(home.x-Centre,home.y-Centre)*Mathf.Rad2Deg;
             Pose();
             if (MapChanged(frame) || reload)
             {
@@ -225,11 +269,23 @@ namespace Corium.V2
             var axis = new Vector3(s*cp,PitchSin,-c*cp);
             var t = Camera.transform;
             t.rotation = Quaternion.LookRotation(-axis,Vector3.up);
-            // Both carriers, all four corners and their silhouettes must fit
-            // between the bottom controls (15%) and the upper readout (8%).
-            float half = Mathf.Max(6.12f,7.54f/Mathf.Max(.3f,Camera.aspect));
-            Camera.orthographicSize = half;
-            t.position = 30f*axis + (.51f-.07f*half)*t.up;
+            if (webCamera)
+            {
+                // Unity reflects the source Z coordinate. Translate along the
+                // image plane to match the original asymmetric camera frustum.
+                Camera.aspect=stageSpan.x/stageSpan.y;
+                Camera.orthographicSize=stageSpan.y*.5f;
+                t.position=30f*axis + (.5f-stageOrigin.x)*stageSpan.x*t.right
+                    + (stageOrigin.y-.5f)*stageSpan.y*t.up;
+            }
+            else
+            {
+                float half = Mathf.Max(6.12f,7.54f/Mathf.Max(.3f,Camera.aspect));
+                Camera.orthographicSize = half;
+                t.position = 30f*axis + (.51f-.07f*half)*t.up;
+            }
+            ground.SetVector("_StageGrid",new Vector4(boardSize*.5f,boardSize/(float)Size,
+                webCamera ? cp/PitchSin : 0,webCamera ? 1 : 0));
             ground.SetVector("_Bearing",new Vector4(c,-s,s,c));
             if (region == 0) return;
             // The four baked views use the original Blender coordinate basis.
@@ -280,6 +336,6 @@ namespace Corium.V2
             return false;
         }
 
-        static bool Inside(Cell p) => p!=null && (uint)p.x < Size && (uint)p.y < Size;
+        bool Inside(Cell p) => p!=null && (uint)p.x < boardSize && (uint)p.y < boardSize;
     }
 }

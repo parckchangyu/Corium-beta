@@ -1,121 +1,201 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace Corium.V2
 {
     public sealed partial class Actors
     {
-        // The GLBs have sparse curves (e.g. guard animates the left knee;
-        // attack and idle never touch it). Reset the bound joints before
-        // sampling. Otherwise the last guard pose leaks into every later clip.
+        // Offline counterpart to FollowStage. Each score was played on the
+        // corresponding approved skeleton by applyPolishedPose, including its
+        // grip constraints, foot solver and contact poses. No combat RNG here.
         sealed class EliteRig
         {
-            readonly struct Joint
-            {
-                readonly Transform bone;
-                readonly Quaternion rotation;
-                readonly Vector3 offset;
-
-                public Joint(Transform node)
-                {
-                    bone=node;
-                    rotation=node.localRotation;
-                    offset=node.localPosition;
-                }
-                public void Reset()
-                {
-                    bone.localRotation=rotation;
-                    bone.localPosition=offset;
-                }
-            }
-
-            readonly Joint[] joints;
-            readonly Transform hips, chest, head, arm, forearm, support;
+            const int FrameBytes=51;
+            const int BoneCount=15;
+            readonly Transform[] bones=new Transform[BoneCount];
+            readonly Quaternion[] rest=new Quaternion[BoneCount];
+            readonly Vector3[] offsets=new Vector3[BoneCount];
+            readonly Quaternion[] from=new Quaternion[BoneCount];
+            Vector3 fromHip;
+            string lastClip;
+            float previous=-1,transition=-1,blendSpan;
+            Dictionary<string,Curve> score;
+            bool initialized;
+            static readonly Dictionary<string,Dictionary<string,Curve>> library=
+                new Dictionary<string,Dictionary<string,Curve>>();
+            static readonly HashSet<char> loaded=new HashSet<char>();
+            static readonly string[] Strike={"attack0","attack1","attack2","attack3","attack4","attack5"};
+            static readonly string[] Gather={"wind0","wind1","wind2","wind3","wind4","wind5"};
 
             public EliteRig(Transform root)
             {
-                var bones=new List<Joint>(15);
-                foreach (var bone in root.GetComponentsInChildren<Transform>(true))
-                {
-                    switch (bone.name)
-                    {
-                        case "pelvis": hips=bone; break;
-                        case "chest": chest=bone; break;
-                        case "head": head=bone; break;
-                        case "right_upper_arm": arm=bone; break;
-                        case "left_upper_arm": support=bone; break;
-                        case "right_forearm": forearm=bone; break;
-                        case "left_forearm": case "left_hand": case "right_hand":
-                        case "right_thigh": case "left_thigh":
-                        case "right_shin": case "left_shin":
-                        case "right_foot": case "left_foot": break;
-                        default: continue;
-                    }
-                    bones.Add(new Joint(bone));
+                foreach(var bone in root.GetComponentsInChildren<Transform>(true)){
+                    int n=System.Array.IndexOf(StageJoints,bone.name);
+                    if(n<0)continue;
+                    bones[n]=bone;rest[n]=bone.localRotation;offsets[n]=bone.localPosition;
                 }
-                joints=bones.ToArray();
+            }
+            static Dictionary<string,Curve> Load(string id)
+            {
+                if(loaded.Add(id[0])){
+                    var bank=Resources.Load<TextAsset>("Corium/EliteMotion"+id[0]);
+                    if(bank){
+                        byte[] bytes=bank.bytes;
+                        using(var reader=new BinaryReader(new MemoryStream(bytes,false))){
+                            if(reader.ReadString()=="EM2")while(reader.BaseStream.Position<bytes.Length){
+                                var key=reader.ReadString();
+                                int count=reader.ReadByte();
+                                var curves=new Dictionary<string,Curve>(count);
+                                for(int i=0;i<count;i++){
+                                    var name=reader.ReadString();
+                                    int frames=reader.ReadByte();
+                                    curves[name]=new Curve(bytes,(int)reader.BaseStream.Position,frames);
+                                    reader.BaseStream.Position+=frames*FrameBytes;
+                                }
+                                library[key]=curves;
+                            }
+                        }
+                    }
+                }
+                library.TryGetValue(id,out var result);
+                return result;
             }
 
-            static void Sample(View v,AnimationClip clip,float fraction)
+            readonly struct Curve
             {
-                clip.SampleAnimation(v.clipRoot,Mathf.Clamp01(fraction)*Mathf.Max(0,clip.length-.0001f));
+                readonly byte[] data;
+                readonly int start,count;
+                public Curve(byte[] bytes,int offset,int frames){data=bytes;start=offset;count=frames;}
+                float Log(int i){
+                    float s=(data[i]<128?data[i]:data[i]-256)/127f;
+                    return s*Mathf.Abs(s);
+                }
+                float Coord(int i){
+                    int raw=data[i]+256*data[i+1];
+                    return (raw<32768?raw:raw-65536)*.0001f;
+                }
+                // glTFast reflects local X. Rotations use the same reflection
+                // as ReplayJoints, including forearm and boot axes.
+                Quaternion Rotation(int i){
+                    var axis=new Vector3(Log(i),-Log(i+1),-Log(i+2));
+                    float angle=axis.magnitude*180f;
+                    return angle<.0001f?Quaternion.identity:Quaternion.AngleAxis(angle,axis);
+                }
+                Vector3 Hip(int i)=>new Vector3(-Coord(i+45),Coord(i+47),Coord(i+49));
+                public void Apply(Transform[] rig,float fraction,bool lowerOnly=false){
+                    float f=Mathf.Clamp01(fraction)*(count-1);
+                    int index=Mathf.Min(count-2,Mathf.FloorToInt(f));
+                    int a=start+index*FrameBytes,b=a+FrameBytes;
+                    float k=f-index;
+                    if(rig[0])rig[0].localPosition=Vector3.Lerp(Hip(a),Hip(b),k);
+                    for(int j=0;j<BoneCount;j++){
+                        if(!rig[j]||(lowerOnly&&j>0&&j<9))continue;
+                        rig[j].localRotation=Quaternion.Slerp(Rotation(a+j*3),Rotation(b+j*3),k);
+                    }
+                }
+            }
+            public static float HitSpan(string result){
+                switch(result){
+                    case "intercept":return .16f;
+                    case "graze":return .225f;
+                    case "predicted":return .46f;
+                    default:return .295f;
+                }
             }
 
             public void Play(View v,Combatant u,string clip,float age,float t)
             {
-                foreach (var joint in joints) joint.Reset();
-                if (!v.clips.TryGetValue(clip,out var motion) && !v.clips.TryGetValue("idle",out motion)) return;
-                float local=(t+v.delay)*v.rate;
-                float walk=Mathf.Repeat(v.travelled*(u.faction=="astra"?1.22f:1.42f),1);
-                bool layered=u.moving&&(clip=="hit"||clip=="attack"||clip=="critical"||clip=="heal");
-                Vector3 gait=default;
-                if (layered && hips && v.clips.TryGetValue("walk",out var legs))
-                {
-                    Sample(v,legs,walk);
-                    gait=hips.localPosition;
+                if(!initialized){score=Load(u.id);initialized=true;}
+                float local=t+Noise(v.seed,12)*9f;
+                // The web solver has already positioned both heel strikes in
+                // travel space. One right/left pair per tile, never per second.
+                float walk=Mathf.Clamp01(u.step);
+                string key=clip;
+                float f;
+                switch(clip){
+                    case "walk":f=walk;break;
+                    case "idle":f=Mathf.Repeat(local,10f)/10f;break;
+                    case "guard":f=age/.36f;break;
+                    case "wind":key=Gather[v.strikes%6];f=age/Mathf.Max(.001f,u.windupSpan);break;
+                    case "attack":key=Strike[Mathf.Max(0,v.strikes-1)%6];f=age/.38f;break;
+                    case "critical":f=age/.516f;break;
+                    case "hit":
+                        if(u.impactResult=="predicted"||u.impactResult=="intercept"||u.impactResult=="graze")key=u.impactResult;
+                        f=age/HitSpan(u.impactResult);break;
+                    case "cast":f=age/Mathf.Max(.01f,u.castSpan);break;
+                    case "skill":f=age/.62f;break;
+                    case "dodge":f=age/.36f;break;
+                    case "death":f=age/.8f;break;
+                    case "deploy":f=age/.7f;break;
+                    case "retreat":f=age/.58f;break;
+                    case "heal":f=age/.4f;break;
+                    default:key="idle";f=0;break;
                 }
-                else layered=false;
-
-                float fraction;
-                switch (clip)
-                {
-                    case "walk": fraction=walk; break;
-                    case "idle": fraction=Mathf.Repeat(local/Mathf.Max(.01f,motion.length),1); break;
-                    case "guard": fraction=age/.28f; break;
-                    // Authored contact keyframes are at 240/520 and 300/680 ms.
-                    case "attack": fraction=Mathf.Lerp(.24f/.52f,1,age/.38f); break;
-                    case "critical": fraction=Mathf.Lerp(.30f/.68f,1,age/.38f); break;
-                    case "hit": fraction=age/.22f; break;
-                    case "death": fraction=age/1.12f; break;
-                    case "deploy": fraction=age/.65f; break;
-                    case "retreat": fraction=age/.94f; break;
-                    case "heal": fraction=age/.40f; break;
-                    case "dodge": fraction=age/.48f; break;
-                    case "skill": fraction=age/.50f; break;
-                    default: fraction=age/Mathf.Max(.01f,motion.length); break;
+                if((clip=="cast"||clip=="skill")&&score!=null&&!string.IsNullOrEmpty(u.skillId)){
+                    string phrase=clip+u.skillId;
+                    if(score.ContainsKey(phrase))key=phrase;
                 }
-                Sample(v,motion,fraction);
-                if (layered) hips.localPosition=gait;
-                if (clip!="idle"&&clip!="walk"&&clip!="guard"&&clip!="attack"&&clip!="critical") return;
+                if(score==null||!score.TryGetValue(key,out var pose)){
+                    // Sparse source curves need a neutral reset even on an old,
+                    // unpacked project without a score bank.
+                    for(int j=0;j<BoneCount;j++)if(bones[j]){
+                        bones[j].localRotation=rest[j];bones[j].localPosition=offsets[j];
+                    }
+                    if(clip=="wind"){clip="attack";f*=.38f;}
+                    else if(clip=="attack")f=Mathf.Lerp(.24f/.52f,1,f);
+                    else if(clip=="critical")f=Mathf.Lerp(.30f/.68f,1,f);
+                    if(v.clips.TryGetValue(clip,out var motion))motion.SampleAnimation(v.clipRoot,Mathf.Clamp01(f)*Mathf.Max(0,motion.length-.0001f));
+                    return;
+                }
 
-                bool feral=u.faction=="astra", clockwork=u.faction=="monarch";
-                bool ragged=u.faction=="black_comet";
-                float breathing=Mathf.Sin(local*(feral?3.56f:2.56f));
-                float attention=Smooth(v.aimBlend);
-                float idle=clip=="idle"?1-attention:0;
-                float scan=IdleSignal(v,local,out float shift)*idle;
-                if (clockwork) scan=Latch(scan);
-                float align=Mathf.Clamp(Mathf.DeltaAngle(v.yaw,180f-u.heading),-28f,28f);
-                float raise=clip=="guard"?0:attention*(u.rng>1?1:.33f);
-                float recoil=Recent(t,u.attackAt,.37f)?Mathf.Exp(-(t-u.attackAt)*11f):0;
-                float tilt=idle*(ragged?4.6f:feral?3.6f:1.6f)*shift;
-                if (head) head.localRotation*=Quaternion.Euler(
-                    tilt+(feral?3.1f:1.3f)*breathing-2*raise,scan*(feral?27:19)+align*.34f,-tilt*.73f);
-                if (chest) chest.localRotation*=Quaternion.Euler(
-                    raise*4f-recoil*3,scan*6+align*.57f,(ragged?2.3f:1.2f)*breathing*idle);
-                if (arm) arm.localRotation*=Quaternion.Euler(-7*raise+tilt,-3*raise,-recoil*4);
-                if (support) support.localRotation*=Quaternion.Euler(-4f*raise,2*raise,tilt);
-                if (forearm) forearm.localRotation*=Quaternion.Euler(-6*raise+shift*idle*5,0,0);
+                bool contact=clip=="attack"||clip=="critical"||clip=="skill"||clip=="hit";
+                if(t<previous||previous<0||t-previous>.25f)blendSpan=0;
+                else if(lastClip!=key){
+                    // A confirmed contact must be visible even after a skipped
+                    // frame. Only the non-impact transitions borrow a pose.
+                    transition=t;
+                    blendSpan=contact?0:clip=="idle"?.115f:clip=="walk"?.055f:.05f;
+                    for(int j=0;j<BoneCount;j++)if(bones[j])from[j]=bones[j].localRotation;
+                    if(bones[0])fromHip=bones[0].localPosition;
+                }
+                lastClip=key;previous=t;
+                pose.Apply(bones,f);
+                if(clip=="idle"&&f>.964f){
+                    // Crossfade the sampled idle phrase back into its first key.
+                    float a=Smooth((f-.964f)/.036f);
+                    for(int j=0;j<BoneCount;j++)if(bones[j]){
+                        var b=bones[j];var end=b.localRotation;
+                        fromIdle[j]=end;
+                    }
+                    var hip=bones[0]?bones[0].localPosition:Vector3.zero;
+                    pose.Apply(bones,0);
+                    Blend(fromIdle,hip,a);
+                }
+                if(u.moving&&!u.forced&&(contact||clip=="cast"||clip=="heal"||clip=="wind"))
+                    score["walk"].Apply(bones,walk,true);
+                if(blendSpan>0&&t-transition<blendSpan)Blend(from,fromHip,Smooth((t-transition)/blendSpan));
+
+                // The sampled receipt faces forward. Turn chest and gaze into
+                // the actual incoming direction. Keep a concurrent strike and
+                // its hand contact intact under the glancing reaction.
+                float span=HitSpan(u.impactResult);
+                if(Recent(t,u.hitAt,span)&&clip!="death"&&clip!="retreat"&&clip!="dodge"){
+                    float x=u.sourceX-u.x,y=u.sourceY-u.y;
+                    float side=x*x+y*y>.0001f?Mathf.Sin((180-v.yaw)*Mathf.Deg2Rad-Mathf.Atan2(x,y)):0;
+                    float k=(t-u.hitAt)/span;
+                    float kick=Smooth((k+.045f)/.15f)*(1-Smooth((k-.105f)/.8f));
+                    if(u.impactResult=="predicted")kick*=1.26f;
+                    else if(u.impactResult=="intercept")kick*=.55f;
+                    if(bones[1])bones[1].localRotation*=Quaternion.Euler(clip=="hit"?0:-5*kick,side*13*kick,side*8*kick);
+                    if(bones[2])bones[2].localRotation*=Quaternion.Euler(2*kick,-side*9*kick,side*6*kick);
+                }
+            }
+            readonly Quaternion[] fromIdle=new Quaternion[BoneCount];
+            void Blend(Quaternion[] rotations,Vector3 hip,float k){
+                if(bones[0])bones[0].localPosition=Vector3.Lerp(hip,bones[0].localPosition,k);
+                for(int j=0;j<BoneCount;j++)if(bones[j])
+                    bones[j].localRotation=Quaternion.Slerp(rotations[j],bones[j].localRotation,k);
             }
         }
     }

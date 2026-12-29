@@ -179,13 +179,24 @@ function actor(u,time,death=null){
   const soldiers=u.members||[];
   const mine=u.mode==='mining'&&state.mines[u.mine];
   const strike=soldiers.reduce((best,m)=>m.strike&&(m.strike.at>(best?.at??emptyTime))?m.strike:best,u.strike);
-  const target=strike||u.order?.to||{};
+  const cast=elite&&state.castQueue.find(q=>q.unit===u);
+  const castSpan=cast?FieldAbilities.skillFor(u,cast.id)?.castTime||0:0;
+  const release=elite&&state.skillCues?.slice().reverse().find(c=>c?.side===u.side&&
+    c.phase==='release'&&c.caster===u.deployment&&c.at<=time&&time-c.at<.65);
+  const forced=!!(elite&&u.locomotion?.at!==u.stepAt&&Number.isFinite(u.stepAt)&&time>=u.stepAt&&
+    time-u.stepAt<(u.stepDuration||0)+.18&&state.skillCues?.some(c=>c?.at===u.stepAt&&
+      c.phase==='release'&&c.side!==u.side&&(c.effect==='pull'||c.effect==='push')&&
+      c.arrival?.x===u.x&&c.arrival?.y===u.y&&(c.displaced===u.deployment||
+      c.displaced===undefined&&c.x===u.sx&&c.y===u.sy)));
+  const wind=u.windup;
+  const winding=wind&&wind.at<=time&&time-wind.at<(wind.duration??.18)+.05&&wind.at>=(strike?.at??emptyTime);
+  const target=(winding&&wind)||strike||u.order?.to||{};
   const tx=mine?mine[0]:target.tx??target.x??u.x;
   const ty=mine?mine[1]:target.ty??target.y??u.y;
   const at=strike?.at??emptyTime;
   const faceShot=time-at<.5;
   const prevX=elite?u.sx:u.ix,prevY=elite?u.sy:u.iy;
-  const aim=faceShot||mine||(!p.moving&&at>=(u.stepAt??0));
+  const aim=winding||faceShot||mine||(!p.moving&&at>=(u.stepAt??0));
   const dx=aim?tx-p.x:u.x-(prevX??u.x),dy=aim?ty-p.y:u.y-(prevY??u.y);
   const heading=dx||dy?Math.atan2(dx,dy)*180/Math.PI:[180,-90,0,90][state.site[u.side]];
   const mode=death?'death':u.boardAt!=null?'retreat':elite?u.order?.kind||currentCommand(u)||'idle':u.mode;
@@ -200,9 +211,9 @@ function actor(u,time,death=null){
   if(elite){
     play('deploy',u.entryAt,.65);
     play('heal',u.healedAt,.4);
-    const cast=state.castQueue.find(q=>q.unit===u);
-    if(cast)play('cast',Math.max(0,cast.at-(FieldAbilities.skillFor(u,cast.id)?.castTime||0)),Infinity);
+    if(cast)play('cast',Math.max(0,cast.at-castSpan),Infinity);
     play('skill',u.energyPulse?.at,.5);
+    if(release)play(release.effect==='evade'?'dodge':'skill',release.at,release.effect==='evade'?.36:.62);
     const special=state.ultimateCues.find(beat=>beat.caster===u.deployment);
     if(special)play('skill',special.at,.95);
     play('dodge',u.evadedAt,.48);
@@ -212,6 +223,9 @@ function actor(u,time,death=null){
   play('retreat',u.boardAt,1.04);
   play('death',death?.at,1.2);
   return {side:u.side,serial:elite?u.deployment:u.serial,tier:elite?1:u.tier,
+    skillId:cast?.id||release?.id||(time-u.energyPulse?.at<.65?u.energyPulse?.id:'')||'',castSpan,
+    forced,impactResult:u.impact?.result||'',sourceX:u.impact?.sx??p.x,sourceY:u.impact?.sy??p.y,
+    windupAt:wind?.at??emptyTime,windupSpan:wind?.duration??0,
     id:u.id||'',waiting,role:u.role,faction:state.teams[u.side],mode,motion,motionAt,hp:death?0:elite?u.curhp:u.hp,
     maxhp:elite?u.hp:u.maxhp,x:p.x,y:p.y,cx:u.x,cy:u.y,heading,carry:u.carry||0,
     moving:!!p.moving,step:p.travel??0,attackAt:at,hitAt:impact,deathAt:death?.at??emptyTime,tx,ty,

@@ -10,6 +10,7 @@ Shader "CORIUM/V2/Territos"
         _FieldClock ("Battle seconds", Float) = 0
         _TerrainTint ("Operation light", Vector) = (1,1,1,0)
         _Selection ("Selected cell", Vector) = (-1,-1,0,0)
+        _StageGrid ("Grid radius, scale, projection, host", Vector) = (5,1,0,0)
         _Bearing ("Camera basis", Vector) = (1,0,0,1)
         _AxisA ("View axis", Vector) = (1,0,0,0)
         _AxisB ("Adjacent axis", Vector) = (0,1,0,0)
@@ -32,13 +33,14 @@ Shader "CORIUM/V2/Territos"
             sampler2D _MainTex, _ViewA, _ViewB, _Cells;
             float4 _AxisA, _AxisB, _Bearing, _Selection;
             float _Region, _Blend, _FieldClock;
-            float4 _TerrainTint;
+            float4 _TerrainTint, _StageGrid;
             struct v2f
             {
                 float4 pos : SV_POSITION;
                 float4 uv : TEXCOORD0;
                 float2 tile : TEXCOORD1;
                 float shade : TEXCOORD2;
+                float2 grid : TEXCOORD4;
                 SHADOW_COORDS(3)
             };
             float2 plate(float2 p,float2 axis,float datum)
@@ -52,6 +54,9 @@ Shader "CORIUM/V2/Territos"
                 v2f o;
                 o.pos=UnityObjectToClipPos(v.vertex);
                 o.tile=float2(v.vertex.x,-v.vertex.z);
+                // Project each terrain fragment onto the flat picking datum.
+                // This keeps work pads straight even on sculpted hills.
+                o.grid=o.tile*_StageGrid.y-v.vertex.y*_StageGrid.z*_Bearing.zw;
                 float2 baked=o.tile*.8;
                 o.uv.xy=_Region<.5?v.texcoord.xy:plate(baked,_AxisA.xy,v.texcoord.x);
                 o.uv.zw=plate(baked,_AxisB.xy,v.texcoord.x);
@@ -109,15 +114,19 @@ Shader "CORIUM/V2/Territos"
 
             float3 markings(float3 color,float2 p,float px)
             {
-                float2 cell=floor(p+5);
-                float2 local=p-cell+4.5;
+                float2 cell=floor(p+_StageGrid.x);
+                float2 local=p-cell+_StageGrid.x-.5;
                 float2 edge=.5-abs(local);
-                float seam=1-smoothstep(.003,.9*px+.006,min(edge.x,edge.y));
-                color=lerp(color,float3(.065,.087,.13),seam*.31);
-                float gridJoint=1-smoothstep(.024,.044+px,max(edge.x,edge.y));
-                color=lerp(color,float3(.94,.87,.64),gridJoint*.48);
-                float border=5-max(abs(p.x),abs(p.y));
-                color=lerp(color,float3(.96,.84,.62),.47*(1-smoothstep(.01,.022+px,border)));
+                // The browser already draws its original straight grid on #stage.
+                if(_StageGrid.w<.5)
+                {
+                    float seam=1-smoothstep(.003,.9*px+.006,min(edge.x,edge.y));
+                    color=lerp(color,float3(.065,.087,.13),seam*.31);
+                    float gridJoint=1-smoothstep(.024,.044+px,max(edge.x,edge.y));
+                    color=lerp(color,float3(.94,.87,.64),gridJoint*.48);
+                    float border=5-max(abs(p.x),abs(p.y));
+                    color=lerp(color,float3(.96,.84,.62),.47*(1-smoothstep(.01,.022+px,border)));
+                }
                 float4 stamp=tex2Dlod(_Cells,float4((cell+.5)*.1,0,0));
                 float3 info=stamp.rgb;
                 if(stamp.a>.05)
@@ -161,8 +170,8 @@ Shader "CORIUM/V2/Territos"
                 #endif
                 c=zoneColor(c,i.tile)*i.shade*_TerrainTint.rgb;
                 c*=lerp(.46,1.0,SHADOW_ATTENUATION(i));
-                float pixelScale=clamp(length(ddx(i.tile)),.005,.066);
-                if(max(abs(i.tile.x),abs(i.tile.y))<5)c=markings(c,i.tile,pixelScale);
+                float pixelScale=clamp(length(ddx(i.grid)),.005,.066);
+                if(max(abs(i.grid.x),abs(i.grid.y))<_StageGrid.x)c=markings(c,i.grid,pixelScale);
                 #ifndef UNITY_COLORSPACE_GAMMA
                 c=GammaToLinearSpace(saturate(c));
                 #endif

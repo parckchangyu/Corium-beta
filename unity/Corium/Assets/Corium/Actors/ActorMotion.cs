@@ -14,12 +14,27 @@ namespace Corium.V2
         {
             string clip=u.motion;
             float age=t-u.motionAt;
+            float receipt=EliteRig.HitSpan(u.impactResult);
+            bool struck=Recent(t,u.hitAt,receipt);
+            bool winding=u.windupSpan>0 && Recent(t,u.windupAt,u.windupSpan+.05f)
+                && u.windupAt>u.attackAt;
             if (u.hp<=0) { clip="death"; age=t-u.deathAt; }
-            else if (string.IsNullOrEmpty(clip) || clip=="idle")
+            else if (clip!="retreat" && clip!="dodge" && clip!="cast" && clip!="skill")
             {
-                if (Recent(t,u.hitAt,.22f)) { clip="hit"; age=t-u.hitAt; }
-                else if (Recent(t,u.attackAt,.38f)) { clip="attack"; age=t-u.attackAt; }
-                else clip=u.moving?"walk":"idle";
+                // Preparation is real simulation state. A cancelled wind-up
+                // immediately yields to the feet or the impact from the other side.
+                if (winding && !u.forced){clip="wind";age=t-u.windupAt;}
+                else if (u.forced){clip=struck?"hit":"idle";age=t-u.hitAt;}
+                else if (Recent(t,u.attackAt,.38f) && (clip=="critical"||clip=="attack"||
+                         (clip=="hit"&&!u.moving&&u.hitAt-u.attackAt<.366f)))
+                {
+                    if(clip!="critical")clip="attack";
+                    age=t-u.attackAt;
+                }
+                else if (struck && (clip=="idle"||clip=="walk"||clip=="hit"||clip=="guard"))
+                {clip="hit";age=t-u.hitAt;}
+                else if (string.IsNullOrEmpty(clip)||clip=="idle"||clip=="hit")
+                    clip=u.moving?"walk":"idle";
             }
             bool gone=clip=="retreat" || clip=="death";
             int mark=v.selected ? 2 : u.side;
@@ -39,10 +54,13 @@ namespace Corium.V2
             float rise=clip=="deploy" ? .53f*(1f-Smooth(age/.58f)) :
                 clip=="retreat" ? .86f*Smooth(age/.94f) : 0;
             v.pose.localPosition=Vector3.up*rise;
+            v.pose.localRotation=Quaternion.identity;
             v.contact.gameObject.SetActive(!gone && rise<.1f);
             float shrink=clip=="death"?Smooth((age-.87f)/.33f):clip=="retreat"?Smooth((age-.52f)/.48f):0;
             v.pose.localScale=Vector3.one*Mathf.Max(.001f,1-shrink);
-            float jolt=Recent(t,u.hitAt,.22f)?1-Smooth((t-u.hitAt)/.22f):0;
+            float flashSpan=u.impactResult=="predicted"?.375f:u.impactResult=="intercept"?.143f:
+                u.impactResult=="graze"?.21f:.234f;
+            float jolt=Recent(t,u.hitAt,flashSpan)?1-Smooth((t-u.hitAt)/flashSpan):0;
             if (v.ready && v.clipRoot)
             {
                 v.rig.Play(v,u,clip,age,t);

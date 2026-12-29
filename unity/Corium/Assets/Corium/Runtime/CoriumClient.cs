@@ -52,7 +52,7 @@ namespace Corium.V2
         Texture2D backdrop;
         Font font;
         bool muted;
-        bool online=false;
+        bool online=false, sharedStage=false;
         string awaitingDeployment="";
         float deploymentDeadline;
         string SquadCaptain=>online?frame.captain:deck[0];
@@ -62,6 +62,8 @@ namespace Corium.V2
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void CoriumMenuReady();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern int CoriumIsOnline();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern int CoriumIsStage();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void CoriumStageFailed();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void CoriumOpenPortal(int friends);
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern int CoriumRequestSurrender();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void CoriumRendered(int battle,int loaded,int expected);
@@ -85,7 +87,9 @@ namespace Corium.V2
 #if UNITY_WEBGL && !UNITY_EDITOR
                 // The host sets this only after the first authenticated seat view.
                 // A room URL on its own must never create an online battle.
-                online=CoriumIsOnline()!=0;
+                sharedStage=CoriumIsStage()!=0;
+                online=sharedStage||CoriumIsOnline()!=0;
+                if(sharedStage)WebGLInput.captureAllKeyboardInput=false;
 #endif
                 Application.targetFrameRate=60;
                 Screen.orientation=ScreenOrientation.LandscapeLeft;
@@ -94,7 +98,7 @@ namespace Corium.V2
                 menu.clearFlags=CameraClearFlags.SolidColor;menu.backgroundColor=Ink;menu.cullingMask=0;
                 if(!UnityEngine.Object.FindAnyObjectByType<AudioListener>())gameObject.AddComponent<AudioListener>();
                 sounds=gameObject.AddComponent<FieldAudio>();
-                muted=PlayerPrefs.GetInt(Prefix+"mute")==1;sounds.enabled=!muted;
+                muted=sharedStage||PlayerPrefs.GetInt(Prefix+"mute")==1;sounds.enabled=!muted;
                 game=new Rules();lobby=game.Lobby();
                 if(lobby.units.Length!=80||lobby.starters.Length!=4)throw new Exception("Elite roster");
                 foreach(var u in lobby.units)roster.Add(u.id,u);
@@ -122,7 +126,26 @@ namespace Corium.V2
 #endif
             }catch(Exception e){Fail(e);}
         }
-        void Fail(Exception e){error=e.Message;Debug.LogException(e);}
+        void Fail(Exception e){
+            error=e.Message;Debug.LogException(e);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(sharedStage)CoriumStageFailed();
+#endif
+        }
+        // The account owns input, clock, selection, pause, save, rewards and audio.
+        // A projected web field has no independent orders or second game loop.
+        void PaintField(){
+            if(sharedStage){
+                var v=frame.camera;
+                if(v==null||v.width<=0||v.height<=0)throw new InvalidOperationException("Stage projection missing");
+                selected=v.selected??"";
+                field.StageCamera(v.turn,v.x,v.y,v.width,v.height,frame.boardSize);
+            }
+            field.Show(frame);
+            if(!sharedStage)Preview();
+            actors.Show(frame,field,selected);
+            if(sharedStage)actors.FollowStage(frame,field);
+        }
         void ChooseStage(int n){
             if(online)return;
             stage=n;backdrop=Resources.Load<Texture2D>("Corium/Atlas/"+Plates[Zone]);
@@ -153,11 +176,11 @@ namespace Corium.V2
             pending=selected=message="";tab=role=0;
             previousPlan=null;arena=new GameObject("테리토스 "+stage);
             field=arena.AddComponent<Battlefield>();actors=arena.AddComponent<Actors>();
-            field.Show(frame);Preview();actors.Show(frame,field,selected);
+            PaintField();
             field.Camera.gameObject.AddComponent<BattlePixels>();
             effects=arena.AddComponent<BattleEffects>();
             effects.Init(field,actors,sounds);
-            sounds.Begin(Zone);
+            if(!sharedStage)sounds.Begin(Zone);
             effects.Present(frame);
         }
         void Cleanup(){
@@ -266,6 +289,22 @@ namespace Corium.V2
             if(Input.GetMouseButtonUp(0)){press=false;if(!dragging&&UI(pos).y>65&&UI(pos).y<h-97)Tap(pos);}
         }
         void Update(){
+            if(sharedStage){
+                if(error!=""||frame==null||Portrait)return;
+                try{
+                    BattleFrame next=game.Snapshot();
+                    if(next?.camera==null)return;
+                    if(next.fieldId!=frame.fieldId||next.stage!=frame.stage){
+                        Cleanup();frame=next;stage=next.stage;
+                        house=Array.IndexOf(Teams,frame.houses[0].faction);OpenField();
+                    }else{
+                        frame=next;
+                        PaintField();
+                        effects.Present(frame);
+                    }
+                }catch(Exception e){Fail(e);}
+                return;
+            }
             Layout();
             if(error!=""||frame==null)return;
             if(Input.GetKeyDown(KeyCode.Escape)){

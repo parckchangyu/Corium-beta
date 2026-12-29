@@ -9,14 +9,33 @@ namespace Corium.V2 {
  [Serializable] public class CrewInfo {public string role,label; public int tier,level,cap,cost,tierCost,capCost,count,repairing,returnable,hp,atk,range; public bool[] targets; public int[] assigned;}
  [Serializable] public class Ability { public string id,label; public float cooldown; public bool immediate;}
  [Serializable] public class Soldier {public bool healing,melee; public int index; public float hp,maxhp,progress,attackAt,hitAt,deathAt,chipAt,tx,ty; }
- [Serializable] public class Combatant {public int side,serial,tier,cx,cy,atk,defense,mov,rng,energy; public string id,role,faction,mode,motion; public float motionAt; public float hp,maxhp,x,y,heading,carry,step,attackAt,hitAt,deathAt,tx,ty; public bool moving,waiting; public Soldier[] members; public Ability[] skills; public string[] commands; }
+ [Serializable] public class Combatant {
+  public string skillId,impactResult;
+  public float castSpan,sourceX,sourceY,windupAt,windupSpan;
+  public bool forced;
+ public int side,serial,tier,cx,cy,atk,defense,mov,rng,energy; public string id,role,faction,mode,motion; public float motionAt; public float hp,maxhp,x,y,heading,carry,step,attackAt,hitAt,deathAt,tx,ty; public bool moving,waiting; public Soldier[] members; public Ability[] skills; public string[] commands; }
  [Serializable] public class Signal {
   public int seq,side,tier,serial;
   public string kind,role;
   public float at,x,y,tx,ty;
   public bool elite;
  }
+ [Serializable] public class StagePose {
+  public int side,serial,member;
+  public string id;
+  public float x,y,lift,yaw,scale,pitch,roll,twist,dx,dy,dz;
+  public float[] joints;
+ }
+ [Serializable] public class StageView {
+  public float turn,x,y,width,height;
+  public string selected;
+  public StagePose[] poses;
+ }
  [Serializable] public class BattleFrame {
+  public int boardSize,viewSide,fieldId;
+  public bool paused;
+  public string matchMode;
+  public StageView camera;
   public Signal[] signals;
   public float clock;
   public int stage,round,goal,winner,exchangeCost; public bool canExchange;
