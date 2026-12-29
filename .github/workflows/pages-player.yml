@@ -3,6 +3,11 @@ name: CORIUM Three.js canonical BETA
 on:
   push:
     branches: [main, 'art/mercer-glb-v1314', 'art/elite-artlist-pipeline']
+    # Delivery-only changes are exercised by the dedicated deployment preflight.
+    paths-ignore:
+      - '.github/workflows/unity-deploy.yml'
+      - '.github/workflows/pages-player.yml'
+      - 'tools/unity-delivery/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -344,7 +349,7 @@ jobs:
           test ! -e "$RUNNER_TEMP/three-player/REVIEW_ONLY.txt"
           printf '%s  %s\n' '315f1816f239cadd23ed7f4fc12c10426d571f4b3f27566d1924e1f99232e4b0' "$RUNNER_TEMP/three-player/assets/three/carriers/union.glb" | sha256sum -c -
           cd pages
-          rsync -a --delete --exclude=.git "$RUNNER_TEMP/three-player/" ./
+          rsync -a --delete --exclude=.git --exclude=/unity-beta/ "$RUNNER_TEMP/three-player/" ./
           git config user.name 'CORIUM BETA'
           git config user.email 'corium-dev@users.noreply.github.com'
           git add -A

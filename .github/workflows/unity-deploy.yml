@@ -1,0 +1,139 @@
+name: CORIUM Unity delivery
+run-name: Unity ${{ inputs.kind || 'preflight' }} ${{ inputs.ticket }}
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/unity-deploy.yml'
+      - '.github/workflows/pages-player.yml'
+      - 'tools/unity-delivery/**'
+  workflow_dispatch:
+    inputs:
+      kind:
+        type: choice
+        options: [connected, build-failed, deploy]
+        required: true
+      source: {type: string, required: true}
+      run: {type: string, required: true}
+      editor: {type: string, required: true}
+      ticket: {type: string, required: true}
+      digest: {type: string, required: false}
+permissions: {}
+env:
+  SOURCE_SHA: ${{ inputs.source }}
+  RUN: ${{ inputs.run }}
+  EDITOR: ${{ inputs.editor }}
+  TICKET: ${{ inputs.ticket }}
+  KIND: ${{ inputs.kind }}
+  DIGEST: ${{ inputs.digest }}
+jobs:
+  tests:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          bash -n tools/unity-delivery/receive.sh
+          bash -n tools/unity-delivery/publish.sh
+          python3 -B -m unittest discover -s tools/unity-delivery -v
+          mkdir -p "$RUNNER_TEMP/input" "$RUNNER_TEMP/output/unity-beta"
+          touch "$RUNNER_TEMP/output/unity-beta/keep" "$RUNNER_TEMP/output/old"
+          grep -F -- '--exclude=/unity-beta/' .github/workflows/pages-player.yml
+          rsync -a --delete --exclude=.git --exclude=/unity-beta/ "$RUNNER_TEMP/input/" "$RUNNER_TEMP/output/"
+          test -f "$RUNNER_TEMP/output/unity-beta/keep" && test ! -e "$RUNNER_TEMP/output/old"
+  receive:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'parckchangyu/Corium-beta' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/unity-delivery
+      - name: Check source, owner and Web package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/unity-delivery/receive.sh
+      - if: inputs.kind == 'deploy'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-candidate
+          path: ${{ runner.temp }}/player/
+          if-no-files-found: error
+          retention-days: 3
+      - if: inputs.kind == 'deploy'
+        name: Remove the temporary private draft without publishing a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$DRAFT_ID" =~ ^[0-9]+$ ]]
+          url="repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID"
+          gh api "$url" | jq -e --arg tag "corium-web-$TICKET" '.draft and .tag_name==$tag and .author.login=="parckchangyu"' >/dev/null
+          gh api -X DELETE "$url" --silent
+  render:
+    needs: receive
+    if: inputs.kind == 'deploy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source }}
+          sparse-checkout: tools/unity-v2
+          persist-credentials: false
+      - name: Download fixed build for this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n unity-candidate -D "$RUNNER_TEMP/web"
+      - name: Check boot, responsive menu, deployment and model loading
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install playwright==1.56.0 Pillow==11.3.0
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/qa/bin/python" tools/unity-v2/verify-web.py "$RUNNER_TEMP/web" "$RUNNER_TEMP/evidence"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-render-report
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 7
+  publish:
+    needs: [receive, render]
+    if: inputs.kind == 'deploy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    concurrency:
+      group: beta-github-pages
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/unity-delivery
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: gh-pages
+          path: pages
+      - name: Publish only the approved Unity subtree and compare served bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES: ${{ github.workspace }}/pages
+          SITE: ${{ runner.temp }}/verified
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n unity-candidate -D "$SITE"
+          bash tools/unity-delivery/publish.sh
