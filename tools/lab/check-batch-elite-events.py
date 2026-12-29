@@ -106,7 +106,8 @@ try:
           medic.energy=100;
           if(CoriumEnergy.skill(medic)!=='PA17'||!CoriumEnergy.attempt(medic))throw Error('PA17');
           state.elapsed+=.26;FieldAbilities.flush([]);
-          state.elapsed+=1.01;SeasonActives.tickZones([]);requireMotion('heal');
+          if(!(a.curhp>a.hp*.4))throw Error('PA17 did not heal');
+          requireMotion('heal');
           state.captains=state.captains.filter(u=>u!==medic);paint();
           clear();a.entryAt=state.elapsed;requireMotion('deploy');
           // Controlled terminal snapshots: observe actual renderer lifetimes
