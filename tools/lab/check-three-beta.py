@@ -173,7 +173,7 @@ try:
     report["finale"]=runpy.run_path(str(Path(__file__).with_name("check-finale.py")))["check_finale"](page)
     report["relock"]=runpy.run_path(str(Path(__file__).with_name("check-relock.py")))["check_relock"](page)
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.781 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.782 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:215,B14:215,A14:220,M09:245};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -448,6 +448,10 @@ try:
     for width in (844,932,568):
       dock.set_viewport_size({"width":width,"height":390})
       dock.evaluate("""width=>{
+        if(width===932){
+          const e=document.querySelector('[data-mode=attack] em');
+          e.textContent='4';e.style.setProperty('--arc','300deg');
+        }
         if(width===568){const b=document.querySelector("[data-energy-skill]");b.dataset.energy="0";b.querySelector("em").textContent="100%";b.querySelector("span").textContent="고철 폭탄";}
         const rect=e=>e.getBoundingClientRect(),mid=r=>r.left+r.width/2;
         for(const b of document.querySelectorAll('.commandActions>button')){
@@ -456,7 +460,12 @@ try:
           if(Math.abs(mid(svg)-mid(r))>1||svg.width<.37*r.width||title.top<svg.bottom-1||
              title.bottom>r.bottom+1||title.width>r.width+1)throw Error('Icon/label '+b.outerHTML);
           if(!em)continue;
-          const ring=rect(em);
+          const ring=rect(em),range=document.createRange();
+          range.selectNodeContents(em);
+          const number=range.getBoundingClientRect();
+          if(Math.abs(mid(number)-mid(svg))>1.5||Math.abs(number.top+number.height/2-svg.top-svg.height/2)>2||
+             number.width>ring.width||getComputedStyle(em,'::before').backgroundImage!=='none')
+            throw Error('Off-center count or extra rim '+em.outerHTML);
           if(Math.abs(mid(ring)-mid(svg))>1||Math.abs(ring.top+ring.height/2-svg.top-svg.height/2)>1||
              ring.width<svg.width||ring.bottom>title.top+1||!getComputedStyle(em).backgroundImage.includes('conic-gradient'))
             throw Error('Overlay '+b.outerHTML);

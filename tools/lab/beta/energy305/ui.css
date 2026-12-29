@@ -25,23 +25,15 @@
 #app #modal.open.eliteDock .commandActions>button>i>em{display:none}
 #app #modal.open.eliteDock .commandActions[data-action]>button:is([data-ring],[data-counting],[data-status=COOLDOWN])>i>em:not([hidden]){
   position:absolute;inset:0;z-index:1;pointer-events:none;
-  display:grid;place-items:end;box-sizing:border-box;width:100%;height:100%;
-  border-radius:50%;padding:0 0 1px;
-  background:conic-gradient(rgb(6 21 35 / .30) var(--arc,var(--charge,0deg)),rgb(6 21 35 / .13) 0);
-  font:800 calc(var(--diameter)*var(--count-size,.40))/1 system-ui;font-variant-numeric:tabular-nums;
-  color:white;letter-spacing:-.04em;text-shadow:0 1px 2px #041323,0 -1px 2px #041323,1px 0 2px #041323,-1px 0 2px #041323;
+  display:grid;place-items:center;box-sizing:border-box;width:100%;height:100%;
+  border-radius:50%;padding:0;
+  background:conic-gradient(rgb(2 10 21 / .45) var(--arc,var(--charge,0deg)),rgb(2 10 21 / .72) 0);
+  font:750 calc(var(--diameter)*var(--count-size,.46))/1 system-ui;font-variant-numeric:tabular-nums;
+  color:#f4f6fa;letter-spacing:-.025em;text-shadow:0 1px 3px #03101e,0 0 2px #03101e;
 }
-#app #modal.open.eliteDock .commandActions[data-action]>button>i>em::before{
-  content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;
-  background:conic-gradient(var(--tone,#92f8ed) var(--arc,var(--charge,0deg)),#b3d7ef40 0);
-  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 2.5px),black calc(100% - 1.5px));
-  mask:radial-gradient(closest-side,transparent calc(100% - 2.5px),black calc(100% - 1.5px));
-}
-#app #modal.open.eliteDock .commandActions>button[data-energy-skill]{--count-size:.34}
+#app #modal.open.eliteDock .commandActions>button[data-energy-skill]{--count-size:.36}
 #app #modal.open.eliteDock .commandActions>button[data-energy="0"]{--count-size:.31}
-#app #modal.open.eliteDock .commandActions>button:is([data-ultimate],[data-status=COOLDOWN]){--tone:#ffd398}
 #app #modal.open.eliteDock .commandActions[data-action]>button:is([data-counting],[data-status=COOLDOWN]):disabled{opacity:1;color:#a2b6c7}
-#app #modal.open.eliteDock .commandActions>button[data-energy="100"] .commandDial em{box-shadow:inset 0 0 0 2px var(--tone)}
 #app #modal.open.eliteDock .commandActions>button[data-energy="100"]{--tone:#ffe976;box-shadow:inset 0 0 0 1px #ffe976aa}
 #app #modal.open.eliteDock .commandActions>button[data-energy-skill]:is([data-condition-state="발동"],[data-condition-state="시전 중"]){
   --tone:#cefbff;background:linear-gradient(120deg,#286697,#1c5263);box-shadow:inset 0 0 0 1px var(--tone)
