@@ -172,9 +172,9 @@ for(const [owner,name,range,shape,sequence,brief] of signatures784){
   const icon={heal:'FA01',boost:'C08',shield:'C07',dash:'C03',pull:'FB01',push:'C04',bind:'C05',drain:'FB04',shot:'FU03',burst:'SU01',slash:'C01'}[glyph];
   const tuning={range,radius:['blast','chain','sweep'].includes(shape)?1:0,power:0,duration:0,castTime:glyph==='shot'?.32:.25,cooldownRounds:shape==='blast'||shape==='squad'?3:2};
   const description=brief+(intrinsic[owner]?' · 상시 효과 — '+intrinsic[owner]:'');
-  const rule={id,owner,name,shape,actions,glyph,brief:description,description,category:'고유',faction:unit.faction,
+  const rule={id,owner,hasIntrinsic:!!intrinsic[owner],name,shape,actions,glyph,brief:description,description,category:'고유',faction:unit.faction,
     target:shape==='self'?'self':friendly?'ally':'enemy',effect:friendly?'heal':'damage',sfx:friendly?'shield':unit.rng>1?'shot':'slash',
-    ...tuning,policy:'액션 중 직접 사용',durationUnit:'second',stunSeconds:Number(actions.find(k=>k.startsWith('k'))?.slice(1)||0)/10,
+    ...tuning,policy:'충전 후 조건에 맞으면 발동',durationUnit:'second',stunSeconds:Number(actions.find(k=>k.startsWith('k'))?.slice(1)||0)/10,
     condition:(u,t)=>u.id===owner&&candidates(u,rule).includes(t),
     apply:(u,t,hits)=>resolve784(u,t,rule,hits)};
   rule.catalog={tags:[friendly?'지원':'공격',...(/기절|밀어|당기|묶|속박|차감|약화/.test(description)?['제어']:[]),

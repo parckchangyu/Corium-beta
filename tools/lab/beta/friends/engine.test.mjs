@@ -238,7 +238,7 @@ for(const side of [0,1]){
   for(const [skill,faction,prefix,slot] of [
     ['PU05','union','U',5],['PA08','astra','A',8],['PB05','black_comet','B',5],['PA05','astra','A',5]
   ]){
-    test('seat '+side+' · '+skill+' manually triggers and resolves a legal target, never a reservation',()=>{
+    test('seat '+side+' · '+skill+' automatically triggers and resolves a legal target, never a reservation',()=>{
       const squad=player(1,faction,prefix),id=prefix+'0'+slot;
       if(slot===5)[squad.squad[2],squad.squad[4]]=[squad.squad[4],squad.squad[2]];
       else squad.squad[2].id=id;
@@ -265,9 +265,8 @@ for(const side of [0,1]){
       u.energy=100;
       assert.equal(e.act(side,{...op,target:{id:'U99',side:1}}),false);
       assert.equal(s.castQueue.length,0);
+      assert.equal(e.act(side,op),false);
       e.step(.05);
-      assert.equal(s.castQueue.length,0);
-      assert.equal(e.act(side,op),true);
       assert.equal(s.castQueue[0]?.id,skill);
       assert.equal(u.energy,100);
       e.step(.3);
@@ -303,7 +302,7 @@ for(const side of [0,1]){
     commit(e);
     u.energy=100;
     assert.equal(e.act(side,edit),false);
-    assert.equal(e.act(side,{type:'skill',id:u.id,deployment:u.deployment,skill:'PU03'}),true);
+    assert.equal(e.act(side,{type:'skill',id:u.id,deployment:u.deployment,skill:'PU03'}),false);
     e.step(.35);
     assert.equal(s.skillMetrics.PU03.casts,1);
     assert.equal(foe.x,4);

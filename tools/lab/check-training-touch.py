@@ -102,7 +102,7 @@ def verify(page):
 
 
 def check_energy(page):
-    """Read the skill without casting, then cast from the same button during action."""
+    """Read the skill without casting, then observe the automatic release without a tap."""
     def step(n):
         page.wait_for_function("n=>+$('training').dataset.step===n", arg=n)
 
@@ -120,9 +120,6 @@ def check_energy(page):
     step(2)
     page.locator('#readyBtn').tap()
     step(3)
-    page.wait_for_function("()=>state.phase==='action' && state.captains[0].energy===100")
-    assert page.evaluate("()=>!state.captains[0].energyPulse && !state.castQueue.some(c=>c.unit===state.captains[0])")
-    page.locator('[data-energy-skill="PU05"]').tap()
     page.evaluate("""()=>{
         for(let i=0;i<180 && Training.playing();i++)Training.step(BATTLE_STEP);
     }""")
@@ -243,6 +240,6 @@ if __name__ == '__main__':
             check_districts(page)
             assert not errors, errors
             page.close()
-            print(f'{w} × {h} prediction, manual skill, manual dodge, tutorial freeze, district trials and receipts OK', flush=True)
+            print(f'{w} × {h} prediction, auto skill, manual dodge, tutorial freeze, district trials and receipts OK', flush=True)
         browser.close()
         web.shutdown()

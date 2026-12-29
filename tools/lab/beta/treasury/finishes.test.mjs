@@ -64,9 +64,9 @@ test('a missing foil keeps the original. Static, tilted, cached and detached tok
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(urls.length,5);
   assert.equal(back.data.minted,'');
-  assert.equal(back.record['--foil'],'url("https://local.test/play/tokens/regalia/U6-back.webp?v=1783")');
+  assert.equal(back.record['--foil'],'url("https://local.test/play/tokens/regalia/U6-back.webp?v=1785")');
   assert.equal(a.data.minted,'');assert.equal(b.data.minted,'');
-  assert.equal(a.record['--foil'],'url("https://local.test/play/tokens/regalia/U03-6.webp?v=1783")');
+  assert.equal(a.record['--foil'],'url("https://local.test/play/tokens/regalia/U03-6.webp?v=1785")');
   assert.equal(silver.data.minted,'');
   for(const t of [missing,detached]){assert.equal(t.data.minted,undefined);assert.deepEqual(t.record,{})}
   handlers.pointermove({clientX:100,clientY:0});

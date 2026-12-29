@@ -42,8 +42,7 @@ function castAll(){
     phaseAction();
     u.energy=99.99;foe.stepAt=state.elapsed;
     CoriumEnergy.step(BATTLE_STEP);
-    assert.ok(!CoriumEnergy.casting(u));
-    assert.ok(FieldAbilities.playerSkill(0,u,null,skill));
+    assert.ok(!FieldAbilities.playerSkill(0,u,null,skill));
     assert.ok(CoriumEnergy.casting(u),id+' '+skill+' did not cast');
     assert.equal(u.energy,100,id+' paid too early');
     state.elapsed+=spec.castTime;state.time+=spec.castTime;
@@ -59,6 +58,6 @@ function castAll(){
   return JSON.stringify(receipts);
 }
 
-test('80 elites manually trigger and release their assigned skill on matching player and worker targets',()=>{
+test('80 elites automatically trigger and release their assigned skill on matching player and worker targets',()=>{
   assert.equal(run(false),run(true));
 });

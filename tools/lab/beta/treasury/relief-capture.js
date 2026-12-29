@@ -79,6 +79,20 @@ globalThis.captureLayers=async id=>{
       if(!bytes[i])empty=true;
       else if(bytes[i]>=128)paint=true;
     }
+    if(id.startsWith('B')){
+      // Check enamel at the middle of each recess, after WebP compression.
+      for(const [x,y] of [[224,379],[88,129],[359,129]]){
+        let original=0,preserved=0;
+        for(let j=y-15;j<=y+15;j++)for(let k=x-15;k<=x+15;k++){
+          const at=4*(j*side+k);
+          if(common[at]>100&&common[at]>2.4*common[at+1]&&common[at]>2*common[at+2]){
+            original++;
+            if(bytes[at]>1.55*bytes[at+1]&&bytes[at]>1.45*bytes[at+2])preserved++;
+          }
+        }
+        if(original>60&&preserved<original*.72)throw Error('Red enamel lost '+name);
+      }
+    }
     if(!empty||!paint)throw Error('Missing or opaque token layer '+name);
   }
   return files;

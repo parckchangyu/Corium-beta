@@ -18,7 +18,7 @@ const EnergyHUD=(()=>{
     // Using the existing info route keeps the auto skill out of the drag,
     // reservation, tap-to-cast and controller focus paths.
     return '<button type="button" data-energy-skill="'+id+'" data-info-elite="active/'+id+'" aria-label="'+s.name+' · 스킬 정보">'+
-      CaptainHUD.dial(s.icon||'spark','energyRemaining')+'<span>'+s.name+'</span></button>';
+      '<i class="commandDial" aria-hidden="true">'+icon(s.icon||'spark')+'</i>'+'<span>'+s.name+'</span></button>';
   }
   function ring(button,left,total,label,suffix=''){
     const dial=button.querySelector('.commandDial em');
@@ -37,15 +37,6 @@ const EnergyHUD=(()=>{
       const left=state.phase!=='action'?max:locked?0:Math.max(0,u.autoMoveLeft??0);
       ring(move,left,max,'이동 · 남은 이동 '+left+'칸');
     }
-    const card=m.querySelector('[data-energy-skill]');
-    if(!card)return;
-    const n=amount(u),tag=condition(u);
-    if(card.dataset.energy===String(n)&&card.dataset.conditionState===tag)return;
-    card.dataset.energy=String(n);
-    card.dataset.conditionState=tag;
-    const remaining=100-n;
-    ring(card,remaining,100,card.querySelector('span').textContent+' · 충전까지 '+remaining+'%', '%');
-    card.setAttribute('aria-description','에너지 '+n+' / 100 · '+tag);
   }
   function detail(s){
     const extra=CoriumEnergy.detail(s.id);
@@ -93,6 +84,10 @@ const EnergyHUD=(()=>{
     const n=amount(u),r=n/100,h=Math.max(1.9,Math.min(3,b.height*.62));
     const y=b.y+b.height+1.5;
     g.fillStyle='#071327';g.fillRect(b.x-1.5,y,b.width+3,h+1);
+    // This stripe indicates an innate effect, independent of actual charge.
+    if(SeasonActives.entries.get(u.skillId)?.rule.hasIntrinsic){
+      g.fillStyle='#ff4352';g.fillRect(b.x,y,b.width,h);return;
+    }
     if(n){
       g.fillStyle=n===100?'#ffe976':'#60b6ff';
       g.fillRect(b.x,y,b.width*r,h);

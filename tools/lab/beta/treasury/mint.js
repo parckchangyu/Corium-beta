@@ -28,6 +28,25 @@
     c.drawImage(image,0,0);
     return c.getImageData(0,0,side,side);
   }
+  // Keep the original enamel and inlays on both faces. Fade the mask
+  // across compressed edges so the foil still follows the relief.
+  function accent(f,x,y,r,g,b){
+    const cyan=clamp((g-r-12)/22)*clamp((b-r-16)/21);
+    if(f==='B'){
+      const dx=x-224,dy=y-224,rad=Math.hypot(dx,dy);
+      if(rad<139||rad>202)return 0;
+      const arc=Math.cos(3*Math.atan2(dx,dy));
+      // Three red enamel recesses at 2, 6 and 10 o'clock, and verdigris.
+      return Math.max(clamp((arc-.28)*5)*clamp((r-1.58*g-12)/35)*clamp((r-b-17)/27),clamp((g-r-3)/19)*clamp((b-r+2)/14));
+    }
+    if(f==='M')return clamp((y-349)/8)*clamp((25-Math.abs(x-224))/5)*clamp((r-g-10)/22)*clamp((b-g+3)/11);
+    if(f==='U')return cyan*clamp((Math.max(Math.abs(x-224)*1.4,Math.abs(y-247))-111)/16);
+    // Astra's green leaf is the metal substrate. Protect the turquoise
+    // veins, sunlit serrations and the copper stem, not the whole leaf.
+    if(y>346&&r>g)return clamp((r-g-3)/18)*clamp((r-b)/18);
+    const edge=clamp((Math.hypot(x-224,(y-220)*.85)-122)/29);
+    return Math.max(clamp((g-r-15)/19)*clamp((b-r-3)/11),edge*clamp((g-b-54)/28)*clamp((r-73)/35));
+  }
   function foil(original,faction,rank){
     const canvas=document.createElement('canvas');canvas.width=canvas.height=side;
     const c=canvas.getContext('2d'),out=c.createImageData(side,side);
@@ -37,6 +56,7 @@
       d[i+3]=src[i+3];
       if(!d[i+3])continue;
       const x=(i/4)%side,y=Math.floor(i/4/side);
+      const keep=accent(faction,x,y,src[i],src[i+1],src[i+2]);
       const lum=(.27*src[i]+.62*src[i+1]+.11*src[i+2])/255;
       const base=clamp(lum*gain),ang=(x+.54*y)/side;
       const wave=.5+.5*Math.cos(ang*13.4+rank*.28);
@@ -48,7 +68,8 @@
       for(let k=0;k<3;k++){
         const phase=ang*10.5+.48*Math.sin(y*.023)+k*2.0944;
         const spectral=prism?Math.sin(phase)*Math.sin(v*Math.PI)*(.64+.36*wave)*65:0;
-        d[i+k]=tone[k]+spectral+(.09*(src[i+k]-lum*255));
+        const metal=tone[k]+spectral+.09*(src[i+k]-lum*255);
+        d[i+k]=metal+(src[i+k]-metal)*keep;
       }
     }
     c.putImageData(out,0,0);

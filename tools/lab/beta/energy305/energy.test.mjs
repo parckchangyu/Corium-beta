@@ -91,7 +91,7 @@ function exercise(run){
       assert.equal(t.curhp,hp);assert.equal(u.energy,100);
       assert.equal(u.autoShotsLeft,count-1);assert.equal(other.curhp,other.hp);
       assert.deepEqual(u.order.to,{x:4,y:4});
-      t.y=4;assert.ok(FieldAbilities.playerSkill(0,u,null,u.skillId));advance(20);
+      t.y=4;assert.ok(!FieldAbilities.playerSkill(0,u,null,u.skillId));advance(20);
       assert.equal(s.skillMetrics.PU05.casts,1);assert.ok(u.energy<10);
       break;
     }
@@ -135,8 +135,8 @@ function exercise(run){
       u.energy=100;
       assert.equal(FieldAbilities.playerSkill(0,u,t,'C01'),false);
       assert.equal(FieldAbilities.request(0,u,t,'C01'),false);
-      advance(1);assert.equal(s.castQueue.length,0);
-      assert.ok(FieldAbilities.playerSkill(0,u,null,u.skillId));assert.equal(s.castQueue[0]?.unit,u);assert.equal(u.energy,100);
+      advance(1);assert.equal(s.castQueue.length,1);
+      assert.ok(!FieldAbilities.playerSkill(0,u,null,u.skillId));assert.equal(s.castQueue[0]?.unit,u);assert.equal(u.energy,100);
       advance(5);
       assert.equal(u.energy,0);assert.equal(s.cooldowns[FieldAbilities.key(u)+'/PU05'],undefined);
       assert.ok(CoriumEnergy.stunned(t));
@@ -149,18 +149,18 @@ function exercise(run){
     }
     case 'cancel':{
       const u=add('U05',3,4),t=target(4,4);
-      begin();u.energy=100;assert.ok(FieldAbilities.playerSkill(0,u,null,u.skillId));advance(1);
+      begin();u.energy=100;assert.ok(!FieldAbilities.playerSkill(0,u,null,u.skillId));advance(1);
       assert.ok(CoriumEnergy.casting(u));
       CoriumEnergy.stun(u,{id:'C01'});
       assert.ok(!CoriumEnergy.casting(u));advance(10);
       assert.equal(u.energy,100);assert.equal(t.curhp,t.hp);assert.ok(!s.skillMetrics.PU05?.casts);
-      advance(10);assert.ok(FieldAbilities.playerSkill(0,u,null,u.skillId));advance(8);assert.equal(s.skillMetrics.PU05.casts,1);assert.ok(t.curhp<t.hp);
+      advance(10);assert.ok(!FieldAbilities.playerSkill(0,u,null,u.skillId));advance(8);assert.equal(s.skillMetrics.PU05.casts,1);assert.ok(t.curhp<t.hp);
       break;
     }
     case 'evade':{
       const u=add('U05',3,4);target(4,4);
       assert.equal(FieldAbilities.playerSkill(0,u,null,'C09'),false);
-      begin();u.energy=100;assert.ok(FieldAbilities.playerSkill(0,u,null,u.skillId));advance(1);
+      begin();u.energy=100;assert.ok(!FieldAbilities.playerSkill(0,u,null,u.skillId));advance(1);
       assert.ok(CoriumEnergy.casting(u));
       assert.ok(FieldAbilities.playerSkill(0,u,null,'C09'));
       assert.equal(u.energy,100);assert.equal(s.castQueue.length,0);
@@ -174,7 +174,7 @@ function exercise(run){
       begin();u.energy=100;
       s.skillSides=[]; // Isolate the multiplier from a reactive C09.
       if(run==='chain')CoriumEnergy.stun(t,{id:'C01'});
-      assert.ok(FieldAbilities.playerSkill(0,u,null,u.skillId));advance(12);
+      assert.ok(!FieldAbilities.playerSkill(0,u,null,u.skillId));advance(12);
       assert.equal(s.skillMetrics.PU10.casts,1);
       return s.skillMetrics.PU10.damage;
     }
