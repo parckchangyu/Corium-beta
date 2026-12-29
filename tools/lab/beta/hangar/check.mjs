@@ -6,14 +6,15 @@ import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
 
 const read=file=>readFileSync(join(process.argv[2],'territos',file),'utf8');
-const roster=runInNewContext(read('captains.js')+';UNITS');
+const scripts=['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js'];
+const {roster,FieldAbilities}=runInNewContext(scripts.map(read).join('\n;')+';({roster:UNITS,FieldAbilities})');
 const {SQUAD_STARTERS,DECK_SIZE}=runInNewContext(read('v17/season.js').split('const SEASON_COUNT=')[0]+';({SQUAD_STARTERS,DECK_SIZE})');
 const openingCorium=Number(read('battle-v15.js').match(/const CFG=\{openingCorium:(\d+)/)[1]);
 const factions=Object.keys(SQUAD_STARTERS),teams=Object.fromEntries(factions.map(team=>[team,roster.filter(u=>u.faction===team)]));
 const unitById=id=>roster.find(u=>u.id===id);
 const context={unitById,DECK_SIZE,CFG:{openingCorium},
   FactionRegistry:{roster:team=>teams[team],active:()=>factions.map(id=>({id}))},
-  FieldAbilities:{activeList:u=>u.activeSkills.map(id=>({id}))}};
+  FieldAbilities};
 const shell=read('v17/shell.js');
 const rules=runInNewContext(shell.slice(shell.indexOf('const FormationTactics='),shell.indexOf('const Hangar='))+';FormationTactics',context);
 const before=JSON.stringify(roster);

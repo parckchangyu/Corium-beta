@@ -88,8 +88,14 @@ export async function install784(patch,one){
     .replace(/\{title:'강타 자동 발동'.*/,"{title:'철갑 분쇄를 누르세요',text:'충전이 끝나면 직접 눌러 적을 기절시키세요',play:true,enter:()=>showCaptain(a),focus:'[data-energy-skill]',hold:true,follow:.3,"));
   const themes=await read('formations.js'),icons=await read('icons.js'),fx=await read('fx.js');
   await patch('territos/v17/shell.js',s=>one(revise(s)
+    .replace(/  const pairings=\{[\s\S]*?\n  \};/,`  const pairings={
+    union:[['PU01','PU08'],['PU09','PU10'],['PU05','돌격'],['PU05','PU10']],
+    black_comet:[['PB02','PB06'],['PB13','PB10'],['PB16','PB06'],['PB05','PB10']],
+    astra:[['PA10','PA16'],['PA17','PA18'],['PA13','PA10'],['PA17','수호']],
+    monarch:[['PM05','PM19'],['PM16','PM12'],['PM15','PM08'],['PM05','PM02']]
+  };`)
     .replace(/(const FormationTactics=\(\(\)=>\{\n)[\s\S]*?(?=  const skills=u=>)/,(_,start)=>start+themes)
-    .replace(/  const followUps=\{[^\n]+/, "  const followUps={'PU09/PU10':'표식 사격','PU05/PU10':'기절 사격','PA10/PA16':'표식 추적'};")
+    .replace(/  const followUps=\{[^\n]+/, "  const followUps={'PU09/PU10':'표식 사격','PB13/PB10':'근접 산탄','PA17/PA18':'정화 후 보호','PM05/PM19':'돌파 후 수리'};")
     .replace("['C03','SA02','FM02','FM05'].some(k=>fits(u,k))","skills(u).some(s=>s.actions?.some(a=>['dash','retreat','join'].includes(a)))")
     .replace("['C04','C05','FU05','FA02','FA05','FB01'].some(k=>fits(u,k))","skills(u).some(s=>s.actions?.some(a=>/^(bind|push|pull|k[0-9])/.test(a)))")
     .replace("['SM01','FU04','FU02','FA03','FA04','FA01','SU02'].some(k=>fits(u,k))","skills(u).some(s=>s.actions?.some(a=>/^[scr][0-9]/.test(a)))")
