@@ -10,6 +10,7 @@ import {recoverMiners} from './miner-recovery.mjs';
 import {updateTraining} from './squad-training.mjs';
 import {guardWeapons} from './weapon-guards.mjs';
 import {enablePhaseOrders} from './phase-orders.mjs';
+import {polishSquadGait} from './squad-gait.mjs';
 import {squadDock} from './squad-dock.mjs';
 import assert from 'node:assert/strict';
 const root=resolve(process.argv[2]),generator=resolve(process.argv[3]);
@@ -60,7 +61,7 @@ for(let stage=1;stage<=20;stage++){
   assert.equal(s.goal,5000);assert.equal(s.mines.length,3);assert.equal(s.houses.length,2);assert.equal(s.actors.length,2);
   assert.equal(s.stage,stage);
 }
-const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','combat-motion.js','glass.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','phase-orders.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','camera.js','poses.js','pinch.js','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','combat-motion.js','return-pose.js','glass.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','camera.js','poses.js','pinch.js','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
 const prefetch=[...rawUnity.matchAll(/(?:codeUrl|dataUrl):'([^']+)'/g)].map(m=>'./unity-beta/'+m[1]);
 assert.equal(prefetch.length,2);
@@ -105,7 +106,7 @@ const begin=loop.indexOf('  const [a,b]=fingers.values()'),end=loop.indexOf("\n}
 assert(begin>0&&end>begin&&loop.slice(begin,end).includes('gesture.twist'));
 const line=loop.indexOf('\n',begin);
 put('territos/battle-v15.js',loop.slice(0,line+1)+src('pinch.js').trimEnd()+loop.slice(end));
-let renderer=change(get('territos/v17/three-renderer.js'),'new T.WebGLRenderer({canvas,antialias:true,alpha:false,',
+let renderer=change(polishSquadGait(get('territos/v17/three-renderer.js')),'new T.WebGLRenderer({canvas,antialias:true,alpha:false,',
   "new T.WebGLRenderer({canvas,antialias:true,alpha:input.id==='stage',");
 renderer=change(renderer,'actorPixelPass(i,w,h);i.lastSubmitMs=',`
           i.stagePresented=!showcase&&!e.preview&&input.id==='stage'&&
@@ -122,7 +123,20 @@ renderer=change(renderer,'i.reliefGridLine.material.opacity=i.gridAppearance.inn
 // the legacy skill fallback. Preserve its joint locks, foot IK and blend timing.
 const module=(text,old,name)=>change(text,old+'.js?rev='+web.source,name+'.js?rev='+id);
 renderer=module(renderer,'elite-glb-loader-v1','stage-loader');
+renderer=change(renderer,'row.g.rotation.y=row.turnFrom+p.turn*f;',`
+        const regroup=fieldElite?globalThis.CoriumFieldPolish?.turn(u,p):null;
+        row.g.rotation.y=row.turnFrom+p.turn*(regroup??f);`);
+// The same ground-history sample feeds both render paths. Keep the wet rim,
+// gravel, leaves and cinders on the original boot clock through a phase change.
+let climate=change(get('assets/three/field-weather.js'),"chain.at!==u.stepAt||state.phase==='command'",
+  "chain.at!==u.stepAt||state.phase==='command'&&!chain?.regroup");
+climate=change(climate,'const {traces,steps}=record.sample(s,t);',`const {traces,steps}=record.sample(s,t);
+      i.stageSteps=visible?steps:null;i.stageWind=w;`);
+put('assets/three/stage-weather.js',climate);
+renderer=module(renderer,'field-weather','stage-weather');
 renderer=change(renderer,'if(!e.preview&&!showcase)sightHints(g,e,current);',`
+      if(i.stagePresented&&!showcase&&!e.preview&&!e.reduced&&!e.sequence&&i.stageSteps?.length)
+        globalThis.CoriumFieldPolish?.tracks(g,e,i,time,climate.surfaceContact,low);
       globalThis.CoriumSkillFX?.draw(g,e,current,time,shots);
       if(!e.preview&&!showcase){
         globalThis.CoriumSquadInspector?.frame(i,e,current,g);
@@ -135,6 +149,9 @@ let poses=change(get('assets/three/union-action-polish.js'),'variant=poseSkill(m
        poseSkill(motion.skillId,casting,progress,c,set,v=>{shift=v});`);
 poses=change(poses,' finishMotion(id,plan,motion,bodyTime,now);',` finishMotion(id,plan,motion,bodyTime,now);
  if(motion.skillId)globalThis.CoriumCombatMotion?.grip(plan,motion.skillId,name==='cast',progress);`);
+poses=change(poses,'   carryWound302(id,plan,u,p,now,battle);',`   carryWound302(id,plan,u,p,now,battle);
+ if(p.field&&!options.terminal&&!options.showcase&&!options.reduced&&!motion.skillId)
+   globalThis.CoriumFieldPolish?.body(plan,u,p,now);`);
 put('assets/three/stage-action.js',poses);
 squadDock(root);
 guardWeapons(root);
@@ -158,7 +175,7 @@ const world=change(get('territos/v16/world.js'),'    return {boardSize,scale,zoo
 put('territos/v16/stage-view.js',world);
 assert(get('beta-portal.js').includes("const build='"+version+"',endpoint="));
 const host=build(src('host.js')).replaceAll('__CAPABLE__',stage?'yes':'no').replace('__PREFETCH__',JSON.stringify(prefetch));
-put('online.js',['choreography.js','combat-motion.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host);
+put('online.js',['choreography.js','combat-motion.js','return-pose.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host);
 put('command.html',shell.replace('<head>','<head>'+init));
 put('index.html',shell);
 put('sw.js',get('sw.js').replace('fetch(event.request).catch','fetch(event.request,{cache:"no-cache"}).catch'));

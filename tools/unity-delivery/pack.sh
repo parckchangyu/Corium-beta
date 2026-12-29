@@ -22,7 +22,7 @@ export CORIUM_PLAYER="$PAGES" CORIUM_JS="$scratch/solo.js"
 node "$here/assemble.mjs" "$PAGES" "$scratch"
 node --test "$here"/*.test.mjs
 jq -e '.version=="2.000" and .interface=="account" and .renderer=="unity" and .friend.renderer=="unity" and .engine==.friend.engine' "$PAGES/release.json" >/dev/null
-for file in online.js territos/battle-v15.js territos/v17/stage-renderer.js territos/v16/stage-view.js territos/v17/tactics.js territos/v17/skill-book.js territos/factions/actives.js territos/v17/expedition.js assets/three/stage-action.js assets/three/stage-loader.js; do
+for file in online.js territos/battle-v15.js territos/v17/stage-renderer.js territos/v16/stage-view.js territos/v17/tactics.js territos/v17/skill-book.js territos/factions/actives.js territos/v17/expedition.js assets/three/stage-action.js assets/three/stage-loader.js assets/three/stage-weather.js; do
     node --check "$PAGES/$file"
 done
 [[ $(find "$PAGES/territos/v17/tokens/regalia" -name '*.webp' -type f | wc -l) == 504 ]]

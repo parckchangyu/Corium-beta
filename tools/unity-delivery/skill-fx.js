@@ -129,14 +129,35 @@
     if(cast){
       const span=c.castSpan||c.castTime||spec?.castTime||(spec?.glyph==='shot'?.32:.25);
       if(t>=span)return;
-      const target=project(c,4),q=t/span,r=24-10*out(q);
-      halo(target,r,hot,.74,.54,0,TAU,1.5,8);
-      if(reduced)return;
-      for(let j=0;j<4;j++){
-        const d=(j*.5+q*.36*side)*PI;
-        cut(ray(target,d,r+8,.58),ray(target,d,r-3,.58),2,hot,.98);
+      // Pin the footprint to the ordered cell. Only the weapon and sight
+      // marks close in. A shield or healing cast should not look like fire.
+      const target=project(c,4),q=reduced?1:t/span,r=24-10*out(q);
+      const glyph=c.glyph||spec?.glyph,heal=glyph==='heal',guard=glyph==='shield';
+      const tone=heal?mint:hot;
+      halo(target,15,tone,.74,.54,0,TAU,1.5,8);
+      if(heal||guard){
+        mark(offset(target,0,-15),heal?'cross':'plate',tone,edge,.84,1.23);
+        if(!reduced)halo(target,r,tone,.67,.54,0,TAU,1.6,8);
+      }else if(glyph==='shot'||glyph==='burst'){
+        const sight=project(c,17);
+        for(let j=0;j<4;j++){
+          const d=j*PI/2;
+          line(ray(sight,d,r*.45),ray(sight,d,r*.45+4),2,tone,.9);
+        }
+      }else if(glyph==='dash'||glyph==='pull'||glyph==='push'){
+        const d=heading(project(src,4),target)+(glyph==='pull'?PI:0);
+        const tip=ray(target,d,15-r,.54);
+        for(const sign of [-1,1])line(tip,ray(tip,d+sign*2.39,12,.65),2,light,.9);
+      }else if(glyph==='slash'){
+        const d=heading(start,project(c,17)),hand=spec?.hand||side;
+        crescent(start,d-hand*(.28+.84*q),13,3,tone,.87,.94,.92);
+      }else{
+        for(let j=0;j<4;j++){
+          const d=(j+.5)*PI/2;
+          cut(ray(target,d,r+4,.58),ray(target,d,r-2,.58),1.75,tone,.89);
+        }
       }
-      glow(start,15,hot,.32);pixel(start,5,light,.86);
+      if(!reduced){glow(start,12,hot,.22);pixel(start,3,light,.82)}
       return;
     }
     const list=c.points?.length?c.points:[c];
@@ -382,7 +403,7 @@
     const spec=globalThis.CoriumChoreography?.[id],take=event.take||0;
     const n=id&&globalThis.CoriumAttackPose?globalThis.CoriumAttackPose(id,event.deployment,take):take%6;
     const hand=spec?.hands?.[n]??spec?.hand??(take%2?1:-1);
-    const melee=spec?.melee??(event.melee??(event.kind==='근접'||role==='guard'||role==='rush'));
+    const melee=spec?.melee??(event.melee===true||event.kind==='근접'||event.rng===1||role==='guard'||role==='rush');
     const kind=spec?.kinds?.[n]||spec?.kind||(melee?role==='guard'?'shield':'close':role==='fire'?'lob':role==='sniper'?'aim':'shot');
     const from={x:event.sx??event.x,y:event.sy??event.y},to={x:event.tx,y:event.ty};
     if(!valid(from)||!valid(to))return;
@@ -392,9 +413,13 @@
     const col=heal?mint:base,span=event.duration||(melee?.31:.25),q=age/span,a=1-q*q;
     if(!(q>=0&&q<1))return;
     const src=ray(ray(origin,d,min(id?11:6,r*.25)),d+PI/2,hand*(id?4:2));
-    if(reduced){pixel(src,4,col,a);pixel(p,3,light,a);return}
-    const miss=['miss','evade','blocked'].includes(event.result);
+    if(event.result==='blocked'){
+      // Interrupted at the grip. Do not draw a projectile past the cover.
+      line(ray(src,d+PI/2,-5),ray(src,d+PI/2,5),2.6,arcBlue,a);return;
+    }
+    const miss=event.result==='miss'||event.result==='evade';
     const target=miss?ray(p,d+PI/2,hand*11):p;
+    if(reduced){pixel(src,4,col,a);if(!miss)pixel(target,3,light,a);return}
     if(heal){
       const h=mix(src,target,out(q));line(src,h,1.6,mint,a);pixel(h,5,white,a);return;
     }
@@ -402,8 +427,13 @@
       const k=id?1:.72,at=ray(target,d,-7*k);
       if(kind==='sweep'){
         const turn=d+hand*(out(q)-.49)*1.67;
-        crescent(ray(at,d,-6),turn,21*k,6*k,col,a,2.24,.91);
-        if(!compact)crescent(ray(at,d,-6),turn-hand*.22,24*k,2*k,light,a*.68,1.81,.91);
+        const pivot=ray(at,d,-10*k),width=(1-.72*q)*k;
+        if(spec?.weapon==='claw'){
+          for(const sign of [-1,1])crescent(pivot,turn+sign*(1-q)*.25,(20+sign*2)*k,3.5*width,col,a,1.7,.91);
+        }else{
+          crescent(pivot,turn,21*k,6*width,col,a,2.24,.91);
+          if(!compact)crescent(pivot,turn-hand*.22,24*k,2*width,light,a*.68,1.81,.91);
+        }
       }else if(kind==='pole'||kind==='thrust'){
         cut(ray(target,d,-23*k),ray(target,d,9*k*(1-q)),3.6*k,col,a);
       }else if(kind==='slam'){
@@ -414,17 +444,23 @@
       }else{
         cut(ray(at,d+.36*hand,-12*k),ray(at,d,8),4.3*k,col,a);
       }
-      if(!miss)sparks(target,d,q,col,a,n,4,2.28,15*k);
+      // Debris only comes from the resolved receipt. A blade passing an
+      // empty cell or deflecting off guard cannot emit a second hit.
       return;
     }
-    const t=clamp(q*2.7),advance=out(t),tail=clamp(advance-.66*(1-q));
+    // Direct fire lands on the stamped simulation tick. An after-trace
+    // closes behind it. Arrows, orbs and shells get a brief visible arc.
+    const arc=kind==='bow'||kind==='lob'||kind==='spell';
+    const t=clamp(age/(kind==='lob'?.086:.064)),advance=arc?out(t):1;
+    const tail=arc?max(0,advance-.66*(1-q)):out(q*1.34);
     const path=f=>offset(mix(src,target,f),0,kind==='lob'?-sin(PI*f)*min(27,r*.31):kind==='bow'?-sin(PI*f)*6:0);
     const tip=path(advance),basePos=path(tail);
-    if(!compact&&q<.41){
+    if(!compact&&q<.41&&kind!=='bow'&&kind!=='spell'){
       glow(src,10,col,.4*a);cut(ray(src,d+PI/2,-5),ray(src,d+PI/2,5),2.2,light,a);
     }
     if(kind==='aim'){
-      line(src,target,2.9,shadow,.51*a);line(src,target,1.25,light,.89*a);
+      const fade=(1-q)**1.8;
+      line(src,target,2.9,shadow,.51*fade);line(src,target,1.25,light,.89*fade);
     }else if(kind==='spell'){
       for(let j=1;j<=4;j++)pixel(path(max(0,advance-j*.087)),5-j,j%2?col:white,a*.8);
       halo(tip,5,col,a,.81,0,TAU,1.5,6);
@@ -434,7 +470,7 @@
     }else if(kind==='bow'){
       cut(basePos,tip,2.5,col,a);for(const sign of [-1,1])line(tip,ray(tip,d+PI+sign*.43,8),1.5,light,a);
     }else{
-      cut(basePos,tip,id?2.05:1.45,col,a);
+      if(tail<.995)cut(basePos,tip,id?2.05:1.45,col,a);
       // Offset tracer strips within a single stamped salvo. They meet at
       // the same receipt; no extra target flashes, damage or action clocks.
       const salvo=spec?.salvo||1,spacing=salvo===3?.055:.074;
@@ -445,7 +481,7 @@
         cut(track(clamp(u*1.48-.48)),track(clamp(u*1.48+.07)),2.05,gold,1-u*u);
       }
     }
-    pixel(tip,id?4:3,white,a);
+    if(!miss||advance<.98)pixel(tip,id?4:3,white,a*(1-q));
   }
   const echoByCue=new WeakMap();
   function isolated(c,state){
@@ -455,12 +491,20 @@
     // resolve784 uses the Chebyshev neighbourhood of the victim. Include
     // occupied diagonals and same-cell allies. Sample once, never re-evaluate
     // after a subsequent move while the echo is finishing.
-    const nearby=[...(state.captains||[]),...(state.troops||[])].filter(u=>
-      u.side!==c.side&&!u.hidden&&(u.id?u.live:u.hp>0)&&max(abs(u.x-target.x),abs(u.y-target.y))<=1);
+    // A casualty is removed before the frame is painted. The battle keeps
+    // its logical tile in the same-tick receipt until the contact fades.
+    const candidates=new Set([...(state.captains||[]),...(state.troops||[])]);
+    const hitAt=new Set();
+    if(state.damageCues?.[Symbol.iterator])for(const [u,receipt] of state.damageCues){
+      if(u&&receipt?.at===c.at){candidates.add(u);hitAt.add(u)}
+    }
+    const nearby=[...candidates].filter(u=>
+      u.side!==c.side&&!u.hidden&&(hitAt.has(u)||(u.id?u.live:u.hp>0))&&
+      max(abs(u.x-target.x),abs(u.y-target.y))<=1);
     const victim=nearby.find(u=>target.x===u.x&&target.y===u.y);
     const wall=(x,y)=>state.wallCells?.has?.(y*(state.boardSize||10)+x)||
       state.obstacles?.some(p=>p[0]===x&&p[1]===y)||state.mines?.some(p=>p[0]===x&&p[1]===y);
-    const solo=!nearby.some(u=>u!==victim&&!(u.x!==target.x&&u.y!==target.y&&
+    const solo=!!victim&&!nearby.some(u=>u!==victim&&!(u.x!==target.x&&u.y!==target.y&&
       wall(u.x,target.y)&&wall(target.x,u.y)));
     echoByCue.set(c,solo);return solo;
   }
@@ -469,15 +513,27 @@
   };
   function receipt(data,where,t,env,hull=false){
     if(!(t>=0&&t<.46)||!valid(where)||data.loss===0)return;
-    const {project,art,reduced}=env,{glow,cut,halo,crescent,sparks,pixel}=art;
+    const {project,art,reduced,compact}=env,{glow,cut,halo,crescent,sparks,pixel,line}=art;
     const key=data.result;
     if(key==='evade'||key==='miss')return;
     const [col,span]=Object.hasOwn(hitStyle,key)?hitStyle[key]:hitStyle.hit;
-    const q=t/span;if(q>=1)return;
+    const spec=globalThis.CoriumChoreography?.[data.weaponId];
+    const take=spec&&globalThis.CoriumAttackPose?globalThis.CoriumAttackPose(data.weaponId,data.serial,data.stroke||0):0;
+    const kind=spec?.kinds?.[take]||spec?.kind;
+    const wait=reduced?0:kind==='lob'?.065:kind==='bow'||kind==='spell'?.045:0;
+    const q=(t-wait)/span;if(q<0||q>=1)return;
     const p=project(where,hull?22:17),a=(1-q)**.67;
     const src=valid(data.from)?data.from:{x:data.sx,y:data.sy};
     const d=valid(src)?heading(project(src,17),p):-.53;
-    if(reduced){pixel(p,6,col,a);return}
+    if(reduced){
+      // Still, small and legible without color: notch, slash, diamond, cross.
+      if(key==='intercept'||key==='blocked'){
+        for(const side of [-1,1])line(offset(p,0,3),offset(p,side*5,-3),2,arcBlue,a);
+      }else if(key==='graze')line(offset(p,-5,3),offset(p,5,-3),2,col,a);
+      else if(key==='predicted'){halo(p,7,col,a,1,0,TAU,2,4);pixel(p,3,white,a)}
+      else for(const side of [-1,1])line(offset(p,-4,side*4),offset(p,4,-side*4),2,col,a);
+      return;
+    }
     if(key==='intercept'||key==='blocked'){
       crescent(p,d+PI,14+6*q,5,arcBlue,a,1.94);sparks(p,d+PI,q,arcBlue,a,3,5,1.7,16);return;
     }
@@ -485,13 +541,29 @@
       const at=ray(p,d+PI/2,8);
       cut(ray(at,d,-9),ray(at,d,9+9*q),2,gold,a);sparks(at,d,q,gold,a,1,3,1.12,19);return;
     }
-    const crit=key==='predicted',size=(crit?24:hull?20:13)*(1-.72*q);
-    glow(p,size*1.38,col,.69*a);
-    for(const angle of [d+.63,d-.83]){
-      cut(ray(p,angle,-size*.85),ray(p,angle,size),size*.2,col,a);
+    const crit=key==='predicted',size=(crit?20:hull?18:12)*(1-.72*q);
+    const hand=spec?.hands?.[take]??1;
+    const heavy=kind==='slam'||kind==='shield'||kind==='lob';
+    const piercing=kind==='pole'||kind==='thrust'||kind==='bow'||kind==='aim';
+    const axis=kind==='sweep'?d+hand*1.12:kind==='slam'?PI/2:d;
+    const seed=(data.take||0)+take*7;
+    glow(p,size*1.29,col,.54*a);
+    if(heavy){
+      const floor=offset(p,0,7),r=6+14*out(q);
+      for(const side of [-1,1])halo(floor,r,col,a,.48,side*PI/2-1,2,2.5*(1-q),8);
+      cut(ray(p,axis,-size*.55),ray(p,axis,size*.78),size*.33,col,a);
+    }else if(kind==='sweep'||piercing){
+      cut(ray(p,axis,-size*.74),ray(p,axis,size*1.34),size*.19,col,a);
+      if(!compact)cut(ray(p,axis+1.55,-size*.5),ray(p,axis+1.55,size*.51),size*.11,white,a);
+    }else if(kind==='spell'){
+      for(const side of [-1,1])crescent(p,d+side*PI/2,6+10*out(q),3,col,a,1.75,1);
+    }else{
+      for(const angle of [d+.63,d-.83])cut(ray(p,angle,-size*.85),ray(p,angle,size),size*.2,col,a);
     }
     if(crit||hull)halo(p,7+17*out(q),crit?gold:col,a,.76,d+q*.7,TAU,2.1,8);
-    pixel(p,6*(1-q),white,a);sparks(p,d,q,crit?gold:col,a,data.take||0,crit?11:6,4.9,crit?31:19);
+    pixel(p,6*(1-q),white,a);
+    sparks(p,heavy?-PI/2:axis,q,crit?gold:col,a,seed,crit?9:heavy?7:5,
+      piercing?1.16:heavy?2.96:kind==='sweep'?2.23:4.9,crit?30:heavy?24:19);
   }
   const validSkill=/^P[UBAM](0[1-9]|1[0-9]|20)$/;
   function draw(g,e,view,time,shots=[]){
@@ -504,17 +576,27 @@
     g.save();
     try{
       g.scale(scale,scale);g.imageSmoothingEnabled=false;g.lineCap='butt';g.lineJoin='bevel';
-      const issued=new Set(),received=new Set(),repaired=new Set();
+      const issued=new Map(),received=new Set(),repaired=new Set();
       const team=u=>u.faction||view.teams?.[u.side];
-      const key=(r,side)=>side+'/'+r.tx+'/'+r.ty+'/'+round(r.at*100);
+      const lane=u=>u.side+'/'+u.lane;
+      // shots.life is decremented once in the birth tick. Match that
+      // 50 ms skew to the owner's lane rather than rounding a target/time
+      // key, which double-painted one squad and swallowed nearby volleys.
+      const sameShot=(shot,r,age)=>r&&abs((view.elapsed??time)-r.at-age)<.051&&
+        r.tx===shot.tx&&r.ty===shot.ty;
       for(const troop of troops){
         if(troop.hidden)continue;
         for(const m of troop.members||[]){
           const r=m.strike,age=time-r?.at;
           if(!(age>=0&&age<r.duration))continue;
           const aid=troop.role==='support'&&troops.some(v=>v.side===troop.side&&v.healedAt===r.at&&v.x===r.tx&&v.y===r.ty);
-          issued.add(key(r,troop.side));
-          attack(r,age,null,troop.role,team(troop),env,aid);
+          const shot=!aid&&troop.strike?.at===r.at?troop.strike:r;
+          if(!aid&&troop.lane!=null){
+            const key=lane(troop);
+            if(!issued.has(key))issued.set(key,[]);
+            issued.get(key).push(shot);
+          }
+          attack(shot,age,null,troop.role,team(troop),env,aid);
         }
       }
       // The renderer supplies shots with remaining lifetime. The network
@@ -526,13 +608,13 @@
           const u=caps.find(v=>v.id===shot.eliteId&&v.side===shot.side&&
             (shot.deployment==null||shot.deployment===v.deployment));
           if(u?.hidden)continue;
-          if(u&&abs((time-u.strike?.at)-age)<.09)issued.add(u);
-        }else if(!shot.counter&&issued.has(key({tx:shot.tx,ty:shot.ty,at:(view.elapsed??time)-age},shot.side)))continue;
+          if(sameShot(shot,u?.strike,age))continue;
+        }else if(!shot.counter&&issued.get(lane(shot))?.some(r=>sameShot(shot,r,age)))continue;
         attack(shot,max(0,age),shot.eliteId,shot.counter?'carrier':null,shot.faction,env);
       }
       for(const u of caps){
         const r=u.strike;
-        if(!r||u.hidden||issued.has(u)||r.at<(u.entryAt??0))continue;
+        if(!r||u.hidden||r.at<(u.entryAt??0))continue;
         const age=time-r.at;
         if(age>=0&&age<(r.duration||.31))attack({...r,deployment:u.deployment},age,u.id,u.role,team(u),env);
       }

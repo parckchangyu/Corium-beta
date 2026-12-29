@@ -7,7 +7,10 @@
   const activeBuild='__BUILD__';
   const capable='__CAPABLE__'==='yes';
   const doc=document.documentElement;
-  let frame=null, board=null, active=false, broken=false, sample=null;
+  // Keep compatibility mode for this match only. A later sortie may have
+  // a healthy WebGL context. Never start a new player on every failed frame.
+  const failed=new WeakSet();
+  let frame=null, board=null, active=false, sample=null;
   let lastPaint=0, stopTimer, preload=false;
   function stop(){
     clearTimeout(stopTimer);
@@ -22,7 +25,8 @@
     old.remove();
   }
   function fallback(){
-    broken=true;stop();
+    if(sample?.view)failed.add(sample.view);
+    stop();
     doc.dataset.coriumStage='compatibility';
     return false;
   }
@@ -45,7 +49,7 @@
     try{return push(w)}catch{return fallback()}
   };
   window.CoriumPaintStage=(i,e,view,time,w,h)=>{
-    if(!capable||broken||!view||view!==state||e.preview||i.input.id!=='stage'||!w||!h)return false;
+    if(!capable||!view||failed.has(view)||view!==state||e.preview||i.input.id!=='stage'||!w||!h)return false;
     try{
       if(board&&board!==i.canvas)stop();
       lastPaint=performance.now();
@@ -111,6 +115,7 @@
     ctx.restore();
   };
   function maintain(){
+    if(!frame&&!state&&doc.dataset.coriumStage==='compatibility')delete doc.dataset.coriumStage;
     if(!window.FriendLink)return;
     if(wantsRoom&&FriendLink.available()&&!document.querySelector('#coriumBoot,dialog[open]')&&!FriendField.active()){
       wantsRoom=false;
@@ -120,7 +125,7 @@
     }
     if(frame&&(!state||!board?.isConnected||(!document.hidden&&performance.now()-lastPaint>750&&
        !document.getElementById('main')?.classList.contains('hide')))){
-      stop();broken=false;
+      stop();
     }
     if(capable&&!frame&&!preload&&!navigator.connection?.saveData&&
        (FriendLink.room()?.seat!=null||document.getElementById('main')?.dataset.screen==='stages')){

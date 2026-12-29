@@ -55,94 +55,121 @@ dialog[open]:not(.authScreen):not(#outcomeLayer),#app #battleTools,#app #formati
 #app #squadInspect{
   position:absolute;z-index:12;bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
   box-sizing:border-box;width:min(390px,66vw);padding:8px 12px;border-radius:6px;
-  color:#f0fcff;font:600 clamp(11px,1.42vw,14px)/1.24 system-ui;--key:#93f9df;
+  color:#f0fcff;font:600 clamp(11px,1.42vw,14px)/1.24 system-ui;font-variant-numeric:tabular-nums;--key:#93f9df;
 }
 #squadInspect[hidden]{display:none!important}
 #squadInspect[data-team="1"]{--key:#ffae90!important}
 #squadInspect div,#squadInspect ol{display:flex;align-items:center;gap:8px}
 #squadInspect div+div{justify-content:space-between}
 #squadInspect strong{font-size:1.2em;color:var(--key)}
-#squadInspect small{font-size:.97em;color:#d5ecf6}
+#squadInspect small{display:flex;align-items:center;gap:6px;font-size:.97em;color:#d5ecf6;white-space:nowrap}
 #squadInspect button{margin:-5px -8px 0 auto;min-width:38px;height:34px;padding:0;line-height:1;font-size:20px;color:white;border-radius:5px}
 #squadInspect em{color:var(--key);font-style:normal}
 #squadInspect ol{padding:0;list-style:none;margin:6px 0}
-#squadInspect li{flex:1;white-space:nowrap}
-#squadInspect i{display:block;height:4px;margin-top:4px;background:linear-gradient(to right,var(--key) var(--life),#8195b452 var(--life))}
-#squadInspect [data-condition=low]{--key:#ffbf79}
-#squadInspect [data-condition=out]{color:#96b2ca}
-#squadInspect footer{color:#c6deeb;font-size:.96em}
+#squadInspect li{flex:1;display:grid;grid-template-columns:auto auto;justify-content:space-between;row-gap:4px;white-space:nowrap}
+#squadInspect li span,#squadInspect footer{color:#c6deeb;font-size:.96em}
+#squadInspect li i{display:block;grid-column:1/-1;position:relative;overflow:hidden;height:4px;background:#8daac438;border-radius:1px}
+#squadInspect li i::after{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--life));background:var(--key)}
+#squadInspect [data-condition=low]{--key:#ffbf79;color:var(--key)}
+#squadInspect [data-condition=out] :is(span,b){color:#b0c2d3}
+#squadInspect [data-condition=out] i{background:repeating-linear-gradient(115deg,#8ca5bc62 0 3px,#8ca5bc20 3px 6px)}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
   :root[data-corium-release]{--plate:linear-gradient(#071d2e,#071d2e);--inlay:#14364c;--bright:#a5fbef;--veil:#051522e8}
 }
 #app #modal.corpsDock .squadTabs{grid-template-columns:1fr 1.65fr 1fr}
-#app #modal.corpsDock .squadTools[data-page=buy]{grid-template-columns:1.7fr 1fr}
 #squadInspect nav:not([hidden]){display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
 #app #squadInspect nav button{
   font:700 clamp(11px,1.4vw,14px)/1.1 system-ui;white-space:nowrap;margin:0;height:clamp(36px,10vh,46px);
   border:1px solid var(--line);padding:0;touch-action:manipulation;text-shadow:0 1px 2px #001522c2
 }
 #app #squadInspect nav button[aria-pressed=true]{
-  background:linear-gradient(145deg,#73e5cc99,#17685ac9)!important;color:white;box-shadow:inset 0 -2px var(--key);
+  background:linear-gradient(145deg,#27796cd6,#13514ccd)!important;color:white;box-shadow:inset 0 -2px var(--key);opacity:1;
   border-color:var(--key)
 }
-#app #squadInspect nav button:disabled:not([aria-pressed=true]){color:#92a4b7;background:#0e223780!important}
+#app #squadInspect nav button:disabled:not([aria-pressed=true]){color:#97aec2;opacity:1;border-color:#9fb5ce20;background:#0e223780!important}
 #app #squadInspect nav button[data-squad-order="3"]:enabled{color:#ffd0b5}
-#app #squadInspect nav button:enabled:active{box-shadow:inset 0 0 0 2px #bcffff}
+#app #squadInspect nav button[data-squad-order="3"][aria-pressed=true]{--key:#ffbb99;background:linear-gradient(145deg,#9a402ac4,#61281bd4)!important;color:#fff3e8}
 @media(max-height:370px){#app #squadInspect{padding:5px 9px}#squadInspect ol{margin:3px 0}}
-/* Compact carrier. The roster is always seven columns. Stars sit on the
-   thumbnail's own baseline, away from the live count and the class name. */
-#app #modal.open.actionDock.corpsDock{
-  width:min(696px,88vw);--font:clamp(11px,1.46vw,14px);--gap:3px;
-  --head:clamp(31px,7vh,38px);--row:clamp(41px,9.5vh,52px);--action:clamp(34px,8vh,42px);
-  padding:4px 6px;border-radius:6px;background:var(--edge) left top/67% 1px no-repeat,
-    linear-gradient(118deg,#0d2a42b5,#041321a8 62%,#102e43ad)!important
-}
-#app #modal.corpsDock .squadNote{position:absolute;clip-path:inset(50%);width:1px;height:1px;min-height:0;overflow:hidden}
-#app #modal.corpsDock .squadStrip button{justify-content:space-evenly}
-#app #modal.corpsDock .troopArt{width:43%;height:77%;align-self:flex-start}
-#app #modal.corpsDock .squadStrip i{
-  display:block;top:auto;left:0;bottom:1px;width:47%;right:auto;
-  text-align:center;letter-spacing:-.1em;font-size:clamp(9px,1.19vw,12px);
-  line-height:1.1;color:#fff3c5;text-shadow:0 1px 2px #031627,0 0 3px #031627
-}
-#app #modal.corpsDock .troopLabel{padding:0;gap:2px;min-width:42%}
-#app #modal.corpsDock .squadStrip .troopLabel small{font-size:clamp(10px,1.27vw,13px)}
-#app #modal.corpsDock .squadTools[data-page=up] button span{display:flex;gap:8px;align-items:center}
-#app #modal.corpsDock .squadTools[data-page=up] small{padding:0}
-#app #modal.corpsDock .squadTools[data-page=sail]{height:calc(var(--action) + 8px)}
-#app #modal.corpsDock .squadTools .squadFacts{gap:1vw;letter-spacing:-.02em}
-#app #modal.corpsDock .squadTools [data-corps-action]:enabled{color:#eefffa;border-color:#77ffda88}
-#app #modal.corpsDock .squadTools [data-corps-action]:enabled:active{box-shadow:inset 0 0 0 2px #a3fff0}
-@media(max-width:704px){
-  #app #modal.open.actionDock.corpsDock{width:94vw;--gap:2px;--head:31px;--row:40px;--action:35px}
-  #app #modal.corpsDock .squadBar{grid-template-columns:max-content 1fr auto max-content var(--head)}
-  #app #modal.corpsDock .squadTools[data-page=up] button span{display:block}
-  #app #modal.corpsDock .squadTitle{padding-left:0}
-  #app #modal.corpsDock .squadStrip i{font-size:8px}
-  #app #modal.corpsDock .squadTools .squadFacts{gap:1px}
-  #app #modal.corpsDock .squadTools[data-page=up] button svg{display:none}
-}
-@media(max-width:510px){
-  #app #modal.corpsDock .squadStrip button{flex-direction:column}
-  #app #modal.corpsDock .squadStrip i{position:static;display:block;width:auto}
-  #app #modal.corpsDock .troopLabel{justify-items:center}
-}
+
+/* A single frame for the three commands. Reserve a stable width for the
+   ore count so mining income cannot displace the tabs under a finger. */
 #app #modal.open.actionDock.corpsDock{
   --head:clamp(30px,7.2vh,37px);--row:clamp(38px,9.2vh,50px);--action:clamp(33px,8vh,42px);
-  --pad:4px;--gap:3px;
-  width:clamp(min(94vw,562px),79vw,704px);
-  padding-block:var(--pad);
+  --font:clamp(11px,1.46vw,14px);--pad:4px;--gap:3px;
+  width:clamp(min(94vw,562px),79vw,704px);padding:var(--pad) 6px;border-radius:6px;
   height:calc(var(--head) + var(--row) + var(--action) + var(--gap) * 2 + var(--pad) * 2);
   transition-property:transform,opacity
 }
 #app #modal.open.actionDock.corpsDock.corpsRead{height:calc(var(--head) + var(--row) + var(--gap) + var(--pad) * 2)}
+#app #modal.corpsDock .squadBar{grid-template-columns:max-content minmax(187px,1fr) max-content max-content var(--head)}
+#app #modal.corpsDock .squadBank{min-width:5em;text-align:right}
+#app #modal.corpsDock .squadTitle small{width:1.7em;text-align:center;padding-inline:0}
+#app #modal.corpsDock .squadNote{position:absolute;clip-path:inset(50%);width:1px;height:1px;min-height:0;overflow:hidden}
 #app #modal.corpsDock .squadTools[data-page=sail]{height:calc(var(--row) + var(--gap) + var(--action))}
 #app #modal.corpsDock .squadTools[data-page=sail] b{font-size:1.32em}
 #app #modal.corpsDock .squadTools[data-page=sail] button{gap:6px}
 #app #modal.corpsDock .squadTools[data-page=buy]{grid-template-columns:minmax(0,1.95fr) minmax(0,1fr)}
-#app #modal.corpsDock .squadTools .squadFacts small{font-variant-numeric:tabular-nums}
-#app #modal.corpsDock .squadBar{grid-template-columns:max-content minmax(187px,1fr) max-content max-content var(--head)}
-#app #modal.corpsDock .squadStrip button[aria-pressed=true]{background:linear-gradient(116deg,#1f7569a8,#16677796);box-shadow:inset 0 -2px var(--accent)}
-#app #modal.corpsDock .squadStrip i{letter-spacing:-.09em}
+#app #modal.corpsDock .squadTools .squadFacts{gap:1vw;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#app #modal.corpsDock .squadTools[data-page=up] button span{display:flex;gap:8px;align-items:center}
+#app #modal.corpsDock .squadTools[data-page=up] small{padding:0}
+#app #modal.corpsDock .squadTools [data-corps-action]:enabled{
+  --inlay:linear-gradient(115deg,#1c756f9c,#10394b96);color:#eefffa;border-color:#77ffda88
+}
+#app #modal.corpsDock:not(.corpsRead) button:disabled{opacity:.78;--inlay:linear-gradient(110deg,#142b40a1,#0b213699)}
+#app #modal.corpsDock .squadTools button:disabled[data-berth-state=home],
+#app #modal.corpsDock .squadTools button:disabled[data-berth-state=enemy]{filter:none;opacity:1}
+
+/* The rank has a real row below the art. Even ★★★ clears the selected
+   underline at the smallest supported landscape height. */
+#app #modal.corpsDock .squadStrip button{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(2.55em,1fr);
+  grid-template-rows:minmax(0,1fr) clamp(10px,1.3vw,12px);
+  padding:1px 3px 3px;gap:1px 2px;align-items:center;justify-items:center
+}
+#app #modal.corpsDock .squadStrip .troopArt{grid-area:1/1;width:100%;height:100%;min-height:0}
+#app #modal.corpsDock .squadStrip .troopArt img{filter:brightness(1.26) drop-shadow(0 0 1px #b5edff61)}
+#app #modal.corpsDock .squadStrip .troopLabel{grid-area:1/2/-1/3;justify-items:center;gap:2px;padding:0;letter-spacing:0}
+#app #modal.corpsDock .squadStrip .troopLabel small{font-size:clamp(10px,1.27vw,13px);font-variant-numeric:tabular-nums}
+#app #modal.corpsDock .squadStrip button[aria-pressed=true]{
+  color:#f2fffc;border-color:var(--accent);
+  background:linear-gradient(116deg,#18776fc2,#113b53b8);
+  box-shadow:inset 0 -2px var(--accent)
+}
+#app #modal.corpsDock .squadStrip [aria-pressed=true] small{color:#afffeb}
+#app #modal.corpsDock .squadStrip button i,#squadInspect small i{
+  grid-area:2/1;display:block;position:static;font:800 clamp(9px,1.2vw,12px)/1 system-ui;
+  color:#e3f7ff;letter-spacing:-.04em;text-shadow:0 1px 2px #001427
+}
+#app #modal.corpsDock .squadStrip button[data-tier="2"] i,#squadInspect[data-tier="2"] small i{color:#94dcff}
+#app #modal.corpsDock .squadStrip button[data-tier="3"] i,#squadInspect[data-tier="3"] small i{color:#ffdc86}
 @media(max-height:380px){#app #modal.open.actionDock.corpsDock{--gap:2px;--pad:3px}}
+@media(max-width:704px){
+  #app #modal.corpsDock .squadTools[data-page=up] button span{display:block}
+  #app #modal.corpsDock .squadTitle{padding-left:0}
+  #app #modal.corpsDock .squadTools .squadFacts{gap:1px}
+  #app #modal.corpsDock .squadTools[data-page=up] button svg{display:none}
+}
 @media(max-width:568px){#app #modal.corpsDock .squadBar{grid-template-columns:max-content 1fr auto max-content var(--head)}}
+@media(max-width:510px){
+  #app #modal.corpsDock .squadStrip button{grid-template-columns:1fr;padding-inline:1px;row-gap:0}
+  #app #modal.corpsDock .squadStrip .troopLabel{grid-area:1/1;gap:0}
+  #app #modal.corpsDock .squadBank{min-width:0}
+  #app #squadInspect{width:min(94vw,336px)}
+}
+#app :is(#modal.corpsDock,#squadInspect) button{transform:none;filter:none;transition:none}
+#app :is(#modal.corpsDock,#squadInspect) button:focus-visible{
+  outline:2px solid #ffdf88;outline-offset:-2px;z-index:2
+}
+@media(hover:hover) and (pointer:fine){
+  #app :is(#modal.corpsDock,#squadInspect) button:enabled:hover{border-color:#d6fff3;filter:brightness(1.12)}
+}
+#app :is(#modal.corpsDock,#squadInspect) button:enabled:active{
+  box-shadow:inset 0 0 0 2px #ddfff7,inset 0 0 12px #9effea47;filter:brightness(1.14)
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) #app :is(#modal.corpsDock,#squadInspect) button{
+    transition:border-color 100ms,box-shadow 100ms
+  }
+  html:not(.reduceFx) #app :is(#modal.corpsDock,#squadInspect) button:active{transition:none}
+  html:not(.reduceFx) #squadInspect li i::after{transition:transform 118ms ease-out}
+}
