@@ -1,9 +1,7 @@
 // Server only. The caller supplies the local build's campaign-study.js, never
 // source or code from a player. One compiled factory, separate state per room.
-import {readFileSync} from 'node:fs';
 import {editing} from '../command/targeting.mjs';
 
-const growth=readFileSync(new URL('../elite-growth.js',import.meta.url),'utf8');
 function one(s,anchor,next){
   const i=s.indexOf(anchor);
   if(i<0||i!==s.lastIndexOf(anchor))throw Error('Unexpected friendly engine adapter anchor '+anchor.slice(0,70));
@@ -21,7 +19,7 @@ function program(source){
   code=one(code,"u.side!==0||!canPlan(u)||!canAim(0,u,target,id,true)",
     "(u.side!==0&&state.matchMode!=='friend')||!canPlan(u)||!canAim(u.side,u,target,id,true)");
   const build=new Function('self','globalThis','Math','setTimeout','clearTimeout',
-    code+'\n;'+growth+'\n;return {roster:UNITS,size:DECK_SIZE,launch:'+launchRoom.toString()+'};');
+    code+'\n;return {roster:UNITS,size:DECK_SIZE,launch:'+launchRoom.toString()+'};');
   const instance=()=>build({}, {}, Object.create(Math),()=>{},()=>{});
   const {roster,size}=instance();
   cached={source,size,byId:new Map(roster.map(u=>[u.id,u.faction])),instance};
@@ -58,8 +56,9 @@ function launchRoom(mapId,seed,players){
     const ids=p.squad.map(u=>u.id),lead=p.captain??ids[0];
     return [lead,...ids.filter(id=>id!==lead)];
   });
-  const eliteStats=players.map(p=>Object.fromEntries(p.squad.map(({id,level})=>
-    [id,EliteGrowth.stats(unitById(id),{level,promoted:false})])));
+  // Both wire rules describe token presentation only. Each seat fights with
+  // a separate copy of the roster stats, regardless of account progression.
+  const eliteStats=squads.map(ids=>Object.fromEntries(ids.map(id=>[id,{...unitById(id),promoted:false}])));
   prefFaction=teams[0];
   deck=squads[0].slice();
   const launch=typeof startBase==='function'?startBase:start;
@@ -107,11 +106,7 @@ function launchRoom(mapId,seed,players){
     if(side!==0&&side!==1||!op||typeof op.type!=='string'||!canManageField()||state.winner!==null||
       op.round!==undefined&&op.round!==state.round||op.phase!==undefined&&op.phase!==state.phase)return false;
     const command=state.phase==='command';
-    if(op.type==='ready'){
-      if(!command)return false;
-      state.ready[side]=!state.ready[side];
-      return true;
-    }
+    if(op.type==='ready')return false;
     if(command&&state.ready[side])return false;
     const point=cell(op.target??op);
     switch(op.type){
@@ -138,11 +133,16 @@ function launchRoom(mapId,seed,players){
     }
     const u=find(side,op.id);
     if(!u||op.deployment!==undefined&&op.deployment!==u.deployment)return false;
-    // Only emergency evasion is a client command. The fixed-step simulation
-    // owns charge, cast timing and targets for both human seats.
-    if(op.type==='skill'){
-      if(op.skill!=='C09'||state.phase!=='action'||op.queued||op.retarget||!u.activeSkills.includes('C09'))return false;
-      return FieldAbilities.playerSkill(side,u,null,'C09');
+    // Reactions are immediate, tied to one deployment, and never take a
+    // destination or victim from a client. Keep the old C09 wire alias.
+    const legacyDodge=op.type==='skill'&&op.skill==='C09';
+    if(legacyDodge||op.type==='evade'||op.type==='pursue'){
+      if(state.phase!=='action'||op.queued||op.retarget)return false;
+      if(!legacyDodge&&(op.deployment!==u.deployment||op.target!=null||
+         op.x!=null||op.y!=null||op.skill!=null))return false;
+      const command=legacyDodge?'evade':op.type;
+      if(!u.actionCommands?.includes(command))return false;
+      return command==='pursue'?pursue786(u):FieldAbilities.playerSkill(side,u,null,'C09');
     }
     const reference=op.target?.id!=null||op.target?.serial!=null;
     const body=reference?identify(op.target):null;

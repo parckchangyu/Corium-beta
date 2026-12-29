@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createEngine,isValidSquad} from './engine.mjs';
+import {project} from './view.mjs';
+import './codec.js';
 
 const source=readFileSync(join(process.env.CORIUM_PLAYER,'campaign-study.js'),'utf8');
 const player=(level=1,faction='union',prefix='U')=>({
@@ -18,8 +20,8 @@ function deploy(e,side){
   return e.state().captains.find(u=>u.live&&u.side===side&&u.id==='U03');
 }
 function commit(e){
-  for(const side of [0,1])assert.equal(e.act(side,{type:'ready'}),true);
-  e.step(.05);
+  for(const side of [0,1])assert.equal(e.act(side,{type:'ready'}),false);
+  e.step(e.state().left);
   assert.equal(e.state().phase,'action');
 }
 
@@ -40,18 +42,19 @@ test('each seat needs a full, unique squad of its own faction and a valid captai
     assert.throws(()=>room(settings),/Invalid/);
 });
 
-test('the two real growth curves and mirrored IDs are independent, even across concurrent rooms',()=>{
-  const p=player(30),a=room({players:[player(),p]}),b=room({players:[player(9),player(9)]});
+test('token progression never changes either seat, including mirrored IDs across concurrent rooms',()=>{
+  const p=player(30),a=room({players:[player(),p]}),b=room({players:[player(30),player()]});
   p.squad[2].level=2;p.squad[2].atk=33000;
   const [base,max]=[0,1].map(side=>deploy(a,side));
   const [mirror,other]=[0,1].map(side=>deploy(b,side));
-  for(const key of ['atk','hp']){
-    assert.equal(max[key],Math.round(base[key]*130/100));
-    assert.equal(mirror[key],Math.round(base[key]*108/100));
-    assert.equal(mirror[key],other[key]);
+  for(const key of ['atk','hp','defense','cost','mov','rng','role']){
+    for(const u of [max,mirror,other])assert.equal(u[key],base[key],key);
   }
-  assert.equal(max.defense,(Math.round(base.defense*10000)+300)/10000);
-  for(const key of ['cost','mov','rng','role'])assert.equal(base[key],max[key]);
+  for(const match of [a,b]){
+    const [host,guest]=match.state().eliteStats;
+    assert.deepEqual(host,guest);
+    assert.notEqual(host.U03,guest.U03);
+  }
   a.step(10);assert.equal(b.state().elapsed,0);
   assert.equal(room().state().eliteStats[0].U03.hp,base.hp);
 });
@@ -159,10 +162,10 @@ for(const side of [0,1]){
     assert.equal(e.act(side,{type:'cancel',id:u.id,key:'move'}),true);
     assert.equal(u.route.length,0);
     assert.equal(e.act(side,move),true);
-    assert.equal(e.act(side,{type:'ready'}),true);
-    for(const type of ['move','withdraw','upgrade','mine','trooper','shuffle','skill','attack','cancel'])
-      assert.equal(e.act(side,{...move,type,index:0,key:'move'}),false);
-    assert.equal(e.act(side,{type:'ready'}),true);
+    assert.equal(e.act(side,{type:'ready'}),false);
+    e.step(29.95);
+    assert.equal(e.act(side,{type:'cancel',id:u.id,key:'move'}),true);
+    assert.equal(e.act(side,move),true);
     commit(e);
     assert.equal(e.act(side,move),false);
     assert.equal(e.act(side,{type:'ready'}),false);
@@ -234,10 +237,48 @@ for(const side of [0,1]){
     }
   });
 
+  test('seat '+side+' · pursuit follows the real dodging unit and spends only its own cooldown',()=>{
+    const e=room(),s=e.state(),u=deploy(e,side),v=deploy(e,1-side);
+    s.troops=[];s.mines=[];s.obstacles=[];s.environment.rocks=[];s.wallCells.clear();
+    Object.assign(u,{x:3,y:3});Object.assign(v,{x:4,y:3});
+    const chase={type:'pursue',id:u.id,deployment:u.deployment};
+    const evade={type:'evade',id:v.id,deployment:v.deployment};
+    assert.equal(e.act(side,chase),false);
+    assert.equal(e.act(1-side,evade),false);
+    assert.ok(e.act(side,{type:'attack',id:u.id,target:{id:v.id,side:v.side}}));
+    commit(e);e.step(.05);
+    assert.equal(u.shotsFired,1);
+    assert.equal(e.act(1-side,{...evade,queued:true}),false);
+    assert.ok(e.act(1-side,evade));
+    assert.equal(e.act(1-side,evade),false);
+    const energy=u.energy,ammo=u.autoShotsLeft,key=side+'/'+u.id+'/pursue';
+    assert.equal(e.act(1-side,chase),false);
+    for(const extra of [{queued:true},{retarget:true},{phase:'command'},{round:s.round+1},
+      {deployment:undefined},{deployment:v.deployment},{x:0,y:0},{target:{id:v.id,side:v.side}},
+      {skill:'C09'},{type:'skill',skill:'pursue'}])assert.equal(e.act(side,{...chase,...extra}),false);
+    assert.equal(s.cooldowns[key],undefined);
+    assert.ok(e.act(side,chase));
+    assert.equal(e.act(side,chase),false);
+    assert.equal(u.energy,energy);
+    assert.equal(u.autoShotsLeft,ammo);
+    assert.equal(s.cooldowns[key].round,s.round+3);
+    for(const seat of [0,1]){
+      const view=FriendCodec.decode(JSON.parse(JSON.stringify(project(s,seat))));
+      const owner=side^seat,unit=view.captains.find(c=>c.side===owner);
+      assert.equal(unit.chase786.deployment,v.deployment);
+      assert.equal(view.cooldowns[owner+'/'+u.id+'/pursue'].round,s.round+3);
+      assert.equal(view.cooldowns[(1-owner)+'/'+v.id+'/C09'].round,s.round+3);
+    }
+    const hp=v.curhp;
+    e.step(2);
+    assert.ok(v.curhp<hp);
+    assert.ok(Math.max(Math.abs(u.x-v.x),Math.abs(u.y-v.y))<=u.rng);
+  });
+
   for(const [skill,faction,prefix,slot] of [
-    ['C01','union','U',5],['FA03','astra','A',8],['FB04','black_comet','B',5],['SA01','astra','A',5]
+    ['PU05','union','U',5],['PA08','astra','A',8],['PB05','black_comet','B',5],['PA05','astra','A',5]
   ]){
-    test('seat '+side+' · '+skill+' automatically resolves a legal target, never a reservation',()=>{
+    test('seat '+side+' · '+skill+' automatically triggers and resolves a legal target, never a reservation',()=>{
       const squad=player(1,faction,prefix),id=prefix+'0'+slot;
       if(slot===5)[squad.squad[2],squad.squad[4]]=[squad.squad[4],squad.squad[2]];
       else squad.squad[2].id=id;
@@ -248,28 +289,30 @@ for(const side of [0,1]){
       Object.assign(u,{x:4,y:3});Object.assign(foe,{x:7,y:4});
       s.troops=[];s.wallCells.clear();s.obstacles=[];s.environment.rocks=[];
       const op={type:'skill',id,skill,deployment:u.deployment};
-      const legacy={...op,target:{id,side:skill==='FA03'?side:1-side,x:5,y:4,curhp:1}};
+      const legacy={...op,target:{id,side:skill==='PA08'?side:1-side,x:5,y:4,curhp:1}};
       assert.equal(e.act(side,legacy),false);
       assert.ok(!u.commands?.length);
       commit(e);
       assert.equal(e.act(side,legacy),false); // A forged wound or nearby position has no effect.
-      if(skill==='FA03')u.curhp-=90;
+      if(skill==='PA08')u.curhp-=90;
       else foe.x=5;
       assert.equal(e.act(side,{...op,deployment:foe.deployment}),false);
-      assert.equal(e.act(side,{...op,skill:skill==='FA03'?'FB04':'FA03'}),false);
+      assert.equal(e.act(side,{...op,skill:skill==='PA08'?'FB04':'FA03'}),false);
       assert.equal(e.act(side,{...legacy,queued:true}),false);
       assert.equal(e.act(side,{...legacy,retarget:true}),false);
       const ownHp=u.curhp,foeHp=foe.curhp;
-      assert.deepEqual(u.activeSkills,['C09',skill]);
+      assert.deepEqual(u.activeSkills,[skill]);
+      assert.deepEqual(u.actionCommands,['evade','pursue']);
       u.energy=100;
-      assert.equal(e.act(side,side?{...op,target:{id:'U99',side:1}}:op),false);
+      assert.equal(e.act(side,{...op,target:{id:'U99',side:1}}),false);
       assert.equal(s.castQueue.length,0);
+      assert.equal(e.act(side,op),false);
       e.step(.05);
       assert.equal(s.castQueue[0]?.id,skill);
       assert.equal(u.energy,100);
       e.step(.3);
       assert.ok(u.energy<5);
-      if(skill==='FA03')assert.ok(u.curhp>ownHp);
+      if(skill==='PA08')assert.ok(u.curhp>ownHp);
       else assert.ok(foe.curhp<foeHp);
       assert.equal(s.skillMetrics[skill].casts,1);
       assert.equal(s.castQueue.length,0);
@@ -300,9 +343,9 @@ for(const side of [0,1]){
     commit(e);
     u.energy=100;
     assert.equal(e.act(side,edit),false);
+    assert.equal(e.act(side,{type:'skill',id:u.id,deployment:u.deployment,skill:'PU03'}),false);
     e.step(.35);
-    assert.ok(foe.stunEnd>s.elapsed);
-    assert.equal(s.skillMetrics.C04.casts,1);
+    assert.equal(s.skillMetrics.PU03.casts,1);
     assert.equal(foe.x,4);
     assert.equal(target.curhp,1);
   });
@@ -341,4 +384,55 @@ test('captain bonus and ultimate use the actual commander, the round lock and a 
   assert.equal(s.wings.length,1);
   e.step(2.1);
   assert.equal(s.wings.length,0);
+});
+
+for(const side of [0,1])test('seat '+side+' · reserve a hull salvo only after a real move onto an enemy dock',()=>{
+  const e=room(),s=e.state(),u=deploy(e,side),foe=1-side;
+  s.troops=[];s.obstacles=[];s.wallCells.clear();s.environment.rocks=[];
+  Object.assign(u,stepOut(foe),{rng:2});
+  const move={type:'move',id:u.id,...dock(foe)},fire={type:'hull',id:u.id};
+  assert.ok(e.act(side,{...move,...stepOut(foe),x:4}));
+  assert.equal(e.act(side,fire),false);
+  assert.ok(e.act(side,move)&&e.act(side,fire));
+  assert.deepEqual(u.commands,['move','attack']);
+  assert.ok(e.act(side,{type:'cancel',id:u.id,key:'attack'}));
+  assert.deepEqual(u.commands,['move']);
+  assert.ok(e.act(side,fire));
+  assert.ok(e.act(side,{type:'cancel',id:u.id,key:'move'}));
+  assert.deepEqual(u.commands,[]);
+  assert.ok(e.act(side,move)&&e.act(side,fire));
+  const hp=s.carrierHP[foe];
+  commit(e);e.step(.15);
+  assert.equal(s.carrierHP[foe],hp);
+  e.step(1);
+  assert.equal(u.y,dock(foe).y);
+  assert.ok(s.carrierHP[foe]<hp);
+});
+for(const conflict of ['blocked','sail'])test('A '+conflict+' approach never deals remote siege damage',()=>{
+  const e=room(),s=e.state(),u=deploy(e,0);
+  s.troops=[];s.obstacles=[];s.wallCells.clear();s.environment.rocks=[];
+  Object.assign(u,stepOut(1),{rng:3});
+  assert.ok(e.act(0,{type:'move',id:u.id,...dock(1)}));
+  assert.ok(e.act(0,{type:'hull',id:u.id}));
+  if(conflict==='blocked')s.wallCells.add(7*8+3);
+  else assert.ok(e.act(1,{type:'sail',index:1}));
+  const hp=s.carrierHP[1];
+  commit(e);e.step(5);
+  assert.equal(s.carrierHP[1],hp);
+});
+
+for(const side of [0,1])test('seat '+side+' · action rejects elite deployment and manual trooper production without spending',()=>{
+  const e=room(),s=e.state();
+  assert.ok(e.act(side,{type:'upgrade',key:'capacity'}));
+  commit(e);
+  s.corium[side]=2000;
+  const id=(side?s.enemyHand:s.hand)[0],op={type:'deploy',id,...dock(side)};
+  const before=JSON.stringify([s.corium,s.hand,s.enemyHand,s.coriumSpent,s.spawns,s.captains]);
+  assert.equal(e.act(side,op),false);
+  assert.equal(e.act(side,{type:'trooper'}),false);
+  assert.equal(before,JSON.stringify([s.corium,s.hand,s.enemyHand,s.coriumSpent,s.spawns,s.captains]));
+  e.step(30);
+  assert.equal(s.phase,'command');
+  assert.equal(e.act(side,op),true);
+  assert.equal(e.act(side,{type:'trooper'}),true);
 });

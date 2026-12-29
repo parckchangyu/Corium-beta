@@ -14,14 +14,15 @@ const room=()=>createEngine({source,stage:1,seed:42,players});
 const wire=(s,seat)=>JSON.stringify(project(s,seat));
 const read=(s,seat)=>FriendCodec.decode(JSON.parse(wire(s,seat)));
 test('Monarch tint and pending trails survive both views until a different ally enters',()=>{
-  const team={faction:'monarch',squad:[1,2,3,4,5].map(n=>({id:'M0'+n,level:1}))};
+  // M01 now jumps to allies automatically and consumes the mark before the test crossing.
+  const team={faction:'monarch',squad:[8,2,3,4,5].map(n=>({id:'M0'+n,level:1}))};
   const e=createEngine({source,stage:1,seed:42,players:[team,team]}),s=e.state(),sides=[0,1];
   const cell=(side,x,depth)=>({x,y:side?7-depth:depth});
   const hand=side=>side?s.enemyHand:s.hand;
   const follow=sides.map(side=>hand(side)[1]);
   const deploy=(side,id,x)=>assert(e.act(side,{type:'deploy',id,...cell(side,x,0)}));
   const move=(side,id,x,depth=1)=>assert(e.act(side,{type:'move',id,...cell(side,x,depth)}));
-  const start=()=>{for(const side of sides)assert(e.act(side,{type:'ready'}));e.step(1)};
+  const start=()=>{e.step(s.left+1)};
   const finish=()=>{
     for(let n=0;s.phase==='action'&&n<1000;n++)e.step(.05);
     assert.equal(s.phase,'command');
@@ -76,7 +77,7 @@ function deploy(room){
 }
 
 for(const seat of [0,1]){
-  test('seat '+seat+' sees its real deck and levels, while the other hand stays private',()=>{
+  test('seat '+seat+' sees its real deck and base stats, while the other hand stays private',()=>{
     const e=room(),s=e.state(),enemy=1-seat;
     const before=wire(s,enemy);
     assert(e.act(seat,{type:'shuffle'}));
@@ -111,6 +112,7 @@ for(const seat of [0,1]){
     other.skillTargets={'skill/C01':target};other.ultimatePlan={tiles:[target]};
     other.order={kind:'attack',to:target};other.commands.push('skill/C01','attack');
     other.pursuitAim=target;other.motion={goal:target,path:[target]};
+    other.lastFoe786=other.chase786=target;
     s.castQueue.push({unit:other,side:1-seat,id:'C01',target});
     assert.equal(wire(s,seat),before);
     own.skillTargets={'skill/C05':other};s.damageCues.set(other,{source:own,target:other});
@@ -138,7 +140,7 @@ for(const seat of [0,1]){
 
   test('seat '+seat+' sees public execution, hidden mines only at detonation, and correct match outcome',()=>{
     const e=room(),s=e.state();deploy(e);
-    for(const side of [0,1])assert(e.act(side,{type:'ready'}));
+    e.step(s.left);
     e.step(.05);
     assert.equal(s.phase,'action');
     const owner=s.captains[1-seat],secret='concealed target';
