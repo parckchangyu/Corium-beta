@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.796',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.797',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -1639,21 +1639,19 @@ globalThis.AdvancedTraining=function(h){
   const tab=(page,title,text)=>({title,text,focus:'[data-carrier-page="'+page+'"]',done:()=>carrierPage===page});
   return {
     operations:[
-      {checkpoint:true,title:'아군 캐리어를 누르세요',text:'채굴 분대는 광산에서 일하고 전투 분대는 주변을 지켜요.',
+      {checkpoint:true,title:'아군 캐리어를 누르세요',text:'채굴 분대만 광산에 배치하세요. 전투 분대는 AI가 지휘해요.',
         enter(){h.start()},focus:'#stage',tiles:[h.ship(0,'캐리어')],done:()=>popup==='carrier'},
       {title:'채굴 1 / 1',text:'지금은 소형 3기가 한 분대예요.\n앞은 현재 분대 수, 뒤는 최대 분대 수예요.',focus:'[data-corps-role="mining"]'},
       {title:'화력을 선택하세요',text:'채굴 분대를 지킬 화력 분대를 만들어 볼게요.',focus:'[data-corps-role="fire"]',done:()=>active('fire')},
       tab('buy','생산을 누르세요','선택한 병과의 체력과 사거리를 확인할 수 있어요.'),
       {title:'화력 1분대를 생산하세요',text:'코리움을 써서 소형 병사 3기를 출격시켜요.',focus:'[data-recruit]',done:()=>info('fire').count===1},
-      tab('ops','배치로 돌아가세요','광산을 지키거나 적 기지를 공격할 수 있어요.'),
-      {title:'적 기지를 선택하세요',text:'화력 분대가 적 캐리어로 향해요.\n상대가 선체를 공격하면 캐리어는 반격해요.',
-        focus:'[data-corps-action="target"][data-target="5"]',done:()=>info('fire').assigned[5]===1},
+      tab('ops','배치에서 임무를 확인하세요','전투 분대는 전선을 나눠 맡아요.\n채굴 분대와 엘리트를 지키고 적 트루퍼를 공격해요.'),
       {title:'귀환을 누르세요',text:'화력 분대가 다쳤어요. 체력이 절반 이하인 분대만 기지로 돌아와요.',
         enter(){
           const t=activeTroops(0).find(u=>u.role==='fire');
           Object.assign(t,{x:5,y:8,ix:5,iy:8});TrooperCorps.hurt(t,60);
         },focus:'[data-corps-action="recall"]',done:()=>info('fire').repairing===1},
-      {title:'정비를 지켜보세요',text:'기지에서만 잃은 병사를 보충해요.\n정비가 끝나면 배치한 곳으로 돌아가요.',
+      {title:'정비를 지켜보세요',text:'기지에서만 잃은 병사를 보충해요.\n정비가 끝나면 자동으로 전투에 복귀해요.',
         enter(){hidePanels()},play:true,done:()=>info('fire').repairing===0},
       {title:'다시 3기가 모였어요',text:'전멸한 분대는 새로 생산해야 해요.\n전사한 엘리트는 다음 경기부터 출격할 수 있어요.'}
     ],
@@ -2256,7 +2254,7 @@ globalThis.Training=(()=>{
     ['공격 판정','적이 들어올 칸을 읽고 예측 적중에 도전해요'],
     ['경계','경계 전후의 피해를 비교해요'],
     ['병과와 스킬','패시브와 고유 스킬을 익히고 위험에서 벗어나요',['병과별 전투와 패시브','에너지와 고유 스킬','긴급 회피']],
-    ['캐리어와 자원','캐리어를 지키고 수송을 지휘해요',['분대 배치와 귀환','분대 증원과 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
+    ['캐리어와 자원','캐리어를 지키고 수송을 지휘해요',['자동 교전과 귀환','분대 증원과 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
     ['캡틴과 필살기','캡틴을 정하고 필살기를 써 봐요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
     ['실전 모의전','엘리트 5기를 편성해 초급 AI를 이기세요']
   ].map(([name,desc,lessons],i)=>{

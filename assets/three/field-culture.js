@@ -1,7 +1,7 @@
 // Borrow an existing exchange or personal gesture. No second idle clock,
 // reservations, draw-order state, extra cue or change of grip.
-import {fitting,joinedArms} from './armament.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
-import {hitSpan} from './impact-art.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {fitting,joinedArms} from './armament.js?rev=c1d7d71c593522d032b95cc6eddad14511a51271';
+import {hitSpan} from './impact-art.js?rev=c1d7d71c593522d032b95cc6eddad14511a51271';
 
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 const beat=(t,a,b,c)=>smooth((t-a)/(b-a))*(1-smooth((t-b)/(c-b)));

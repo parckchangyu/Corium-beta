@@ -3887,10 +3887,12 @@ html:not(.reduceFx) #menuPanel .meritBanner img{animation:laurel400 .58s ease-ou
 #app #modal.corpsDock button small,#app #modal.corpsDock .squadFacts small{display:block;font-size:clamp(11px,1.24vw,13px);color:var(--muted);line-height:1.18;letter-spacing:-.025em}
 #app #modal.corpsDock [aria-pressed=true] small{color:var(--accent)}
 #app #modal.corpsDock .squadTools{height:var(--action)}
+#app #modal.corpsDock .squadTools[data-page=ops]{grid-template-columns:repeat(6,minmax(0,1fr))}
+#app #modal.corpsDock .squadAuto{grid-column:span 5}
+#app #modal.corpsDock .squadAuto b{color:var(--accent)}
 #app #modal.corpsDock .squadTools[data-page=ops] button{flex-direction:column;gap:3px}
 #app #modal.corpsDock .squadTools b{display:flex;align-items:center;gap:3px;justify-content:center}
 #app #modal.corpsDock .squadTools [data-target] svg{width:1em;height:1em;color:#dfbbff}
-#app #modal.corpsDock .squadTools [data-target="5"] svg{color:#ffa692}
 #app #modal.corpsDock [data-corps-action=recall]{color:#f8d892;border-color:#d5a5508a;background-color:#55442c85}
 #app #modal.corpsDock .squadTools[data-page=up]{grid-template-columns:repeat(2,minmax(0,1fr))}
 #app #modal.corpsDock .squadTools[data-page=buy]{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}

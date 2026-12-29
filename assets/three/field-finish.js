@@ -1,5 +1,5 @@
-import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
-import {heavyLoad} from './crew-motion.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js?rev=c1d7d71c593522d032b95cc6eddad14511a51271';
+import {heavyLoad} from './crew-motion.js?rev=c1d7d71c593522d032b95cc6eddad14511a51271';
 // World-space follow-through. No timers, hits, RNG, audio or mutations of
 // simulation objects. Both the skill theatre and the board use this pass.
 const {sin,cos,PI}=Math;
