@@ -56,13 +56,13 @@ function actionPanel(s){
   const info=facts.filter(([k])=>!(k==='시전 사거리'&&s.target==='self')&&!(k==='실명'&&s.effect==='flash'))
     .map(([k,v])=>'<div><dt>'+esc(labels[k]||k)+'</dt><dd>'+esc(value(k,v))+'</dd></div>').join('');
   const notes=[s.description,SkillCatalog.conditions[s.effect],SkillCatalog.trigger(s),
-    autoCast?'액션 중 시간이 흐르면 충전되고 공격과 피격으로 더 빨리 찹니다. 에너지가 100이면 스킬을 눌러 사용합니다. 남은 에너지는 다음 라운드로 이어집니다.':'',
+    autoCast?'액션 중 시간이 흐르면 충전되고 공격과 피격으로 더 빨리 찹니다. 에너지가 100이면 조건에 맞는 대상을 찾아 발동합니다. 남은 에너지는 다음 라운드로 이어집니다.':'',
     autoCast&&s.target!=='self'?'시야가 닿는 곳만 대상으로 삼습니다.':'',
     s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)?'아군 베이스에서 공격 시전 불가':''].filter(Boolean);
   const combo=s.chainText?'<div class="actionChain"><b>'+esc(s.chainName)+'</b> '+esc(s.chainText)+'</div>':'';
   return '<div class="actionTitle"><h2>'+icon(s.icon||'spark')+esc(s.name)+'</h2><small>'+esc(FactionRegistry.get(s.factionId)?.n||s.category)+'</small></div>'+
     '<p class="actionLine">'+esc(SkillCatalog.activeSummary(s))+'</p><dl>'+info+'</dl>'+
-    '<details class="actionMore"><summary><span>상세 규칙</span><small>'+(autoCast?'액션 전용 · 수동':'액션 전용 · 수동')+'</small></summary>'+
+    '<details class="actionMore"><summary><span>상세 규칙</span><small>'+(autoCast?'액션 전용':'액션 전용 · 수동')+'</small></summary>'+
     combo+notes.map(t=>'<p>'+esc(descriptionLines(t))+'</p>').join('')+'</details>';
 }
 function castChoice(s,caster){
@@ -193,7 +193,7 @@ function castChoice(s,caster){
     const tip=document.createElement('aside');tip.id='heldSkillTip';tip.setAttribute('role','tooltip');
     const title=document.createElement('b'),desc=document.createElement('p'),facts=document.createElement('small');
     title.textContent=s.name;desc.textContent=SkillCatalog.activeSummary(s);
-    facts.textContent=(s.id==='C09'?'액션 전용 · 수동':'액션 전용 · 수동')+' · '+SkillCatalog.facts(s).filter(([k])=>k!=='대상').map(([k,v])=>k+' '+v).join(' · ');
+    facts.textContent=(s.id==='C09'?'액션 전용 · 수동':'액션 전용')+' · '+SkillCatalog.facts(s).filter(([k])=>k!=='대상').map(([k,v])=>k+' '+v).join(' · ');
     tip.append(title,desc,facts);
     if(button.hasAttribute('data-skills')&&selection)tip.innerHTML=activeDescription(selection,s.id);
     $('app').append(tip);press.tip=tip;consumed=button;button.setAttribute('aria-describedby',tip.id);

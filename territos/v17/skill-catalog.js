@@ -150,7 +150,7 @@ const SkillCatalog=(()=>{
   function activeSummary(s){
     return s.brief?[s.brief,s.extra].filter(Boolean).join(' · '):s.description;
   }
-  function trigger(s){if(s.owner)return '액션 중 에너지 100에서 직접 사용';
+  function trigger(s){if(s.owner)return '액션 중 에너지 100에서 발동';
     if(s.id==='C09')return '';
     if(['dash','breakthrough','swap','heist','backstep'].includes(s.effect))
       return '자율 이동력이 남아 있어야 합니다. 예측 공격이나 경계 중에는 발동하지 않습니다.';

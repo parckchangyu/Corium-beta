@@ -2391,7 +2391,7 @@ function reserveDrag290(button,roster,preview) {
       if(!s)return '';
       const condition=SkillCatalog.conditions?.[s.effect];
       const text=[s.brief||s.description,globalThis.CoriumEnergy?.detail(s.id),condition,SkillCatalog.trigger?.(s)].filter(Boolean).join(' · ');
-      return '<p class="fgAuto"><b>'+s.name+'</b> · '+(s.owner?'고유':'공통')+' · 액션 중 100에 직접 사용<br>'+text+'</p>';
+      return '<p class="fgAuto"><b>'+s.name+'</b> · '+(s.owner?'고유':'공통')+' · 에너지 100에 발동<br>'+text+'</p>';
     }
     function comparison(){
       const out=work[seat],to=candidate;

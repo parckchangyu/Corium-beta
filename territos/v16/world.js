@@ -604,7 +604,7 @@ function predictionBrackets(g,e,tile){
       function drawBar(){
         g.fillStyle='#11212beb';g.fillRect(b.x-1.5,b.y-1.5,b.width+3,b.height+3);
         if(!trooper){g.fillStyle='#e2e9b7';g.fillRect(b.x,b.y,b.width*ratio((u.displayhp??u.curhp)/u.hp),b.height)}
-        g.fillStyle=teamColors[u.side];g.fillRect(b.x,b.y,b.width*hp,b.height);
+        g.fillStyle=u.side?'#ff5361':'#50df79';g.fillRect(b.x,b.y,b.width*hp,b.height);
         if(!trooper&&typeof selection!=='undefined'&&u===selection&&u.faction==='astra'&&
            u.live&&!u.side&&state?.phase==='command'&&u.lastResonance!==state.round){
           const amount=FieldAbilities.recoveryAmount(u,u.hp*FieldAbilities.settings(u).healRate);
@@ -745,7 +745,7 @@ function predictionBrackets(g,e,tile){
         const ypos=p.y-(u.faction==='astra'?53:47)*scale;
         g.fillStyle='#1a292ee8';g.fillRect(p.x-width/2-1,ypos-1,width+2,height+2);
         g.fillStyle='#e2e9b7';g.fillRect(p.x-width/2,ypos,width*Math.max(0,(u.displayhp??u.curhp)/u.hp),height);
-        g.fillStyle=teamColors[u.side];g.fillRect(p.x-width/2,ypos,width*Math.max(0,u.curhp/u.hp),height);
+        g.fillStyle=u.side?'#ff5361':'#50df79';g.fillRect(p.x-width/2,ypos,width*Math.max(0,u.curhp/u.hp),height);
         if(e.state.squadIds?.[u.side]?.[0]===u.id){
           g.save();
           g.translate(p.x-width/2-8*scale,ypos+height/2);
@@ -777,7 +777,7 @@ function predictionBrackets(g,e,tile){
           g.restore();
         }
         g.fillStyle='#101b23';g.fillRect(p.x-width/2-1,top-1,width+2,height+2);
-        g.fillStyle=teamColors[u.side];g.fillRect(p.x-width/2,top,width*Math.max(0,Math.min(1,u.hp/u.maxhp)),height);
+        g.fillStyle=u.side?'#ff5361':'#50df79';g.fillRect(p.x-width/2,top,width*Math.max(0,Math.min(1,u.hp/u.maxhp)),height);
       }
     }};
   }

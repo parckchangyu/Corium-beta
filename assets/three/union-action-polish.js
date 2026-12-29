@@ -1,24 +1,24 @@
-import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {applyTurnStep} from './turn-step.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {layerPresence} from './field-presence.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {layerVolley} from './volley-motion.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {layerCombatRest} from './combat-rest.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {layerStatus} from './status-motion.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {articulatePivot} from './field-direction.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {layerForced} from './forced-motion.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {finishExchange} from './battle-life.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {supportVertices} from './final-pose.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {hitSpan,contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
+import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {applyTurnStep} from './turn-step.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {layerPresence} from './field-presence.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {layerVolley} from './volley-motion.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {layerCombatRest} from './combat-rest.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {layerStatus} from './status-motion.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {articulatePivot} from './field-direction.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {layerForced} from './forced-motion.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {finishExchange} from './battle-life.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {supportVertices} from './final-pose.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {hitSpan,contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
-import {restCycle} from './crew-motion.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {guarding,preparing} from './elite-motion-events.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {lifeMotion} from './life-motion.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
-import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=ac2f7345db270394677a887b916b881e0d5be028';
+import {restCycle} from './crew-motion.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {guarding,preparing} from './elite-motion-events.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {lifeMotion} from './life-motion.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
 const rows={
   "U01": [
     "shield-vanguard",
@@ -2302,6 +2302,42 @@ function playExchange400(r,plan,u,p,now,battle,motion,row,enabled){
   plan.pressure400=goal?.hits||0;
 }
 
+// Apply after the idle clip, before pose handoff and planted-foot correction.
+// The rig is reused across deployments. Never carry an old stance into a spawn.
+function recover785(r,plan,u,p,now,battle,motion,field){
+  const rest=field&&battle.energyCombat&&u.live&&!(u.stunEnd>now)&&
+    !p.moving&&!p.lookAhead&&!p.pivot&&!plan.reaction&&!plan.linked&&!motion.skillId&&
+    (plan.name==='idle'||plan.name==='guard')&&plan.phase!=='windup'&&
+    !battle.castQueue?.some(c=>c.unit===u)&&
+    (u.autoShotsLeft===0||u.autoMoveLeft===0&&!u.order&&!u.guardFocus&&u.motion?.status==='done');
+  if(!rest){r.rest785=null;return}
+  let memo=r.rest785;
+  if(!memo||memo.actor!==u||memo.round!==battle.round||memo.last>now)
+    memo=r.rest785={actor:u,round:battle.round,start:now,last:now};
+  memo.last=now;
+  const age=now-Math.max(memo.start,u.impact?.at??-Infinity,u.strike?.at??-Infinity);
+  const weight=smooth((age-.12)/.48);
+  if(!(weight>0))return;
+  const offset=(u.deployment||0)*2.39+Number(u.id.slice(1))*.73;
+  const breath=Math.sin(age*2.3+offset),shift=Math.sin(age*1.38+offset);
+  const check=Math.sin(age*1.8+offset)*(.5+.5*Math.cos(age*.92));
+  const heavy=u.role==='수호',gun=u.rng>1,hand=(u.deployment||0)%2?1:-1;
+  function joint(key,x,y,z){
+    const bone=r.nodes.get(key);if(!bone)return;
+    const a=weight*Math.PI/180;
+    r.euler.set(x*a,y*a,z*a,'XYZ');
+    bone.quaternion.multiply(r.delta.setFromEuler(r.euler)).normalize();
+  }
+  // Settle the shoulders over the planted leg, then scan without changing aim.
+  joint('chest',5+2*breath,hand*(gun?10:6)+shift*3,hand*4+shift*2);
+  joint('head',-4-breath*2,check*17-hand*4,-hand*3);
+  joint('right_upper_arm',gun?17:24,gun?-6:5,gun?-4:7);
+  joint('right_forearm',gun?-15:7,shift*4,2);
+  joint('left_upper_arm',heavy?-12:gun?13:8,heavy?10:-6,heavy?-9:3);
+  joint('left_forearm',heavy?-19:gun?-13:5,0,shift*3);
+  plan.recovery785=weight;
+}
+
 export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const r=row.external.polish;if(!r)return false;
  const plan=planMotion(r.id,u,{...p,yaw:row.g.rotation.y},now,battle,motion,row.external.durations,r.memory,options);
@@ -2396,6 +2432,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  // A contact can interrupt the handoff before the wrists finish blending.
  // Fit to the actual sampled bones, leaving the lower-body solve untouched.
+ recover785(r,plan,u,p,now,battle,motion,field);
  if(field)settleUpperBody(T,r,plan,u,p,now,row.g);
  if(plan.arrival)landStep(r,plan.arrival);
  else if(plan.pivot&&plan.pivot.kind!=='cast')landStep(r,plan.pivot);

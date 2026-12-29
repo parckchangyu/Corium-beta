@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.784',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.785',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -1316,7 +1316,7 @@ globalThis.TrainingProfile=(()=>{
   }
   const move=(p,title,text)=>choose(p,'이동',title,text,()=>planMove(a,p),()=>a.route.some(t=>dist(t,p)===0));
   const fire=(title,text)=>choose(target,'공격',title,text,()=>planAttack(a,b,b),()=>a.order?.kind==='attack');
-  const ready=()=>tap('준비 완료를 누르세요','양쪽이 준비되면 남은 채굴량을 정산하고 동시에 움직여요','#readyBtn',()=>state.ready[0]||state.phase==='action');
+  const ready=()=>({demoAction:true,title:'30초 후 동시 행동',text:'시간이 끝날 때까지 명령을 바꿀 수 있어요',next:'시범 보기'});
   const deploy=[
     {checkpoint:true,title:'다섯 명이 탑승했어요',text:'스쿼드에 편성한 다섯 명 중 최대 세 명까지 함께 출격할 수 있어요\n왼쪽에 아군 출격 칸이 세 개 보이죠?',focus:'#left [data-slot]',
       enter(){h.start({deck:roster})}},
@@ -1392,7 +1392,7 @@ globalThis.TrainingProfile=(()=>{
     {title:'방패 전개',text:'존 머서는 협동과 수호 병과의 희생을 갖고 있어요. 고유 스킬로 뒤쪽 아군을 보호해요.'},
     {checkpoint:true,title:'마테오의 고유 스킬',text:'스킬 이름을 눌러 발동 조건을 확인하세요\n명령은 예약되지 않아요',
       enter:contact,focus:'[data-energy-skill]',done:()=>eliteInfo==='active/'+CoriumEnergy.skill(a)},
-    {title:'엘리트마다 고유 스킬 하나',text:'각자 다른 기술을 하나씩 갖고 있어요\n에너지가 100이면 액션 중 스킬을 눌러요'},
+    {title:'엘리트마다 고유 스킬 하나',text:'각자 다른 기술을 하나씩 갖고 있어요\n충전되면 조건에 맞는 대상을 찾아 발동해요'},
     {title:'전투에서 알아볼까요?',text:'세력과 병과 패시브는 그대로 적용돼요\n일부 고유 스킬에는 상시 효과도 있어요'}
   ];
   // Append after the existing checkpoints so saved 08A progress still resumes correctly.
@@ -1459,11 +1459,11 @@ globalThis.TrainingProfile=(()=>{
     showCaptain(a);
   }
   const queue=[
-    {checkpoint:true,title:'충전까지 6% 남았어요',text:'철갑 분쇄를 눌러 조건을 확인하세요\n원의 숫자가 0%가 되면 충전 완료예요',
+    {checkpoint:true,title:'고유 스킬을 살펴보세요',text:'철갑 분쇄를 눌러 조건을 확인하세요\n스킬 원이 0%가 되면 조건에 따라 발동해요',
       enter:powerLesson,focus:'[data-energy-skill="PU05"]',done:()=>eliteInfo==='active/PU05'},
     {title:'공격과 피격으로 충전',text:'액션 중에는 시간이 흘러도 에너지가 차요\n스킬을 예약하지 않고 전투를 시작해 보세요'},
     {...ready(),enter:hidePanels},
-    {title:'철갑 분쇄를 누르세요',text:'충전이 끝나면 직접 눌러 적을 기절시키세요',play:true,enter:()=>showCaptain(a),focus:'[data-energy-skill]',hold:true,follow:.3,
+    {title:'철갑 분쇄 발동',text:'충전이 끝나면 가까운 적을 공격해 잠시 기절시켜요',play:true,enter:()=>showCaptain(a),focus:'[data-energy-skill]',hold:true,follow:.3,
       done:()=>a.energyPulse?.id==='PU05'},
     {title:'에너지를 다시 모아요',text:'스킬을 쓰면 에너지를 소모해요\n남은 에너지는 다음 라운드로 이어져요',enter:()=>showCaptain(a),focus:'[data-energy-skill]'}
   ];
@@ -1521,8 +1521,7 @@ globalThis.TacticsTraining=function(h){
   const closeUp=(title,text,done)=>({...play(title,text,done),speed:.2,follow:.35});
   const watch=(seconds=1.1)=>play('공격 판정을 살펴보세요','적의 위치와 피해 표시를 확인하세요',
     ()=>state.time>=seconds||state.phase!=='action');
-  const ready=()=>({title:'준비 완료를 누르세요',text:'이제 두 진영이 동시에 행동해요',
-    enter(){hidePanels()},focus:'#readyBtn',done:()=>state.ready[0]||state.phase==='action'});
+  const ready=()=>({demoAction:true,title:'동시 행동',text:'30초가 지나면 양쪽이 동시에 움직여요',enter:hidePanels,next:'시범 보기'});
 
   const shots=[
     {checkpoint:true,title:'통뼈가 움직여요',text:'마테오가 통뼈의 현재 칸을 노려요\n첫 타격 뒤 통뼈가 옆으로 빠져요',
@@ -1633,7 +1632,7 @@ globalThis.AdvancedTraining=function(h){
     if(planMove(hero,p))finishTargeting(hero);
   })],done:()=>hero.route.some(t=>!dist(t,p))});
   const mode=(id,title,text)=>({title,text,focus:'[data-mode="'+id+'"]',done:()=>hero.mode===id});
-  const ready=text=>({title:'준비 완료를 누르세요',text,focus:'#readyBtn',done:()=>state.ready[0]||state.phase==='action'});
+  const ready=text=>({demoAction:true,title:'액션 미리보기',text,next:'시범 보기'});
   const tab=(page,title,text)=>({title,text,focus:'[data-carrier-page="'+page+'"]',done:()=>carrierPage===page});
   const run=(title,text,done)=>({title,text,play:true,enter(){hidePanels();started=state.elapsed},done});
   const again=index=>()=>{h.goto(index);return false};
@@ -1660,7 +1659,7 @@ globalThis.AdvancedTraining=function(h){
         worker=place(activeTroops(0).find(t=>!t.foreman),{x:4,y:4});
         rival=place(activeTroops(1).find(t=>!t.foreman),wing);
       }},
-    {title:'엘리트가 오면 호위가 필요해요',text:'트루퍼끼리는 맞서 싸워요\n적 엘리트에게 공격받으면 반격할 수 없어요',
+    {title:'트루퍼도 반격해요',text:'트루퍼끼리는 맞서 싸워요\n피해를 받으면 바로 옆의 적 엘리트에게 한 번 반격해요',
       html:()=>stats(['아군 체력',Math.ceil(worker.hp)+' / '+worker.maxhp],['적군 체력',Math.ceil(rival.hp)+' / '+rival.maxhp]),next:'대장 전사 상황'},
     {title:'대장은 자동으로 충원돼요',text:'대장도 피해를 받아요\n전사하면 캐리어에서 무료로 새 대장이 나와 3/3을 유지해요',
       enter(){activeTroops(0).find(t=>t.foreman).hp=0;replenishCrew(new Set([0]));showCarrier()},
@@ -1715,7 +1714,7 @@ globalThis.AdvancedTraining=function(h){
     {checkpoint:true,title:'기지 네 칸을 확인하세요',text:'캐리어가 정박해 있는 동안 아군 기지에서 엘리트는 공격 피해를 절반만 받고 트루퍼는 피해를 받지 않아요',
       enter(){h.start();hero=spawn('U10',home)},tiles:()=>border(0).map(p=>here(p,'기지'))},
     {title:'기지 안의 제약',text:'아군 기지 안에서는 기본 공격과 경계를 할 수 없어요\n스틸윙은 기지 보호와 보호막을 무시해요',next:'정박지 이동'},
-    {title:'아군 캐리어를 선택하세요',text:'준비 완료 전에 캐리어를 눌러 빈 부두로 이동을 예약할 수 있어요',
+    {title:'아군 캐리어를 선택하세요',text:'커맨드 중에 캐리어를 눌러 빈 부두로 이동을 예약할 수 있어요',
       focus:'#stage',tiles:[ship(0,'캐리어')],done:()=>popup==='carrier'},
     {title:'비어 있는 B 부두를 누르세요',text:'정박지를 옮기면 출격 위치와 트루퍼의 복귀 경로가 바뀌어요',
       tiles:[here({x:7,y:3.5},'B 부두',sail)],done:()=>state.events.some(e=>e.type==='carrier'&&!e.side&&e.site===1)},
@@ -1820,7 +1819,7 @@ globalThis.AdvancedTraining=function(h){
     {title:'11라운드 · 스틸윙 해금',text:'숫자가 사라졌어요\n스틸윙을 눌러 폭격을 예약해 보세요',
       enter(){changeRound(11)},focus:ultimate,done:()=>hero.mode==='ultimate'},
     wingTarget(),
-    {title:'예약을 취소해 보세요',text:'커맨드에서 예약하면 액션 시작과 동시에 발동해요\n준비 완료 전에 스틸윙을 다시 누르세요',
+    {title:'예약을 취소해 보세요',text:'커맨드에서 예약하면 액션 시작과 동시에 발동해요\n커맨드 중에 스틸윙을 다시 누르세요',
       focus:ultimate,done:()=>!hero.ultimatePlan},
     {title:'예약 취소는 횟수를 쓰지 않아요',text:'액션 중에도 직접 발동할 수 있어요\n코리움 소모 없이 전투당 한 번만 쓸 수 있고 재출격해도 횟수는 돌아오지 않아요'}
   ];
@@ -2025,7 +2024,7 @@ globalThis.TrainingMock=(()=>{
         predictions?'다음 교전에서도 적이 들어올 빈칸을 먼저 노려 보세요':
         '적이 어느 길로 올지 불확실하면 이동으로 접근을 맡겨 보세요'),
       row('실시간 대응','액션 중 스킬 '+casts+'회　·　필살기 '+(state.commanders[0].spent?'사용':'미사용'),
-        casts?'에너지가 100이 되면 직접 눌러 사용해요':
+        casts?'에너지가 100이면 조건에 맞춰 발동해요':
         '예고된 공격을 피하려면 액션 중 긴급 회피를 눌러 보세요')
     ];
     root.dataset.view='report';root.dataset.outcome=win?'win':tie?'draw':'loss';
@@ -2614,6 +2613,10 @@ globalThis.Training=(()=>{
     if(b.dataset.answer!=null){
       if(item.choices[b.dataset.answer][1]()===false||s.current!==item)return;
     }
+    if(item.demoAction&&state.phase==='command'){
+      hidePanels();
+      for(let i=0;i<=CFG.command/BATTLE_STEP&&state.phase==='command';i++)tick(BATTLE_STEP);
+    }
     go(s.index+1);
   }
   const value=v=>typeof v==='function'?v():v;
@@ -3005,7 +3008,7 @@ globalThis.FirstConvoy=function(h){
     {title:()=>choice+' 명령',text:()=>choice==='경계'?'적이 주변 8칸에 들어오면 반격해요':
         choice==='예측 공격'?'지금은 빈칸이지만 적이 들어오는 순간을 노려요':'수호병이 움직이지 않아요\n운반대가 위험해질 수 있어요',
       tiles:()=>choice==='경계'?guardPreview(hero):choice==='예측 공격'?[lane]:[],
-      choices:[['변경',()=>{h.goto(0);return false}],['준비 완료',()=>true]]},
+      choices:[['변경',()=>{h.goto(0);return false}],['작전 시작',()=>true]]},
     {title:'동시 행동',text:'트루퍼가 캐리어까지 갈 수 있을까요?',play:true,
       enter(){hidePanels();phaseAction()},done:()=>state.winner!==null||worker.hp<=0||state.elapsed>=9},
     {title:()=>won?`마지막 수송 +20　${(CFG.goal-20).toLocaleString('ko-KR')} → ${CFG.goal.toLocaleString('ko-KR')}`:'수송이 끊겼어요',wide:true,
@@ -3109,7 +3112,7 @@ globalThis.DockWatch=(()=>{
         else if(popup==='captain'&&selection?.side===0&&!selection.mode&&!hasFieldOrder(selection))next='order';
         else if(!selection?.mode&&(!popup||popup==='captain'&&selection?.side===0)){
           slot=allies.findIndex(u=>!hasFieldOrder(u));
-          next=!allies.length?'deploy':slot<0?'ready':'unit';
+          next=!allies.length?'deploy':slot<0?'':'unit';
         }
       }
     }
@@ -3120,7 +3123,7 @@ globalThis.DockWatch=(()=>{
     if(anchor)delete anchor.dataset.prompted;
     lastSize=size;
     anchor=next==='order'?$('modal').querySelector('[data-mode="move"]'):
-      next==='aim'?$('aimCancel'):next==='ready'?$('readyBtn'):
+      next==='aim'?$('aimCancel'):
       next?$('left').querySelector('[data-slot="'+Math.max(0,slot)+'"]'):null;
     if(!anchor){delete app.dataset.cue;cue.hidden=true;cue.textContent='';return}
     const button=anchor;
@@ -4164,7 +4167,7 @@ globalThis.FriendField=(()=>{
   }
   function skill(u,t,id,retarget=false){
     // Send only the intent. The authoritative board may already have changed.
-    if(FieldAbilities.isAutomatic(id)||id==='P'+u.id)return !retarget&&scene?.phase==='action'&&FieldAbilities.status(u,id).name==='READY'&&
+    if(FieldAbilities.isAutomatic(id))return !retarget&&scene?.phase==='action'&&FieldAbilities.status(u,id).name==='READY'&&
       order(u,'skill',{skill:id});
     const spec=FieldAbilities.skillFor(u,id);
     const at=spec.target==='tile'||spec.target==='area'?tilePosition(t):target(t);
@@ -4255,7 +4258,7 @@ globalThis.FriendField=(()=>{
   }
   function labels(){
     $('fieldName').textContent=(series(FriendLink.room())||'친선전')+' · '+(scene.phase==='command'?
-      (scene.ready[1]?'상대 준비 완료':'상대 준비 중'):sectorFor(scene.stageId).name);
+      '명령 입력 중':sectorFor(scene.stageId).name);
     $('pauseBtn').textContent='실시간 진행 중';
     $('pauseBtn').disabled=true;
     $('lobbyBtn').textContent='기권하기';
@@ -4416,10 +4419,9 @@ globalThis.FriendField=(()=>{
   }
   document.addEventListener('click',event=>{
     if(!active())return;
-    const button=event.target.closest?.('#readyBtn,#pauseBtn,#lobbyBtn');
+    const button=event.target.closest?.('#pauseBtn,#lobbyBtn');
     if(!button)return;
     event.preventDefault();event.stopImmediatePropagation();
-    if(button.id==='readyBtn'&&canToggleReady())send({type:'ready'});
     if(button.id==='lobbyBtn')surrender();
   },true);
   return {receive,result,updateResult,reset,connection,active,send,order,skill,target,sail,interpolate,surrender};

@@ -2010,10 +2010,9 @@ dialog.vaultDialog{
 /* One skin for each original face. Both the colour and the moving light
    use its own alpha, including the chain links and the serrated leaf. */
 :is(.tokenFront,.tokenReverse)[data-coat]>.tokenInlay{display:none}
-:is(.tokenFront,.tokenReverse)[data-minted]>img{opacity:0}
 :is(.tokenFront,.tokenReverse)[data-minted]>.tokenInlay{
   display:block;position:absolute;inset:0;pointer-events:none;
-  background:var(--foil) center/contain no-repeat;image-rendering:auto
+  background:none;image-rendering:auto
 }
 .tokenFront[data-coat]>.rankClasp{display:none}
 .vaultLens{transform-style:preserve-3d}
@@ -2032,7 +2031,7 @@ dialog.vaultDialog{
 @media(prefers-reduced-motion:no-preference){
   html:not(.reduceFx) :is(.vaultLens,.artifactArt>.tokenFront){transition:transform .16s ease-out}
   html:not(.reduceFx) :is(.vaultPlinth[data-inspect] .vaultLens,.artifactArt[data-inspect]>.tokenFront){transition-duration:.055s}
-  html:not(.reduceFx) :is(.artifactArt,.vaultLens)>[data-minted]>.tokenInlay::after{animation:mint-glint 5.8s ease-in-out infinite}
+  html:not(.reduceFx) :is(.artifactArt,.vaultLens)>[data-minted]>.tokenInlay::after{animation:mint-glint 3.8s ease-in-out infinite}
   html:not(.reduceFx) [data-inspect]>.tokenFront[data-minted]>.tokenInlay::after,
   html:not(.reduceFx) [data-inspect] .vaultLens>[data-minted]>.tokenInlay::after{animation:none}
 }
@@ -2116,6 +2115,37 @@ dialog.vaultDialog[data-enlarged]{
   color:var(--rarity);border-color:currentColor;background:#071322cf;gap:.3em;padding:.4em .64em
 }
 .vaultDialog .mintViewer [data-turn-token] svg{width:1.15em;height:1.15em}
+/* White diffraction points move independently of the broad foil reflection.
+   A face mask clips the highlights to the original die and its cut-outs. */
+:is(.tokenFront,.tokenReverse)[data-minted]{--flash:#eaf7ff;--spark-time:3.9s}
+:is(.tokenFront,.tokenReverse)[data-minted][data-coat="2"]{--flash:#fff0a1;--spark-time:3.6s}
+:is(.tokenFront,.tokenReverse)[data-minted][data-coat="3"]{--flash:#7bcaff;--spark-time:3.4s}
+:is(.tokenFront,.tokenReverse)[data-minted][data-coat="4"]{--flash:#f2a3ff;--spark-time:3.1s}
+:is(.tokenFront,.tokenReverse)[data-minted][data-coat="5"]{--flash:#6affcd;--spark-time:2.9s}
+:is(.tokenFront,.tokenReverse)[data-minted][data-coat="6"]{--flash:#fff2be;--spark-time:2.55s}
+[data-minted]>.tokenInlay::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  -webkit-mask:var(--foil) center/contain no-repeat;mask:var(--foil) center/contain no-repeat;
+  background:
+    radial-gradient(ellipse 7% .62% at 32% 29%,white,transparent),
+    radial-gradient(ellipse .61% 7% at 32% 29%,white,transparent),
+    radial-gradient(circle at 32% 29%,white .6%,var(--flash) 1%,transparent 4%),
+    radial-gradient(ellipse 5% .5% at 67% 64%,white,transparent),
+    radial-gradient(ellipse .58% 6% at 67% 64%,white,transparent),
+    radial-gradient(circle at 67% 64%,white .6%,var(--flash) .9%,transparent 3.1%),
+    radial-gradient(circle at 38% 78%,white .45%,transparent 1.6%),
+    radial-gradient(circle at 65% 36%,white .55%,transparent 1.8%);
+  opacity:.7;mix-blend-mode:screen
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) :is(.artifactArt,.vaultLens,.sheetToken,.vaultDisplay,.inHand,[data-enlarge],button:hover) [data-minted]>.tokenInlay::before{
+    animation:facet-light var(--spark-time) ease-in-out infinite
+  }
+  html:not(.reduceFx) :is(.artifactArt,.vaultLens)>[data-minted]>.tokenInlay::after{animation-duration:var(--spark-time)}
+}
+@keyframes facet-light{
+  0%,100%{opacity:.22} 17%{opacity:.95} 31%{opacity:.42} 46%{opacity:1} 74%{opacity:.24}
+}
 
 /* A promotion temporarily occupies only the miniature's display case.
    The real token stays in the header and every dossier control remains live. */
@@ -3719,7 +3749,6 @@ html:not(.reduceFx) #supplyReveal[data-regrouped]:not(.still)[data-phase=summary
   font:750 calc(var(--diameter)*var(--count-size,.46))/1 system-ui;font-variant-numeric:tabular-nums;
   color:#f4f6fa;letter-spacing:-.025em;text-shadow:0 1px 3px #03101e,0 0 2px #03101e;
 }
-#app #modal.open.eliteDock .commandActions>button[data-energy-skill]{--count-size:.36}
 #app #modal.open.eliteDock .commandActions>button[data-energy="0"]{--count-size:.31}
 #app #modal.open.eliteDock .commandActions[data-action]>button:is([data-counting],[data-status=COOLDOWN]):disabled{opacity:1;color:#a2b6c7}
 #app #modal.open.eliteDock .commandActions>button[data-energy="100"]{--tone:#ffe976;box-shadow:inset 0 0 0 1px #ffe976aa}
@@ -3740,12 +3769,6 @@ html:not(.reduceFx) #supplyReveal[data-regrouped]:not(.still)[data-phase=summary
 #app #elitePopover .energyHint{
   margin:6px 0 0;border-top:1px solid #9ad9ff33;padding-top:6px;
   color:#abd8ff;font-size:11px;line-height:1.4
-}
-#app #modal.open.eliteDock .commandActions>button[data-energy-skill][data-phase=action][data-condition-state="준비"]{
-  --tone:#8dffe4;color:#e4fff8;border-color:#77f5d2;background:linear-gradient(#124848db,#082932e8);
-}
-#app #modal.open.eliteDock .commandActions>button[data-energy-skill][data-phase=action][data-condition-state="준비"] svg{
-  opacity:1;filter:drop-shadow(0 0 3px #3cdcb577);
 }
 
 dialog.fieldDesk400{box-sizing:border-box;width:min(540px,90vw);max-height:89dvh;overflow:auto;overscroll-behavior:contain;padding:0 16px 12px;background:linear-gradient(145deg,#122c3c,#081521 68%);color:#e8f5ff;border:1px solid #497283;border-radius:12px;box-shadow:0 16px 50px #0009;font:500 13px/1.42 system-ui;word-break:keep-all}
@@ -3780,3 +3803,20 @@ html:not(.reduceFx) #menuPanel .meritBanner img{animation:laurel400 .58s ease-ou
 @keyframes bar400{from{transform:scaleX(0)}}
 @keyframes laurel400{0%{transform:scale(.82)}60%{transform:scale(1.08);box-shadow:0 0 10px #ffc55a99}}
 @media(max-height:390px){.fieldDesk400 header{position:static}.fieldDesk400 [data-soldier]{margin-block:3px}.fieldDesk400 p{margin:4px 0}}
+
+#app #modal.open.actionDock:is(.eliteDock,.carrierDock){
+  left:50%;right:auto;margin-inline:0;
+  bottom:max(8px,env(safe-area-inset-bottom,0px));
+  max-width:calc(100% - 2 * max(8px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));
+  transform:translateX(-50%)
+}
+#app #modal.open.actionDock.eliteDock{
+  transform-origin:50% 100%;transform:translateX(-50%) scale(var(--elite-ui-scale,1))
+}
+
+#app #elitePopover .statLine b{display:inline-flex;align-items:baseline;gap:.45em;white-space:nowrap;font-variant-numeric:tabular-nums}
+#app #elitePopover .statLine em.buff{color:#79f69c}
+#app #elitePopover .statLine em.debuff{color:#ff888b}
+#app #modal.open.eliteDock [data-battle-level]{flex:none;font-size:11px;font-weight:700;letter-spacing:-.3px;color:#bdb6ff;font-variant-numeric:tabular-nums}
+#app #modal.open.eliteDock button[data-energy-skill] .energyRemaining{--count-size:.32}
+#app #modal.open.eliteDock button[data-energy="0"] .energyRemaining{--count-size:.28}

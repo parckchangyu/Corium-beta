@@ -175,7 +175,7 @@ const SeasonActives=(()=>{
   function row(s){return state.skillMetrics[s.id]??={casts:0,failed:0,damage:0,healing:0,absorbed:0,prevented:0,controlSeconds:0,moves:0,crewKills:0,cargoLost:0}}
   function feedback(u,t,s,phase,instant=false){
     const cues=state.skillCues;
-    const cue={...(phase==='release'?{label:s.name}:{}),caster:u.deployment,id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius};
+    const cue={...(phase==='release'?{label:s.name}:{}),caster:u.deployment,tier785:Math.floor(((u.battleLevel||1)-1)/3),id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius};
     // A concealed trap must not rotate a visible rig, displace a public cue or play audio.
     if(s.id==='FA05'&&u.side&&phase!=='impact')return cue;
     if(s.id==='SA02'&&phase==='release')cue.displaced=t.deployment;
@@ -955,9 +955,11 @@ function targets784(u,t,s){
 function resolve784(u,t,s,hits){
   const group=targets784(u,t,s),cue=feedback(u,t,s,'release'),metric=row(s);
   metric.casts++;
+  // Tier snapshots travel with the cue, even when the impact earns a level.
+  const tier=cue.tier785??0,powerScale=1+tier*.15,controlScale=1+tier*.1;
   const ops=s.actions,atk=FieldAbilities.stat(u,'atk');
   const around=(p,side)=>living().filter(v=>v!==p&&v.side===side&&inArea(p,v,1));
-  const affect=(v,effect,power,duration=4)=>status(v,{...s,effect,source:u,power,duration});
+  const affect=(v,effect,power,duration=4)=>status(v,{...s,effect,source:u,power:power*powerScale,duration});
   const shield=(v,n)=>affect(v,'shield',n/100);
   const step=(v,p)=>{
     if(v.id&&RolePassives.suppressed(v)||!vacancy(p,v)||!lineOfSight(v,p)||inHomeBerth(v,p)||inHomeBerth({side:1-v.side},p))return false;
@@ -981,7 +983,7 @@ function resolve784(u,t,s,hits){
   for(const [i,v] of group.entries()){
     const start=tilePosition(v),origin=s.shape==='chain'&&i?path[i-1]:s.shape==='blast'&&i?path[0]:u;
     let mult=s.shape==='chain'?.8**i:1,blocked=false,overflow=0,last=0;
-    const hit=n=>{last=n;deal(u,v,{...s,power:n*mult/100},hits,origin)};
+    const hit=n=>{last=n;deal(u,v,{...s,power:n*mult*powerScale/100},hits,origin)};
     const tagged=current(v,'mark');
     if(ops.includes('burn'))mult+=.35*moved;
     if(ops.includes('alone')&&!around(u,u.side).length)mult*=1.8;
@@ -991,9 +993,9 @@ function resolve784(u,t,s,hits){
       const [,kind,value]=/^([a-z]+)(\d*)$/.exec(op),n=Number(value);
       switch(kind){
         case 'h':hit(n);break;
-        case 'e':if(v!==u&&v.id)CoriumEnergy.gain(v,n);break;
-        case 'drain':if(v.id)v.energy=Math.max(0,(v.energy||0)-n);break;
-        case 'r':overflow=Math.max(0,n*mult-(maxHP(v)-hp(v))*100/atk);heal(u,v,atk*n*mult/100,s);break;
+        case 'e':if(v!==u&&v.id)CoriumEnergy.gain(v,n*powerScale);break;
+        case 'drain':if(v.id)v.energy=Math.max(0,(v.energy||0)-n*powerScale);break;
+        case 'r':overflow=Math.max(0,n*mult-(maxHP(v)-hp(v))*100/(atk*powerScale));heal(u,v,atk*n*mult*powerScale/100,s);break;
         case 'stealguard':if(overflow)shield(v,overflow);break;
         case 'critical':if(health(v)<.5)mult*=2;break;
         case 's':shield(v,n+(ops.includes('count')?count*23:0));break;
@@ -1001,13 +1003,13 @@ function resolve784(u,t,s,hits){
         case 'm':affect(v,'mark',n/100);break;
         case 'w':affect(v,'weaken',n/100);break;
         case 'b':affect(v,'boost',n/100);break;
-        case 'k':CoriumEnergy.stun(v,s);break;
-        case 'bind':affect(v,'bind',0,2);break;
+        case 'k':CoriumEnergy.stun(v,{...s,stunSeconds:s.stunSeconds*controlScale});break;
+        case 'bind':affect(v,'bind',0,2*controlScale);break;
         case 'clean':if(v.activeEffects)for(const key of ['mark','weaken','bind'])delete v.activeEffects[key];break;
         case 'team':if(!i)for(const a of around(u,u.side))shield(a,n);break;
         case 'self':if(!i)shield(u,n);break;
-        case 'leech':heal(u,u,atk*.35,s);break;
-        case 'nurse':heal(u,[u,...around(u,u.side)].sort(weakFirst)[0],atk*n/100,s);break;
+        case 'leech':heal(u,u,atk*.35*powerScale,s);break;
+        case 'nurse':heal(u,[u,...around(u,u.side)].sort(weakFirst)[0],atk*n*powerScale/100,s);break;
         case 'pull':case 'push':blocked=!step(v,shiftCell(u,v,kind==='pull'));break;
         case 'wall':if(blocked)mult*=2;break;
         case 'strip':case 'shatter':case 'steal':{
@@ -1025,7 +1027,7 @@ function resolve784(u,t,s,hits){
         case 'finish':if(health(v)<=.35)mult*=2;break;
         case 'echo':if(!around(v,v.side).length)hit(last);break;
         case 'spin':for(const a of around(u,1-u.side))if(a!==t&&!baseImmune(a)){
-          deal(u,a,{...s,power:.62},hits);path.push(tilePosition(a));
+          deal(u,a,{...s,power:.62*powerScale},hits);path.push(tilePosition(a));
         }break;
         case 'retreat':if(!i)travel(-1,1);break;
       }
@@ -1042,9 +1044,9 @@ for(const [owner,name,range,shape,sequence,brief] of signatures784){
   const icon={heal:'FA01',boost:'C08',shield:'C07',dash:'C03',pull:'FB01',push:'C04',bind:'C05',drain:'FB04',shot:'FU03',burst:'SU01',slash:'C01'}[glyph];
   const tuning={range,radius:['blast','chain','sweep'].includes(shape)?1:0,power:0,duration:0,castTime:glyph==='shot'?.32:.25,cooldownRounds:shape==='blast'||shape==='squad'?3:2};
   const description=brief+(intrinsic[owner]?' · 상시 효과 — '+intrinsic[owner]:'');
-  const rule={id,owner,name,shape,actions,glyph,brief:description,description,category:'고유',faction:unit.faction,
+  const rule={id,owner,hasIntrinsic:!!intrinsic[owner],name,shape,actions,glyph,brief:description,description,category:'고유',faction:unit.faction,
     target:shape==='self'?'self':friendly?'ally':'enemy',effect:friendly?'heal':'damage',sfx:friendly?'shield':unit.rng>1?'shot':'slash',
-    ...tuning,policy:'액션 중 직접 사용',durationUnit:'second',stunSeconds:Number(actions.find(k=>k.startsWith('k'))?.slice(1)||0)/10,
+    ...tuning,policy:'충전 후 조건에 맞으면 발동',durationUnit:'second',stunSeconds:Number(actions.find(k=>k.startsWith('k'))?.slice(1)||0)/10,
     condition:(u,t)=>u.id===owner&&candidates(u,rule).includes(t),
     apply:(u,t,hits)=>resolve784(u,t,rule,hits)};
   rule.catalog={tags:[friendly?'지원':'공격',...(/기절|밀어|당기|묶|속박|차감|약화/.test(description)?['제어']:[]),

@@ -241,11 +241,6 @@ function quickTarget(u,id){
   return pick;
 }
   function playerSkill(side,u,target,id){
-    if(id&&id==='P'+u?.id){
-      if(side!==u.side||state.phase!=='action'||!CoriumEnergy.enabled()||id!==CoriumEnergy.skill(u))return false;
-      if(state.matchMode==='friend'&&typeof FriendField!=='undefined')return side===0&&FriendField.skill(u,null,id);
-      return CoriumEnergy.attempt(u);
-    }
     if(CoriumEnergy.enabled()&&id!=='C09')return false;
     if(state?.matchMode==='friend')return !side&&(FieldAbilities.isAutomatic(id)||valid(side,u,target,id,state.phase==='command'))&&FriendField.skill(u,target,id);
     if(isAutomatic(id)){
