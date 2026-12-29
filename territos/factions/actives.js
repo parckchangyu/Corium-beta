@@ -188,7 +188,10 @@ const SeasonActives=(()=>{
     if(typeof SignatureFX!=='undefined'&&SignatureFX.observe(state,cue,s,u,t,instant))return cue;
     if(!(s.effect==='trap'&&u.side&&phase!=='impact')){
       const delayed=['burst','orbital','bomb','trap','grove'].includes(s.effect);
-      if(phase!=='release'||!delayed||s.effect!=='burst')audio(phase==='cast'?'skill':delayed&&phase==='release'?'arming':s.sfx,t);
+      if(phase!=='release'||!delayed||s.effect!=='burst'){
+        const sound=phase==='cast'?'skill':delayed&&phase==='release'?'arming':s.sfx;
+        audio(s.owner&&(sound==='shot'||sound==='slash')?weaponCue(u,sound):sound,t);
+      }
     }
     return cue;
   }

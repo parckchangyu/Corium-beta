@@ -828,7 +828,7 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build);
+      worker=new Worker('./campaign-study.js?v='+build+'&rev=3be8f4c3eb09de12b2');
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
         stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
@@ -1206,7 +1206,25 @@ globalThis.TrainingProfile=(()=>{
   return Object.freeze({get,save,claim,offer,screen,duplicate,growth});
 })();
 
-;globalThis.IntroTraining=function(h){
+;function practiceSquad(find,label,title,text,setup){
+  let selected,opened;
+  return {
+    title,text,
+    enter(){
+      hidePanels();
+      globalThis.CoriumSquadInspector.close();
+      selected=find();opened=false;
+      setup?.(selected);
+    },
+    tiles:()=>[{x:selected.x,y:selected.y,label,click(){
+      globalThis.CoriumSquadInspector.open(selected);
+      opened=true;
+    }}],
+    done:()=>opened&&!!document.querySelector('#squadInspect:not([hidden])')
+  };
+}
+
+globalThis.IntroTraining=function(h){
   let inspected,initialOrbit,leader,balance;
   const ore='#score0 .oreRead';
   const goal=CFG.goal.toLocaleString('ko-KR');
@@ -1255,23 +1273,23 @@ globalThis.TrainingProfile=(()=>{
     start();leader=activeTroops(0)[0];balance=state.corium[0];
   }
   const mining=[
-    {checkpoint:true,title:'채굴 분대가 출발을 기다려요',text:'소형 채굴병 3기가 한 분대로 움직여요.',
+    {checkpoint:true,title:'채굴 분대가 출발을 기다려요',text:'★ 채굴 분대는 채굴병 3기가 함께 움직여요.',
       enter:sendTeam,tiles:()=>[{x:leader.x,y:leader.y,label:'채굴'}]},
-    {title:'1번 광산에는 채굴 칸이 2개예요',tiles:faces([0]),text:'대형 광산에서 소형 채굴병 한 기는 코리움 20을 옮겨요.'},
+    {title:'1번 광산에는 채굴 칸이 2개예요',tiles:faces([0]),text:'대형 광산에서 ★ 채굴병 한 기는 코리움 20을 옮겨요.'},
     {title:'2·3번 광산에는 한 칸씩 있어요',tiles:faces([1,2]),text:'소형 광산에서는 한 기가 코리움 10을 옮겨요.'},
     {checkpoint:true,restore:sendTeam,title:'가까운 광산으로 출발',text:'분대가 채굴 칸에 도착하는 걸 지켜보세요.',play:true,done:()=>leader.mode==='mining'},
     {title:'채굴 시작',text:'채굴이 끝나면 스스로 돌아와요.',play:true,done:()=>leader.mode==='back'&&leader.carry>0},
     {title:'짐을 실었어요',text:'운반 중인 코리움은 아직 쓸 수 없어요.',tiles:()=>[{x:leader.x,y:leader.y,label:'운반 중'}]},
     {title:'캐리어로 돌아가는 중',text:'도착하면 코리움이 얼마나 늘어나는지 보세요.',focus:ore,play:true,done:()=>leader.unloadedAt!=null&&state.corium[0]>balance},
     {title:'첫 입고 완료',text:'3기가 코리움을 10씩 가져와 총 30이 늘었어요.',focus:ore},
-    {...carrier(0,'아군 캐리어를 누르세요','연습용 채굴 분대를 한 분대 더 준비했어요.'),checkpoint:true,restore:sendTeam,
-      enter(){
-        hidePanels();
-        if(activeTroops(0).length===1){TrooperCorps.apply(0,'mining','cap');TrooperCorps.apply(0,'mining','buy')}
-      }},
-    {title:'1번 광산을 켜세요',text:'채굴 탭에서 1번 광산을 눌러 보세요.',focus:'[data-mine="0"]',done:()=>state.mineSelection[0][0]},
-    {title:'두 광산에 한 분대씩 배치됐어요',text:'1번을 한 번 더 눌러 경로를 끄세요.',focus:'[data-mine="0"]',done:()=>!state.mineSelection[0][0]},
-    {title:'한 광산에 두 분대가 모였어요',text:'같은 채굴 칸에서 네 분대 이상이 일하면 속도가 느려집니다.',focus:'.squadNote'}
+    {checkpoint:true,restore:sendTeam,
+      ...practiceSquad(()=>leader,'채굴','채굴 분대를 누르세요','전장에서 분대를 누르면 그 분대에만 명령할 수 있어요.')},
+    {title:'광산 1을 누르세요',text:'이 분대가 중앙의 큰 광산으로 향합니다.',
+      focus:'#squadInspect [data-squad-order="0"]',done:()=>leader.directive===0},
+    {title:'광산 1을 한 번 더 누르세요',text:'켜진 목적지를 다시 누르면 자동 배치로 돌아갑니다.',
+      focus:'#squadInspect [data-squad-order="0"]',done:()=>leader.directive===-1},
+    {title:'이제 자동으로 채굴해요',text:'같은 칸에 네 분대 이상이 모이면 채굴이 느려져요. 혼잡할 때는 한 분대씩 다른 광산으로 보내세요.',
+      enter:()=>globalThis.CoriumSquadInspector.close()}
   ];
   return {'01':landing,'02':mining};
 };
@@ -1639,33 +1657,36 @@ globalThis.AdvancedTraining=function(h){
   const tab=(page,title,text)=>({title,text,focus:'[data-carrier-page="'+page+'"]',done:()=>carrierPage===page});
   return {
     operations:[
-      {checkpoint:true,title:'아군 캐리어를 누르세요',text:'채굴 분대만 광산에 배치하세요. 전투 분대는 AI가 지휘해요.',
+      {checkpoint:true,title:'아군 캐리어를 누르세요',text:'생산 탭에서 전투 분대를 준비해 보세요.',
         enter(){h.start()},focus:'#stage',tiles:[h.ship(0,'캐리어')],done:()=>popup==='carrier'},
-      {title:'채굴 경로',text:'광산 세 곳을 바로 선택할 수 있어요. 1번은 대형, 2번과 3번은 소형이에요.',focus:'[data-mine="0"]'},
-      tab('buy','생산을 누르세요','액션 중에도 분대를 생산하면 바로 움직입니다.'),
-      {title:'화력을 선택하세요',text:'채굴 분대를 지킬 화력 분대를 만들어 볼게요.',focus:'[data-corps-role="fire"]',done:()=>active('fire')},
-      {title:'화력 1분대를 생산하세요',text:'코리움을 써서 소형 병사 3기를 출격시켜요.',focus:'[data-recruit]',done:()=>info('fire').count===1},
-      {title:'자동 교전',text:'전투 분대는 전선을 나눠 맡아요. 채굴 분대와 엘리트를 지키고 적 트루퍼를 공격해요.',focus:'.squadNote'},
-      {title:'귀환을 누르세요',text:'화력 분대가 다쳤어요. 체력이 절반 이하인 분대만 기지로 돌아와요.',
-        enter(){
-          const t=activeTroops(0).find(u=>u.role==='fire');
-          Object.assign(t,{x:5,y:8,ix:5,iy:8});TrooperCorps.hurt(t,60);
-        },focus:'[data-corps-action="recall"]',done:()=>info('fire').repairing===1},
-      {title:'정비를 지켜보세요',text:'기지에서만 잃은 병사를 보충해요.\n정비가 끝나면 자동으로 전투에 복귀해요.',
-        enter(){hidePanels()},play:true,done:()=>info('fire').repairing===0},
-      {title:'다시 3기가 모였어요',text:'전멸한 분대는 새로 생산해야 해요.\n전사한 엘리트는 다음 경기부터 출격할 수 있어요.'}
+      {title:'화력을 선택하세요',text:'화력 분대는 목표 주변의 적도 함께 공격해요.',focus:'[data-corps-role="fire"]',done:()=>active('fire')},
+      {title:'화력 1분대를 생산하세요',text:'★ 병사 3기가 함께 출격해요. 액션 중에도 생산할 수 있어요.',focus:'[data-recruit]',done:()=>info('fire').count===1},
+      practiceSquad(()=>activeTroops(0).find(u=>u.role==='fire'),'화력','화력 분대를 누르세요',
+        '전투 분대는 자동으로 교전해요. 광산을 지정하면 그곳을 지킵니다.',
+        t=>{worker=place(t,{x:5,y:8})}),
+      {left:true,title:'강습을 누르세요',text:'전투 분대에 강습을 명령하면 적 캐리어를 공격하러 가요.',
+        focus:'#squadInspect [data-squad-order="3"]',done:()=>worker.directive===3},
+      {left:true,title:'정비를 누르세요',text:'화력 분대에 부상자가 생겼어요. 이 분대만 기지로 돌려보내세요.',
+        enter(){TrooperCorps.hurt(worker,60);globalThis.CoriumSquadInspector.open(worker)},
+        focus:'#squadInspect [data-squad-order="4"]',done:()=>worker.repairing&&worker.directive===4},
+      {title:'정비를 지켜보세요',text:'기지에서 체력을 회복하고 결원을 보충한 뒤 원래 임무로 돌아가요.',
+        enter(){globalThis.CoriumSquadInspector.close();hidePanels()},play:true,done:()=>!worker.repairing},
+      {title:'다시 3기가 모였어요',text:'전멸한 전투 분대는 새로 생산하세요. 채굴 분대가 전멸하면 한 분대를 무료로 받아요.'}
     ],
     upgrades:[
-      {checkpoint:true,...tab('up','업그레이드를 누르세요','채굴 분대의 정원과 규모를 바꿔 볼게요.'),enter(){h.start({funds:500});showCarrier()}},
-      {title:'분대 증원을 누르세요',text:'채굴 분대의 정원만 1에서 3으로 늘어납니다.',focus:'[data-corps-action="cap"]',done:()=>info('mining').cap===3},
+      {checkpoint:true,...tab('up','업그레이드를 누르세요','채굴 분대의 정원과 등급을 올려 볼게요.'),enter(){h.start({funds:500});showCarrier()}},
+      {title:'분대 증원을 누르세요',text:'채굴 분대의 정원이 3에서 5로 늘어나요. 증원할 때마다 2분대씩 늘어 최대 9분대까지 운용할 수 있어요.',focus:'[data-corps-action="cap"]',done:()=>info('mining').cap===5},
       tab('buy','생산을 누르세요','늘어난 정원에 채굴 분대를 더할 수 있어요.'),
       {title:'채굴 1분대를 생산하세요',text:'새 분대는 다른 분대와 따로 움직여요.',focus:'[data-recruit]',done:()=>info('mining').count===2},
       tab('up','업그레이드로 돌아가세요','두 분대를 함께 강화할게요.'),
-      {title:'규모 강화를 누르세요',text:'소형 3기에서 중형 2기로 바뀌어요.\n한 분대가 더 많은 코리움을 옮깁니다.',focus:'[data-corps-action="tier"]',done:()=>info('mining').tier===2},
-      tab('ops','채굴을 누르세요','채굴 분대가 두 곳으로 나뉘는 걸 확인할게요.'),
-      {title:'1번 광산을 선택하세요',text:'분대 수를 입력할 필요 없이 선택한 곳에 고르게 나뉘어요.',
-        focus:'[data-target="0"]',done:()=>info('mining').assigned[0]===1},
-      {title:'광산 두 곳에 한 분대씩 배치됐어요',text:'후속 분대도 선택한 경로에 자동으로 배정됩니다.',focus:'[data-mine]'}
+      {title:'등급 강화를 누르세요',text:'★ 3기에서 ★★ 2기로 바뀌어요.\n한 분대가 더 많은 코리움을 옮깁니다.',focus:'[data-corps-action="tier"]',done:()=>info('mining').tier===2},
+      practiceSquad(()=>activeTroops(0).filter(u=>u.role==='mining')[1],'채굴','새로 생산한 분대를 누르세요',
+        '두 분대 모두 ★★예요. 이번에는 한 분대만 중앙에 보낼게요.',t=>{worker=t}),
+      {title:'광산 1을 누르세요',text:'선택한 분대에만 목적지를 지정하세요.',
+        focus:'#squadInspect [data-squad-order="0"]',done:()=>worker.directive===0},
+      {title:'두 분대의 임무가 달라요',text:'새 분대는 중앙으로 향하고 먼저 출격한 분대는 자동으로 가까운 광산을 찾아가요.',
+        enter:()=>globalThis.CoriumSquadInspector.close(),
+        tiles:()=>activeTroops(0).map(t=>({x:t.x,y:t.y,label:t===worker?'광산 1':'자동'}))}
     ]
   };
 })(h);
@@ -1712,7 +1733,7 @@ globalThis.AdvancedTraining=function(h){
     run('캐리어 이동 중','새 정박지 네 칸이 아군 기지가 돼요',()=>dockedSite(state,0)===1),
     {left:true,title:'적 캐리어를 눌러 보세요',text:'공격 대상을 고르기 전에 적 캐리어를 누르면 강화 단계를 볼 수 있어요',
       enter(){hidePanels()},focus:'#stage',tiles:[ship(1,'적 캐리어')],done:()=>popup==='enemyCarrier'},
-    {title:'적의 강화 현황',text:'적은 중형 채굴 분대를 운용하고 있어요\n수송로와 기지 중 어디를 노릴지 판단할 때 참고하세요',focus:'.squadStrip',next:'선체 공격'},
+    {title:'적의 강화 현황',text:'적은 ★★ 채굴 분대를 운용하고 있어요\n수송로와 기지 중 어디를 노릴지 판단할 때 참고하세요',focus:'.squadStrip',next:'선체 공격'},
     {checkpoint:true,...mode('attack','적 캐리어의 체력이 5 남았어요','지금 위치에서 선체까지 두 칸이에요\n공격을 누르세요'),
       enter(){h.start();state.carrierHP[1]=5;hero=spawn('U10',firingLane);showCaptain(hero)}},
     {left:true,title:'적 캐리어를 누르세요',text:'바닥을 누르면 그 칸을 공격해요\n적이 출항하면 선체 공격은 끝나요',
@@ -1723,8 +1744,7 @@ globalThis.AdvancedTraining=function(h){
   ];
 
   function central(){
-    state.corps[0].mining.targets=state.mines.map((v,i)=>!i).concat(false);
-    distributeTroopers(0);
+    for(const t of activeTroops(0))if(t.role==='mining')TrooperCorps.orderSquad(0,t.serial,0);
   }
   function escort(){
     if(!deployElite(0,'U10',crewHome))return false;
@@ -1734,12 +1754,12 @@ globalThis.AdvancedTraining=function(h){
   const investment=[
     {checkpoint:true,title:'중앙 광산이 비었어요',text:'적이 오기 전에 수송대를 늘리세요\n1분대 생산을 두 번 누르세요',
       enter(){
-        h.start({funds:250});state.troops=activeTroops(0);TrooperCorps.apply(0,'mining','cap');
-        central();showCarrier();carrierPage='buy';syncCarrier();
+        h.start({funds:250});state.troops=activeTroops(0);
+        showCarrier();
       },
       focus:'[data-recruit]',done:()=>count()===3},
-    {...run('중앙 광산으로 출발','새로 합류한 채굴 분대도 같은 경로로 움직여요\n선두가 광산에 도착하는 걸 지켜보세요',
-      ()=>activeTroops(0).some(t=>t.mode==='mining')),hold:true},
+    {...run('중앙 광산으로 출발','이번 훈련에서는 세 분대 모두 광산 1을 지정했어요\n선두가 광산에 도착하는 걸 지켜보세요',
+      ()=>activeTroops(0).some(t=>t.mode==='mining')),enter(){hidePanels();central();started=state.elapsed},hold:true},
     {checkpoint:true,title:'수송대가 매복에 걸렸어요',
       text:'짐을 실은 채굴 분대가 한 대만 더 맞으면 쓰러져요\n호위를 보내거나 그대로 돌파하세요',
       enter(){
@@ -2255,7 +2275,7 @@ globalThis.Training=(()=>{
     ['공격 판정','적이 들어올 칸을 읽고 예측 적중에 도전해요'],
     ['경계','경계 전후의 피해를 비교해요'],
     ['병과와 스킬','패시브와 고유 스킬을 익히고 위험에서 벗어나요',['병과별 전투와 패시브','에너지와 고유 스킬','긴급 회피']],
-    ['캐리어와 자원','캐리어를 지키고 수송을 지휘해요',['자동 교전과 귀환','분대 증원과 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
+    ['캐리어와 자원','캐리어를 지키고 수송을 지휘해요',['분대 강습과 정비','분대 증원과 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
     ['캡틴과 필살기','캡틴을 정하고 필살기를 써 봐요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
     ['실전 모의전','엘리트 5기를 편성해 초급 AI를 이기세요']
   ].map(([name,desc,lessons],i)=>{
@@ -4087,7 +4107,7 @@ function friendEffects(){
         ![r.sx,r.sy,r.tx,r.ty].every(Number.isFinite)||
         ['miss','evade','blocked'].includes(r.result))return;
       const who=u.side+'/'+(u.id?'e'+u.deployment:'t'+u.serial);
-      const kind=u.attack_type||(r.melee?'근접':'사격');
+      const kind=coriumContact(u)?'근접':'사격';
       const cue=weaponCue(u,u.id?(r.melee?'slash':'shot'):'rifle',r.result==='intercept');
       sound('fire/'+who,r.at,cue,{x:r.sx,y:r.sy});
       const key=who+'/'+r.at;
@@ -4119,6 +4139,8 @@ function friendEffects(){
         (c.id==='SB02'||c.id==='FA05'||c.effect==='snare'||c.effect==='trap'))continue;
       const key=['skill',c.side,c.caster,c.id,c.phase,c.x,c.y].join('/');
       let kind='cin/'+c.id+'/'+c.phase;
+      const owner=c.id?.slice(1),fit=globalThis.CoriumChoreography?.[owner];
+      if(fit&&fit.skill===c.id)kind=fit.effect==='heal'?'shield':weaponCue({id:owner},'shot');
       if(c.id==='C09'){
         const actor=units.find(u=>u.deployment===c.caster&&u.side===c.side);
         if(!actor||c.phase!=='release')continue;

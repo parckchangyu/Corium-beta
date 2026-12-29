@@ -1,3 +1,1249 @@
+// Visual record of the 80 signed elite miniatures, independent of combat RNG.
+// Campaign skill IDs come from FieldAbilities, not the old portrait skill slots.
+// "gear" follows the scan during movement and skills. "weapon" is the contact
+// grip in armament.attackFitting for basic attacks and overwatch only.
+// Neither carried gear nor a skill's reach determines projectile delivery.
+;(()=>{
+  'use strict';
+  const roster=Object.create(null);
+  const frozen=Object.freeze;
+  function elite(id,name,faction,role,
+    [motif,weaponName,identity],
+    [range,gear,weapon,hand,alternating,kind,sequence,fused,mounted,salvo],
+    [skill,skillName,effect,target,shape,glyph,skillRange,castTime,actions],
+    [style,lead,arc,rise,load,peak,carry,tint,attackSpan,temper,preferred,period]){
+    // Hand signs are in model space (-1 right, +1 left). Thrust/cut variants
+    // are indexed by pose, never by frame or by how often a repaint occurs.
+    const hands=frozen(Array.from({length:6},(_,i)=>alternating&&i%2?-hand:hand));
+    const kinds=frozen(Array.from({length:6},(_,i)=>sequence[i]==='T'?'thrust':sequence[i]==='S'?'sweep':kind));
+    const melee=range===1;
+    roster[id]=frozen({
+      id,name,faction,role,motif,weaponName,identity,
+      range,gear,weapon,hand,alternating,kind,sequence,hands,kinds,fused,mounted,salvo,
+      melee,delivery:melee?'melee':'ranged',
+      skill,skillName,effect,target,shape,glyph,skillRange,castTime,actions:frozen(actions),
+      style,lead,arc,rise,load,peak,carry,tint,attackSpan,temper,preferred,period
+    });
+  }
+
+  // union
+  elite("U01","존 머서","union","수호",["shield-bridge","대형 방패","청색 중갑과 세로로 긴 직사각 군용 방패"],
+    [1,"shield","shield",-1,false,"shield","",false,false,1],
+    ["PU01","방패 전개","heal","ally","guard","shield",1,0.25,["s85","c25"]],
+    ["wall","L",-18,4,24,0.37,0.74,0x79dfff,0.52,"veteran","check",5.72]);
+  elite("U02","아다 오코예","union","수호",["wing-cover","전완 방호기","양쪽 팔뚝에 덧댄 날개형 방호판과 투사기"],
+    [1,"shield","shield",1,false,"shield","",false,false,1],
+    ["PU02","기동 엄호","heal","ally","patient","shield",3,0.25,["join","s90"]],
+    ["wall","L",35,12,17,0.44,0.58,0x98f8e6,0.52,"precise","signature",4.06]);
+  elite("U03","서진혁","union","수호",["patrol-shove","제압 완갑","머리띠와 주먹을 감싸는 육중한 양팔 장갑"],
+    [1,"fist","fist",1,true,"close","",false,false,1],
+    ["PU03","순찰 밀기","damage","enemy","sweep","push",1,0.25,["h55","push"]],
+    ["cut","R",52,-24,16,0.28,0.87,0xffbc87,0.52,"veteran","adjust",5.38]);
+  elite("U04","나디아 누르","union","수호",["blast-shutter","방폭 투사총","목 양옆으로 솟은 방사판과 짧은 총열"],
+    [2,"rifle","rifle",-1,false,"shot","",false,false,2],
+    ["PU04","방폭 격벽","heal","ally","squad","shield",2,0.25,["c32","clean"]],
+    ["snap","R",15,7,12,0.22,0.61,0x76cbff,0.52,"careful","signature",3.74]);
+  elite("U05","루카스 리마","union","돌격",["armor-break","충격 권갑","한쪽 팔에 치우친 두꺼운 충격 주먹"],
+    [1,"fist","fist",-1,true,"close","",false,false,1],
+    ["PU05","철갑 분쇄","damage","enemy","single","slash",1,0.25,["strip","h120","k9"]],
+    ["punch","R",34,8,22,0.21,0.95,0xffc27d,0.41,"fiery","check",3.42]);
+  elite("U06","후지타 나오","union","돌격",["cross-draw","발도검","짧은 단발과 낮게 늘어뜨린 직선 검날"],
+    [1,"blade","blade",1,false,"sweep","SSTSST",false,false,1],
+    ["PU06","교차 발도","damage","enemy","pair","slash",1,0.25,["h70","h42"]],
+    ["cut","L",-63,29,14,0.18,1.1,0x73fff7,0.41,"tense","tilt",2.93]);
+  elite("U07","아르준 메논","union","돌격",["fault-hammer","돌입 망치","한 손에 내린 짧은 자루와 각진 해머 머리"],
+    [1,"hammer","hammer",-1,false,"slam","",true,false,1],
+    ["PU07","지반 파쇄","damage","enemy","blast","slash",1,0.25,["h78","k5"]],
+    ["drop","R",12,-68,31,0.42,1.2,0xffab54,0.41,"careful","shift",4.21]);
+  elite("U08","잉가 달","union","제어",["pike-lock","군용 장창","곧게 세운 가는 장창과 긴 외투"],
+    [1,"pole","pole",-1,false,"pole","",false,false,1],
+    ["PU08","저지창","damage","enemy","line","bind",2,0.25,["h80","bind"]],
+    ["drive","R",-9,13,23,0.32,0.82,0x83caff,0.41,"precise","check",4.73]);
+  elite("U09","클라라 볼프","union","저격",["still-line","정밀 소총","어깨를 감싸는 망토와 긴 정밀 총열"],
+    [3,"rifle","rifle",-1,false,"aim","",false,false,1],
+    ["PU09","숨 멎는 선","damage","enemy","far","shot",3,0.32,["h112","m25"]],
+    ["sight","R",4,3,18,0.49,0.51,0xc6f9ff,0.47,"careful","scan",4.47]);
+  elite("U10","마테오 레온","union","화력",["cross-barrage","다총열 기관총","굵은 총열 묶음과 묵직한 어깨 장갑"],
+    [2,"heavy","heavy",-1,false,"shot","",true,false,3],
+    ["PU10","십자 탄막","damage","enemy","single","burst",2,0.25,["cross","h105"]],
+    ["brace","R",9,-7,25,0.35,0.95,0xffb04a,0.47,"proud","shift",3.63]);
+  elite("U11","린 메이전","union","화력",["emplacement","등짐 곡사포","등 뒤의 곡사포와 손에 쥔 조준 단말"],
+    [2,"mount","mount",1,false,"lob","",true,true,1],
+    ["PU11","진지 사격","damage","enemy","cone","burst",2,0.25,["h65","w20"]],
+    ["lob","L",-19,48,28,0.46,1.1,0xffce8b,0.47,"veteran","scan",6.05]);
+  elite("U12","사미르 알리","union","저격",["iron-core","철심 장총","긴 총신과 흰색 가슴 장갑"],
+    [3,"rifle","rifle",-1,false,"aim","",true,false,1],
+    ["PU12","철심 탄두","damage","enemy","line","shot",3,0.32,["strip","h98"]],
+    ["sight","R",-6,11,21,0.31,1.2,0x77acff,0.47,"proud","tilt",5.36]);
+  elite("U13","니아 키마니","union","화력",["breakaway","관측용 사격 장치","어깨 관측 렌즈와 가느다란 장거리 표적 지시기"],
+    [2,"rifle","rifle",1,false,"shot","",false,false,2],
+    ["PU13","이탈 사격","damage","enemy","pair","burst",2,0.25,["h85","retreat"]],
+    ["scan","L",-24,13,9,0.35,0.41,0x84f4ff,0.54,"precise","scan",4.35]);
+  elite("U14","파리드 아민","union","수호",["magnetic-plate","자기 소거기","구리색 어깨 코일과 백색 흉갑"],
+    [2,"heavy","heavy",1,false,"shot","",true,false,3],
+    ["PU14","장갑 보강","heal","ally","patient","shield",2,0.25,["s115","c20"]],
+    ["brace","L",-15,18,24,0.42,1.06,0x97a1ff,0.54,"fiery","tilt",3.81]);
+  elite("U15","알마 세라노","union","제어",["radio-cut","통신 단말","등 뒤로 뻗은 안테나와 한 손의 단말기"],
+    [2,"device","device",1,false,"shot","",false,false,1],
+    ["PU15","무전 차단","damage","enemy","blast","drain",2,0.25,["drain25","w25"]],
+    ["scan","L",-41,-6,11,0.24,0.68,0xff8d82,0.54,"tense","tilt",3.31]);
+  elite("U16","쩐 민득","union","제어",["mine-seal","공병 타격구","크게 고리를 이룬 중장비와 납작한 공병 장구"],
+    [1,"heavy","hammer",1,false,"slam","",false,false,1],
+    ["PU16","채굴 봉쇄","damage","enemy","cargo","bind",2,0.25,["bind","h90"]],
+    ["drop","L",-21,4,14,0.27,0.72,0x5ff5d2,0.54,"precise","adjust",4.57]);
+  elite("U17","노라 베넷","union","지원",["field-suture","의무 투사기","흰색 의료 장갑과 전완 길이의 발사기"],
+    [2,"rifle","rifle",1,false,"shot","",false,false,1],
+    ["PU17","긴급 지혈","heal","ally","patient","heal",3,0.25,["critical","r105"]],
+    ["snap","L",-19,24,16,0.45,0.63,0x80ffc7,0.57,"veteran","adjust",5.14]);
+  elite("U18","엘리 아사레","union","수호",["recoil-plate","반발 권갑","한쪽 어깨 뒤에 세운 축전기와 굵은 손목 장치"],
+    [1,"device","fist",-1,false,"close","",false,false,1],
+    ["PU18","반발 장갑","damage","enemy","single","push",1,0.25,["push","wall","h85","self75"]],
+    ["punch","L",-30,16,18,0.26,0.83,0x88e6ff,0.57,"careful","check",3.98]);
+  elite("U19","마르타 노박","union","지원",["field-supply","정비용 타격구","한쪽 어깨에 걸친 대형 정비 공구"],
+    [1,"mount","hammer",-1,false,"slam","",false,false,1],
+    ["PU19","현장 보급","heal","ally","convoy","heal",2,0.25,["r55","s48"]],
+    ["drop","L",16,-24,15,0.38,0.77,0xffcf77,0.57,"precise","signature",4.96]);
+  elite("U20","뤼크 모렐","union","지원",["breaching-signal","지휘 완갑","긴 지휘관 외투와 허리 쪽에 든 지휘 단말"],
+    [1,"device","fist",1,false,"close","",false,false,1],
+    ["PU20","돌입 신호","heal","ally","lead","boost",3,0.25,["b42","e20"]],
+    ["punch","L",-34,8,10,0.17,0.54,0xa4caff,0.57,"veteran","signature",5.93]);
+  // black_comet
+  elite("B01","통뼈","black_comet","수호",["hatch-lock","해치 방패","한쪽에 몰린 폐선 장갑과 두꺼운 기계팔"],
+    [1,"shield","shield",1,false,"shield","",false,false,1],
+    ["PB01","해치 잠금","heal","self","self","shield",0,0.25,["s125","count"]],
+    ["hook","L",-43,-12,26,0.43,1.16,0xff973a,0.52,"veteran","shift",5.42]);
+  elite("B02","누더기","black_comet","돌격",["cargo-pounce","견인 장대","어깨 견인 릴과 갈래가 진 긴 장대"],
+    [1,"pole","pole",1,false,"pole","",false,false,1],
+    ["PB02","화물 덮치기","damage","enemy","cargo","dash",2,0.25,["dash","h110","steal"]],
+    ["drive","L",-25,11,20,0.24,0.99,0xff7245,0.52,"proud","adjust",4.15]);
+  elite("B03","콧김","black_comet","화력",["boiler-vent","증기 장대","등 뒤의 압력관과 곧게 세운 뾰족한 배관봉"],
+    [1,"pole","pole",-1,false,"pole","",false,false,1],
+    ["PB03","증기 분출","damage","enemy","sweep","slash",1,0.25,["h66","w30"]],
+    ["drive","R",16,20,24,0.45,1.22,0xffa13f,0.52,"fiery","signature",3.32]);
+  elite("B04","큰입","black_comet","수호",["live-baton","전격 완갑","어깨 위 확성기와 굵은 충격봉형 팔 장갑"],
+    [1,"fist","fist",-1,true,"close","",false,false,1],
+    ["PB04","전기 곤봉","damage","enemy","single","drain",1,0.25,["h88","k12","drain15"]],
+    ["lift","R",25,25,18,0.36,1.15,0xffcb4c,0.52,"proud","tilt",3.96]);
+  elite("B05","왕손","black_comet","돌격",["rivet-burst","리벳 주먹","정비용 등틀과 한쪽에 집중된 거대 기계 권갑"],
+    [1,"fist","fist",1,true,"close","",false,false,1],
+    ["PB05","리벳 터뜨리기","damage","enemy","single","slash",1,0.25,["shatter","h100","m15"]],
+    ["punch","L",-14,-9,25,0.32,1.12,0xff632a,0.41,"precise","check",4.32]);
+  elite("B06","히죽","black_comet","돌격",["shearing-jaws","쌍가위","두 손의 긴 집게날과 가느다란 기계 다리"],
+    [1,"claw","claw",1,false,"sweep","",false,false,1],
+    ["PB06","끝가위","damage","enemy","weak","slash",1,0.25,["finish","h95"]],
+    ["cut","R",67,16,16,0.16,1.03,0xff9655,0.41,"careful","check",4.24]);
+  elite("B07","장다리","black_comet","돌격",["stake-line","말뚝 창","장대처럼 높은 기계 다리와 날이 큰 창"],
+    [1,"pole","pole",1,false,"pole","",false,false,1],
+    ["PB07","꼬치 꿰기","damage","enemy","line","pull",2,0.25,["h85","pull"]],
+    ["drive","L",-18,-24,30,0.38,0.96,0xffcb6e,0.41,"proud","signature",4.64]);
+  elite("B08","성깔","black_comet","돌격",["piston-rush","피스톤 권갑","짧은 머리와 양팔을 덮은 대형 피스톤"],
+    [1,"fist","fist",-1,true,"close","",false,false,1],
+    ["PB08","과열 돌진","damage","enemy","far","dash",3,0.25,["dash","h100","burn"]],
+    ["punch","R",27,23,19,0.18,0.94,0xff782c,0.41,"fiery","check",2.87]);
+  elite("B09","돌부처","black_comet","저격",["scrap-ricochet","폐철 장총","긴 외투와 세로로 내린 긴 총열"],
+    [3,"rifle","rifle",-1,false,"aim","",false,false,1],
+    ["PB09","폐철 도탄","damage","enemy","chain","shot",3,0.32,["h82"]],
+    ["sight","R",13,-3,21,0.47,0.64,0xffcc89,0.47,"veteran","scan",6.27]);
+  elite("B10","납작코","black_comet","돌격",["point-blank","쌍산탄총","양손 바깥으로 내려뜨린 짧은 이중 화기"],
+    [2,"dual","dual",-1,true,"shot","",false,false,1],
+    ["PB10","턱밑 산탄","damage","enemy","cone","burst",2,0.25,["close","h73"]],
+    ["snap","R",26,12,17,0.22,0.95,0xff9137,0.41,"tense","tilt",2.81]);
+  elite("B11","뻥쟁이","black_comet","화력",["wreck-salvo","폐함포","한쪽 어깨를 덮는 넓은 포구와 탄띠"],
+    [2,"mount","mount",1,false,"lob","",false,true,1],
+    ["PB11","폐함 일제사","damage","enemy","blast","push",2,0.25,["h96","push"]],
+    ["lob","R",7,58,30,0.48,1.24,0xff622c,0.47,"proud","tilt",4.73]);
+  elite("B12","까칠","black_comet","화력",["coil-discharge","코일 권갑","한쪽 팔에 얹은 뾰족한 축전 코일"],
+    [1,"device","fist",-1,false,"close","",false,false,1],
+    ["PB12","축전 방전","damage","enemy","chain","drain",1,0.25,["h64","drain20"]],
+    ["punch","R",26,-9,15,0.25,0.91,0xc5a2ff,0.47,"fiery","adjust",3.06]);
+  elite("B13","거머리","black_comet","제어",["winch-tear","견인 갈고리","두 손에 달린 안쪽으로 굽은 큰 갈고리"],
+    [1,"claw","claw",1,false,"sweep","",false,false,1],
+    ["PB13","끌어 뜯기","damage","enemy","far","pull",3,0.25,["pull","h75","bind"]],
+    ["hook","L",-52,16,23,0.39,1.05,0xffbd65,0.54,"careful","scan",3.71]);
+  elite("B14","잔챙이","black_comet","제어",["ankle-snare","덫 장갑","몸통을 가로지른 덫 장비와 짧은 기계 다리"],
+    [1,"device","fist",-1,false,"close","",false,false,1],
+    ["PB14","발목 덫","damage","enemy","pair","bind",1,0.25,["bind","m30"]],
+    ["punch","R",43,31,11,0.21,0.72,0xff8f55,0.54,"tense","scan",2.74]);
+  elite("B15","입방정","black_comet","제어",["signal-theft","송신봉","어깨 위 안테나와 끝이 길게 솟은 송신봉"],
+    [1,"staff","club",1,false,"sweep","",false,false,1],
+    ["PB15","주파수 절도","damage","enemy","charged","drain",2,0.25,["drain35","h70"]],
+    ["cut","L",-30,-16,13,0.25,0.57,0xffd140,0.54,"fiery","tilt",3.58]);
+  elite("B16","뺀질이","black_comet","제어",["gap-awl","조사봉","겹친 조준경과 끝이 가늘게 꺾인 조사봉"],
+    [1,"staff","club",1,false,"sweep","",false,false,1],
+    ["PB16","틈새 송곳","damage","enemy","weak","slash",1,0.25,["h88","m42"]],
+    ["cut","L",-37,13,12,0.19,0.77,0xff924f,0.54,"proud","scan",4.26]);
+  elite("B17","잔소리","black_comet","지원",["patchwork","수리 권갑","등 뒤에서 양쪽 어깨 위로 뻗는 수리용 집게팔"],
+    [1,"mount","fist",1,false,"close","",false,false,1],
+    ["PB17","땜질","heal","ally","patient","heal",2,0.25,["r73","stealguard"]],
+    ["punch","R",26,12,19,0.51,0.68,0xffc276,0.57,"fiery","shift",3.24]);
+  elite("B18","약팔이","black_comet","제어",["escape-lock","다트 발사기","어깨 펌프와 가느다란 주입관이 연결된 손잡이"],
+    [2,"device","device",-1,false,"shot","",false,false,1],
+    ["PB18","후퇴 금지","damage","enemy","far","bind",2,0.25,["bind","w35","h55"]],
+    ["snap","R",22,6,17,0.29,0.96,0xff5c36,0.57,"proud","check",4.18]);
+  elite("B19","딴죽","black_comet","제어",["input-fault","단말 사격기","두꺼운 손목 부품과 가슴 앞 단말"],
+    [2,"rifle","rifle",-1,false,"shot","",false,false,2],
+    ["PB19","입력 오류","damage","enemy","charged","push",2,0.25,["k8","push","drain12"]],
+    ["scan","R",41,5,12,0.23,0.66,0xffb24e,0.57,"precise","adjust",4.52]);
+  elite("B20","짠돌이","black_comet","지원",["reserve-cell","전지 집게","등짐 배터리와 한쪽으로 길게 늘어진 집게팔"],
+    [1,"rifle","claw",1,false,"sweep","",false,false,1],
+    ["PB20","비상 전지","heal","ally","battery","shield",3,0.25,["e48","s45"]],
+    ["hook","L",-21,30,21,0.31,1.13,0xff7f42,0.57,"tense","check",3.47]);
+  // astra
+  elite("A01","아르바녹","astra","수호",["citadel-root","수피 방패","갈라진 뿔과 두꺼운 수피를 겹친 방호 완갑"],
+    [1,"shield","shield",1,false,"shield","",false,false,1],
+    ["PA01","성채 뿌리","damage","enemy","sweep","bind",1,0.25,["bind","self110"]],
+    ["wall","R",13,-4,29,0.49,0.76,0x66ffc0,0.52,"veteran","check",6.16]);
+  elite("A02","베실리아","astra","수호",["crescent-guard","반월 완갑","팔을 감싼 밝은 반월 모양의 겹수피"],
+    [1,"fist","fist",1,true,"close","",false,false,1],
+    ["PA02","반월 호위","damage","enemy","sweep","slash",1,0.25,["h70","team45"]],
+    ["cut","R",44,27,18,0.31,0.74,0xbefca5,0.52,"careful","check",4.61]);
+  elite("A03","오르사네온","astra","수호",["bark-rain","수피 방사봉","머리 뒤의 나이테 환판과 굽은 가지형 방사봉"],
+    [2,"staff","staff",1,false,"spell","",false,false,1],
+    ["PA03","나무껍질 비","heal","ally","squad","shield",2,0.25,["s62"]],
+    ["lift","L",-27,22,14,0.52,0.69,0xf5db8c,0.52,"veteran","signature",5.79]);
+  elite("A04","세르카엘","astra","수호",["sentry-maul","파수 망치","한쪽 망치와 반대쪽의 넓은 보호 완갑"],
+    [1,"hammer","hammer",-1,false,"slam","",false,false,1],
+    ["PA04","파수의 망치","damage","enemy","single","slash",1,0.25,["k8","h90","nurse55"]],
+    ["drop","R",35,-54,27,0.38,1.13,0x72f3ab,0.52,"precise","tilt",4.68]);
+  elite("A05","루네비르","astra","돌격",["blade-echo","쌍검","양손에 길이가 다른 두 개의 목질 검날"],
+    [1,"twin","twin",-1,true,"sweep","SSSTSS",false,false,1],
+    ["PA05","잔향","damage","enemy","single","slash",1,0.25,["h73","echo"]],
+    ["cut","R",72,-13,13,0.19,1.18,0x96ffcf,0.41,"fiery","shift",3.68]);
+  elite("A06","타르마에스","astra","제어",["thorn-fence","가시 삼지창","세 갈래로 길게 갈라진 창끝과 어깨 망토"],
+    [1,"pole","pole",1,false,"pole","",false,false,1],
+    ["PA06","가시 울타리","damage","enemy","cone","push",1,0.25,["bind","h64","push"]],
+    ["drive","L",-20,21,17,0.29,0.97,0xe8ff84,0.41,"careful","adjust",4.57]);
+  elite("A07","이브락","astra","돌격",["knot-flurry","옹이 권갑","양손에 덧씌운 커다랗고 울퉁불퉁한 옹이"],
+    [1,"fist","fist",-1,true,"close","",false,false,1],
+    ["PA07","옹이 난타","damage","enemy","single","push",1,0.25,["h44","h44","h44","push"]],
+    ["punch","R",23,-15,21,0.34,1.09,0x78ffad,0.41,"fiery","signature",3.88]);
+  elite("A08","나이세라","astra","지원",["halfmoon-warmth","반월창","초승달을 세운 듯한 날틀과 긴 자루"],
+    [1,"pole","pole",1,false,"pole","",false,false,1],
+    ["PA08","반달의 온기","heal","ally","guard","heal",2,0.25,["r66","b22"]],
+    ["cut","L",-57,37,23,0.41,1.25,0xc6fe89,0.41,"veteran","adjust",5.61]);
+  elite("A09","엘루미안","astra","저격",["starlight-bow","광시위 활","끝이 안쪽으로 휘어든 긴 활과 시위"],
+    [3,"bow","bow",1,false,"bow","",false,false,1],
+    ["PA09","별빛 활시위","damage","enemy","far","shot",3,0.32,["distance","h66"]],
+    ["draw","L",-24,7,15,0.48,0.87,0xe4ff9b,0.47,"careful","scan",5.32]);
+  elite("A10","바르카논","astra","화력",["heartwood-shell","심재 중포","굵은 목질 포신이 어깨 위로 크게 돌출된 형상"],
+    [2,"mount","mount",1,false,"lob","",false,true,1],
+    ["PA10","심재 포격","damage","enemy","blast","burst",2,0.25,["h82","m18"]],
+    ["lob","R",15,38,26,0.43,1.17,0x89ffb6,0.47,"proud","shift",5.22]);
+  elite("A11","시아레트","astra","화력",["prism-spin","쌍원반","양손에 한 개씩 든 속이 빈 광륜 원반"],
+    [1,"dual","twin",-1,true,"sweep","",false,false,1],
+    ["PA11","분광 회전","damage","enemy","chain","slash",1,0.25,["h70","nurse35"]],
+    ["cut","R",56,3,11,0.23,0.96,0xffd978,0.47,"precise","adjust",4.99]);
+  elite("A12","노르에실","astra","저격",["sap-arrow","심재 투사포","한쪽 어깨에서 정면을 향한 수액 렌즈 포신"],
+    [3,"mount","mount",-1,false,"aim","",false,true,1],
+    ["PA12","수액 화살","damage","enemy","line","shot",3,0.32,["h82","leech"]],
+    ["sight","L",-11,6,13,0.43,0.61,0x63fce5,0.47,"precise","scan",4.48]);
+  elite("A13","메르바인","astra","제어",["vein-knot","뿌리 매듭봉","가지 끝이 소용돌이로 말린 목질 매듭 지팡이"],
+    [2,"staff","staff",1,false,"spell","",false,false,1],
+    ["PA13","광맥 얽기","damage","enemy","blast","bind",2,0.25,["bind","h58"]],
+    ["hook","L",-49,-19,19,0.35,1.01,0xb4ff75,0.54,"tense","tilt",3.54]);
+  elite("A14","에사리엘","astra","지원",["refractor","굴절 조율봉","길게 갈라진 뿔과 뾰족하고 가느다란 조율봉"],
+    [2,"staff","staff",1,false,"spell","",false,false,1],
+    ["PA14","빛 굴절","heal","ally","patient","boost",2,0.25,["s86","b35"]],
+    ["scan","L",-34,18,11,0.31,0.72,0x93ffe0,0.54,"careful","tilt",4.77]);
+  elite("A15","카르에바","astra","제어",["tree-ring","나이테 공명봉","어깨 뒤의 큰 나이테 고리와 굵은 손잡이"],
+    [2,"staff","staff",-1,false,"spell","",false,false,1],
+    ["PA15","나이테 파동","damage","enemy","rim","pull",2,0.25,["h88","pull","w18"]],
+    ["lift","R",21,28,22,0.5,0.82,0xffdc83,0.54,"tense","signature",3.61]);
+  elite("A16","로에니크","astra","제어",["afterglow-trail","음차 공명봉","끝이 두 갈래로 뻗은 음차형 공명봉"],
+    [1,"pole","pole",1,false,"pole","",false,false,1],
+    ["PA16","잔광 추적","damage","enemy","pair","heal",2,0.25,["m20","h63","reveal"]],
+    ["cut","L",-42,22,14,0.26,0.95,0x6cf3c3,0.54,"precise","shift",4.04]);
+  elite("A17","아일메라","astra","지원",["seed-pulse","회복핵 지팡이","열린 씨방처럼 갈라져 회복핵을 품은 가지"],
+    [2,"staff","staff",1,false,"spell","",false,false,1],
+    ["PA17","맥동","heal","ally","squad","heal",2,0.25,["r58","clean"]],
+    ["lift","L",-33,26,15,0.46,0.82,0xa3ff9a,0.57,"proud","check",5.19]);
+  elite("A18","벨루가스","astra","지원",["woven-bark","직조 완갑","등 뒤의 굽은 가지틀과 나무결이 굵은 팔"],
+    [1,"device","fist",1,false,"close","",false,false,1],
+    ["PA18","수피 엮기","heal","ally","duo","heal",2,0.25,["s67","r35"]],
+    ["punch","R",37,9,20,0.41,0.93,0xbafacb,0.57,"proud","adjust",4.86]);
+  elite("A19","이오베나","astra","지원",["petal-path","가지관 조율구","어깨 너머의 짧은 가지관과 열린 손바닥"],
+    [2,"device","device",-1,false,"spell","",false,false,1],
+    ["PA19","꽃길","heal","ally","convoy","heal",3,0.25,["clean","r67","b25"]],
+    ["scan","R",44,11,10,0.34,0.52,0xffee93,0.57,"careful","signature",4.91]);
+  elite("A20","테라비온","astra","지원",["branch-chorus","합주 지휘봉","등에서 부채처럼 펼쳐진 가지와 가느다란 지휘봉"],
+    [2,"staff","staff",-1,false,"spell","",false,false,1],
+    ["PA20","한목소리","heal","ally","squad","boost",2,0.25,["b22","e12"]],
+    ["lift","R",46,37,16,0.39,1.06,0xa8ff79,0.57,"veteran","signature",6.38]);
+  // monarch
+  elite("M01","제7대 아르덴","monarch","수호",["crest-relay","문장 방패","왕관 모양 가로 눈금과 길게 접히는 문장판"],
+    [1,"shield","shield",1,false,"shield","",false,false,1],
+    ["PM01","문장 교대","heal","ally","patient","shield",2,0.25,["join","s72","clean"]],
+    ["wall","L",-28,-7,25,0.42,0.83,0xffdc79,0.52,"veteran","check",5.97]);
+  elite("M02","제4대 로웬","monarch","수호",["twin-banner","기수 방패","양쪽 어깨의 작은 깃발과 비대칭 망토"],
+    [1,"shield","shield",-1,false,"shield","",false,false,1],
+    ["PM02","쌍기 진군","heal","ally","guard","boost",2,0.25,["b32","c12"]],
+    ["lift","R",18,33,19,0.39,0.75,0xffca59,0.52,"proud","shift",4.56]);
+  elite("M03","제9대 발테르","monarch","수호",["wing-phalanx","날개 방패","삼각 투구와 양팔에서 포개지는 날개 장갑"],
+    [1,"shield","shield",1,false,"shield","",false,false,1],
+    ["PM03","날개 방진","heal","ally","squad","shield",1,0.25,["s58","count"]],
+    ["wall","R",16,-15,32,0.51,1.12,0xffebae,0.52,"veteran","adjust",6.24]);
+  elite("M04","제2대 에크란","monarch","수호",["parallel-drive","동력 권갑","낮은 이마선과 평행하게 뻗은 두 동력축"],
+    [1,"fist","fist",-1,true,"close","",false,false,1],
+    ["PM04","평행 동력","heal","ally","duo","shield",2,0.25,["c25","e18"]],
+    ["wall","R",32,8,15,0.24,0.89,0xffcd64,0.52,"tense","scan",3.11]);
+  elite("M05","제6대 카이르","monarch","돌격",["lance-boost","가속창","앞으로 기운 외뿔과 낮게 겨눈 굵은 기병창"],
+    [1,"pole","pole",-1,false,"pole","",false,false,1],
+    ["PM05","가속 관통","damage","enemy","far","dash",3,0.25,["dash","h95","push"]],
+    ["drive","R",7,-8,26,0.3,1.12,0xffb242,0.41,"fiery","shift",3.28]);
+  elite("M06","제3대 벨릭","monarch","돌격",["heir-blade","계승검","갈라진 턱받이와 곧게 늘어진 검날"],
+    [1,"blade","blade",-1,false,"thrust","TTSTST",false,false,1],
+    ["PM06","물려받은 칼","damage","enemy","weak","dash",2,0.25,["dash","h85","inherit"]],
+    ["cut","R",54,-31,14,0.23,1.05,0xffdb85,0.41,"careful","scan",3.93]);
+  elite("M07","제8대 이솔트","monarch","돌격",["orbital-cut","공전검","머리 위로 휘날리는 긴 술과 가느다란 검"],
+    [1,"blade","blade",1,false,"thrust","TSTSTS",false,false,1],
+    ["PM07","공전 참격","damage","enemy","single","dash",2,0.25,["dash","h80","spin"]],
+    ["drive","L",-16,7,22,0.32,0.91,0xffd98e,0.41,"precise","signature",4.19]);
+  elite("M08","제5대 제른","monarch","돌격",["lone-duel","결투검","한쪽으로 기울어진 대형 견갑과 넓은 검신"],
+    [1,"blade","blade",-1,false,"sweep","SSSTTS",false,false,1],
+    ["PM08","단독 결투","damage","enemy","single","slash",1,0.25,["h95","alone"]],
+    ["cut","R",61,21,15,0.29,1.14,0xffbc52,0.41,"proud","tilt",4.09]);
+  elite("M09","제17대 트리스","monarch","돌격",["gilt-breach","돌파 망치","세로 홈이 파인 금빛 면갑과 짧은 자루의 망치"],
+    [1,"hammer","hammer",-1,false,"slam","",false,false,1],
+    ["PM09","금면 돌파","damage","enemy","single","dash",3,0.25,["dash","h90","self65"]],
+    ["drop","R",21,-63,30,0.46,1.17,0xffb73d,0.41,"veteran","shift",5.91]);
+  elite("M10","제2대 레온","monarch","돌격",["lion-roar","사자 권갑","투구를 감싼 갈기형 방열판과 두꺼운 주먹"],
+    [1,"fist","fist",1,true,"close","",false,false,1],
+    ["PM10","사자 포효","damage","enemy","cone","slash",1,0.25,["h93","k6"]],
+    ["punch","R",29,14,24,0.23,1.17,0xffcd53,0.41,"fiery","adjust",3.04]);
+  elite("M11","제4대 오르트","monarch","돌격",["crescent-pass","반월검","반월형 투구 벼슬과 길게 뻗은 가는 검"],
+    [1,"blade","blade",1,false,"thrust","TSTTST",false,false,1],
+    ["PM11","초승달 궤적","damage","enemy","weak","dash",2,0.25,["dash","h105","retreat"]],
+    ["cut","L",-48,13,12,0.15,0.94,0xffe193,0.41,"fiery","scan",2.92]);
+  elite("M12","제3대 헤리온","monarch","저격",["sight-ring","관측포","한쪽 어깨에서 앞으로 돌출된 커다란 조준환"],
+    [3,"mount","mount",-1,false,"aim","",false,true,1],
+    ["PM12","조준환","damage","enemy","far","shot",3,0.32,["m22","h104","retreat"]],
+    ["sight","R",8,9,17,0.44,0.71,0xffd787,0.47,"precise","scan",5.12]);
+  elite("M13","제3대 셀윈","monarch","화력",["binocular-fire","쌍완포","둥근 겹투구와 양팔 바깥쪽에 달린 포신"],
+    [2,"dual","dual",1,true,"shot","",false,false,1],
+    ["PM13","쌍안 포화","damage","enemy","pair","burst",2,0.25,["h60","h39"]],
+    ["brace","R",16,8,19,0.26,0.84,0xffba48,0.47,"careful","tilt",3.84]);
+  elite("M14","제5대 라비엔","monarch","제어",["no-entry","신호 타격구","등 뒤의 긴 깃발 한 줄과 손에 쥔 신호등"],
+    [1,"device","hammer",1,false,"slam","",false,false,1],
+    ["PM14","진입 금지","damage","enemy","line","push",2,0.25,["push","bind"]],
+    ["drop","R",25,-11,17,0.43,0.67,0xffed9f,0.54,"precise","check",4.38]);
+  elite("M15","제5대 타렌","monarch","제어",["resonance-split","공진판","양쪽 어깨에 동심원을 그리는 원형 공진판"],
+    [1,"shield","shield",-1,false,"shield","",false,false,1],
+    ["PM15","공진 분열","damage","enemy","sweep","push",1,0.25,["push","wall","h61"]],
+    ["wall","R",36,2,26,0.4,0.91,0xffca78,0.54,"proud","signature",5.02]);
+  elite("M16","초대 니벨","monarch","제어",["perimeter-seal","격리 방패","가느다란 안테나와 팔에 밀착된 격리 장치"],
+    [1,"rifle","shield",-1,false,"shield","",false,false,1],
+    ["PM16","외곽 격리","damage","enemy","rim","bind",2,0.25,["bind","m27"]],
+    ["wall","R",23,9,14,0.32,0.68,0xffb953,0.54,"tense","tilt",2.96]);
+  elite("M17","제2대 가렌스","monarch","제어",["triple-shade","차광 권갑","세 겹으로 포개진 차광판과 검은 무릎 고리"],
+    [1,"fist","fist",1,true,"close","",false,false,1],
+    ["PM17","삼중 차광","damage","enemy","sweep","drain",1,0.25,["w32","drain16"]],
+    ["hook","R",44,-15,24,0.33,1.02,0xffad4c,0.54,"careful","scan",4.14]);
+  elite("M18","제3대 브레아","monarch","제어",["rear-silence","침묵 권갑","양옆으로 열린 월계 수신기와 가느다란 팔 덮개"],
+    [1,"heavy","fist",1,false,"close","",false,false,1],
+    ["PM18","후열 침묵","damage","enemy","far","drain",3,0.25,["k10","drain24"]],
+    ["punch","R",32,17,15,0.31,0.76,0xffde91,0.54,"precise","tilt",4.23]);
+  elite("M19","제4대 엘리온","monarch","지원",["orbit-repair","정비 송곳","등 뒤에서 접히는 두 정비 팔과 짧은 장갑 치마"],
+    [1,"mount","tool",1,false,"thrust","",false,false,1],
+    ["PM19","궤도 복원","heal","ally","lead","heal",3,0.25,["r85","e25","clean"]],
+    ["drive","R",13,26,18,0.48,0.73,0xffeeac,0.57,"veteran","signature",5.67]);
+  elite("M20","제2대 밀렌","monarch","지원",["escort-wings","공구 권갑","둥근 눈창 한 쌍과 양쪽으로 펼치는 공구 수납 날개"],
+    [1,"dual","fist",1,true,"close","",false,false,1],
+    ["PM20","시종 호송","heal","ally","convoy","shield",2,0.25,["s72","c18"]],
+    ["punch","R",21,-6,12,0.25,0.59,0xffc468,0.57,"tense","adjust",3.36]);
+
+  // The original six-pose phrases alternate hands and rotate the lead.
+  // The pose clock belongs to the attack packet (deployment, take).
+  const phrases=[
+   [0,3,4,1,2,5],[2,1,0,5,4,3],[4,5,0,3,2,1],
+   [0,5,2,1,4,3],[4,3,2,5,0,1],[2,3,0,1,4,5]
+  ];
+  function attackPose(id,deployment,take){
+   // Adjacent roster slots often deploy together. Keep their opening hands
+   // staggered even when both the unit number and deployment increment.
+   const seed=deployment==null?0:deployment*7+Number(id.slice(1))*8+id.charCodeAt(0);
+   const phrase=phrases[(Math.floor(take/18)+Math.floor(seed/6))%phrases.length];
+   return (phrase[take%6]+seed+2*Math.floor(take/6))%6;
+  }
+  globalThis.CoriumAttackPose=attackPose;
+  globalThis.CoriumChoreography=frozen(roster);
+})();
+
+;
+// Signature choreography for the live 80. Sample the original simulation time,
+// never advance a second action clock. Angles in degrees, travel in centimetres.
+//            action, chassis pitch, coil, through, main/off arm at contact,
+//            hand separation, knee load, step, time to arrest (fraction).
+globalThis.CoriumCombatMotion=(()=>{
+  'use strict';
+  const score={
+    U01:['wall',12,  9,-10,-67,-61,38,24, 2,.43], // 방패 전개
+    U02:['cover',18,-18,16,-73,-46,16,23, 8,.31],
+    U03:['sweep',15,-33,39,-62,-38,24,25, 6,.32],
+    U04:['wall', 7, 16, -6,-47,-77,46,29, 0,.46],
+    U05:['bash',19,-25,22,-91,-34, 9,32, 9,.26],
+    U06:['cross',13,-42,37,-84,-77,49,24, 7,.40], // 교차 발도
+    U07:['maul',29,-14,12,-54,-40,13,39, 6,.38],
+    U08:['thrust',21,-24,15,-86,-64, 7,21,11,.25],
+    U09:['sight', 6,-11, -4,-73,-60, 4,23, 1,.27],
+    U10:['barrage',13,16,-16,-67,-59,17,31,0,.37],
+    U11:['fan',11,-26,28,-62,-49,14,24, 1,.35],
+    U12:['sight',10,-21,-12,-79,-66,3,31, 1,.31],
+    U13:['double',-4,-22,27,-78,-58,18,24,-7,.40],
+    U14:['cover', 9,  7, -8,-49,-55,25,27, 3,.47],
+    U15:['jam', -6, 23,-21,-43,-95,28,13,-1,.44],
+    U16:['snare',18, 25,-13,-66,-58,20,28, 5,.36],
+    U17:['mend',15,-14,  6,-42,-68, 7,32, 2,.50],
+    U18:['bash',14, -8,18,-58,-62,24,36, 7,.31],
+    U19:['mend', 8,-18, 17,-56,-41,35,25, 0,.52],
+    U20:['signal',-9,12, -5,-98,-22,19,16, 5,.47],
+    B01:['lock',19, 17,-12,-38,-51,-7,37,-1,.37],
+    B02:['rush',24,-39,23,-72, 12,12,33,10,.25],
+    B03:['vent',-17,26,-28,-32,-38,62,25,-2,.43],
+    B04:['maul',18,-36,28,-63,  4,17,28, 8,.27],
+    B05:['bash',22, 24,-25,-84,-33,13,27, 9,.23],
+    B06:['shear',18,-28,26,-80,-73, 6,26, 6,.28],
+    B07:['hook',-13,32,-29,-51,-66,15,34,-8,.34],
+    B08:['rush',32,-15,13,-38, 16,24,32,12,.31],
+    B09:['sight',14,-13,  7,-71,-59, 6,17, 1,.25],
+    B10:['fan', -7, 24,-21,-82,-72,36,26,-4,.28],
+    B11:['lob',-12,-19, 11,-89,-63,14,35,-6,.35],
+    B12:['arc',-11,-24, 27,-81,-58,32,25, 2,.40],
+    B13:['hook',-19,-39,32,-48,-26,23,29,-9,.38],
+    B14:['snare',28,-27,18,-43,-34,29,38, 6,.32],
+    B15:['draw',-14,-22,26,-61,-57,-9,19,-5,.46],
+    B16:['thrust',25,31,-27,-72,11, 8,26,12,.21],
+    B17:['mend',21, 13,-18,-39,-59,16,36, 4,.42],
+    B18:['snare', 9,-31,16,-80,-31,27,27, 3,.37],
+    B19:['jam',11,  14,-24,-76,-58, 4,22, 3,.28],
+    B20:['signal',8, -8,16,-51,-94,17,23, 4,.37],
+    A01:['root',19,-13, 8,-43,-57,41,36, 0,.55],
+    A02:['sweep',-4,-39,44,-72,-39,44,24, 3,.41],
+    A03:['bloom',-14,21,-14,-103,-85,35,16,-2,.57],
+    A04:['maul',23, 25,-18,-61,-38,17,36, 8,.37],
+    A05:['echo',14,-36,38,-75,-69,27,24, 6,.44],
+    A06:['thrust',12,17,-21,-77,-48,28,32,7,.38],
+    A07:['triple',18,-32,29,-77,-36,17,24,7,.49],
+    A08:['bloom',-8, -14,16,-70,-94,41,15,1,.52],
+    A09:['bow',-6,-38,-17,-83,-74, 4,17,-1,.29],
+    A10:['lob',-8, -7,  9,-92,-67,27,31,-5,.41],
+    A11:['spin', 9, 43,-51,-78,-61,47,28, 2,.45],
+    A12:['bow', 8, 32, 14,-70,-67,12,24, 3,.35],
+    A13:['root',27,18,-11,-52,-47,30,32, 4,.41],
+    A14:['weave',-6,-12,22,-78,-79,18,14,1,.54],
+    A15:['draw',-9, 34,-27,-57,-72,22,26,-4,.51],
+    A16:['double',10,27,-26,-81,-41,19,16,3,.39],
+    A17:['bloom',-12, 6,-5,-79,-75,56,21,0,.50],
+    A18:['weave', 6, 23,-24,-57,-71,13,25,1,.49],
+    A19:['root',11,-27,31,-66,-40,38,24, 5,.55],
+    A20:['signal',-17,-9,6,-110,-88,46,15,0,.56],
+    M01:['cover',12,16,-18,-69,-57,21,23, 8,.34],
+    M02:['signal',-7,-18,12,-85,-95,24,19, 6,.45],
+    M03:['wall',-5,  5, -4,-63,-65,61,25,0,.49],
+    M04:['weave', 3,25,-25,-69,-69,33,19,1,.40],
+    M05:['rush',23,-16,13,-85,-56,7,26,12,.23],
+    M06:['drawcut',14,-37,43,-83,-32,25,27,10,.29],
+    M07:['spin',15, -51,55,-71,-24,53,28, 7,.39],
+    M08:['duel',20,  34,-32,-83,-19,12,23, 9,.22],
+    M09:['maul',21, -24, 19,-70,-51,17,34,11,.30],
+    M10:['vent',-14,-11,12,-43,-50,57,31,1,.34],
+    M11:['crescent',-8,45,-42,-96, 3,36,29,-7,.35],
+    M12:['sight',-5,10,-7,-68,-42,12,25,-6,.24],
+    M13:['double',11,-21,21,-75,-77,23,27,0,.33],
+    M14:['wall',15,26,-24,-86,-67, 9,27,4,.37],
+    M15:['sweep',12,-38,41,-53,-49,40,32,1,.33],
+    M16:['snare', 6,31,-32,-68,-64,39,23,0,.41],
+    M17:['shutter',-7,-24,21,-59,-56,23,24,-1,.48],
+    M18:['jam', -4, -8,12,-64,-87,19,27,-2,.32],
+    M19:['mend', 5, 19,-11,-67,-74,25,18,5,.46],
+    M20:['cover', 3,-24,27,-72,-70,44,21,3,.44]
+  };
+  const clamp=t=>Math.max(0,Math.min(1,t)),ease=t=>clamp(t)**2*(3-2*clamp(t));
+  const mix=(a,b,t)=>a+(b-a)*ease(t);
+  const locked=new Set(['U07','U10','U11','U12','U14']);
+  const aimed=new Set(['sight','barrage','fan','double','bow','lob']);
+  const slices=new Set(['sweep','cross','echo','spin','drawcut','duel','crescent','shear']);
+  function pose(key,cast,t,rig,set,shift){
+    if(key?.[0]!=='P')return;
+    const id=key.slice(1),line=score[id],fit=globalThis.CoriumChoreography?.[id];
+    if(!line||!fit)return;
+    const [style,lean,coil,through,arm,off,wide,bend,advance,arrest]=line;
+    const swipe=slices.has(style),heavy=style==='maul',aim=aimed.has(style);
+    const back=style==='hook'||style==='draw',high=style==='bloom'||style==='signal';
+    const hand=fit.hand,join=locked.has(id),multi=style==='cross'||style==='double'||style==='echo';
+    // Cast and release meet at the exact same sample. The simulation remains
+    // authoritative even for a frame that skips directly to the follow-through.
+    const track=(a,b,c,lag=0)=>{
+      if(cast)return t<.65?mix(0,a,(t-lag)/(.65-lag)):mix(a,b,(t-.65-lag)/(.35-lag));
+      const stop=arrest+lag;
+      if(t<stop)return mix(b,c,(t-lag)/arrest);
+      const settle=stop+(1-stop)*.77;
+      return t<settle?mix(c,-.055*c,(t-stop)/(settle-stop)):mix(-.055*c,0,(t-settle)/(1-settle));
+    };
+    const pulse=(start,top,end)=>cast?0:ease((t-start)/(top-start))*(1-ease((t-top)/(end-top)));
+    const second=multi?pulse(.05,.31,.63):0;
+    const burst=(style==='triple'||style==='barrage'||style==='shutter')?pulse(.01,.16,.3)-pulse(.21,.37,.59):0;
+    const rebound=(aim?pulse(0,.1,.32):0)*(style==='bow'?3:8);
+    const weight=track(1,1,.85),load=track(bend*.72,bend,bend*.67);
+    const pitch=track(heavy?-19:high?18:back?22:aim?7:-lean*.45,lean,lean*.64,.025)-rebound;
+    const turn=track(coil,through*.54,through,.035)-second*through*1.6+burst*21;
+    const bank=track(-coil*.29,through*.19,through*.22,.04)-second*through*.43;
+    const step=track(back?6:-advance*.43,advance,advance*.47);
+    shift([.0009*turn,.01*step]);
+    set('pelvis',pitch*.29,turn*.37,bank*.24);
+    set('chest',pitch*.71,turn*.63,bank*.76);
+    set('head',-pitch*.68,-turn*(aim?.86:.57),-bank*.64);
+    for(const s of [-1,1]){
+      const main=s===hand,label=s===1?'left_':'right_',drive=main?arm:off;
+      const w=(rig.arms?.[s===1?1:0]===0||join)?.28:1;
+      const spread=track(style==='shear'?58:style==='cross'?-14:back?34:wide*.39,
+        wide,wide*(swipe?1.05:.71),.058)-second*wide*1.22;
+      const lift=heavy?-117:back?-88:swipe?(style==='crescent'?18:-61):aim?drive*.96:drive*.45;
+      const sweep=swipe?(main?1:-.73)*track(-36,13,32,.06)-second*41:0;
+      const push=track(lift,drive,drive*(high?.92:swipe?.74:.62),.058)+
+        (main?1:-1)*(burst*23+second*15)+rebound;
+      const flex=track(style==='bow'&&!main?-67:-37,back?-51:-12,heavy?-9:-28,.085);
+      set(label+'upper_arm',w*push,w*(sweep+s*spread*.16),s*w*spread);
+      set(label+'forearm',flex*w,w*s*(style==='weave'?turn*.59:spread*.12),w*bank*.39);
+      set(label+'hand',w*track(9,-10,6,.10),w*sweep*.31,w*s*spread*.28);
+      const knee=load*(main?1:.74),reach=(main?1:-1)*step*1.58,open=s*weight*(swipe?7:4);
+      set(label+'thigh',-knee-reach,-open*.62,open);
+      set(label+'shin',knee*1.78,0,0);
+      set(label+'foot',reach-.78*knee,0,-open);
+    }
+    return id+'/'+style;
+  }
+  function grip(plan,key,cast,t){
+    const d=plan.delivery,line=score[key?.slice(1)];
+    if(!d||!line||!key.startsWith('P'))return;
+    const id=key.slice(1),style=line[0];
+    // Two-handed sights keep their original grip solver. An edged weapon
+    // follows the authored wrist arc even if the target began two cells away.
+    d.aim=aimed.has(style);
+    d.drive=cast?ease((t-.58)/.42):1-ease((t-.12)/.60);
+    if(d.aim)d.kick=cast?0:Math.sin(Math.PI*clamp(t/.37));
+    else if(!locked.has(id))d.e*=slices.has(style)?.12:style==='thrust'?.38:.49;
+  }
+  return {pose,grip};
+})();
+
+;
+// CORIUM / battle overlay. The battle owns all contact times, receipts and
+// target tiles. Drawing the same packet twice does not advance any emitter.
+;globalThis.CoriumSkillFX=(()=>{
+  'use strict';
+  const PI=Math.PI,TAU=2*PI,{sin,cos,min,max,abs,floor,hypot,round}=Math;
+  const clamp=n=>max(0,min(1,n)),out=n=>1-(1-clamp(n))**3;
+  const valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y);
+  const mix=(a,b,q)=>({x:a.x+(b.x-a.x)*q,y:a.y+(b.y-a.y)*q});
+  const offset=(p,x,y)=>({x:p.x+x,y:p.y+y});
+  const ray=(p,a,r,aspect=1)=>offset(p,cos(a)*r,sin(a)*r*aspect);
+  const heading=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
+  const ink='#101630',white='#fffee4',mint='#78ffc0',gold='#ffda66',rose='#ff608c',arcBlue='#78ddff';
+  const colors={
+    U:['#4de0ff','#2568df','#e2ffff'],B:['#ff9144','#bd2a4c','#fff1a6'],
+    A:['#72f7a0','#039f8a','#e7ffc4'],M:['#ffda68','#9f5fee','#fffac1']
+  };
+  const teams={union:'U',black_comet:'B',astra:'A',monarch:'M'};
+  // Pixel silhouettes use lit edges, shaded metal and a one-pixel border.
+  // They appear on the performer, never on an unconfirmed victim.
+  const sprites={
+    cross:['   ###   ','   #@#   ','   #@#   ','###@@@###','#@@@@@@@#','###@@@###','   #@#   ','   #@#   ','   ###   '],
+    plate:['    @    ','  @@#@@  ','@@#####@@','@###+##+@','@###+##+@',' @##+#+@ ',' @+##++@ ','  @+++@  ','   @+@   ','    @    '],
+    thunder:['     @@ ','    @#@ ','   @#@  ','  @##@  ',' @####@@',' @@@##@ ','   @#@  ','  @#@   ','  @@    '],
+    pennant:[' @#   @@',' @@@@@#@',' @####+@',' @+###++',' @ @@@++',' @    @@',' @      ',' @      ',' +      '],
+    crown:['     @     ','@    #    @','@#  @#@  #@','@##@###@##@',' @###@###@ ',' @+#@@@#+@ ',' @+++#+++@ ','  @@@@@@@  '],
+    leaf:['      @@','    @@#@','  @@##+@',' @###@+@',' @##@++@',' @#@++@ ',' @@@@+  ','@       '],
+    skull:['  @@@@@  ',' @#####@ ','@#######@','@#++#++#@','@#++#++#@',' @##+##@ ','  @###@  ','  @+@+@  '],
+    wing:['@@        ','+@@@      ',' +##@@   @','  +###@@@#','@@++++###+',' +###++##+','  +++###+ ','    @#++  ','     +    '],
+    chain:['     @@@ ','    @###@','   @#@ +@','   @+ @@ ','  @@ @@  ',' @@ +@   ','@+ @#@   ','@###@    ',' @@@     '],
+    star:['    @    ','    #    ','  @ # @  ','   @@@   ','@##@@@##@','   @@@   ','  @ # @  ','    #    ','    @    ']
+  };
+  const stamps=new Map();
+  function stamp(name,tint,shade){
+    const key=name+tint+shade;
+    if(stamps.has(key))return stamps.get(key);
+    if(!globalThis.document)return null;
+    const data=sprites[name],im=document.createElement('canvas');
+    im.width=data[0].length+2;im.height=data.length+2;
+    const g=im.getContext('2d');
+    for(let pass=0;pass<2;pass++)data.forEach((line,y)=>{
+      for(let x=0;x<line.length;x++)if(line[x]!==' '){
+        g.fillStyle=!pass?ink:line[x]==='@'?white:line[x]==='#'?tint:shade;
+        if(pass)g.fillRect(x+1,y+1,1,1);else g.fillRect(x,y,3,3);
+      }
+    });
+    stamps.set(key,im);return im;
+  }
+  function brush(g,e,compact){
+    const s=e.scale||1,unit=1/s,alpha=g.globalAlpha;
+    const snap=v=>round(v*s)*unit;
+    function tint(c,a=1){g.fillStyle=c;g.globalAlpha=alpha*clamp(a)}
+    function pixel(p,size,c,a=1){
+      if(size<=0||a<=0)return;
+      const d=max(unit,snap(size));tint(c,a);g.fillRect(snap(p.x-d/2),snap(p.y-d/2),d,d);
+    }
+    function poly(path,c,a=1){
+      if(a<=.01)return;
+      tint(c,a);g.beginPath();g.moveTo(snap(path[0].x),snap(path[0].y));
+      for(let i=1;i<path.length;i++)g.lineTo(snap(path[i].x),snap(path[i].y));
+      g.closePath();g.fill();
+    }
+    function line(p,q,w,c,a=1){
+      if(a<=.01)return;
+      g.strokeStyle=c;g.globalAlpha=alpha*clamp(a);g.lineWidth=max(unit,w);
+      g.beginPath();g.moveTo(snap(p.x),snap(p.y));g.lineTo(snap(q.x),snap(q.y));g.stroke();
+    }
+    function glow(p,r,c,a){
+      if(compact||r<=0||a<=.01)return;
+      const v=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+      v.addColorStop(0,c);v.addColorStop(1,c+'00');
+      tint(v,a);g.fillRect(p.x-r,p.y-r,2*r,2*r);
+    }
+    function mark(p,name,c,d,a,size=1.7){
+      const im=stamp(name,c,d);if(!im||a<.025)return;
+      const k=max(1,round(size*s))/s;
+      g.globalAlpha=alpha*clamp(a);
+      g.drawImage(im,snap(p.x-im.width*k/2),snap(p.y-im.height*k/2),im.width*k,im.height*k);
+    }
+    // A beveled stroke with a dark outside key and a lit inner facet.
+    function cut(p,q,w,c,a=1){
+      if(a<=.01||w<=0)return;
+      const n=heading(p,q)+PI/2,h=mix(p,q,.36),l=ray(h,n,w),r=ray(h,n,-w);
+      poly([p,ray(h,n,w+1.35),q,ray(h,n,-w-1.35)],ink,.76*a);
+      poly([p,l,q,r],c,a);poly([p,h,mix(q,h,.12),r],white,.96*a);
+    }
+    function halo(p,r,c,a=1,aspect=.50,begin=0,span=TAU,w=1.4,n=20){
+      if(a<=.01||r<=0)return;
+      g.globalAlpha=alpha*clamp(a);g.strokeStyle=c;g.lineWidth=max(unit,w);g.beginPath();
+      for(let i=0;i<=n;i++){
+        const v=ray(p,begin+span*i/n,r,aspect);
+        if(!i)g.moveTo(snap(v.x),snap(v.y));else g.lineTo(snap(v.x),snap(v.y));
+      }
+      g.stroke();
+    }
+    function crescent(p,angle,r,w,c,a,span=2.12,h=.85){
+      const band=(amount,bias,tone,opacity)=>{
+        const points=[];
+        for(let j=0;j<=14;j++)points.push(ray(p,angle+span*(j/14-.5),r+bias,h));
+        for(let j=13;j>0;j--)points.push(ray(p,angle+span*(j/14-.5),r+bias-amount*sin(PI*j/14),h));
+        poly(points,tone,opacity);
+      };
+      if(!compact)band(w+3,1.5,ink,.78*a);band(w,0,c,a);band(w*.38,0,white,a);
+    }
+    function sparks(p,angle,t,c,a,seed,count=7,spread=TAU,length=26){
+      if(compact)count=min(3,count);
+      if(t>=1||a<.015)return;
+      for(let j=0;j<count;j++){
+        const f=(j+.5)/count,d=angle+(f-.5)*spread+.18*sin(seed+j*9.71);
+        const r=(.55+.40*abs(sin(12.91*j+seed)))*length;
+        const head=offset(ray(p,d,(.22+.84*out(t))*r),0,9*t*t);
+        const col=j%3?c:white;
+        if(!compact)line(ray(head,d,-(1-t)*r*.27),head,1.6,col,.88*a*(1-t));
+        pixel(head,(j%3?3.5:5)*(1-.65*t),col,a);
+      }
+    }
+    return {pixel,poly,line,glow,mark,cut,halo,crescent,sparks};
+  }
+  // Cast reticles bind to committed skill cues. A cancelled wind-up fades
+  // without ever entering the release path. Chain and blast links follow
+  // the original targets, not the current occupants of their old squares.
+  function signature(c,view,t,env,echo){
+    const {art,project,compact,reduced}=env;
+    const {pixel,poly,line,glow,mark,cut,halo,crescent,sparks}=art;
+    const id=c.id.slice(1),family=id[0],spec=globalThis.CoriumChoreography?.[id];
+    const [hot,edge,light]=colors[family];
+    const shape=c.shape||spec?.shape,src=valid(c.src)?c.src:c;
+    const side=c.side?-1:1,seed=Number(id.slice(1)),start=project(src,21);
+    const cast=c.phase==='cast';
+    if(cast){
+      const span=c.castSpan||c.castTime||spec?.castTime||(spec?.glyph==='shot'?.32:.25);
+      if(t>=span)return;
+      const target=project(c,4),q=t/span,r=24-10*out(q);
+      halo(target,r,hot,.74,.54,0,TAU,1.5,8);
+      if(reduced)return;
+      for(let j=0;j<4;j++){
+        const d=(j*.5+q*.36*side)*PI;
+        cut(ray(target,d,r+8,.58),ray(target,d,r-3,.58),2,hot,.98);
+      }
+      glow(start,15,hot,.32);pixel(start,5,light,.86);
+      return;
+    }
+    const list=c.points?.length?c.points:[c];
+    let previous=start;
+    for(let index=0;index<list.length;index++){
+      const item=list[index];if(!valid(item))continue;
+      const anchor=shape==='chain'?previous:shape==='blast'&&index&&valid(list[0])?project(list[0],17):start;
+      const p=previous=project(item,17),base=project(item,3);
+      const age=t-(shape==='chain'?index*.073:0);
+      if(age<0||age>=.62)continue;
+      const q=age/.62,b=out(q),wave=sin(PI*q),a=1-q*q;
+      const dist=hypot(p.x-anchor.x,p.y-anchor.y);
+      const d=dist>2?heading(anchor,p):side>0?-.88:2.26;
+      const simple=compact||index>0;
+      if(reduced){halo(base,16,hot,.82*a,.52,0,TAU,2,8);pixel(p,4,light,a);continue}
+      if(index>0&&(compact||index>4)){
+        halo(base,13+6*b,hot,a,.52,0,TAU,1.8,6);
+        if(shape==='chain')cut(anchor,p,2,hot,a);
+        pixel(offset(p,0,-8*b),5,light,a);
+        continue;
+      }
+      const burst=(color=hot,strength=1,spread=TAU)=>{
+        const k=clamp(q*1.85);
+        if(k>=1)return;
+        const intensity=1-k,sz=(8+10*intensity)*strength;
+        glow(p,sz*1.4,color,.60*intensity);
+        cut(ray(p,d,-sz*.43),ray(p,d,sz),sz*.25,color,intensity);
+        cut(ray(p,d+PI/2,-sz*.8),ray(p,d+PI/2,sz*.78),sz*.16,white,intensity);
+        sparks(p,d,k,color,intensity,seed,simple?4:9,spread,28*strength);
+      };
+      function link(color=hot,style='straight',width=2.8,from=anchor,to=p){
+        if(hypot(to.x-from.x,to.y-from.y)<7)return;
+        const k=clamp(q*1.87),fade=1-k*k;
+        if(!fade)return;
+        const axis=heading(from,to),len=hypot(to.x-from.x,to.y-from.y);
+        const path=f=>{
+          const z=mix(from,to,f),w=sin(f*PI);
+          if(style==='spark')return ray(z,axis+PI/2,w*(6+len*.025)*sin(34*f+seed+floor(q*10)*2));
+          if(style==='hook')return ray(z,axis+PI/2,w*(9+len*.025)*side*(1-k));
+          if(style==='lob')return offset(z,0,-w*min(33,11+len*.28));
+          return z;
+        };
+        const rt=style==='drain',count=style==='spark'?14:style==='straight'||rt?1:10;
+        if(count===1)cut(path(k*.72),to,width,color,fade);
+        else for(let i=0;i<count;i++){
+          const l=path(i/count),r=path((i+1)/count);
+          line(l,r,width+2,edge,.77*fade);line(l,r,width,light,fade);
+        }
+        const head=path(rt?1-k:k);
+        pixel(head,6,color,fade);pixel(head,3,white,fade);
+      }
+      const glyph=(name,col=hot,at=p)=>mark(offset(at,0,-8-12*b),name,col,edge,a,1.8);
+      const pulse=(color=hot,size=24,at=base)=>{
+        halo(at,7+size*b,edge,a*.83,.54,0,TAU,3.2,16);
+        halo(at,6+size*b,color,a,.54,0,TAU,1.55,16);
+      };
+      const block=(count=5,col=hot,at=p)=>{
+        // Two visible faces per plate; leave the centre clear for the model.
+        const origin=offset(at,0,13),r=17+3*b;
+        for(let j=0;j<count;j++){
+          const u=(j+.04)*TAU/count-.5*PI,v=(j+.96)*TAU/count-.5*PI;
+          const l=ray(origin,u,r,.53),rgt=ray(origin,v,r,.53);
+          const h=7+15*out(q*3)-3*q,t1=offset(l,0,-h),t2=offset(rgt,0,-h);
+          poly([l,rgt,t2,t1],col,(j<count/2?.13:.22)*a);
+          line(t1,t2,3,edge,a);line(t1,t2,1.3,light,a);line(t1,l,1.45,col,.84*a);
+          pixel(t1,3,col,a);
+        }
+      };
+      const chevrons=(at=p,col=hot,angle=-PI/2,n=2)=>{
+        for(let j=0;j<n;j++){
+          const tip=ray(at,angle,9+j*7+11*b);
+          for(const sign of [-1,1]){
+            const end=ray(tip,angle+sign*2.2,12-2*j);
+            line(tip,end,4,edge,a);line(tip,end,2,col,a);
+          }
+        }
+      };
+      const cleave=(angle=d,r=24,delay=0,col=hot,span=2.5)=>{
+        const k=(q-delay)*1.75;
+        if(k<0||k>=1)return;
+        const advance=angle+side*(out(k)-.42)*1.54;
+        crescent(ray(p,angle,-r*.66),advance,r,8*(1-k*.72),col,1-k*k,span,.91);
+        if(!simple)crescent(ray(p,angle,-r*.66),advance-.23*side,r+4,1.8,light,.8*(1-k),span*.86,.91);
+      };
+      const rupture=(n=7,col=hot)=>{
+        pulse(col,22);
+        for(let j=0;j<n;j++){
+          const u=j*TAU/n+.15*seed;
+          const m=ray(base,u,12*b,.54),tip=ray(m,u+.38,18*b,.54);
+          line(base,m,3,ink,a);line(m,tip,3,ink,a);line(offset(m,0,-1),offset(tip,0,-1),1.5,col,a);
+          pixel(offset(tip,0,-9*wave),4,edge,a);
+        }
+      };
+      const lock=(r=19,col=hot)=>{
+        const size=r+6-7*b;
+        for(let j=0;j<4;j++){
+          const u=j*PI/2+q*.52;
+          halo(p,size,col,a,1,u-.44,.88,2.2,5);
+          line(ray(p,u,size-4),ray(p,u,size+5),1.7,light,a);
+        }
+        pixel(p,4,col,a);
+      };
+      const bind=(n=4,col=hot)=>{
+        const r=21-10*b;
+        halo(base,r,col,a,.54,0,TAU,2.5,8);
+        for(let j=0;j<n;j++){
+          const u=j*TAU/n+side*.53*b;
+          const l=ray(base,u,19,.49),tip=offset(ray(base,u+.51,r,.56),0,-(10+12*wave));
+          cut(l,tip,3.2,col,a);
+        }
+        halo(offset(base,0,-10*wave),r+2,light,a,.49,0,TAU,1.55,8);
+      };
+      const leaves=(n,at=base,col=hot)=>{
+        for(let j=0;j<n;j++){
+          const u=j*TAU/n+1.34*b,r=15+5*cos(seed+j),x=offset(ray(at,u,r,.63),0,-22*b);
+          cut(x,ray(x,u+.76,11),3,col,a);
+        }
+      };
+      const bolts=(n=3,width=7)=>{
+        for(let j=0;j<n;j++){
+          const off=(j-(n-1)/2)*width;
+          const start=ray(anchor,d+PI/2,off*.35),to=ray(p,d+PI/2,off);
+          link(j%2?light:hot,'straight',2.25,start,to);
+        }
+      };
+      const flare=(at=p,col=hot)=>{
+        const r=11+12*(1-q);
+        cut(offset(at,0,-r*1.4),offset(at,0,r),3.3,col,a);
+        cut(offset(at,-r*.76,0),offset(at,r*.76,0),2.5,light,a);
+      };
+      const ring=(r,col=hot,n=6,at=p)=>{
+        halo(at,r,edge,a*.8,.93,q,TAU,3.3,n);halo(at,r,col,a,.93,q,TAU,1.6,n);
+      };
+      const detour=(col=hot)=>{
+        if(index||!valid(c.arrival))return;
+        const end=project(c.arrival,12);
+        for(const h of [-5,1,6])cut(offset(start,0,h),offset(end,0,h),2,col,.72*a);
+      };
+      if(!simple)glow(p,24,hot,.24*a);
+      switch(id){
+        // Union: ceramic plates, mass drivers and medical radio.
+        case 'U01':block(6);glyph('plate');break;
+        case 'U02':detour();link();block(4);break;
+        case 'U03':cleave(d,29);chevrons(p,light,d,1);break;
+        case 'U04':block(8);pulse(white);break;
+        case 'U05':rupture(5,gold);burst(gold,1.35);break;
+        case 'U06':cleave(d-.85);cleave(d+.86,26,.18,light);break;
+        case 'U07':rupture(9);flare();break;
+        case 'U08':cut(ray(p,d,-31),ray(p,d,15+17*b),5.5,hot,a);bind(2);break;
+        case 'U09':link(white,'straight',1.6);lock(16);flare(p,gold);break;
+        case 'U10':bolts(2,9);cleave(d+PI/3,18);cleave(d-PI/3,18);break;
+        case 'U11':bolts(4);sparks(p,d,q,hot,a,seed,9,1.55);break;
+        case 'U12':link(light,'straight',5);cut(p,ray(p,d,19*b),4,gold,a);burst(hot,.9,1.1);break;
+        case 'U13':detour();link(gold);burst(hot,.86);break;
+        case 'U14':block(5);ring(12+3*b,light,6);break;
+        case 'U15':for(let j=0;j<3;j++)halo(p,8+j*6,hot,a,.9,-2.22,1.51,2,8);cut(offset(p,-11,-8),offset(p,13,11),3,rose,a);break;
+        case 'U16':bind(4);rupture(4,gold);break;
+        case 'U17':link(mint);pulse(mint);glyph('cross',mint);break;
+        case 'U18':chevrons(p,hot,d);burst(light,1,1.7);if(!index)block(5,hot,start);break;
+        case 'U19':block(4,mint);glyph('cross');break;
+        case 'U20':chevrons(p,gold);glyph('pennant');break;
+        // Black Comet: ratchets, pressure valves, improvised arc coils.
+        case 'B01':block(8);ring(12,light,4);glyph('chain',gold);break;
+        case 'B02':detour();cleave(d+.32,26);link(gold,'drain');break;
+        case 'B03':for(let j=-1;j<=1;j++)halo(offset(p,j*9,-b*(12+abs(j)*8)),5+6*b,light,a*.8,1,j,4.55,3,10);pulse();break;
+        case 'B04':link(arcBlue,'spark');glyph('thunder',arcBlue);burst(gold,.86);break;
+        case 'B05':burst(gold,1.28);for(let j=0;j<5;j++)ring(3,hot,4,ray(p,j*TAU/5,11+15*b));break;
+        case 'B06':cleave(d-1,23);cleave(d+1,23,0,gold);glyph('skull');break;
+        case 'B07':link(hot,'hook');chevrons(p,light,d+PI,1);break;
+        case 'B08':detour(gold);sparks(p,d+PI,q,gold,a,seed,13,1.36,43);burst(hot,1.34);break;
+        case 'B09':link(gold,'straight',3);burst(white,.71,2.1);break;
+        case 'B10':bolts(5,6);sparks(p,d,q,gold,a,seed,8,2);break;
+        case 'B11':if(!index)link(gold,'lob',4);rupture(6);burst(gold,1.18);break;
+        case 'B12':link(arcBlue,'spark',3.3);ring(9+6*b,arcBlue,7);break;
+        case 'B13':link(hot,'hook');bind(3);glyph('chain');break;
+        case 'B14':bind(6);lock(14,rose);break;
+        case 'B15':link(rose,'drain',3);for(let j=0;j<3;j++)halo(p,10+5*j,hot,a,.67,d+1.96,2.41,2);break;
+        case 'B16':cut(ray(p,d,-23),ray(p,d,27*b),5,gold,a);lock(12,rose);break;
+        case 'B17':link(mint,'spark',1.6);sparks(p,-PI/2,q,gold,a,seed,8,1.9);glyph('cross',mint);break;
+        case 'B18':bind(5);glyph('skull',rose);break;
+        case 'B19':for(let j=-2;j<=2;j++)cut(offset(p,-14+j*2,j*5),offset(p,15+j*2,j*5),1.9,j%2?arcBlue:rose,a);chevrons(p,hot,d,1);break;
+        case 'B20':link(gold,'spark');block(4);glyph('thunder');break;
+        // Astra: interlocking boughs, refraction and botanical growth.
+        case 'A01':bind(5);leaves(5);if(!index)block(6,hot,start);break;
+        case 'A02':cleave(d,31,0,mint,PI);leaves(4);break;
+        case 'A03':block(5);leaves(3);glyph('leaf');break;
+        case 'A04':rupture(6);burst(gold);leaves(3);break;
+        case 'A05':cleave(d+.26,25);if(echo)cleave(d-.54,28,.25,light);break;
+        case 'A06':bind(3);for(let j=-1;j<=1;j++)cut(ray(base,d+j*.55,-9),ray(base,d+j*.55,20*b),4,hot,a);break;
+        case 'A07':for(let j=0;j<3;j++){
+          const k=(q-j*.19)*3;if(k<0||k>=1)continue;
+          const at=ray(p,d+PI/2,(j-1)*8);cut(ray(at,d,-19),ray(at,d,8),5,j===2?gold:hot,1-k*k);
+          sparks(at,d,k,hot,1-k,seed+j,5,1.92);
+        }break;
+        case 'A08':crescent(base,PI/2,25,6,mint,a,PI,.54);glyph('cross',gold);break;
+        case 'A09':link(light,'lob',2.8);flare();cut(ray(p,d,-15),ray(p,d,11),4,gold,a);break;
+        case 'A10':if(!index)link(gold,'lob',4);leaves(7);lock(16,gold);break;
+        case 'A11':link(mint,'hook');ring(12,light,8);crescent(p,d+5*b,16,4,hot,a,PI);break;
+        case 'A12':link(hot,'straight',3);link(gold,'drain',1.4);leaves(3);break;
+        case 'A13':bind(7);pulse();leaves(3);break;
+        case 'A14':for(let j=0;j<3;j++)ring(12+j*3,[hot,arcBlue,gold][j],3,offset(p,j*2-2,-j*2));break;
+        case 'A15':for(let j=0;j<3;j++)halo(base,34-17*b-j*6,j===1?light:hot,a,.51,0,TAU,1.65);chevrons(p,hot,d+PI,1);break;
+        case 'A16':lock(18,gold);glyph('star');break;
+        case 'A17':pulse(mint,27);pulse(white,17);glyph('cross',mint);break;
+        case 'A18':block(6);for(let j=0;j<2;j++)crescent(p,j*PI+3*b,21,4,mint,a,2.37);break;
+        case 'A19':leaves(6);for(let j=0;j<3;j++)mark(ray(base,j*TAU/3+b,18,.58),'star',mint,edge,a,1.1);break;
+        case 'A20':for(let j=0;j<3;j++)halo(offset(p,0,-b*20+j*7),16-j*3,j===1?gold:hot,a,.47,0,TAU,1.8);glyph('leaf',gold);break;
+        // Monarch: hinged wings, laurel facets and radial siege apertures.
+        case 'M01':detour();block(5);glyph('crown');break;
+        case 'M02':for(const s of [-1,1])mark(offset(p,10*s,-13-9*b),'pennant',s<0?hot:edge,edge,a);pulse();break;
+        case 'M03':block(6);for(const s of [-1,1])for(let j=0;j<3;j++)cut(offset(p,s*9,j*4),offset(p,s*(28-4*j),-16+7*j),3.6,hot,a);break;
+        case 'M04':for(const s of [-1,1])cut(offset(p,s*11,11),offset(p,s*11,-26*b),3.6,s<0?edge:hot,a);glyph('thunder');break;
+        case 'M05':detour();cut(ray(p,d,-26),ray(p,d,22*b),6,gold,a);chevrons(p,hot,d);break;
+        case 'M06':detour();cleave(d-.92,30);crescent(p,d+.67,20,3,edge,a);break;
+        case 'M07':detour();for(let j=0;j<2;j++)crescent(p,j*PI+5*b,28,7,hot,a,2.91,.61);break;
+        case 'M08':ring(25,hot,4);cleave(d+.76,28,0,light);break;
+        case 'M09':detour();burst(gold,1.26,2.7);if(!index)block(4,hot,valid(c.arrival)?project(c.arrival,17):start);break;
+        case 'M10':for(let j=0;j<3;j++)crescent(ray(p,d,-14),d,13+j*8+6*b,4.7,j===1?light:hot,a,1.93);break;
+        case 'M11':detour(edge);cleave(d-.31,32,0,gold,3.65);break;
+        case 'M12':detour();link(white);lock(18);ring(11,edge,8);break;
+        case 'M13':link(hot,'straight',4.8,ray(anchor,d-PI/2,6),p);
+          if(q>=.15)link(light,'straight',2.1,ray(anchor,d+PI/2,6),p);burst(gold,.9);break;
+        case 'M14':for(const sign of [-1,1])cut(ray(p,d+PI/2,sign*19),p,4,gold,a);bind(4,edge);break;
+        case 'M15':for(let j=0;j<4;j++)chevrons(p,j%2?hot:light,d+j*PI/2,1);pulse();break;
+        case 'M16':lock(21);bind(4);glyph('chain');break;
+        case 'M17':for(let j=0;j<3;j++)crescent(p,j*TAU/3-2*b,21,7,edge,a,1.97);link(hot,'drain');break;
+        case 'M18':link(edge,'drain',3);ring(14,hot,6);cut(offset(p,-15,14),offset(p,15,-14),4,gold,a);break;
+        case 'M19':link(mint,'lob',2);glyph('cross',mint);crescent(p,b*TAU,22,4,gold,a,4.22,.52);break;
+        case 'M20':block(8);glyph('wing',gold);pulse(edge);break;
+      }
+      if(valid(item.end)){
+        const end=project(item.end,12);
+        line(p,end,1.4,hot,.57*a);chevrons(end,light,heading(p,end),1);
+      }
+    }
+  }
+
+  // Physical strikes use the same attackFitting hand and six-take stance as
+  // the rig. No centre-to-target gun line is ever used by a melee family.
+  function attack(event,age,id,role,team,env,heal=false){
+    const {art,project,reduced,compact}=env;
+    const {pixel,line,cut,halo,sparks,crescent,glow}=art;
+    const spec=globalThis.CoriumChoreography?.[id],take=event.take||0;
+    const n=id&&globalThis.CoriumAttackPose?globalThis.CoriumAttackPose(id,event.deployment,take):take%6;
+    const hand=spec?.hands?.[n]??spec?.hand??(take%2?1:-1);
+    const melee=spec?.melee??(event.melee??(event.kind==='근접'||role==='guard'||role==='rush'));
+    const kind=spec?.kinds?.[n]||spec?.kind||(melee?role==='guard'?'shield':'close':role==='fire'?'lob':role==='sniper'?'aim':'shot');
+    const from={x:event.sx??event.x,y:event.sy??event.y},to={x:event.tx,y:event.ty};
+    if(!valid(from)||!valid(to))return;
+    const origin=project(from,id?21:role==='carrier'?22:14),p=project(to,id?17:14);
+    const d=heading(origin,p),r=hypot(p.x-origin.x,p.y-origin.y);
+    const [base,shadow,light]=colors[id?.[0]]||colors[teams[team]]||colors.U;
+    const col=heal?mint:base,span=event.duration||(melee?.31:.25),q=age/span,a=1-q*q;
+    if(!(q>=0&&q<1))return;
+    const src=ray(ray(origin,d,min(id?11:6,r*.25)),d+PI/2,hand*(id?4:2));
+    if(reduced){pixel(src,4,col,a);pixel(p,3,light,a);return}
+    const miss=['miss','evade','blocked'].includes(event.result);
+    const target=miss?ray(p,d+PI/2,hand*11):p;
+    if(heal){
+      const h=mix(src,target,out(q));line(src,h,1.6,mint,a);pixel(h,5,white,a);return;
+    }
+    if(melee){
+      const k=id?1:.72,at=ray(target,d,-7*k);
+      if(kind==='sweep'){
+        const turn=d+hand*(out(q)-.49)*1.67;
+        crescent(ray(at,d,-6),turn,21*k,6*k,col,a,2.24,.91);
+        if(!compact)crescent(ray(at,d,-6),turn-hand*.22,24*k,2*k,light,a*.68,1.81,.91);
+      }else if(kind==='pole'||kind==='thrust'){
+        cut(ray(target,d,-23*k),ray(target,d,9*k*(1-q)),3.6*k,col,a);
+      }else if(kind==='slam'){
+        cut(offset(at,0,-19*(1-q)),ray(at,d,8),6,col,a);
+        halo(offset(at,0,11),9+15*out(q),col,a,.51,0,TAU,2.2,10);
+      }else if(kind==='shield'){
+        crescent(ray(at,d,-7*k),d,12*k+7*out(q),6*k,col,a,1.86);
+      }else{
+        cut(ray(at,d+.36*hand,-12*k),ray(at,d,8),4.3*k,col,a);
+      }
+      if(!miss)sparks(target,d,q,col,a,n,4,2.28,15*k);
+      return;
+    }
+    const t=clamp(q*2.7),advance=out(t),tail=clamp(advance-.66*(1-q));
+    const path=f=>offset(mix(src,target,f),0,kind==='lob'?-sin(PI*f)*min(27,r*.31):kind==='bow'?-sin(PI*f)*6:0);
+    const tip=path(advance),basePos=path(tail);
+    if(!compact&&q<.41){
+      glow(src,10,col,.4*a);cut(ray(src,d+PI/2,-5),ray(src,d+PI/2,5),2.2,light,a);
+    }
+    if(kind==='aim'){
+      line(src,target,2.9,shadow,.51*a);line(src,target,1.25,light,.89*a);
+    }else if(kind==='spell'){
+      for(let j=1;j<=4;j++)pixel(path(max(0,advance-j*.087)),5-j,j%2?col:white,a*.8);
+      halo(tip,5,col,a,.81,0,TAU,1.5,6);
+    }else if(kind==='lob'){
+      for(let j=1;j<6;j++)line(path(tail+(advance-tail)*(j-1)/5),path(tail+(advance-tail)*j/5),2.1,col,a);
+      pixel(tip,7,shadow,a);
+    }else if(kind==='bow'){
+      cut(basePos,tip,2.5,col,a);for(const sign of [-1,1])line(tip,ray(tip,d+PI+sign*.43,8),1.5,light,a);
+    }else{
+      cut(basePos,tip,id?2.05:1.45,col,a);
+      // Offset tracer strips within a single stamped salvo. They meet at
+      // the same receipt; no extra target flashes, damage or action clocks.
+      const salvo=spec?.salvo||1,spacing=salvo===3?.055:.074;
+      if(!compact)for(let j=1;j<salvo;j++){
+        const u=(age-spacing*j)/(spec.weapon==='heavy'?.15:.095);
+        if(u<0||u>=1)continue;
+        const track=f=>ray(path(f),d+PI/2,(j===1?-hand:hand)*20*f*(1-f));
+        cut(track(clamp(u*1.48-.48)),track(clamp(u*1.48+.07)),2.05,gold,1-u*u);
+      }
+    }
+    pixel(tip,id?4:3,white,a);
+  }
+  const echoByCue=new WeakMap();
+  function isolated(c,state){
+    if(typeof c.echo==='boolean')return c.echo;
+    if(echoByCue.has(c))return echoByCue.get(c);
+    const target=c.points?.[0]||c;
+    // resolve784 uses the Chebyshev neighbourhood of the victim. Include
+    // occupied diagonals and same-cell allies. Sample once, never re-evaluate
+    // after a subsequent move while the echo is finishing.
+    const nearby=[...(state.captains||[]),...(state.troops||[])].filter(u=>
+      u.side!==c.side&&!u.hidden&&(u.id?u.live:u.hp>0)&&max(abs(u.x-target.x),abs(u.y-target.y))<=1);
+    const victim=nearby.find(u=>target.x===u.x&&target.y===u.y);
+    const wall=(x,y)=>state.wallCells?.has?.(y*(state.boardSize||10)+x)||
+      state.obstacles?.some(p=>p[0]===x&&p[1]===y)||state.mines?.some(p=>p[0]===x&&p[1]===y);
+    const solo=!nearby.some(u=>u!==victim&&!(u.x!==target.x&&u.y!==target.y&&
+      wall(u.x,target.y)&&wall(target.x,u.y)));
+    echoByCue.set(c,solo);return solo;
+  }
+  const hitStyle={
+    graze:[gold,.225],intercept:[arcBlue,.16],predicted:['#ff81b5',.46],hit:['#ff775e',.295]
+  };
+  function receipt(data,where,t,env,hull=false){
+    if(!(t>=0&&t<.46)||!valid(where)||data.loss===0)return;
+    const {project,art,reduced}=env,{glow,cut,halo,crescent,sparks,pixel}=art;
+    const key=data.result;
+    if(key==='evade'||key==='miss')return;
+    const [col,span]=Object.hasOwn(hitStyle,key)?hitStyle[key]:hitStyle.hit;
+    const q=t/span;if(q>=1)return;
+    const p=project(where,hull?22:17),a=(1-q)**.67;
+    const src=valid(data.from)?data.from:{x:data.sx,y:data.sy};
+    const d=valid(src)?heading(project(src,17),p):-.53;
+    if(reduced){pixel(p,6,col,a);return}
+    if(key==='intercept'||key==='blocked'){
+      crescent(p,d+PI,14+6*q,5,arcBlue,a,1.94);sparks(p,d+PI,q,arcBlue,a,3,5,1.7,16);return;
+    }
+    if(key==='graze'){
+      const at=ray(p,d+PI/2,8);
+      cut(ray(at,d,-9),ray(at,d,9+9*q),2,gold,a);sparks(at,d,q,gold,a,1,3,1.12,19);return;
+    }
+    const crit=key==='predicted',size=(crit?24:hull?20:13)*(1-.72*q);
+    glow(p,size*1.38,col,.69*a);
+    for(const angle of [d+.63,d-.83]){
+      cut(ray(p,angle,-size*.85),ray(p,angle,size),size*.2,col,a);
+    }
+    if(crit||hull)halo(p,7+17*out(q),crit?gold:col,a,.76,d+q*.7,TAU,2.1,8);
+    pixel(p,6*(1-q),white,a);sparks(p,d,q,crit?gold:col,a,data.take||0,crit?11:6,4.9,crit?31:19);
+  }
+  const validSkill=/^P[UBAM](0[1-9]|1[0-9]|20)$/;
+  function draw(g,e,view,time,shots=[]){
+    if(!g||!e?.point||!view||!Number.isFinite(time))return;
+    const caps=view.captains||[],troops=view.troops||[],cues=view.skillCues||[];
+    const scale=e.scale||1,options=globalThis.CORIUM_VIEW;
+    const reduced=!!e.reduced,compact=reduced||options?.particles===false||options?.quality==='low'||shots?.length>18;
+    const project=(p,h)=>{const v=e.point(p.x,p.y);return {x:v.x/scale,y:v.y/scale-h}};
+    const env={art:brush(g,e,compact),project,compact,reduced};
+    g.save();
+    try{
+      g.scale(scale,scale);g.imageSmoothingEnabled=false;g.lineCap='butt';g.lineJoin='bevel';
+      const issued=new Set(),received=new Set(),repaired=new Set();
+      const team=u=>u.faction||view.teams?.[u.side];
+      const key=(r,side)=>side+'/'+r.tx+'/'+r.ty+'/'+round(r.at*100);
+      for(const troop of troops){
+        if(troop.hidden)continue;
+        for(const m of troop.members||[]){
+          const r=m.strike,age=time-r?.at;
+          if(!(age>=0&&age<r.duration))continue;
+          const aid=troop.role==='support'&&troops.some(v=>v.side===troop.side&&v.healedAt===r.at&&v.x===r.tx&&v.y===r.ty);
+          issued.add(key(r,troop.side));
+          attack(r,age,null,troop.role,team(troop),env,aid);
+        }
+      }
+      // The renderer supplies shots with remaining lifetime. The network
+      // snapshot can omit that array, but still carries the public strike.
+      for(const shot of shots||[]){
+        if(!shot||!(shot.duration>0&&shot.life>0))continue;
+        const age=shot.duration-shot.life;if(age<-.0001)continue;
+        if(shot.eliteId){
+          const u=caps.find(v=>v.id===shot.eliteId&&v.side===shot.side&&
+            (shot.deployment==null||shot.deployment===v.deployment));
+          if(u?.hidden)continue;
+          if(u&&abs((time-u.strike?.at)-age)<.09)issued.add(u);
+        }else if(!shot.counter&&issued.has(key({tx:shot.tx,ty:shot.ty,at:(view.elapsed??time)-age},shot.side)))continue;
+        attack(shot,max(0,age),shot.eliteId,shot.counter?'carrier':null,shot.faction,env);
+      }
+      for(const u of caps){
+        const r=u.strike;
+        if(!r||u.hidden||issued.has(u)||r.at<(u.entryAt??0))continue;
+        const age=time-r.at;
+        if(age>=0&&age<(r.duration||.31))attack({...r,deployment:u.deployment},age,u.id,u.role,team(u),env);
+      }
+      for(const c of cues){
+        if(!c||!validSkill.test(c.id)||!valid(c)||!['release','impact','cast'].includes(c.phase))continue;
+        const age=time-c.at;if(!(age>=0&&age<.85))continue;
+        if(c.phase==='cast'&&cues.some(v=>v?.phase==='release'&&v.id===c.id&&v.side===c.side&&v.caster===c.caster&&v.at>=c.at&&v.at<=time))continue;
+        signature(c,view,age,env,c.id==='PA05'&&c.phase==='release'&&isolated(c,view));
+        if(c.phase==='release'&&(c.glyph==='heal'||globalThis.CoriumChoreography?.[c.id.slice(1)]?.glyph==='heal')){
+          for(const target of c.points||[c])if(valid(target))repaired.add(c.side+'/'+target.x+'/'+target.y+'/'+c.at);
+        }
+      }
+      if(view.damageCues?.[Symbol.iterator])for(const [u,r] of view.damageCues){
+        const age=time-r?.at;
+        if(!u||u.hidden||!(age>=0&&age<.46)||!(r.amount>0||r.sacrifice>0||r.protected))continue;
+        received.add(u);
+        const contacts=r.contacts?Object.values(r.contacts):[];
+        if(contacts.length)for(const hit of contacts)receipt(hit,valid(hit)?hit:r,age,env);
+        else receipt(u.impact?.at===r.at?u.impact:r,valid(r)?r:u,age,env);
+      }
+      for(const list of [caps,troops])for(const u of list){
+        if(!u||u.hidden)continue;
+        const h=u.impact;
+        if(h&&!received.has(u)&&h.at>=(u.entryAt??0)&&h.loss!==0)receipt(h,valid(h)?h:u,time-h.at,env);
+        const age=time-u.healedAt;
+        if(age>=0&&age<.58&&valid(u)&&!repaired.has(u.side+'/'+u.x+'/'+u.y+'/'+u.healedAt)){
+          const q=age/.58,p=project(u,18+(reduced?0:17*out(q)));
+          env.art.mark(p,'cross',mint,'#148776',1-q*q,1.45);
+          if(!reduced)env.art.halo(project(u,3),10+9*out(q),mint,1-q,.5,0,TAU,1.65,12);
+        }
+      }
+      for(const side of [0,1]){
+        const hit=view.hullHits?.[side],age=time-hit?.at,site=view.site?.[side];
+        if(!(age>=0&&age<.42&&hit.amount>0)||!Number.isInteger(site))continue;
+        const mid=((view.boardSize||e.boardSize||10)-1)/2;
+        const p={x:mid+[0,1,0,-1][site]*(mid+.92),y:mid+[1,0,-1,0][site]*(mid+.92)};
+        // Snap along the contacted face, keeping the flash on the hull.
+        if(valid(hit.from)){
+          const axis=site%2?'y':'x';p[axis]=max(mid-1.18,min(mid+1.18,hit.from[axis]));
+        }
+        receipt(hit,p,age,env,true);
+      }
+    }finally{g.restore()}
+  }
+  return Object.freeze({draw,active:true});
+})();
+
+;
+// Tap targets come from the rendered member pivots, never from private
+// destinations. Seats receive fresh object instances on every server packet.
+;globalThis.CoriumSquadInspector=(()=>{
+  'use strict';
+  let sheet,focused=null,points=[],stamp='',last=null;
+  function close(){
+    focused=null;stamp='';
+    if(sheet)sheet.hidden=true;
+  }
+  function action(t){
+    if(t.mode==='repair')return '정비 중';
+    if(t.repairing)return '정비 복귀';
+    if(!t.side&&t.directive===3)return t.mode==='combat'?'캐리어 공격':'강습 이동';
+    if(!t.side&&t.role!=='mining'&&t.directive>=0&&t.directive<=2)return (t.directive+1)+'번 광산 '+(t.mode==='combat'?'교전':'수비');
+    if(t.mode==='back'||t.carry>0)return '자원 운반';
+    if(t.mode==='mining')return '채굴 중';
+    if(t.role==='mining')return t.side?'채굴 임무':t.mine==null?'대기 중':(t.mine+1)+'번 광산 이동';
+    if(t.mode==='combat')return t.role==='support'?'전투 지원':'교전 중';
+    return (!t.side&&({front:'전선 유지',aid:'아군 지원',escort:'아군 호위',intercept:'적군 차단',push:'진격 중'})[t.duty])||'자동 전투';
+  }
+  const hp=n=>Math.max(0,Math.ceil(n));
+  function update(t){
+    const members=t.members,alive=members.filter(m=>m.hp>0),size=members.length;
+    const activity=action(t),label=TrooperCorps.info(t.side,t.role)?.label;
+    const count=alive.length;
+    const sig=[t.side,t.serial,t.tier,activity,t.carry,t.directive,t.repairing,state.phase,state.ready[0],state.pause,hp(t.hp),...members.map(m=>hp(m.hp))].join('/');
+    if(sig===stamp)return;
+    stamp=sig;
+    const side=t.side?'적군':'아군',tier=['','★','★★','★★★'][t.tier];
+    const value=t.role==='mining'?'적재 '+hp(t.carry||0):'개체 공격 '+hp(alive[0]?.atk||0)+' · 사거리 '+t.rng;
+    sheet.dataset.team=t.side;
+    sheet.querySelector('strong').textContent=label+' 트루퍼';
+    sheet.querySelector('small').textContent=side+' '+(t.serial+1)+'분대 · '+tier+' '+count+'/'+size+'기';
+    sheet.querySelector('em').textContent=activity;
+    sheet.querySelector('b').textContent='HP '+hp(t.hp)+' / '+hp(t.maxhp);
+    sheet.querySelector('footer').textContent=value;
+    const orders=sheet.querySelector('nav');
+    orders.hidden=!!t.side;
+    if(!t.side){
+      const ready=canManageField()&&state.winner==null&&!t.repairing&&(state.phase==='action'||!state.ready[0]);
+      for(const b of orders.children){
+        const id=Number(b.dataset.squadOrder);
+        b.setAttribute('aria-pressed',String(t.directive===id));
+        b.disabled=!ready||id===3&&t.role==='mining'||id===4&&t.hp>=t.maxhp;
+      }
+      sheet.querySelector('footer').textContent+='　·　'+(t.repairing?'정비':t.directive>=0?'지정':'자동');
+    }
+    const bars=sheet.querySelector('ol');
+    if(bars.children.length!==size){
+      bars.replaceChildren();
+      for(let i=0;i<size;i++){
+        const cell=document.createElement('li');
+        cell.innerHTML='<span></span><i></i>';
+        bars.append(cell);
+      }
+    }
+    for(const [k,m] of members.entries()){
+      const cell=bars.children[k];
+      cell.firstChild.textContent=(m.index+1)+'호기  '+(m.hp>0?hp(m.hp)+'/'+hp(m.maxhp):'결원');
+      cell.style.setProperty('--life',Math.min(100,100*hp(m.hp)/m.maxhp)+'%');
+      cell.dataset.condition=m.hp<=0?'out':m.hp*2<=m.maxhp?'low':'ok';
+    }
+  }
+  function open(t){
+    hidePanels();last=state;
+    if(!sheet){
+      sheet=document.createElement('aside');
+      sheet.id='squadInspect';sheet.setAttribute('aria-label','트루퍼 분대 상태');
+      sheet.innerHTML='<div><strong></strong><small></small><button type="button" aria-label="분대 상태 닫기">×</button></div>'+
+        '<div><b></b><em></em></div><ol></ol><footer></footer><nav aria-label="분대 배치">'+
+        ['광산 1','광산 2','광산 3','강습','정비'].map((name,i)=>
+          '<button type="button" data-squad-order="'+i+'" aria-pressed="false" title="'+(i===3?'적 캐리어 직접 공격':i===4?'본진에서 체력과 결원 회복':name)+'">'+name+'</button>').join('')+'</nav>';
+      sheet.querySelector('nav').onclick=ev=>{
+        const b=ev.target.closest('[data-squad-order]');
+        if(!b||b.disabled||!focused||focused.side||!state?.corps)return;
+        const t=state.troops.find(v=>!v.side&&v.serial===focused.serial&&v.hp>0);
+        if(!t)return close();
+        const choice=Number(b.dataset.squadOrder),index=t.directive===choice?-1:choice;
+        if(!TrooperCorps.orderSquad(0,t.serial,index))return rejectAction('지금은 명령할 수 없습니다');
+        uiSound('route');
+        if(state.matchMode!=='friend')update(t);
+      };
+      sheet.querySelector('button').onclick=close;
+      document.getElementById('app').append(sheet);
+      document.addEventListener('keydown',ev=>{if(ev.key==='Escape')close()});
+    }
+    focused={side:t.side,serial:t.serial,round:state.round,mode:state.matchMode};
+    sheet.hidden=false;update(t);uiSound('open');
+  }
+  function tap(x,y,tile){
+    if(!state?.corps||selection?.mode||selectedTag||state.pause||state.winner!=null)return false;
+    const candidates=state.troops.filter(t=>t.hp>0&&t.members?.length);
+    let best=1,match=null;
+    for(const p of points){
+      const k=((x-p.x)/p.rx)**2+((y-p.y)/p.ry)**2;
+      if(k>best)continue;
+      const t=candidates.find(v=>v.side===p.side&&v.serial===p.serial);
+      if(t){best=k;match=t}
+    }
+    if(!match)match=candidates.find(t=>t.x===tile.x&&t.y===tile.y);
+    if(!match)return false;
+    open(match);return true;
+  }
+  function frame(i,e,view,g){
+    if(!view||view!==state||i.input.id!=='stage'||e.preview)return;
+    points.length=0;
+    if(!view.corps||view.winner!=null||!document.getElementById('main').classList.contains('hide')){close();return}
+    if(last!==view&&view.matchMode!=='friend')close();
+    last=view;
+    const t=focused&&focused.mode===view.matchMode&&view.round>=focused.round&&view.troops.find(
+      a=>a.side===focused.side&&a.serial===focused.serial&&a.hp>0&&a.members?.length);
+    if(focused&&!t)close();
+    if(t)update(t);
+    g.save();
+    for(const [u,row] of i.actorsByUnit){
+      if(!row.g.visible||!row.platoon||!(u.hp>0))continue;
+      for(const n of row.platoon){
+        if(!n.pivot.visible||!(u.members?.[n.index]?.hp>0))continue;
+        const v=n.pivot.position.clone().setFromMatrixPosition(n.pivot.matrixWorld);
+        const p=v.project(i.camera),x=(p.x+1)*i.w/2,y=(1-p.y)*i.h/2;
+        const radius=[0,9,12,16][u.tier]*e.scale;
+        points.push({x,y:y-radius*.73,rx:Math.max(10,radius),ry:Math.max(12,radius*1.22),side:u.side,serial:u.serial});
+        if(t&&u.side===t.side&&u.serial===t.serial){
+          g.strokeStyle=u.side?'#ff9e86':'#affff0';g.lineWidth=1.4;
+          g.beginPath();g.ellipse(x,y,radius,.49*radius,0,0,2*Math.PI);g.stroke();
+        }
+      }
+    }
+    g.restore();
+  }
+  return {frame,tap,close,open};
+})();
+
+;
 // Read the final painted environment, including presentation pans, fractional
 // orbit, pinch and the snapped CSS-pixel origin. The parent owns all picking.
 ;globalThis.CoriumStageCamera = function CoriumStageCamera(e,w,h) {
@@ -72,7 +1318,7 @@ globalThis.CoriumStagePoses=(()=>{
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='90439e9668573bffd3';
+  const activeBuild='98dcadfa9cbc47c51a';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   let frame=null, board=null, active=false, broken=false, sample=null;
@@ -118,6 +1364,7 @@ globalThis.CoriumStagePoses=(()=>{
       if(board&&board!==i.canvas)stop();
       lastPaint=performance.now();
       const camera=CoriumStageCamera(e,w,h);
+      camera.authored=!!window.CoriumSkillFX?.active;
       camera.selected=typeof selection!=='undefined'&&selection?.id||'';
       sample={view,time,camera};
       if(!frame)open(i);

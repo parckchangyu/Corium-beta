@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('skill-objects.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('field-weather.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=98dcadfa9cbc47c51a',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('skill-objects.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('field-weather.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -3208,7 +3208,7 @@ const Platoon=(()=>{
     const dig=mining?Math.cos(work*TAU):0;
     const interval=u.cadence??(role==='sniper'?3.4:role==='control'?2.7:2.35);
     const alternate=((Math.floor((strike?.at??0)/interval)+seed)&1)?1:-1;
-    const ranged=!strike?.melee;
+    const ranged=!strike?.melee&&u.rng!==1&&role!=='guard'&&role!=='rush';
     const action=!dead&&elapsed>=0&&elapsed<(still?.12:.43/speed);
     const attack=action?(still?.25:Math.sin(Math.PI*Math.min(1,.21+elapsed*speed*1.83))):0;
     const kick=action&&!still&&ranged?Math.exp(-elapsed*speed*12):0;
@@ -3276,7 +3276,7 @@ const Platoon=(()=>{
     }
     const flash=n.flash;
     const chipAge=time-m.chippedAt;
-    flash.visible=!still&&!!(weld||action&&ranged&&elapsed<.092||mining&&chipAge>=0&&chipAge<.092||hit>.74);
+    flash.visible=!still&&!!(weld||mining&&chipAge>=0&&chipAge<.092||globalThis.CoriumSkillFX?.active!==true&&(action&&ranged&&elapsed<.092||hit>.74));
     if(flash.visible){
       const k=Math.max(0,elapsed)/.092;
       const ignition=f==='union'?1-.34*k:f==='black_comet'?.94+.23*Math.sin(k*21+seed):
@@ -4197,6 +4197,17 @@ function aftermath400(i,s,time,paint){
 }
 
   function fx(i,e,current,time,shots,showcase,low){
+    // The overlay owns strikes, receipts and named abilities. Hide their
+    // legacy copies only in this pass. Preserve the original cue/actor objects
+    // for motion, UI, network replay and non-roster powers.
+    const authored=!showcase&&globalThis.CoriumSkillFX?.active===true;
+    if(authored){
+      shots=[];
+      const owned=c=>!!c?.id&&globalThis.CoriumChoreography?.[c.id.slice(1)]?.skill===c.id;
+      const filtered=current.skillCues?.some(owned);
+      if(filtered||current.damageCues?.size)current={...current,damageCues:null,
+        skillCues:filtered?current.skillCues.filter(c=>!owned(c)):current.skillCues};
+    }
     i.used=0;
     const tone=side=>side?0xffa06f:0x8ae8ff;
     const point=(x,y,h=.3)=>pos(e,x,y,h);
@@ -4220,6 +4231,11 @@ function aftermath400(i,s,time,paint){
       const life=(sh.life||0)+(sh.eliteId&&Number.isFinite(fraction)?step*(1-fraction):0);
       if(sh.friendAt!=null&&(time<sh.friendAt||time-sh.friendAt>=sh.duration))continue;
       const t=sh.friendAt!=null?(time-sh.friendAt)/sh.duration:clamp(1-life/(sh.duration||.35)),color=sh.result==='predicted'?0xffd178:(fleet[sh.faction]||fleet.union)[2];
+      if(coriumContact(sh)){
+        const hit=sh.targetLane!=null?lanePoint(sh.tx,sh.ty,sh.targetLane):point(sh.tx,sh.ty,.40);
+        pulse(i,hit,color,.22+t*.42,(1-t)*.84,true);
+        continue;
+      }
       if(sh.eliteId){
         // Withdrawn deployments remain in the battle history. A late effect
         // without its original rig must use the recorded point, never a new pose.
@@ -4270,11 +4286,13 @@ function aftermath400(i,s,time,paint){
     paint.detail270=!low&&!e.reduced&&paint.particles&&!(i.pacing?.step>0)&&i.used<150&&
       (!paint.crowding||paint.crowding.size<=8);
     i.skillObjects.draw(current,time,paint,i.actorsByUnit);
-    if(!showcase&&!e.preview)globalThis.CoriumBattleArt?.field(current,time,paint,i.actorsByUnit);
+    if(!authored&&!showcase&&!e.preview)globalThis.CoriumBattleArt?.field(current,time,paint,i.actorsByUnit);
     if(current.skillCues?.length||current.passiveCues?.length){
       for(const c of current.skillCues||[]){
         paint.color=tone(c.side);
-        drawSkill(c,time-c.at,paint);
+        const contact=/^P[UABM][0-9]{2}$/.test(c.id)&&coriumContact({id:c.id.slice(1)});
+        const arc=contact&&(!c.glyph||['drain','burst','shot'].includes(c.glyph));
+        drawSkill(arc?{...c,glyph:'slash'}:c,time-c.at,paint);
       }
       for(const c of current.passiveCues||[])drawPassive(c,time-c.at,paint);
     }
@@ -4309,7 +4327,7 @@ function aftermath400(i,s,time,paint){
     }
     for(const side of [0,1]){const ship=i.ships[side]?.g;if(!ship)continue;
       const hit=current.hullHits?.[side],age=(time-(hit?.at??-10))/.42,p=ship.position.clone().add(new T.Vector3(0,.2,0));
-      if(age>=0&&age<1){pulse(i,p,0xffab70,.4+age*.8,1-age);
+      if(!authored&&age>=0&&age<1){pulse(i,p,0xffab70,.4+age*.8,1-age);
         if(hit?.from&&!low&&paint.particles&&!paint.reduced&&age<.68){
           const from=point(hit.from.x,hit.from.y,.42),bay=paint.bay(side)??p;
           const angle=Math.atan2(from.z-bay.z,from.x-bay.x);
@@ -4365,16 +4383,16 @@ function aftermath400(i,s,time,paint){
       }
     }
     if(!e.preview&&!showcase)regionalDetails(i,e,current,time,paint);
-    i.readImpact.draw(i,paint,time);
+    if(!authored)i.readImpact.draw(i,paint,time);
     if(!e.preview&&!showcase)fieldTraces(i,e,current,time,paint);
     if(!e.preview&&!showcase&&!low&&!e.reduced&&paint.particles&&paint.ribbon&&current.phase==='action')
-      globalThis.CoriumBattleArt?.weaponEdges(i.actorsByUnit,paint,time);
+      if(!authored)globalThis.CoriumBattleArt?.weaponEdges(i.actorsByUnit,paint,time);
     if(!showcase)impactStrokes(i,current,time,paint);
     if(!showcase)skillFinishPass(i,current,time,paint);
     if(!showcase&&!e.preview)finaleStrokes(i,current,time,paint);
     if(!e.preview&&!showcase){
       paint.busy303=i.pacing?.step>0||i.used>150;
-      i.trails.cuts303.draw(current,time,paint);
+      if(!authored)i.trails.cuts303.draw(current,time,paint);
     }
     i.trails.end();
     if(!showcase&&!e.preview)aftermath400(i,current,time,paint);
@@ -5994,7 +6012,12 @@ function drawFinaleCargo(i,e,current,time,showcase){
       if(!showcase&&!e.preview&&input.id==='stage'&&globalThis.CoriumStraightGrid){
         globalThis.CoriumStraightGrid(g,e,gridAppearance(e,false));i.overlayGridSegments=2*(i.boardSize+1);
       }else if(i.gridLine)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;
-      if(!e.preview&&!showcase)sightHints(g,e,current);
+      
+      globalThis.CoriumSkillFX?.draw(g,e,current,time,shots);
+      if(!e.preview&&!showcase){
+        globalThis.CoriumSquadInspector?.frame(i,e,current,g);
+        sightHints(g,e,current);
+      }
       if(input.id==='stage'&&!e.preview&&!showcase)globalThis.CoriumDisplayReport?.frame(current,i.passTime);
       return g;
     }catch(err){if(problem!==String(err.message||err)){problem=String(err.message||err);console.error('[CORIUM THREE]',err)}g.fillStyle='#fff';g.font='14px system-ui';g.fillText('전장 화면을 다시 연결해 주세요',10,25);return null}
