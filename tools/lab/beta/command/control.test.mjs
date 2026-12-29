@@ -19,6 +19,11 @@ function engine(worker=false){
 }
 
 function fixture(){
+  // Archived command scenarios predate the one-skill roster.
+  for(const unit of UNITS){
+    unit.activeSkills=SeasonActives.archivedOrders.get(unit.id).slice();
+    delete unit.skillId;
+  }
   function field(holder,side=0){
     mute=true;Math.random=seeded(580);
     stage=1;prefFaction=side?'astra':unitById(holder).faction;deck=SQUAD_STARTERS[prefFaction].slice();

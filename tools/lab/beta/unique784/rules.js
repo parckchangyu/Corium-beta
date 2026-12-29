@@ -1,5 +1,6 @@
 // Registered inside SeasonActives. Reuse the same mitigation, initiative, board
 // occupancy and feedback paths as basic combat. No DOM or random calls.
+const archivedOrders=new Map(UNITS.map(u=>[u.id,Object.freeze(u.activeSkills.slice())]));
 const intrinsic={
   B06:'적 엘리트 격파마다 공격력 +6% · 출격당 최대 5회',
   B01:'체력이 절반 아래일 때 기본 공격력 +20%',

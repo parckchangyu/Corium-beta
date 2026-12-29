@@ -19,6 +19,11 @@ function runtime(worker){
 }
 
 function fixture(){
+  // Archived command scenarios predate the one-skill roster.
+  for(const unit of UNITS){
+    unit.activeSkills=SeasonActives.archivedOrders.get(unit.id).slice();
+    delete unit.skillId;
+  }
   function position(id,holder,side=0){
     mute=true;Math.random=seeded(1580);stage=1;
     prefFaction=unitById(holder).faction;deck=SQUAD_STARTERS[prefFaction].slice();

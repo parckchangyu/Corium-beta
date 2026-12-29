@@ -17,6 +17,11 @@ function runtime(worker){
   return vm.runInNewContext('(function(){\n'+code+'\nreturn ('+fixture.toString()+')()})()',scope);
 }
 function fixture(){
+  // Archived command scenarios predate the one-skill roster.
+  for(const unit of UNITS){
+    unit.activeSkills=SeasonActives.archivedOrders.get(unit.id).slice();
+    delete unit.skillId;
+  }
   const S=SeasonActives,F=FieldAbilities;
   function field(id,side){
     mute=true;Math.random=seeded(1590);stage=1;

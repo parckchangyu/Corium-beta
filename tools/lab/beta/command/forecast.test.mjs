@@ -8,6 +8,11 @@ import {seeded} from '../../sim.mjs';
 import {forecastSkill} from './forecast.mjs';
 
 function matrix(){
+  // Archived command scenarios predate the one-skill roster.
+  for(const unit of UNITS){
+    unit.activeSkills=SeasonActives.archivedOrders.get(unit.id).slice();
+    delete unit.skillId;
+  }
   const F=FieldAbilities;
   mute=true;Math.random=seeded(1600);stage=1;
   const ids=[...new Set(UNITS.flatMap(u=>u.activeSkills))].sort();
@@ -65,7 +70,7 @@ function matrix(){
       if(s.effect==='breakthrough')assert.equal(p.extra,foe);
       assert.ok(F.playerSkill(0,u,t,id),id+' execution');
       assert.equal(Number(p.effect.match(/예상 피해 (\d+)/)?.[1]),Math.round(old-foe.curhp),id);
-      assert.ok(st.passiveMetrics.rage||s.effect==='pull',id+' active passive');
+      assert.ok(!st.passiveMetrics.rage&&!st.passiveMetrics.drill&&!st.passiveMetrics.screen,id+' ignores retired personal passives');
     }
     if(s.effect==='swap'){
       const old=ally.curhp,p=forecastSkill(u,u,ally,s);

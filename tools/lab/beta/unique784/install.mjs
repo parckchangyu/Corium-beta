@@ -18,7 +18,7 @@ export async function install784(patch,one){
       return CoriumEnergy.attempt(u);
     }`);
   };
-  const actives=s=>one(s,'return {entries,chainHint',rules+'\n  return {innate,candidates,entries,chainHint');
+  const actives=s=>one(s,'return {entries,chainHint',rules+'\n  return {archivedOrders,innate,candidates,entries,chainHint');
   const battle=s=>{
     s=one(s,"return ids.find(id=>id.startsWith('F')","return ids.find(id=>id==='P'+u?.id)||ids.find(id=>id.startsWith('F')");
     s=one(s,'const seconds=controls[s.id]?.[1];','const seconds=s.stunSeconds||controls[s.id]?.[1];');

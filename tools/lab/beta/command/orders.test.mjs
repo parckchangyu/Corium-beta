@@ -23,6 +23,11 @@ function engine(){
 }
 
 function fixture(){
+  // Archived command scenarios predate the one-skill roster.
+  for(const unit of UNITS){
+    unit.activeSkills=SeasonActives.archivedOrders.get(unit.id).slice();
+    delete unit.skillId;
+  }
   mute=true;Math.random=seeded(570);
   function setup(f='union',mode='campaign'){
     stage=1;prefFaction=f;deck=SQUAD_STARTERS[f].slice();
@@ -89,13 +94,14 @@ function fixture(){
 test('35 actives · 28 faction orders × 2 distinct owners, no 4th skill, matching frozen worker',()=>{
   const {S,units}=engine();
   const study=read('campaign-study.js');
-  assert.equal(S.entries.size,35);
+  assert.equal([...S.entries.values()].filter(e=>!e.rule.owner).length,35);
+  assert.equal([...S.entries.values()].filter(e=>e.rule.owner).length,80);
   assert.equal(units.length,80);
   for(const u of units){
     assert.ok(u.activeSkills.length<=3&&u.activeSkills[0]==='C09');
     for(const id of u.activeSkills)assert.ok(S.entries.has(id));
   }
-  for(const [id,{rule}] of S.entries)if(rule.faction){
+  for(const [id,{rule}] of S.entries)if(rule.faction&&!rule.owner){
     const own=units.filter(u=>u.activeSkills.includes(id));
     assert.equal(own.length,2);
     assert.ok(own.every(u=>u.faction===rule.faction));
