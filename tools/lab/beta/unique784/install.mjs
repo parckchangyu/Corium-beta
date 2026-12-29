@@ -21,7 +21,7 @@ export async function install784(patch,one){
   };
   const actives=s=>one(s,'return {entries,chainHint',rules+'\n  return {archivedOrders,innate,candidates,entries,chainHint');
   const battle=s=>{
-    s=one(s,"return ids.find(id=>id.startsWith('F')","return ids.find(id=>id==='P'+u?.id)||ids.find(id=>id.startsWith('F')");
+
     s=one(s,'const seconds=controls[s.id]?.[1];','const seconds=s.stunSeconds||controls[s.id]?.[1];');
     s=one(s,'function target(u,s){',`function target(u,s){
     if(s.owner)return SeasonActives.candidates(u,s).find(v=>FieldAbilities.valid(u.side,u,v,s.id))||null;`);
@@ -45,6 +45,7 @@ export async function install784(patch,one){
     .replaceAll('공통 또는 세력 전용 스킬을 하나씩 갖고 있어요','각자 다른 기술을 하나씩 갖고 있어요').replaceAll('에너지가 100이고 조건이 맞으면 스스로 사용해요','에너지가 100이면 액션 중 스킬을 눌러요')
     .replaceAll('개인 패시브는 보유한 엘리트에게만 있어요','일부 고유 스킬에는 상시 효과도 있어요');
   await patch('territos/v17/skill-catalog.js',s=>revise(s).replace("passive:['세력','병과','개인'],active:['공통','세력 전용']","passive:['세력','병과'],active:['공통','고유']")
+    .replace('[s.id,s.name,s.english,s.extra]','[s.id,s.name,s.english,s.extra,s.description]')
     .replace('const info=traits[s.id]',"if(!holders.length)continue;\n        const info=traits[s.id]")
     .replace('function trigger(s){',"function trigger(s){if(s.owner)return '액션 중 에너지 100에서 직접 사용';"));
   await patch('territos/v17/skill-book.js',s=>revise(s).replace("'고유 스킬'):'패시브'","'고유'):'패시브'").replace(' · 자동 ${',' · 고유 ${'));

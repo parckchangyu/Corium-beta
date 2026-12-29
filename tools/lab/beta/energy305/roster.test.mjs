@@ -17,7 +17,7 @@ if(!player){
   for(const rule of orders)for(const id of rule.holders)units.find(u=>u.id===id).activeSkills.push(rule.id);
 }
 const shared={C01:6,C03:3,C04:5,C05:3,C07:2,C08:5};
-test('All 80 elites keep their own passives, manual dodge and one original automatic skill',()=>{
+test('Original input roster retains the 35 legacy orders for archived scenarios',()=>{
   assert.equal(units.length,80);
   const before=JSON.stringify(units),common={},specific={};
   for(const u of units){
@@ -44,21 +44,21 @@ test('All 80 elites keep their own passives, manual dodge and one original autom
   assert.equal(JSON.stringify(units),before);
 });
 
-if(player)test('Packaged index, reverse links, squad suggestions and automatic conditions agree',()=>{
+if(player)test('Packaged index, reverse links, squad suggestions and signature skill conditions agree',()=>{
   const scripts=['captains.js',...['registry','abilities','actives','roles','union','black_comet','astra','monarch']
     .map(id=>'factions/'+id+'.js'),'v17/skill-catalog.js'];
   const shell=packaged('v17/shell.js');
   const tactics=shell.slice(shell.indexOf('const FormationTactics='),shell.indexOf('const Hangar='));
-  const {book,rules,field,roles,factions}=runInNewContext([
+  const {book,rules,field,roles,factions,units}=runInNewContext([
     ...scripts.map(packaged),
     'const defaultTrooperEconomy=()=>CORIUM_RELEASE.economy,unitById=id=>UNITS.find(u=>u.id===id);',
-    tactics,'({book:SkillCatalog,rules:FormationTactics,field:FieldAbilities,roles:RolePassives,factions:FactionRegistry})'
+    tactics,'({units:UNITS,book:SkillCatalog,rules:FormationTactics,field:FieldAbilities,roles:RolePassives,factions:FactionRegistry})'
   ].join('\n;'),{
     Expedition:{available:()=>[{id:'s1'}]},DECK_SIZE:5,CFG:{openingCorium:250},
-    CoriumEnergy:{skill:energy.skill,detail:id=>id==='C01'?'기절':''}
+    CoriumEnergy:{skill:energy.skill,detail:()=>''}
   });
   const rows=book.entries(),actives=rows.filter(s=>s.kind==='active');
-  assert.equal(actives.length,35);
+  assert.equal(actives.length,81);
   for(const s of actives){
     const manual=s.id==='C09',facts=Object.fromEntries(book.facts(s));
     const owners=units.filter(u=>manual||energy.skill(u)===s.id);
@@ -68,16 +68,16 @@ if(player)test('Packaged index, reverse links, squad suggestions and automatic c
     assert.ok(!facts['예약 시전']);
     if(!manual)assert.doesNotMatch(s.description,/누르면|직접 사용|예약 시전/);
   }
-  const strike=actives.find(s=>s.id==='C01');
+  const strike=actives.find(s=>s.id==='PU05');
   assert.ok(strike.tags.includes('제어')&&book.activeSummary(strike).includes('기절'));
-  assert.equal(book.searchUnits(units,'기절').length,shared.C01);
+  assert.equal(book.searchUnits(units,'기절').length,actives.filter(s=>s.description.includes('기절')).length);
   for(const u of units){
     const {passive,active}=book.unitSkills(u);
     assert.deepEqual(Array.from(active,s=>s.id),['C09',energy.skill(u)]);
     assert.deepEqual(Array.from(rules.skills(u),s=>s.id),[energy.skill(u)]);
     assert.deepEqual(Array.from(passive,s=>s.id),Array.from(field.list(u),s=>s.id));
     assert.deepEqual(Array.from(passive,s=>s.id),[...new Set([
-      ...factions.get(u.faction).passives,roles.get(u.role).id,...(u.personalPassives||[])
+      ...factions.get(u.faction).passives,roles.get(u.role).id
     ])],u.id);
   }
   for(const f of factions.active()){

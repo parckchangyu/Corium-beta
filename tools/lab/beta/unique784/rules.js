@@ -177,6 +177,8 @@ for(const [owner,name,range,shape,sequence,brief] of signatures784){
     ...tuning,policy:'액션 중 직접 사용',durationUnit:'second',stunSeconds:Number(actions.find(k=>k.startsWith('k'))?.slice(1)||0)/10,
     condition:(u,t)=>u.id===owner&&candidates(u,rule).includes(t),
     apply:(u,t,hits)=>resolve784(u,t,rule,hits)};
+  rule.catalog={tags:[friendly?'지원':'공격',...(/기절|밀어|당기|묶|속박|차감|약화/.test(description)?['제어']:[]),
+    ...(actions.some(a=>['dash','join','retreat'].includes(a))?['이동']:[]),...(intrinsic[owner]?['상시 효과']:[])]};
   entries.set(id,{rule,tuning});
   FieldAbilities.registerSkill(rule);rule.baseIcon='skill-'+icon;
   unit.personalPassives=[];unit.activeSkills=['C09',id];unit.skillId=id;

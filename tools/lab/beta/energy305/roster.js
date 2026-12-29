@@ -2,7 +2,7 @@
 const EnergyRoster=Object.freeze({
   skill(u){
     const ids=u?.activeSkills||[];
-    return ids.find(id=>id.startsWith('F')||id.startsWith('S'))||
+    return ids.find(id=>id==='P'+u?.id)||ids.find(id=>id.startsWith('F')||id.startsWith('S'))||
       ids.find(id=>id.startsWith('C')&&id!=='C09')||'';
   }
 });

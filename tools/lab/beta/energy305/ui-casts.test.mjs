@@ -38,22 +38,12 @@ function castAll(){
     const ally=add(skill==='FM01'?'M05':id[0]+(id.endsWith('01')?'02':'01'),4,4);
     const foe=add(opposing==='union'?'U01':'A02',4,3,1);
     ally.curhp=ally.hp*.2;
-    // Rescue, escape, pursuit and control skills require different spacing.
-    if(['SA02','FU04'].includes(skill)){ally.x=5;ally.y=3;foe.x=6}
-    if(['FB01','FA05','SB02'].includes(skill))foe.x=5;
-    if(['FM01','FM02','C03'].includes(skill)){
-      foe.x=6;ally.x=3;ally.y=4;
-      if(skill==='FM01'){foe.y=4;ally.energy=100}
-      if(skill==='FM02')Succession.mark(ally,{x:4,y:3},0,'flag');
-    }
-    if(skill==='SB02'){
-      assert.ok(spawnTrooper(1));
-      Object.assign(state.troops.at(-1),{x:4,y:5,carry:2});
-    }
-    if(skill==='FA04')add('A02',3,4).curhp=20;
+    if(spec.shape==='rim')foe.x=5;
     phaseAction();
     u.energy=99.99;foe.stepAt=state.elapsed;
     CoriumEnergy.step(BATTLE_STEP);
+    assert.ok(!CoriumEnergy.casting(u));
+    assert.ok(FieldAbilities.playerSkill(0,u,null,skill));
     assert.ok(CoriumEnergy.casting(u),id+' '+skill+' did not cast');
     assert.equal(u.energy,100,id+' paid too early');
     state.elapsed+=spec.castTime;state.time+=spec.castTime;
@@ -65,10 +55,10 @@ function castAll(){
     seen.add(skill);
     receipts.push([id,skill,u.energyPulse.x,u.energyPulse.y]);
   }
-  assert.equal(seen.size,34);assert.equal(receipts.length,80);
+  assert.equal(seen.size,80);assert.equal(receipts.length,80);
   return JSON.stringify(receipts);
 }
 
-test('80 elites automatically select and release their assigned skill on matching player and worker targets',()=>{
+test('80 elites manually trigger and release their assigned skill on matching player and worker targets',()=>{
   assert.equal(run(false),run(true));
 });
