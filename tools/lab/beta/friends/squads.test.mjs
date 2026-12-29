@@ -351,7 +351,9 @@ test('explicit posts defend separate work faces, attack the ship and resume auto
     const p=s.mineFaces[t.mine][0];
     assert.ok(Math.abs(p.x-t.post%10)+Math.abs(p.y-Math.floor(t.post/10))<=2);
   }
-  e.step(16);
+  // Both snipers are in range at the new 0.5 second stride. Inspect their
+  // first strikes before carrier counterfire can eliminate a squad.
+  e.step(9);
   for(const side of [0,1]){
     assert.ok(s.carrierHP[side]<hp[side]);
     const t=s.troops.find(t=>t.side===side&&t.role==='sniper');

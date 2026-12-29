@@ -4877,7 +4877,7 @@ function tileFire305(cp,hits){
   orderedStrike(cp,impact,aim,hits,volleyPower(cp,order.budget));
 }
 
-const CFG={openingCorium:200,command:30,action:30,actionSafety:60,goal:8000,tokenSwapCost:200,carrierMaxLevel:10,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={openingCorium:200,command:30,action:30,actionSafety:60,goal:5000,tokenSwapCost:200,carrierMaxLevel:10,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+(state?.stageId??stage)*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*fieldSize()+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<fieldSize()&&y>=0&&y<fieldSize()&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{
   const n=fieldSize(),out=[];
   for(let i=n/2-2;i<n/2+2;i++){
@@ -4964,12 +4964,94 @@ function regroup785(){
     for(const p of cells)if(claim(u,p))break;
   }
   for(const [u,p] of dest){
-    if(dist(u,p))u.feedback={at:state.elapsed,text:'복귀',color:'#9fede2'};
-    u.x=u.sx=p.x;u.y=u.sy=p.y;
-    u.stepAt=null;u.stepDuration=0;u.locomotion=null;u.windup=null;u.passing=false;
-    delete u.post785;
+    u.windup=null;
+    if(!dist(u,p)){delete u.post785;u.rejoining=false;continue}
+    // Leave a last-second push or unfinished stride intact across the phase
+    // boundary. Next-round orders can be planned immediately from this post.
+    u.post785=p;u.rejoining=true;
   }
   state.formationDirty=true;
+}
+
+function marchToPosts(){
+  if(!CoriumEnergy.enabled())return;
+  const clock=state.elapsed,live=state.captains.filter(u=>u.live);
+  const moving=u=>u.stepAt!=null&&u.stepAt+u.stepDuration>clock+1e-8;
+  const walkers=[];
+  for(const u of live){
+    if(!u.post785||moving(u))continue;
+    if(!dist(u,u.post785)){
+      if(u.rejoining){
+        u.rejoining=false;
+        if(state.phase==='command')delete u.post785;
+      }
+      continue;
+    }
+    if(state.phase==='action'){
+      if(CoriumEnergy.stunned(u)||SeasonActives.current(u,'bind')||
+         state.castQueue.some(r=>r.unit===u)||u.windup||clock-(u.strike?.at??-Infinity)<.32)continue;
+      if(!u.rejoining){
+        const cmd=currentCommand(u),spent=u.autoShotsLeft<=0;
+        if(cmd&&!(spent&&(cmd==='attack'||cmd==='guard')))continue;
+        const idle=!u.order&&!u.chase786&&(!u.autoMoveLeft||u.motion?.didEngage||u.motion?.freeAimCancelled);
+        if(!spent&&!idle){delete u.idlePostAt;continue}
+        if(!spent&&clock-(u.idlePostAt??=clock)<.32)continue;
+        u.rejoining=true;
+        u.autoMoveLeft=0;
+        if(u.order?.autoAdvance)u.order=null;
+        u.chase786=u.windup=u.pursuitAim=null;
+      }
+    }
+    if(u.rejoining)walkers.push(u);
+  }
+  if(!walkers.length)return;
+  // Use grid paths rather than straight-line tweens through rocks and mines.
+  // Plan together, permit advancing columns and reciprocal crossings, and
+  // reject any chain whose first member did not actually vacate its tile.
+  const at=new Map(live.map(u=>[cellKey(u),u])),claims=new Set(),steps=new Map();
+  const fixed=new Set(live.filter(u=>!walkers.includes(u)).map(cellKey));
+  walkers.sort((a,b)=>(a.deployment-b.deployment)||a.side-b.side);
+  for(const u of walkers){
+    const goal=cellKey(u.post785);
+    if(fixed.has(goal))continue;
+    const queue=[{p:u,first:null}],seen=new Set(fixed);
+    seen.add(cellKey(u));
+    search:for(let n=0;n<queue.length;n++){
+      const {p,first}=queue[n];
+      for(const q of neighbors(p.x,p.y)){
+        const key=cellKey(q);
+        if(seen.has(key)||!valid(q.x,q.y)||(!first&&claims.has(key)))continue;
+        if(key===goal){
+          const to=first||q;
+          steps.set(u,to);claims.add(cellKey(to));break search;
+        }
+        seen.add(key);queue.push({p:q,first:first||q});
+      }
+    }
+  }
+  let changed;
+  do{
+    changed=false;
+    for(const [u,p] of steps){
+      const other=at.get(cellKey(p));
+      if(other&&!steps.has(other)){steps.delete(u);changed=true}
+    }
+  }while(changed);
+  const swaps=new Set();
+  for(const [u,to] of steps){
+    const other=at.get(cellKey(to));
+    if(other&&steps.has(other)&&!dist(steps.get(other),u))swaps.add(u);
+  }
+  for(const [u,to] of steps){
+    const prior=u.locomotion;
+    const entry=!!prior?.exit&&prior.at===u.stepAt&&Math.abs(clock-u.stepAt-u.stepDuration)<=BATTLE_STEP+1e-8;
+    u.sx=u.x;u.sy=u.y;u.x=to.x;u.y=to.y;
+    u.stepAt=clock;u.stepDuration=FIELD_STEP_SECONDS;u.nextMoveAt=clock+u.stepDuration;
+    u.passing=swaps.has(u);
+    u.locomotion={at:clock,entry,exit:!!dist(u,u.post785),index:entry?prior.index+1:0,regroup:true};
+    state.formationDirty=true;
+    queueEliteStep(u);
+  }
 }
 
 // Each squad is one pathing and targeting participant. Individual soldiers
@@ -4977,13 +5059,13 @@ function regroup785(){
 // No wall clock, RNG, DOM or presentation data participates in these decisions.
 const TrooperCorps=globalThis.TrooperCorps=(()=>{
   const specs={
-    mining:  ['채굴',35,0,0,40,1.00],
-    guard:   ['수호',48,3,1,55,1.10],
-    rush:    ['돌격',36,6,1,50,.79],
-    fire:    ['화력',30,5,2,55,1.00],
-    control: ['제어',32,4,2,60,1.02],
-    support: ['지원',28,3,2,65,1.00],
-    sniper:  ['저격',25,7,3,70,1.07]
+    mining:  ['채굴',35,0,0,40],
+    guard:   ['수호',48,3,1,55],
+    rush:    ['돌격',36,6,1,50],
+    fire:    ['화력',30,5,2,55],
+    control: ['제어',32,4,2,60],
+    support: ['지원',28,3,2,65],
+    sniper:  ['저격',25,7,3,70]
   };
   const roles=Object.freeze(Object.keys(specs));
   const labels=Object.freeze(Object.fromEntries(roles.map(r=>[r,specs[r][0]])));
@@ -4992,19 +5074,19 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
   // Tuning is per member. All houses share one reinforcement schedule.
   const profiles={
     union:{guard:{durability:1.12},fire:{cadence:.92}},
-    black_comet:{rush:{pace:.91},control:{cadence:.91},guard:{durability:.94}},
+    black_comet:{control:{cadence:.91},guard:{durability:.94}},
     astra:{support:{durability:1.10},guard:{durability:1.06},mining:{work:1.07}},
-    monarch:{rush:{durability:1.06},sniper:{cadence:.92},control:{pace:.94}}
+    monarch:{rush:{durability:1.06},sniper:{cadence:.92}}
   };
   const profile=(side,role)=>profiles[state.teams[side]]?.[role]||{};
   function stats(side,role,tier){
-    const [label,health,attack,range,cost,speed]=specs[role],team=state.teams[side];
+    const [label,health,attack,range,cost]=specs[role],team=state.teams[side];
     const rate=team==='union'?.90:team==='astra'?1.08:1;
     const price=n=>n==null?null:Math.round(n*rate);
     const power=[0,1,1.90,4.50][tier],size=4-tier;
     const unit=profile(side,role);
     const hp=Math.round(health*power*(unit.durability??1)),atk=Math.round(attack*power*(team==='black_comet'?1.17:1));
-    return {role,tier,label,range,size,hp,atk,pace:speed*(team==='monarch'?.85:1)*(unit.pace??1),
+    return {role,tier,label,range,size,hp,atk,pace:1,
       cadence:(role==='sniper'?3.4:role==='control'?2.7:2.35)*(unit.cadence??1),work:unit.work??1,
       cost:price(cost*[0,1,1.22,1.52][tier]),tierCost:price([null,115,215,null][tier])};
   }
@@ -5278,12 +5360,26 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     return !!state.eliteLosses?.[side]?.includes(id)||
       state.captains.some(cp=>cp.side===side&&cp.id===id&&!cp.live&&cp.curhp<=0);
   }
+  function recoverMiner(side){
+    // Scripted lessons have fixed rosters and score the loss of a convoy.
+    if(state.matchMode==='tutorial'||state.winner!=null||!(state.carrierHP[side]>0)||
+       state.troops.some(t=>t.side===side&&t.role==='mining'&&t.hp>0))return false;
+    // spawn uses the current tier, a fresh serial and the regular launch
+    // route. Only a requested purchase goes through the spending ledger.
+    return spawn(side,'mining');
+  }
   function replenish(lost){
-    if(!lost.size)return;
+    if(lost&&!lost.size)return;
     const rolesLost=state.troops.filter(t=>t.hp<=0);
+    if(!rolesLost.length)return;
     state.troops=state.troops.filter(t=>t.hp>0);
-    for(const side of lost)for(const role of new Set(rolesLost.filter(t=>t.side===side).map(t=>t.role)))
-      if(roles.includes(role))allocate(side,role);
+    // Resolve the entire hit/pulse batch before launching any replacements.
+    for(const side of new Set(rolesLost.map(t=>t.side))){
+      for(const role of new Set(rolesLost.filter(t=>t.side===side).map(t=>t.role))){
+        if(role==='mining'&&recoverMiner(side))continue;
+        if(roles.includes(role))allocate(side,role);
+      }
+    }
     countMineWorkers();
   }
   // These preferences apply to automatic targeting only. A human's fixed
@@ -5306,7 +5402,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     return score;
   }
   function speed(t){
-    return troopTime785()*t.pace*(t.slowUntil>state.elapsed?1.5:1);
+    return FIELD_STEP_SECONDS*(t.slowUntil>state.elapsed?1.5:1);
   }
   function move(t,goals,field){
     const d=field[cellKey(t)];
@@ -5336,6 +5432,13 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
       if(gap>0)next=nexts.find(p=>alt[cellKey(p)]===gap-1);
     }
     if(!next)return;
+    if(combat&&t.directive===-1&&next.x===t.ix&&next.y===t.iy&&
+       state.elapsed-t.stepAt<2.5*speed(t)){
+      // Prefer an equal route. A deliberate retreat under fire is urgent.
+      const alt=nexts.find(p=>p!==next&&field[cellKey(p)]===d-1&&clear(p));
+      if(alt)next=alt;
+      else if(!tactical.get(t)?.reposition)return;
+    }
     if(t.role==='mining'&&t.mine!=null&&!t.repairing&&!t.carry&&cellKey(next)===t.face&&rivalAtFace(t,next,true))return;
     if(t.carry>0&&!t.haulStarted){t.haulStarted=true;audio('haul',t)}
     Object.assign(t,{stepAt:state.elapsed,stepDuration:speed(t),ix:t.x,iy:t.y,x:next.x,y:next.y,hit:.12});
@@ -5422,11 +5525,29 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
       if(other)queue(t,other,power*.2,hits);
     }
   }
+  // Contact reports for the current formation only.
+  // Weak keys keep observations out of the opposing seat and replays.
+  const tactical=new WeakMap();
+  const vision={guard:4,rush:4,fire:3,control:4,sniper:5,support:3,mining:2};
+  function observed(a,v){
+    const r=a.id?Math.max(3,a.rng||1):vision[a.role]||3;
+    return attackDistance(a,v)<=r&&lineOfSight(a,v,false,null,a,v);
+  }
+  function triage(a){
+    const wound=missing(a);
+    if(!wound)return 0;
+    // Weight living members' most serious wound, rather than counting
+    // the absent as patients or ranking by a heavy squad's max health.
+    let critical=0;
+    for(const m of a.members)if(m.hp>0)critical=Math.max(critical,1-m.hp/m.maxhp);
+    return critical*8+Math.min(1,wound/a.maxhp)*3+
+      (a.carry>0?1.5:0)+(a.hp/a.maxhp<.4?2:0);
+  }
   function assist(t,m){
     let patient=null,loss=0;
     for(const a of state.troops){
       if(a.side!==t.side||a===t||a.hp<=0||a.repairing||!a.members||!canReach(t,a))continue;
-      const n=missing(a);
+      const n=triage(a);
       if(n>loss){patient=a;loss=n}
     }
     if(!patient)return false;
@@ -5448,12 +5569,27 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     for(const enemies of state.phase==='action'?[state.captains,state.troops]:[state.troops]){
       for(const v of enemies){
         if(v.side===t.side||!targetAlive(v)||baseImmune(v)||!canReach(t,v))continue;
+        const report=tactical.get(t);
+        if(t.role==='sniper'&&!lineOfSight(t,v,false,null,t,v)&&
+           (!report?.contacts.has(v)||report.contacts.get(v)!==cellKey(v)))continue;
         const assigned=t.duty==='intercept'&&t.focusKey===focusId(v);
-        const score=rank(t,v)+attackDistance(t,v)*.24-(assigned?1.3:0);
+        const lane=attackDistance(t,v),hp=v.id?v.curhp:v.hp;
+        let inbound=0;
+        for(const h of hits)if(h.target===v&&h.source?.side===t.side)inbound+=h.damage||0;
+        const pressure=report?.pressure.get(v)||0;
+        // Avoid overkill and leave the screen to intercept, but engage a
+        // nearby threat immediately even before the next formation update.
+        let score=rank(t,v)+lane*.24-(assigned?2:0)+(inbound>=hp?32:0);
+        if(pressure>=2&&t.role!=='rush')score-=1.7;
+        if(t.role==='control'&&v.role==='rush')score-=1.2;
+        if(t.role==='sniper'&&lane>1)score-=1;
+        if(t.role==='fire'&&report?.clusters.has(v))score-=2;
+        if(t.directive===-1&&hp-inbound>0&&hp-inbound<=t.members[0].atk)score-=1.1;
         if(score<value){best=v;value=score}
       }
     }
-    const aim=(!best||t.directive===3)&&hullAim(t,1-t.side);
+    const raid=t.directive===-1&&t.duty==='push'&&t.role==='rush'&&t.hp>=t.maxhp*.4;
+    const aim=(!best||t.directive===3||raid)&&hullAim(t,1-t.side);
     if(aim)best=null;
     let busy=!!(best||aim);
     const interval=t.cadence;
@@ -5478,12 +5614,12 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
   const postCell=k=>({x:k%fieldSize(),y:Math.floor(k/fieldSize())});
   const postField=p=>oreDistance('post'+cellKey(p),[p]);
   function forgetPost(t){
-    delete t.post;delete t.duty;delete t.focusKey;
+    delete t.post;delete t.duty;delete t.focusKey;tactical.delete(t);
     t.engaged=false;t.scanAt=0;
   }
   function plan(){
     if(!state?.corps)return;
-    state.nextFrontAt=state.elapsed+.75;
+    state.nextFrontAt=state.elapsed+.5;
     state.frontPhase=state.phase;
     const scene=[...state.troops,...state.captains].filter(targetAlive);
     for(const side of [0,1])line(side,scene);
@@ -5492,32 +5628,59 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     const friends=scene.filter(v=>v.side===side&&!v.repairing&&v.returnedRound!==state.round);
     const troops=friends.filter(v=>v.members&&v.role!=='mining');
     if(!troops.length)return;
-    const enemies=scene.filter(v=>v.side!==side&&!baseImmune(v)&&(!v.id||state.phase==='action'));
     const allies=friends.filter(v=>(v.id||v.role==='mining')&&!inHomeBerth(v));
-    const home=border(state.site[side]),away=border(state.site[1-side]);
+    const home=border(state.site[side]);
     const own=oreDistance('dock'+state.site[side],home),foe=distances(side,carrier());
     const tasks=[],open=new Set(troops.filter(t=>t.directive===-1)),count=open.size;
     const add=(priority,duty,v=null)=>tasks.push({priority,duty,v,index:tasks.length});
-    // Screen each separate danger before sending a second responder. A
-    // single raider must never pull the whole formation off its line.
+    // Scouts share only observed coordinates. No projected path, selected
+    // destination, or knowledge of a hidden unit can influence these posts.
+    const enemies=scene.filter(v=>v.side!==side&&!baseImmune(v)&&(!v.id||state.phase==='action')&&
+      (friends.some(a=>observed(a,v))||home.some(p=>attackDistance(p,v)<=3&&lineOfSight(p,v,false,null,null,v))));
+    const contacts=new Map(enemies.map(v=>[v,cellKey(v)]));
+    const pressure=new Map(),clusters=new Set(),alarm=new Map();
+    const cells=[],occupied=new Set([...friends,...enemies].map(cellKey));
+    const risk=new Uint16Array(fieldSize()**2);
     for(const v of enemies){
       const miner=v.role==='mining',r=v.rng||1;
       const hull=!miner&&home.some(p=>attackDistance(v,p)<=r);
-      const danger=!miner&&allies.some(a=>attackDistance(a,v)<=Math.max(2,r));
       const contact=troops.some(t=>attackDistance(t,v)<=t.rng);
-      // A distant patrol gets one scout, not the entire line. Units in
-      // immediate contact still fire independently of the strategic bid.
+      let danger=hull?3:0;
+      if(!miner){
+        for(const a of allies){
+          const d=attackDistance(a,v);
+          if(d>r+1)continue;
+          const urgency=d<=r?3:2;
+          danger=Math.max(danger,urgency);
+          if(!alarm.has(a)||d<attackDistance(a,alarm.get(a)))alarm.set(a,v);
+        }
+        // Shared influence map: avoid a melee rush or overlapping weapons.
+        // Bound work to weapon reach rather than rescanning for every bid.
+        for(let y=Math.max(0,v.y-r-1);y<=Math.min(fieldSize()-1,v.y+r+1);y++)
+          for(let x=Math.max(0,v.x-r-1);x<=Math.min(fieldSize()-1,v.x+r+1);x++){
+            const p={x,y},d=attackDistance(p,v);
+            if(d<=r&&!basicAttackInRange(v,p,r))continue;
+            risk[cellKey(p)]+=d<=1?5:d<=r?3:1;
+          }
+      }
+      if(enemies.some(w=>w!==v&&attackDistance(w,v)<=1))clusters.add(v);
+      pressure.set(v,danger);
       const forward=own[cellKey(v)]<=foe[cellKey(v)]+1;
-      add(hull?110:danger?100:contact?76:miner?48:forward?68:57,'intercept',v);
-      if((hull||danger)&&count>=4)add(58,'intercept',v);
+      add(hull?121:danger===3?111:danger?98:contact?79:miner?v.carry?64:49:forward?69:57,'intercept',v);
+      if(danger===3&&count>=5)add(73,'intercept',v);
     }
-    for(const a of allies)add(a.id?62:63,'escort',a);
-    for(const a of friends)if(a.members&&missing(a)>0&&!inHomeBerth(a))add(86,'aid',a);
-    // Keep pressure on an open flank even when no enemy has left the dock.
-    for(let i=0;i<Math.max(1,Math.ceil(count/4));i++)add(i?31:50,'push');
+    for(const a of allies){
+      // A threatened miner and an exposed commander may each have an escort.
+      add(alarm.has(a)?88:a.carry?78:a.id?67:63,'escort',a);
+    }
+    for(const a of friends)if(a.members&&!inHomeBerth(a)){
+      const need=triage(a);
+      if(need)add(76+need*3,'aid',a);
+    }
+    const pushes=Math.max(1,Math.ceil(count/4));
+    for(let i=0;i<pushes;i++)add(i?41:count>=3?66:53,'push');
     tasks.sort((a,b)=>b.priority-a.priority||a.index-b.index);
 
-    const cells=[],occupied=new Set(scene.map(cellKey));
     const protectedCells=new Set([...state.mineFaces.flat(),...allies].map(cellKey));
     const hostile=new Set(enemies.map(cellKey));
     const reserved=new Set(),density=new Uint8Array(fieldSize()**2);
@@ -5529,6 +5692,14 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     const intercepts=[],covered=new Set();
     function assign(t,duty,v){
       const origin=cellKey(t),reach=postField(t),melee=t.rng===1;
+      const auto=t.directive===-1,prior=tactical.get(t);
+      const focus=v?focusId(v):null,same=t.duty===duty&&t.focusKey===focus;
+      const danger=risk[origin]>=5;
+      const flank=t.role==='rush'&&(duty==='push'||duty==='intercept');
+      const file=state.site[side]%2?'y':'x';
+      const wing=t[file]<(fieldSize()-1)*.5?-1:1;
+      const cover=alarm.get(v);
+      const room=t.role==='sniper'?1.1:t.role==='support'?1.2:t.role==='fire'?.85:.62;
       let best=null,cost=Infinity;
       for(const p of cells){
         const k=p.k;
@@ -5538,6 +5709,19 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
           (protectedCells.has(k)?8:0)+(occupied.has(k)&&origin!==k?1.5:0)+
           (t.post===k?-1.8:0)+reach[k]*.42;
         const depth=own[k]-foe[k];
+        if(auto){
+          if(same&&t.post===k)n-=2.2;
+          if(k===origin&&(!danger||melee))n-=2.1;
+          if(p.x===t.ix&&p.y===t.iy&&state.elapsed-t.stepAt<1.7*speed(t))n+=2;
+          if(!melee)n+=Math.min(12,risk[k])*room;
+          else if(t.role==='guard')n+=Math.max(0,risk[k]-7)*.32;
+          if(flank){
+            // Rush squads approach on their nearer wing. A second runner
+            // reserves a different lane without changing a manual assault.
+            const lateral=p[file]-(v?v[file]:(fieldSize()-1)*.5);
+            n+=Math.max(0,1-wing*lateral)*1.25+density[k]*.9;
+          }
+        }
         if(duty==='protect'){
           const gap=distances(side,t.directive)[k];
           if(gap<0)continue;
@@ -5561,7 +5745,12 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
           if(!d)n+=22;
           if(!escort&&(!basicAttackInRange(p,v,range)||
             (t.role!=='sniper'&&!lineOfSight(p,v,false,null,t,v))))n+=20;
-          if(escort)n+=(melee?-1:1)*depth*.55;
+          if(escort){
+            n+=(melee?-1:1)*depth*.55;
+            if(cover&&t.role==='guard')n+=attackDistance(p,cover)*2.4;
+          }
+          if(auto&&duty==='intercept'&&!melee&&d<t.rng)n+=(t.rng-d)*3;
+          if(auto&&duty==='aid')n+=Math.max(0,depth)*.45;
           if(t.directive>=0&&t.directive<3){
             const gap=distances(side,t.directive)[k];
             if(gap<0)continue;
@@ -5571,6 +5760,9 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
         if(n<cost){best=p;cost=n}
       }
       if(!best)return;
+      tactical.set(t,{contacts,clusters,pressure,
+        since:same&&prior?prior.since:state.elapsed,
+        reposition:auto&&!melee&&danger&&risk[best.k]+2<risk[origin]});
       open.delete(t);
       reserved.add(best.k);
       for(const p of cells)if(attackDistance(best,p)<=1)density[p.k]++;
@@ -5602,17 +5794,43 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
         assign(t,threat?'intercept':'protect',threat);
       }
     }
-    const escortLimit=Math.max(1,Math.floor(count/3));
+    const escortLimit=Math.max(1,Math.ceil(count/3));
     let escorts=0,raids=0;
     const patrolLimit=Math.max(1,Math.floor(count/3));
+    // Preserve a usable assignment until a genuine change in the fight.
+    // Relieve a damaged runner, but let a healthy one finish the flank.
+    const emergency=tasks.some(job=>job.priority>=110);
+    let assault=0;
+    for(const t of [...open]){
+      const last=tactical.get(t);
+      if(!last)continue;
+      const age=state.elapsed-last.since;
+      if(t.duty==='push'&&t.role==='rush'&&t.hp>=t.maxhp*.4&&
+         (!emergency||count>=4)&&assault<pushes){
+        assign(t,'push',null);assault++;continue;
+      }
+      const unit=t.duty==='intercept'?enemies.find(v=>focusId(v)===t.focusKey):
+        t.duty==='aid'||t.duty==='escort'?friends.find(v=>focusId(v)===t.focusKey):null;
+      if(!unit)continue;
+      if(t.duty==='intercept'&&(age<1.65||canReach(t,unit)||pressure.get(unit)>=2)){
+        assign(t,'intercept',unit);
+      }else if(t.duty==='aid'&&missing(unit)>0&&(age<2||canReach(t,unit))){
+        assign(t,'aid',unit);
+      }else if(t.duty==='escort'&&!inHomeBerth(unit)&&escorts<escortLimit&&
+        (alarm.has(unit)||!emergency&&age<2.4)){
+        assign(t,'escort',unit);covered.add(unit);escorts++;
+      }
+    }
     for(const {duty,v,priority} of tasks){
+      if(duty==='push'&&assault>=pushes)continue;
+      if(duty==='aid'&&troops.some(t=>!open.has(t)&&t.duty==='aid'&&t.focusKey===focusId(v)))continue;
       if(!open.size)break;
-      if(duty==='escort'&&(escorts>=escortLimit||covered.has(v)))continue;
+      if(duty==='escort'&&(escorts>=escortLimit||covered.has(v)&&count<5))continue;
       if(duty==='intercept'&&priority<60&&raids>=patrolLimit)continue;
-      if(duty==='push'&&count>=3&&open.size===1)continue;
+      if(duty==='push'&&count>=3&&open.size===1&&intercepts.length>1)continue;
       if(duty==='intercept'){
         // Adjacent raiders are one skirmish, even if each is a viable mark.
-        if(intercepts.filter(a=>!dist(a,v)).length>=(count>=4?2:1))continue;
+        if(intercepts.filter(a=>!dist(a,v)).length>=(count>=5&&pressure.get(v)===3?2:1))continue;
         if(intercepts.filter(a=>attackDistance(a,v)<=1).length>=Math.ceil(count/2))continue;
       }
       const field=v?postField(v):foe;
@@ -5621,8 +5839,12 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
         if(t===v||duty==='aid'&&t.role!=='support')continue;
         const d=field[cellKey(t)];
         if(d<0)continue;
-        let n=Math.max(0,d-t.rng)*t.pace;
-        if(t.duty===duty&&t.focusKey===(v?focusId(v):null))n-=3;
+        let n=Math.max(0,d-t.rng);
+        const previous=tactical.get(t);
+        if(t.duty===duty&&t.focusKey===(v?focusId(v):null))n-=3.5;
+        else if(previous&&state.elapsed-previous.since<1.65&&priority<95)n+=3;
+        if(duty!=='aid'&&t.role==='support'&&count>1)n+=3;
+        if(duty==='push'&&t.hp<t.maxhp*.4)n+=6;
         if(duty==='escort'){
           if(t.role==='guard')n-=4;
           if(t.role==='rush')n+=4;
@@ -5631,7 +5853,10 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
           if(t.role==='support'||t.role==='guard')n+=3;
         }else if(duty==='intercept'){
           if(t.role==='support'&&count>1)n+=3;
-          if(priority>=100&&t.role==='guard')n-=2;
+          if(priority>=95&&t.role==='guard')n-=6;
+          if(v.role==='rush'&&t.role==='control')n-=3;
+          if(clusters.has(v)&&t.role==='fire')n-=2;
+          if(t.role==='sniper'&&(v.role==='support'||v.role==='fire'))n-=2;
           if(priority<60&&t.role==='rush')n-=4;
           if(v.role==='mining'&&(t.role==='rush'||t.role==='sniper'))n-=3;
           if(canReach(t,v)&&!inHomeBerth(t))n-=4;
@@ -5643,7 +5868,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
         if(best.role==='rush'&&count===1)continue;
         escorts++;
       }
-      assign(best,duty,v);
+      assign(best,duty,v);if(duty==='push')assault++;
       if(duty==='intercept'&&priority<60)raids++;
     }
     for(const t of [...open])assign(t,'front',null);
@@ -5675,7 +5900,12 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
           attackDistance(t,postCell(t.post))>2;
         const directed=outOfPlace&&t.directive>=0&&
           (t.directive!==3||!hullAim(t,1-t.side));
-        if(!stacked&&!relief&&!directed){t.move=0;return}
+        // A ranged unit may back away while firing. Do not pull a
+        // manual defender off its point or break an active hull attack.
+        const reposition=outOfPlace&&t.directive===-1&&tactical.get(t)?.reposition;
+        const raid=outOfPlace&&t.directive===-1&&t.duty==='push'&&t.role==='rush'&&
+          t.hp>=t.maxhp*.4&&!hullAim(t,1-t.side);
+        if(!stacked&&!relief&&!directed&&!reposition&&!raid){t.move=0;return}
       }
     }
     if(SeasonActives.current(t,'bind'))return;
@@ -5744,9 +5974,8 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     for(const r of roles)apply(side,r,'recall');
     const bank=state.corium[side]>=CFG.goal*.74;
     let miners=info(side,'mining');
-    // Pay from the same account and observe the same cap as the player.
-    // Losing the last crew never triggers a free replacement.
-    if(!miners.count)apply(side,'mining','buy');
+    // A resumed AI game may predate the free last-crew replacement.
+    if(!miners.count)recoverMiner(side);
     else if(!bank&&miners.count<Math.min(6,2+Math.floor(round/3))){
       if(miners.cap===miners.count&&state.corium[side]>=miners.capCost+miners.cost)apply(side,'mining','cap');
       apply(side,'mining','buy');
@@ -6197,7 +6426,7 @@ function cancelCommand(cp,key){
   return dropped;
 }
 function plannedOrigin(cp,key){
-  if(CoriumEnergy.enabled()&&state.phase==='command'&&key!=='withdraw')return cp;
+  if(CoriumEnergy.enabled()&&state.phase==='command'&&key!=='withdraw')return cp.rejoining&&cp.post785?{...cp.post785,planningUnit:cp}:cp;
   let pos=cp;
   const keys=cp.commands||[],start=state.phase==='action'?(cp.actionIndex||0):0;
   for(const k of keys.slice(start)){
@@ -7266,9 +7495,8 @@ function scheduleAlliedMoves(fleet){
   units.forEach((cp,i)=>{cp.walkSlots=[];slots.forEach((mask,slot)=>{if(mask&(1<<i))cp.walkSlots.push(slot)})});
   return slots.length;
 }
-const eliteMovePace=2;
-function walkRate785(){return CoriumEnergy.enabled()?1.5:1}
-function troopTime785(){return TROOP_STEP_SECONDS/walkRate785()}
+const FIELD_STEP_SECONDS=.5;
+function troopTime785(){return FIELD_STEP_SECONDS}
 function startCarrierVoyage(e){
   const from=state.site[e.side],delta=(e.site-from+6)%4-2;
   if(state.missionStats&&e.side===0&&e.site!==from)state.missionStats.sails++;
@@ -7297,7 +7525,7 @@ function phaseAction(){
       cp.energyNext=state.elapsed;
     }
     cp.motion=motionPlan(cp,exchanged.has(cp));
-    if(CoriumEnergy.enabled())cp.post785=tilePosition(cp);
+    if(CoriumEnergy.enabled()){cp.post785=tilePosition(cp);cp.rejoining=false;delete cp.idlePostAt}
     if(CoriumEnergy?.enabled()){
       cp.autoMoveLeft=Math.max(0,Math.floor(FieldAbilities.stat(cp,'mov')));
       cp.motion.fireBudget=cp.autoShotsLeft;
@@ -7330,8 +7558,8 @@ function phaseAction(){
   state.actionDeadline=Math.max(CFG.actionSafety,state.actionBudget+5);state.left=state.actionBudget;
   if(CoriumEnergy.enabled())state.actionBudget=state.actionMinimum=state.actionDeadline=state.left=CFG.action;
   state.nextSkillThink=0;state.step=0;state.nextStep=0;state.repairing=false;
-  const slots=[0,1].map(side=>scheduleAlliedMoves(state.captains.filter(cp=>cp.live&&cp.side===side)));
-  state.stepTime=3/(Math.max(3,...slots)*eliteMovePace*walkRate785());
+  [0,1].forEach(side=>scheduleAlliedMoves(state.captains.filter(cp=>cp.live&&cp.side===side)));
+  state.stepTime=FIELD_STEP_SECONDS;
   CaptainOrders.begin();
   phasePanels();updateHUD();
 }
@@ -7463,7 +7691,7 @@ function stepElites(movers,clock=state.elapsed){
     m.status='rerouting';motionNote(cp,'우회 이동');retry=true;
   }
   if(retry)state.repairing=true;
-  const interval=state.repairing?Math.min(.30/eliteMovePace/walkRate785(),state.stepTime):state.stepTime;
+  const interval=state.stepTime;
   // Commit displacement first, then the incoming step on the same board.
   // A pushed unit spends no reserved movement point and never teleports.
   for(const [holder,{to,mover}] of pushed){
@@ -7636,7 +7864,7 @@ function mineDestination(t){
   return (current||busy).p;
 }
 const TROOP_CONTACT_SECONDS=.72;
-const TROOP_STEP_SECONDS=2*TROOP_CONTACT_SECONDS;
+
 // One reply per damaging salvo. Store only a deployment key so a fresh
 // deployment of the same hero can never inherit an old retaliation.
 function canReply785(t,u){
@@ -8233,7 +8461,7 @@ function pursue786(u){
     u.commands=[];u.actionIndex=0;u.actionAt=null;
   }
   m.freeAimCancelled=false;
-  u.chase786=foeRef786(v);
+  u.rejoining=false;delete u.idlePostAt;u.chase786=foeRef786(v);
   u.order=u.windup=u.pursuitAim=u.pursuitMark=null;
   state.cooldowns[FieldAbilities.key(u)+'/pursue']={round:state.round+3};
   u.feedback={text:'추격',at:state.elapsed,color:'#72e6ff'};
@@ -8259,7 +8487,7 @@ function cancelFreeAim305(u){
 }
 function freeReady305(u){
   const m=u.motion;
-  if(!u.live||!m||state.phase!=='action'||state.time>CFG.action+1e-8||
+  if(u.rejoining||!u.live||!m||state.phase!=='action'||state.time>CFG.action+1e-8||
      !u.autoShotsLeft||m.status!=='done'||currentCommand(u)||
      u.order&&!u.order.autoAdvance||u.commands.some(k=>k!=='move')||
      inHomeBerth(u)||CoriumEnergy.stunned(u)||state.castQueue.some(r=>r.unit===u))return false;
@@ -8741,9 +8969,13 @@ settleHits(hits);if(state.winner!==null)return;
     state.formationDirty=false;
   }
   if(state.passiveCues.length&&state.elapsed-state.passiveCues[0].at>1.1)state.passiveCues=state.passiveCues.filter(c=>state.elapsed-c.at<=1.1);
-  state.troops=state.troops.filter(t=>t.hp>0);
+  // Direct damage outside the normal hit queue also settles once per tick.
+  if(state.corps){
+    if(state.troops.some(t=>t.hp<=0))TrooperCorps.replenish();
+  }else state.troops=state.troops.filter(t=>t.hp>0);
   if(state.carrierHP.some(hp=>hp<=0)||state.corium.some(v=>v>=CFG.goal)){end();return}
   resolveQueuedWithdrawals();
+  marchToPosts();
   if(state.phase==='command'){
     if(state.left<CFG.command-4&&!state.ready[1])AIplan();
     if(state.left<=1e-8)phaseAction();
