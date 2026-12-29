@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="ko"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#091725"><title>CORIUM · 2.000</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#091725;color:#eee;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}main{position:fixed;inset:0;display:grid;place-content:center;text-align:center}strong{font-size:clamp(32px,6vw,68px);letter-spacing:.26em}progress{width:100%;accent-color:#59cce9}small{color:#90b3cc;letter-spacing:.2em;margin:1rem 0}</style></head>
+<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.000</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
+<script src="CoriumGame.js?v=2000"></script><script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+const statusLine=document.querySelector('p');
+if(!window.CoriumGame||typeof createUnityInstance!=='function'){statusLine.textContent='게임 파일을 읽을 수 없습니다. 연결 상태를 확인해 주세요.'}
+else createUnityInstance(document.querySelector('canvas'),{
+  dataUrl:'Build/{{{ DATA_FILENAME }}}',frameworkUrl:'Build/{{{ FRAMEWORK_FILENAME }}}',
+  codeUrl:'Build/{{{ CODE_FILENAME }}}',streamingAssetsUrl:'StreamingAssets',
+  companyName:'CORIUM',productName:'CORIUM',productVersion:'2.000',devicePixelRatio:Math.min(1.5,devicePixelRatio)
+},p=>document.querySelector('progress').value=p).then(()=>document.querySelector('main').remove())
+.catch(e=>statusLine.textContent='실행 오류 · '+e);
+</script></body></html>

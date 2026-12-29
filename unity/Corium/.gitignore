@@ -1,0 +1,19 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/Build*/
+/[Ll]ogs/
+/UserSettings/
+*.csproj
+*.sln
+*.user
+# Deterministic resources materialized from this checkout by prepare.py.
+/Assets/StreamingAssets/Corium/
+/Assets/Plugins/Managed/
+/Assets/Resources/Corium/Generated/
+/Assets/Resources/Corium/Models/
+/Assets/Resources/Corium/Rules.txt
+/Assets/Resources/Corium/NanumGothic-Bold.ttf
+/Assets/StreamingAssets/Notices/
+/Assets/WebGLTemplates/Corium/CoriumGame.js
+/Build-Web.log

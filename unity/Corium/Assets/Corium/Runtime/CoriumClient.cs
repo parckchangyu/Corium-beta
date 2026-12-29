@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Corium.V2
+{
+    [Serializable] public class OrderData
+    {
+        public string type,id,action,role,key;
+        public int x=-1,y=-1,index=-1,round;
+        public bool on;
+    }
+
+    public sealed partial class CoriumClient : MonoBehaviour
+    {
+        const string Prefix="corium.unity.2000.";
+        readonly Dictionary<string,RosterEntry> roster=new Dictionary<string,RosterEntry>();
+        readonly List<string> deck=new List<string>();
+        static readonly string[] Teams={"union","black_comet","astra","monarch"};
+        static readonly string[] Names={"연합군","블랙코멧","아스트라","모나크"};
+        static readonly string[] Zones={"해안 부두","채석장","수맥림","행성핵"};
+        static readonly string[] Plates={"quay","quarry","grove","core"};
+        static readonly string[] Tiers={"","소형","중형","대형"};
+        static readonly string[] Tabs={"배치","업그레이드","생산"};
+        static readonly Color[] Keys={C(0x59cce9),C(0xe97e70),C(0xa4e69d),C(0xe3cea0)};
+        static Color C(int rgb,float a=1)=>new Color((rgb>>16)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,a);
+        static readonly Color Ink=C(0x091622),Panel=C(0x0f2234,.96f),Edge=C(0x395164),Light=C(0xeaf4ff),
+            Muted=C(0x9cb5c9),Gold=C(0xffd497),Ore=C(0xe5b7ff);
+        Color Key=>Keys[house];
+        int house,stage=1,role,tab;
+        string selected="",pending="",inspect="",message="",error="";
+        float messageUntil;
+        Rules game;
+        LobbyFrame lobby;
+        BattleFrame frame;
+        Actors actors;
+        Battlefield field;
+        FieldAudio sounds;
+        GameObject arena;
+        Camera menu;
+        bool stats,editing,paused,dock,enemyDock,finished,confirmExit,dragging,press;
+        Vector2 origin,last;
+        Rect area;
+        float scale,w,h;
+        float DockHeight=>Mathf.Min(h*.5f,265);
+        bool Portrait=>Screen.height>Screen.width;
+        bool Active=>frame!=null&&frame.winner<0&&!paused&&!Portrait&&error=="";
+        int Zone=>(stage-1)/5;
+        Texture2D backdrop;
+        Font font;
+        bool muted;
+        Atlas elites,troopers;
+        string Team=>Teams[house];
+        Combatant Selected=>frame==null||selected==""?null:Array.Find(frame.actors,a=>a.id==selected&&a.side==0&&a.motion!="retreat"&&a.hp>0);
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Run(){
+            if(UnityEngine.Object.FindObjectOfType<CoriumClient>()==null)
+                new GameObject("CORIUM 2.000").AddComponent<CoriumClient>();
+        }
+        void Awake(){
+            try{
+                Application.targetFrameRate=60;
+                Screen.orientation=ScreenOrientation.LandscapeLeft;
+                font=Resources.Load<Font>("Corium/NanumGothic-Bold");
+                menu=gameObject.AddComponent<Camera>();
+                menu.clearFlags=CameraClearFlags.SolidColor;menu.backgroundColor=Ink;menu.cullingMask=0;
+                if(!UnityEngine.Object.FindObjectOfType<AudioListener>())gameObject.AddComponent<AudioListener>();
+                sounds=gameObject.AddComponent<FieldAudio>();
+                muted=PlayerPrefs.GetInt(Prefix+"mute")==1;sounds.enabled=!muted;
+                game=new Rules();lobby=game.Lobby();
+                if(lobby.units.Length!=80)throw new Exception("Elite roster");
+                foreach(var u in lobby.units)roster.Add(u.id,u);
+                elites=new Atlas("Elites");troopers=new Atlas("Troops");
+                TryImportLegacy();
+                ChooseFaction(Mathf.Clamp(PlayerPrefs.GetInt(Prefix+"team"),0,3));
+                ChooseStage(Mathf.Clamp(PlayerPrefs.GetInt(Prefix+"stage",1),1,20));
+            }catch(Exception e){Fail(e);}
+        }
+        void Fail(Exception e){error=e.Message;Debug.LogException(e);}
+        void ChooseStage(int n){
+            stage=n;backdrop=Resources.Load<Texture2D>("Corium/Atlas/"+Plates[Zone]);
+            PlayerPrefs.SetInt(Prefix+"stage",n);
+        }
+        void ChooseFaction(int n){
+            house=n;deck.Clear();inspect="";
+            string saved=PlayerPrefs.GetString(Prefix+Team,"");
+            foreach(var id in saved.Split(','))if(roster.TryGetValue(id,out var e)&&e.faction==Team&&!deck.Contains(id))deck.Add(id);
+            if(deck.Count!=5){deck.Clear();deck.AddRange(Array.Find(lobby.starters,s=>s.faction==Team).ids);}
+            PlayerPrefs.SetInt(Prefix+"team",n);
+        }
+        void Save(){if(deck.Count==5)PlayerPrefs.SetString(Prefix+Team,string.Join(",",deck));PlayerPrefs.Save();}
+        void Alert(string s){message=s;messageUntil=Time.realtimeSinceStartup+2;}
+        void Enter(bool train=false){
+            try{
+                if(deck.Count!=5){Alert("엘리트 5기를 편성하세요");return;}
+                Save();Cleanup();practice=train;lesson=0;
+                frame=game.Start(new BattleConfig{stage=stage,seed=UnityEngine.Random.Range(1,int.MaxValue),
+                    faction=Team,squad=deck.ToArray()});
+                menu.enabled=false;stats=editing=finished=paused=dock=enemyDock=confirmExit=press=false;
+                pending=selected=message="";tab=role=0;
+                previousPlan=null;arena=new GameObject("테리토스 "+stage);
+                field=arena.AddComponent<Battlefield>();actors=arena.AddComponent<Actors>();
+                field.Show(frame);Preview();actors.Show(frame,field,selected);sounds.ResetEvents();
+            }catch(Exception e){Fail(e);}
+        }
+        void Cleanup(){
+            if(sounds)sounds.ResetEvents();if(arena){arena.SetActive(false);Destroy(arena);}
+            Models.Clear();frame=null;arena=null;field=null;actors=null;
+            if(menu)menu.enabled=true;
+        }
+        void OnDestroy(){Cleanup();game?.Dispose();}
+        void OnApplicationPause(bool value){if(value&&frame!=null)paused=true;press=false;if(value)PlayerPrefs.Save();}
+        void OnApplicationFocus(bool value){if(!value)press=false;}
+        bool Issue(string type,int x=-1,int y=-1,string id=null,string action=null,int index=-1,bool on=false,string key=null){
+            if(!Active)return false;
+            if(!IsExercise(type,action,frame.corps[role].role,index,on)){
+                if(lesson==2&&!on)Alert("이미 선택한 광산은 유지하세요");
+                else Alert(directions[lesson]);
+                return false;
+            }
+            var op=new OrderData{type=type,id=id??selected,x=x,y=y,action=action,index=index,on=on,key=key,
+                round=frame.round,role=frame.corps[role].role};
+            try{
+                if(!game.Order(JsonUtility.ToJson(op))){
+                    Alert(type=="attack"||type=="guard"?"정박지와 사거리, 남은 행동을 확인하세요":"지금은 이 명령을 내릴 수 없습니다");return false;
+                }
+                if(WaitForPractice)lesson++;
+                previousPlan=null;frame=game.Snapshot();pending="";message="";
+                if(type=="deploy"){selected=id;dock=false;enemyDock=false;}
+                if(type=="withdraw"&&Selected==null)selected="";
+                return true;
+            }catch(Exception e){Fail(e);return false;}
+        }
+        void Layout(){
+            area=Screen.safeArea;
+            if(area.width<1||area.height<1)area=new Rect(0,0,Screen.width,Screen.height);
+            scale=Mathf.Min(area.width/1080f,area.height/535f);
+            w=area.width/scale;h=area.height/scale;
+        }
+        Vector2 UI(Vector2 screen)=>new Vector2((screen.x-area.xMin)/scale,(area.yMax-screen.y)/scale);
+        void Tap(Vector2 screen){
+            if(!field.Pick(screen,out var x,out var y))return;
+            if(stats){stats=false;return;}
+            if(pending!=""){
+                if(Issue(pending,x,y))field.Select(x,y);
+                return;
+            }
+            var unit=Array.Find(frame.actors,a=>a.side==0&&a.motion!="retreat"&&a.cx==x&&a.cy==y&&!string.IsNullOrEmpty(a.id)&&a.hp>0);
+            selected=unit?.id??"";field.Select(x,y);
+            pending="";if(unit!=null)return;
+            var group=Array.Find(frame.actors,a=>a.cx==x&&a.cy==y&&a.hp>0);
+            if(group!=null&&string.IsNullOrEmpty(group.id)){
+                role=Math.Max(0,Array.FindIndex(frame.corps,r=>r.role==group.role));
+                if(group.side==0){dock=true;tab=0;}
+                else Alert("적 "+frame.corps[role].label+" · "+Tiers[group.tier]+" "+group.members.Count(m=>m.hp>0)+"기");
+            }else if(group!=null&&roster.TryGetValue(group.id,out var e))Alert(e.name+" · "+e.role+" · "+Mathf.CeilToInt(group.hp));
+        }
+        string previousPlan;
+        int availableTiles=-1;
+        bool CanPlan=>frame.phase=="command"&&!frame.houses[0].ready&& !dock&&!enemyDock;
+        void Preview(){
+            string who=CanPlan?selected:"";
+            string key=who+"/"+pending+"/"+frame.round;
+            if(previousPlan==key)return;
+            previousPlan=key;availableTiles=-1;
+            if(who==""){field.Plan(null,0);return;}
+            var p=game.Preview(who);
+            var cells=pending=="move"?p.move:pending=="attack"?p.attack:p.path;
+            availableTiles=cells?.Length??0;
+            field.Plan(cells,pending=="move"?(byte)160:pending=="attack"?(byte)255:(byte)64);
+        }
+        void Gesture(){
+            var pos=(Vector2)Input.mousePosition;
+            if(Input.touchCount>1){press=false;return;}
+            if(Input.GetMouseButtonDown(0)){
+                Vector2 ui=UI(pos);
+                press=ui.y>65&&ui.y<h-97&&ui.x>0&&ui.x<w&&!dock&&!enemyDock;
+                origin=last=pos;dragging=false;
+            }
+            if(!press)return;
+            if((pos-origin).sqrMagnitude>100*scale*scale)dragging=true;
+            if(Input.GetMouseButton(0)&&dragging){
+                field.Orbit((pos.x-last.x)*180f/area.width);last=pos;
+            }
+            if(Input.GetMouseButtonUp(0)){press=false;if(!dragging)Tap(pos);}
+        }
+        void Update(){
+            Layout();
+            if(error!=""||frame==null)return;
+            if(Input.GetKeyDown(KeyCode.Escape)){
+                if(stats){stats=false;return;}
+                if(dock||enemyDock){dock=enemyDock=false;return;}
+                if(pending!=""){pending="";return;}
+                paused=!paused;confirmExit=false;
+            }
+            if(!Active){press=false;return;}
+            try{
+                Gesture();
+                if(CanPlan&&Selected!=null&&!stats){
+                    if(Input.GetKeyDown(KeyCode.Alpha1))pending="move";
+                    if(Input.GetKeyDown(KeyCode.Alpha2))pending="attack";
+                }
+                var previous=frame.phase;
+                if(!WaitForPractice){
+                    game.Tick(Mathf.Min(.25f,Time.unscaledDeltaTime));frame=game.Snapshot();
+                }
+                if(frame.phase!=previous){pending="";dock=enemyDock=false;}
+                if(Selected==null){stats=false;if(selected!="")field.Select(-1,-1);selected="";pending="";}
+                field.Show(frame);Preview();actors.Show(frame,field,selected);
+                if(!muted)sounds.Sample(frame);
+                if(frame.winner>=0&&!finished){
+                    finished=true;
+                    if(!practice&&frame.winner==0){PlayerPrefs.SetInt(Prefix+Team+".win."+stage,1);Save();}
+                }
+            }catch(Exception e){Fail(e);}
+        }
+    }
+}

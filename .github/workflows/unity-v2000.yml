@@ -1,0 +1,85 @@
+name: CORIUM 2.000 Unity Web
+on:
+  push:
+    branches: [unity-v2000]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corium-unity-v2000-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      editor: ${{ steps.entitlement.outputs.available }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Assemble verified 2.000 source project
+        run: python3 tools/unity-v2/prepare.py
+      - name: Test all 20 stages and compare the original campaign worker
+        run: node --test tools/unity-v2/*.test.mjs
+      - name: Verify Unity licensing availability
+        id: entitlement
+        env:
+          LIC: ${{ secrets.UNITY_LICENSE }}
+          EMAIL: ${{ secrets.UNITY_EMAIL }}
+          PASS: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [[ -n "$LIC" && -n "$EMAIL" && -n "$PASS" ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Unity Editor credentials unavailable. Only the project source and campaign checks were completed." >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::Web player compilation skipped. No Unity Editor license configured."
+          fi
+      - name: Package the import-ready project
+        run: cd unity && zip -qr CORIUM-Unity-2.000.zip Corium
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-unity-2.000-source
+          path: unity/CORIUM-Unity-2.000.zip
+          retention-days: 14
+  unity-web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    needs: verify
+    if: needs.verify.outputs.editor == 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: python3 tools/unity-v2/prepare.py
+      - name: Compile, validate in Unity and build Web player
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity/Corium
+          unityVersion: '6000.3.30f1'
+          targetPlatform: WebGL
+          buildMethod: Corium.V2.Editor.CoriumBuild.BuildWeb
+          versioning: None
+          chownFilesTo: runner
+          allowDirtyBuild: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-unity-2.000-web
+          path: |
+            unity/Corium/Build-Web
+            Build-Web
+          if-no-files-found: error
+          retention-days: 14
