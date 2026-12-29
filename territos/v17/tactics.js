@@ -360,8 +360,7 @@ function closeToken(){
   Feedback.leave(overlay,()=>{overlay.classList.remove('open');overlay.replaceChildren()});
 }
 function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
-// Keep the original token visible until every plane of the same rank has
-// decoded. The small hand view shares the assets, but never runs a tilt loop.
+// Decode one foil face before covering the common image.
 ;(()=>{
   if(typeof document==='undefined'||!document.addEventListener)return;
   const reduced=()=>document.documentElement.classList.contains('reduceFx')||
@@ -407,15 +406,10 @@ function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
     if(!Number.isInteger(r)||r<1||r>6||token.hasAttribute('data-minted'))return;
     const src=img.src,id=token.dataset.reverse||new URL(src).pathname.match(/\/([UBAM]\d{2})\.webp$/)?.[1];
     if(!id)return;
-    const url=file=>new URL('regalia/'+file+'.webp?v=1781',src).href;
-    const die=id[0]+r;
-    const planes=[['--die',die+'-die'],['--trim',die+'-trim']];
-    if(!token.dataset.reverse)planes.push(['--bust',id+'-'+r]);
-    const layers=await Promise.all(planes.map(([,name])=>ready(url(name))));
+    const name=token.dataset.reverse?id[0]+r+'-back':id+'-'+r;
+    const image=await ready(new URL('regalia/'+name+'.webp?v=1783',src).href);
     if(!img.isConnected||img.parentElement!==token||img.src!==src||Number(token.dataset.coat)!==r)return;
-    for(const [index,[prop]] of planes.entries())
-      token.style.setProperty(prop,'url("'+layers[index].src+'")');
-    if(r>=2)token.dataset.relief='';
+    token.style.setProperty('--foil','url("'+image.src+'")');
     token.dataset.minted='';
   }
   document.addEventListener('load',e=>{
@@ -423,10 +417,9 @@ function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
   },true);
 })();
 
-// Real DOM layers also survive a drag clone, including the gilded pin.
+// The original image stays in place as a fallback and preserves hit geometry.
 function vaultEtch(coat){
-  return '<i class="tokenSlab" aria-hidden="true"></i><i class="tokenBust" aria-hidden="true"></i>'+
-    '<i class="tokenInlay'+(coat>=4?' vaultEtch':'')+'" aria-hidden="true"></i>';
+  return '<i class="tokenInlay'+(coat>=4?' vaultEtch':'')+'" aria-hidden="true"></i>';
 }
 
 function tokenFinish(u,personal,preview){
@@ -461,7 +454,7 @@ function handToken(u,index){
 function tokenBack(u,selected=null,personal=false,preview){
   const {coat}=tokenFinish(u,personal,preview);
   const plate=coat?'data-coat="'+coat+'" data-reverse="'+u.id+'"':'';
-  const reverseLayers=coat?'<i class="tokenSlab" aria-hidden="true"></i><i class="tokenInlay" aria-hidden="true"></i>':'';
+  const reverseLayers=coat?vaultEtch(coat):'';
   const caption=coat?u.id+' · '+TreasuryBook.finishes[coat]:u.id;
   const value=k=>u[k];
   const stats=[['체력',u.hp],['공격',Number(value('atk').toFixed(2))],['방어',Number((100*value('defense')).toFixed(2))+'%'],['사거리',value('rng')],['이동',value('mov')],['공속',displayAttackSpeed(value('spd'))]];
