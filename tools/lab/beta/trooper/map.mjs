@@ -4,9 +4,8 @@ import {installMapView} from './map-view.mjs';
 
 function seasonMap(n,training=false){
   if(training)return {...lessonLayout(n),boardSize:8};
-  // Clockwise NW, NE, SE, SW. A half-turn exchanges the small mines in
-  // pairs. The four middle cells alternate ownership of the rich deposit.
-  // Each pair of cover positions is mirrored around the board centre.
+  // The second mine is always west, the third east. Alternate NW–SE
+  // and SW–NE across stages, keeping the two flanks a half-turn apart.
   const plans=[
     [44,32,73, [14,35]], [54,23,62,[41,15,36]], [45,32,73,[42,14,51]],
     [45,22,63,[14,24,52]], [55,23,72,[41,15,36,24]],
@@ -20,15 +19,15 @@ function seasonMap(n,training=false){
     [45,23,72,[14,24,52,33,41]]
   ];
   const [rich,nw,ne,cover]=plans[n-1];
+  const flank=n%2?nw:99-ne;
   const cell=k=>[Math.floor(k/10),k%10];
-  return {boardSize:10,mines:[rich,nw,ne,99-nw,99-ne].map(cell),
+  return {boardSize:10,mines:[rich,flank,99-flank].map(cell),
     obstacles:cover.flatMap(k=>[cell(k),cell(99-k)])};
 }
 
 function phaseMap(source,one) {
   let s=one(source,'function seasonMap(n){',seasonMap.toString()+'\nfunction lessonLayout(n){');
-  return s.replace('공명이 세 광산을 순환합니다','공명이 다섯 광산을 순환합니다')
-    .replace('// Fixed per-stage deposits:', '// Scripted lessons only. Fixed per-stage deposits:');
+  return s.replace('// Fixed per-stage deposits:', '// Scripted lessons only. Fixed per-stage deposits:');
 }
 
 function footprint(s) {
@@ -37,14 +36,13 @@ function footprint(s) {
 }
 
 function hazards(s,one) {
-  // Validate connectivity against the actual layout, including isolated
-  // terrain QA and lesson previews without a live battle.
-  s=one(s,'function connected(mines,obstacles){','function connected(mines,obstacles){\n    const n=mines.length===3?8:10;');
-  const part=s.slice(s.indexOf('function connected(mines,obstacles){'),s.indexOf('function drop(env){'));
+  // Both layouts have three deposits. Board size is independent of mine count.
+  s=one(s,'function connected(mines,obstacles){','function connected(mines,obstacles,n=fieldSize()){');
+  const part=s.slice(s.indexOf('function connected(mines,obstacles,n=fieldSize()){'),s.indexOf('function drop(env){'));
   s=one(s,part,part.replaceAll('y*8+x','y*n+x').replaceAll('64','n*n')
     .replace('open[i]%8,open[i]>>3','open[i]%n,Math.floor(open[i]/n)')
     .replace('x>7||y<0||y>7','x>=n||y<0||y>=n').replace('x<8&&y>=0&&y<8','x<n&&y>=0&&y<n'));
-  return one(s,'order:[0,1,2],','order:Array.from({length:state?.mines?.length||5},(_,i)=>i),')
+  return one(s,'order:[0,1,2],','order:Array.from({length:state?.mines?.length||3},(_,i)=>i),')
     .replace('const walls=Array.from(state.wallCells,k=>[k%8,k>>3]);',
       'const n=fieldSize(),walls=Array.from(state.wallCells,k=>[k%n,Math.floor(k/n)]);')
     .replace('for(let y=0;y<8;y++)for(let x=0;x<8;x++){','for(let y=0;y<n;y++)for(let x=0;x<n;x++){')
@@ -77,7 +75,7 @@ function makeStage(n,training=false){return seasonMap(n,training)}`);
     `const n=fieldSize(),lo=n/2-2,hi=n/2+1;
   return site===0||site===2?(y===(site===0?n-1:0)&&x>=lo&&x<=hi):(x===(site===1?n-1:0)&&y>=lo&&y<=hi);`);
   s=one(s,"openingSite%2?(x<4?'W':'E'):(y<4?'N':'S');",
-    "openingSite%2?(x<(mines.length===5?5:4)?'W':'E'):(y<(mines.length===5?5:4)?'N':'S');");
+    "openingSite%2?(x<fieldSize()/2?'W':'E'):(y<fieldSize()/2?'N':'S');");
   s=s.replaceAll('y*8+x','y*fieldSize()+x').replaceAll(/\b([npt])\.y\*8\+\1\.x/g,'$1.y*fieldSize()+$1.x')
     .replaceAll(/\b([xyv])<8\b/g,'$1<fieldSize()')
     .replaceAll(/\btile\.([xy])>=8/g,'tile.$1>=fieldSize()')
@@ -119,7 +117,6 @@ export async function installMap(patch,one){
     ['beta-portal.js',portal],
     ['territos/v17/shell.js',s=>s
       .replace("Array.from({length:9},(_,i)=>'M0 '+i+'h8M'+i+' 0v8')","Array.from({length:11},(_,i)=>'M0 '+i+'h10M'+i+' 0v10')")
-      .replace('보라색 소형 광산 2곳','보라색 소형 광산 4곳')
       .replace('matrix(.71 .40 -.71 .40 0 -3.2)','matrix(.568 .32 -.568 .32 0 -3.2)')
       .replace('<rect width="8" height="8" fill="currentColor"','<rect width="10" height="10" fill="currentColor"')
       .replace('세 광산에서 각각 한 번 이상','서로 다른 광산 3곳에서 각각 한 번 이상')]

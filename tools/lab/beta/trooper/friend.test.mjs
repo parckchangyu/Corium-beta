@@ -13,7 +13,7 @@ function room(){
 test('friendly worker validates every squad command and exchanges the two views',()=>{
   const e=room(),s=e.state();
   assert.equal(s.boardSize,10);
-  assert.equal(s.mines.length,5);
+  assert.equal(s.mines.length,3);
   for(const side of [0,1]){
     s.corium[side]=2500;
     const send=(action,extra={})=>e.act(side,{type:'corps',role:'guard',action,...extra});
@@ -22,9 +22,9 @@ test('friendly worker validates every squad command and exchanges the two views'
     assert.equal(send('buy'),true);
     assert.equal(send('tier'),true);
     assert.equal(send('target',{index:8,on:true}),false);
-    assert.equal(send('target',{index:5,on:true,role:'mining'}),false);
+    assert.equal(send('target',{index:3,on:true,role:'mining'}),false);
     for(const role of ['guard','rush','control','support','sniper','fire']){
-      for(const index of [0,5])for(const on of [true,false])
+      for(const index of [0,3])for(const on of [true,false])
         assert.equal(send('target',{index,on,role}),false);
     }
     const index=s.mineSelection[side].findIndex(on=>!on);
@@ -40,6 +40,10 @@ test('friendly worker validates every squad command and exchanges the two views'
     assert.equal(local.corps[1].mining.targets.some(Boolean),false);
     assert.equal(local.corps[1].mining.preferred,undefined);
     assert.equal(local.boardSize,10);
+    assert.deepEqual(local.mines,s.mines);
+    assert.deepEqual(local.mineFaces.map(group=>group.length),[2,1,1]);
+    assert.equal(local.mineSelection[0].length,3);
+    assert.equal(e.act(side,{type:'mine',index:3,on:true}),false);
     assert.equal(local.corps[1].guard.tier,s.corps[1-side].guard.tier);
     assert.equal(local.corps[1].guard.level,s.corps[1-side].guard.level);
     assert.equal(local.corps[1].guard.targets.some(Boolean),false);
@@ -75,4 +79,31 @@ test('automatic deployment and combat replay identically for either clock subdiv
         t.members.map(m=>[m.hp,m.nextAt,m.strike?.at])])};
   };
   assert.deepEqual(play([20]),play(Array(80).fill(.25)));
+});
+
+test('both seats can reinforce during action, but a new elite cannot react until the following command',()=>{
+  const e=room(),s=e.state();
+  s.corium=[900,900];s.left=.05;e.step(.12);
+  assert.equal(s.phase,'action');
+  for(const side of [0,1]){
+    const [id]=side?s.enemyHand:s.hand;
+    const [x,y]=[[4,9],[9,4],[4,0],[0,4]][s.site[side]];
+    const buy={type:'corps',role:'rush',action:'buy'};
+    assert.equal(e.act(side,{...buy,phase:'command'}),false);
+    assert.equal(e.act(side,buy),true);
+    assert.equal(e.act(side,{...buy,action:'tier'}),false);
+    assert.equal(e.act(side,{type:'deploy',id,x,y}),true);
+    const cp=s.captains.at(-1);
+    assert.equal(cp.waitingRound,s.round);
+    for(const type of ['evade','pursue','withdraw','ultimate','guard'])
+      assert.equal(e.act(side,{type,id,deployment:cp.deployment}),false);
+    const own=FriendCodec.decode(project(s,side));
+    assert.ok(own.captains.some(u=>u.side===0&&u.id===id&&u.waitingRound===s.round));
+  }
+  e.step(.2);
+  assert.ok(s.troops.filter(t=>t.role==='rush').every(t=>t.stepAt!=null));
+  e.step(s.actionDeadline-s.time+.1);
+  assert.equal(s.phase,'command');
+  for(const cp of s.captains)
+    assert.ok(e.act(cp.side,{type:'withdraw',id:cp.id,deployment:cp.deployment}));
 });

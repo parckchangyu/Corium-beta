@@ -10,6 +10,8 @@ export async function installCore(patch,one){
       'if(u.members)TrooperCorps.hurt(u,env.rules.damage,center);else u[key]=Math.max(0,before-env.rules.damage);');
   }
   function abilities(s){
+    s=one(s,'function status(u,id,planning=false){',
+      "function status(u,id,planning=false){\n    if(waitingForCommand(u))return {name:'PHASE LOCKED'};");
     s=one(s,'target.hp-target.curhp:target.maxhp-target.hp;', 'target.hp-target.curhp:target.members?TrooperCorps.missing(target):target.maxhp-target.hp;');
     return one(s,'else t.hp+=actual;','else if(t.members)TrooperCorps.heal(t,actual);else t.hp+=actual;');
   }
@@ -22,6 +24,32 @@ export async function installCore(patch,one){
     if(file==='campaign-study.js')s=actives(abilities(pulse(s)));
     const put=(a,b)=>{s=one(s,a,b)};
     const after=(a,b)=>put(a,a+'\n  '+b);
+    // Reinforcements enter on the live board. Only squads are operational
+    // immediately. An elite joins the ordinary command cycle next round.
+    put("function deployElite(side,id,t){\n  if(!canManageField()||state.phase!=='command'||state.ready[side])return false;",
+      `function waitingForCommand(u){
+  return !!u&&state.phase==='action'&&u.waitingRound===state.round;
+}
+function canDeployNow(side){
+  return canManageField()&&state.winner===null&&(state.phase==='command'?!state.ready[side]:!!state.corps);
+}
+function deployElite(side,id,t){
+  if(!canDeployNow(side))return false;`);
+    after('const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;',
+      `if(state.phase==='action'){
+    cp.waitingRound=state.round;cp.commands=[];cp.actionIndex=0;
+    cp.autoMoveLeft=cp.autoShotsLeft=0;
+    cp.motion=motionPlan(cp);cp.motion.fireBudget=0;
+  }`);
+    after('function canPursue786(u){','if(waitingForCommand(u))return false;');
+    put('fixed(t)||t.motion?.freeAimCancelled','waitingForCommand(t)||fixed(t)||t.motion?.freeAimCancelled');
+    put('if(stationary&&!holder.motion?.forcedSteps?.length){','if(stationary&&!waitingForCommand(holder)&&!holder.motion?.forcedSteps?.length){');
+    after('function canWithdraw(cp){','if(waitingForCommand(cp))return false;');
+    after('function available(u){','if(waitingForCommand(u))return false;');
+    after('function handEligible(side=0){',"if(state.phase!=='command')return false;");
+    put('if(!u.live||!skill(u))continue;','if(!u.live||waitingForCommand(u)||!skill(u))continue;');
+    put("const speed=FieldAbilities.stat(cp,'spd');","if(waitingForCommand(cp))continue;\n    const speed=FieldAbilities.stat(cp,'spd');");
+    put("toast(cp.name+' 출격');updateHUD()", "toast(cp.name+(waitingForCommand(cp)?' 출격 · 다음 커맨드부터 명령 가능':' 출격'));updateHUD()");
     put('for(let side=0;side<2;side++){for(let i=0;i<3;i++)spawnTrooper(side,i===0)}',
       "if(state.matchMode==='tutorial'&&!scenario.squadTraining){for(let side=0;side<2;side++)for(let i=0;i<3;i++)spawnTrooper(side,i===0)}else TrooperCorps.init();");
     after('function setMineRoute(side,i,on){',"if(state.corps)return TrooperCorps.order(side,'mining','target',i,on);");

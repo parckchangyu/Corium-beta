@@ -132,23 +132,15 @@ function renderer(s,one){
 function regional(s,one){
   const toLand=i=>'((ore?.['+i+']??0)-(i.boardSize-1)/2)*8/i.boardSize';
   return one(s,'u.deposits.value[j].set((ore?.[0]??0)-3.5,(ore?.[1]??0)-3.5,ore?power:0);',
-    'u.deposits.value[j].set('+toLand(0)+','+toLand(1)+',ore?power:0);')
-    .replace('uniform vec3 deposits[3]','uniform vec3 deposits[5]')
-    .replace('for(int j=0;j<3;j++){\n        vec2 delta=land-deposits', 'for(int j=0;j<5;j++){\n        vec2 delta=land-deposits')
-    .replace('u.deposits={value:Array.from({length:3}', 'u.deposits={value:Array.from({length:5}')
-    .replace('for(let j=0;j<3;j++){\n        const ore=e.state', 'for(let j=0;j<5;j++){\n        const ore=e.state');
+    'u.deposits.value[j].set('+toLand(0)+','+toLand(1)+',ore?power:0);');
 }
 function scenery(s,one){
   return one(s,'const deposits=scene.mines||[];',`const deposits=scene.mines||[];
     const local=q=>(q-(i.boardSize-1)/2)*8/i.boardSize;`)
     .replace("key==='corium-mine-floor-v2'", "key.startsWith('corium-mine-floor-v2')")
-    .replace('uniform vec4 mineral[3]','uniform vec4 mineral[5]')
     .replace('uniform vec4 coverRock[7]','uniform vec4 coverRock[16]')
-    .replace('for(int j=0;j<3;++j){\n      vec2 d=p-mineral','for(int j=0;j<5;++j){\n      vec2 d=p-mineral')
     .replace('for(int j=0;j<7;++j){','for(int j=0;j<16;++j){')
-    .replace('const minerals=Array.from({length:3}','const minerals=Array.from({length:5}')
     .replace('const cover=Array.from({length:7}','const cover=Array.from({length:16}')
-    .replace('for(let j=0;j<3;j++){\n      const pos=deposits[j]', 'for(let j=0;j<5;j++){\n      const pos=deposits[j]')
     .replace('(pos?.[0]??0)-3.5,(pos?.[1]??0)-3.5','local(pos?.[0]??0),local(pos?.[1]??0)')
     .replace('pos[0]-3.5,pos[1]-3.5','local(pos[0]),local(pos[1])');
 }

@@ -63,7 +63,7 @@ export async function installTroopers(output,{preview=false}={}){
   await installRender(patch,one);
   cpSync(source,asset('assets/three/squads'),{recursive:true});
   for(const item of touched)if(/\.m?js$/.test(item))execFileSync(process.execPath,['--check',asset(item)],{stdio:'inherit'});
-  metadata.corps={models:models.length,board:10,mines:5,roles:7,groupSizes:[3,2,1],eliteRevival:false};
+  metadata.corps={models:models.length,board:10,mines:3,roles:7,groupSizes:[3,2,1],eliteRevival:false};
   writeFileSync(file,JSON.stringify(metadata,null,2)+'\n');
   console.log('Squads installed',metadata.corps);
 }

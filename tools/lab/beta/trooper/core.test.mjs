@@ -22,15 +22,54 @@ function exercise(id,stageId=1,team='union',enemy='astra'){
     }
   };
   const position=(t,x,y)=>Object.assign(t,{x,y,ix:x,iy:y,move:0});
-  assert.equal(s.boardSize,10);assert.equal(s.mines.length,5);assert.equal(s.troops.length,2);
+  assert.equal(s.boardSize,10);assert.equal(s.mines.length,3);assert.equal(s.troops.length,2);
   for(const side of [0,1]){
     const [m]=role('mining',side);
     assert.equal(m.members.length,3);assert.equal(m.hp,105);
     assert.equal(m.members.every(v=>v.hp===35),true);assert.ok(inHomeBerth(m));
   }
+  if(id==='reinforce'){
+    s.corium=[1200,1200];s.round=11;
+    const leader=s.squadIds[0][0];
+    if(!s.hand.includes(leader)){
+      const i=s.library.indexOf(leader);assert.ok(i>=0);
+      [s.hand[0],s.library[i]]=[s.library[i],s.hand[0]];
+    }
+    const before=s.hand.find(id=>id!==leader);
+    assert.ok(deployElite(0,before,{x:3,y:9}));
+    const veteran=s.captains.at(-1);
+    phaseAction();
+    assert.equal(canWithdraw(veteran),true);
+    for(const action of ['cap','tier','recall','target'])assert.equal(send('mining',action,0,true),false);
+    assert.equal(send('fire','buy'),true);
+    const fresh=role('fire')[0],paid=s.corium[0];
+    assert.ok(deployElite(0,leader,{x:5,y:9}));
+    const officer=s.captains.at(-1),charge=officer.energy;
+    assert.equal(s.corium[0],paid-deployCost(0,leader));
+    assert.equal(deployElite(0,leader,{x:4,y:9}),false);
+    assert.ok(waitingForCommand(officer));
+    assert.equal(canWithdraw(officer),false);
+    assert.equal(canPursue786(officer),false);
+    assert.equal(CaptainOrders.available(officer),false);
+    assert.equal(FieldAbilities.status(officer,'C09').name,'PHASE LOCKED');
+    assert.equal(FieldAbilities.playerSkill(0,officer,null,'C09'),false);
+    tick(BATTLE_STEP);
+    assert.ok(fresh.stepAt!=null,'New squad takes a step immediately');
+    for(let i=0;i<12;i++)tick(BATTLE_STEP);
+    assert.equal(officer.energy,charge);
+    assert.equal(officer.shotsFired,0);
+    assert.deepEqual([officer.x,officer.y],[5,9]);
+    assert.equal(s.phase,'action');
+    for(let i=0;i<Math.ceil(CFG.action/BATTLE_STEP)&&s.phase==='action';i++)tick(BATTLE_STEP);
+    assert.equal(s.phase,'command');
+    assert.equal(waitingForCommand(officer),false);
+    assert.ok(canPlan(officer)&&CaptainOrders.available(officer));
+    assert.ok(planMove(officer,{x:5,y:8}));
+    return;
+  }
   if(id==='opening'){
     const m=role('mining')[0];
-    assert.equal(send('mining','target',5,true),false);
+    assert.equal(send('mining','target',3,true),false);
     assert.equal(send('fire','target',6,true),false);
     assert.equal(send('garbage','buy'),false);
     assert.equal(send('mining','target',0,'true'),false);
@@ -40,7 +79,7 @@ function exercise(id,stageId=1,team='union',enemy='astra'){
     assert.equal(send('fire','buy'),false);
     s.corium[0]++;
     s.ready[0]=true;assert.equal(send('fire','buy'),false);
-    s.ready[0]=false;s.phase='action';assert.equal(send('fire','buy'),false);s.phase='command';
+    s.ready[0]=false;s.phase='action';assert.equal(send('fire','cap'),false);s.phase='command';
     assert.equal(send('fire','buy'),true);assert.equal(s.corium[0],0);
     assert.equal(s.coriumSpent[0],price);
     const f=role('fire')[0];assert.equal(f.hp,90);assert.equal(f.members[0].atk,5);
@@ -81,26 +120,26 @@ function exercise(id,stageId=1,team='union',enemy='astra'){
   s.corium=[100000,100000];
   if(id==='single'){
     const squad=role('mining')[0];
-    assert.ok(send('mining','target',4,true));
-    assert.equal(squad.mine,4);
+    assert.ok(send('mining','target',1,true));
+    assert.equal(squad.mine,1);
     assert.ok(send('mining','target',0,true));
     assert.equal(squad.mine,0);
     corps.hurt(squad,squad.hp/2);
     assert.ok(send('mining','recall'));
-    assert.ok(send('mining','target',4,false));
-    assert.ok(send('mining','target',4,true));
+    assert.ok(send('mining','target',1,false));
+    assert.ok(send('mining','target',1,true));
     assert.equal(squad.mine,null);
     cycle(squad,85);
-    assert.equal(squad.mine,4);
+    assert.equal(squad.mine,1);
     assert.equal(squad.hp,squad.maxhp);
-    for(const i of [0,3,4])assert.ok(send('mining','target',i,false));
+    for(const i of [0,1,2])assert.ok(send('mining','target',i,false));
     assert.equal(squad.mine,null);
     const [enemy]=role('mining',1);
     corps.hurt(enemy,enemy.hp);corps.replenish(new Set([1]));
     assert.ok(corps.apply(1,'mining','target',2,true));
     assert.ok(corps.apply(1,'mining','buy'));
     assert.equal(role('mining',1)[0].mine,2);
-    for(const i of [1,2,4])assert.ok(send('mining','target',i,true));
+    for(const i of [0,1,2])assert.ok(send('mining','target',i,true));
     assert.ok(send('mining','cap'));assert.ok(send('mining','cap'));
     for(let n=0;n<4;n++)assert.ok(send('mining','buy'));
     assert.deepEqual(corps.info(0,'mining').assigned.filter(Boolean).sort(),[1,2,2]);
@@ -275,7 +314,7 @@ function exercise(id,stageId=1,team='union',enemy='astra'){
       if(r==='mining'){
         for(let i=0;i<s.mines.length;i++)if(!corps.info(side,r).targets[i])
           assert.ok(corps.apply(side,r,'target',i,true));
-        assert.deepEqual(corps.info(side,r).assigned.slice(0,s.mines.length),[2,2,2,2,2]);
+        assert.deepEqual(corps.info(side,r).assigned.slice(0,s.mines.length).sort(),[3,3,4]);
       }
     }
     assert.equal(s.troops.length,140);
@@ -413,6 +452,7 @@ const run=new Function('self','globalThis','Math','setTimeout','performance','as
   code+';return ('+exercise.toString()+')')({}, {},Object.create(Math),()=>{},{now:()=>0},assert);
 for(const [id,name] of Object.entries({
   opening:'Opening, mining, surviving members, no automatic depot repair and invalid orders',
+  reinforce:'Action reinforcements launch squads now and lock only new elites until the next command',
   single:'The manually routed miner honors the newest choice after a purchase or repair',
   automatic:'Both sides auto-deploy all six combat roles independently of mining, reject manual orders and never auto-spend',
   line:'Fighters form a spread-out front despite having just one friendly mining route',

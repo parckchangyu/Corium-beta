@@ -115,7 +115,7 @@ function launchRoom(mapId,seed,players){
         if(op.drawCount!==undefined&&op.drawCount!==state.handExchanges[side])return false;
         return swapFullHand(side,random[side]);
       case 'corps':{
-        if(!state.corps||typeof TrooperCorps==='undefined'||!command||
+        if(!state.corps||typeof TrooperCorps==='undefined'||!command&&op.action!=='buy'||
            !TrooperCorps.roles.includes(op.role)||
            !['target','buy','cap','tier','recall'].includes(op.action))return false;
         return TrooperCorps.apply(side,op.role,op.action,op.index,op.on);
@@ -140,7 +140,8 @@ function launchRoom(mapId,seed,players){
       case 'cancel':if(op.key==='sail')return sail(side,null);break;
     }
     const u=find(side,op.id);
-    if(!u||op.deployment!==undefined&&op.deployment!==u.deployment)return false;
+    if(!u||op.deployment!==undefined&&op.deployment!==u.deployment||
+       state.phase==='action'&&u.waitingRound===state.round)return false;
     // Reactions are immediate, tied to one deployment, and never take a
     // destination or victim from a client. Keep the old C09 wire alias.
     const legacyDodge=op.type==='skill'&&op.skill==='C09';

@@ -20,7 +20,7 @@ INSTALL = r"""()=>{
   startBase({mode:'campaign',test:true,sites:[0,2],campaignDifficulty:false,environmentSeed:343,
     openingFunds:[4000,4000],enemyDeck:SQUAD_STARTERS.astra.slice()},
     1,{deck:SQUAD_STARTERS.union.slice(),prefFaction:'union'});
-  check(state?.boardSize===10&&state.mines.length===5,'Campaign map not installed');
+  check(state?.boardSize===10&&state.mines.length===3,'Campaign map not installed');
   if(typeof BattleCinema!=='undefined')BattleCinema.finish();
   const seedState=state;
   state.pause=true;
@@ -33,7 +33,7 @@ INSTALL = r"""()=>{
     const sc={...seedState,...map,stageId:stage,site:[site,(site+2)%4],voyages:[],hand:[],enemyHand:[],squadIds:[],
       captains:[],troops:[],mineFaces:mineWorkTiles(map.mines,stage,site),
       environment:{kind:sectorFor(stage).mechanic,rocks:[],cues:[],rules:{period:3},revision:0}};
-    if(sc.environment.kind==='vein'){sc.environment.current=4;sc.environment.next=3}
+    if(sc.environment.kind==='vein'){sc.environment.current=2;sc.environment.next=1}
     if(stage===4||stage===5){
       sc.hullHits=[null,{at:sc.elapsed-.2,amount:56,from:{x:8,y:9}}];
       sc.carrierHP=[800,stage===4?744:0];

@@ -271,7 +271,7 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.797'
+          test "$(jq -r .version "$review/three-build.json")" = '1.798'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
           jq -e '(.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$review/assets/three/elite-glb-manifest.json" >/dev/null
           python3 -m venv "$RUNNER_TEMP/facing"
@@ -313,8 +313,8 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.797'
-          jq -e '.corps.models==84 and .corps.board==10 and .corps.mines==5 and .corps.eliteRevival==false' "$RUNNER_TEMP/three-player/three-build.json" >/dev/null
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.798'
+          jq -e '.corps.models==84 and .corps.board==10 and .corps.mines==3 and .corps.eliteRevival==false' "$RUNNER_TEMP/three-player/three-build.json" >/dev/null
           (
             cd "$RUNNER_TEMP/three-player/assets/three/squads"
             jq -e '(.models | length)==84' manifest.json >/dev/null

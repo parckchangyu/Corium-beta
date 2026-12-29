@@ -16,6 +16,7 @@ def check_layout(page):
     failures = page.evaluate("""()=>{
       const m=$('modal'),r=m.getBoundingClientRect();
       const bad=[...m.querySelectorAll('button')].filter(b=>{
+        if(b.closest('[hidden]'))return false;
         const t=b.getBoundingClientRect();
         return t.x<0||t.y<0||t.right>innerWidth+.1||t.bottom>innerHeight+.1||
           t.width<30||t.height<30||b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1||
@@ -41,18 +42,28 @@ def exercise(page,out):
     page.evaluate("()=>{if(typeof BattleCinema!=='undefined')BattleCinema.finish()}")
     for w,h in [(844,390),(568,320),(667,375),(932,430),(1366,768)]:
         page.set_viewport_size(dict(width=w,height=h))
-        for tab in ['ops','up','buy']:
+        assert page.locator('#modal [data-carrier-page]').all_text_contents()==['채굴','생산','업그레이드','이동']
+        for tab in ['ops','buy','up','sail']:
             tap('[data-carrier-page='+tab+']')
             if out and (w==844 or w==568 or w==1366):
                 page.screenshot(path=out/f'dock-{w}-{tab}.png')
             check_layout(page)
             if tab=='ops':
-                assert page.locator('#modal [data-target]').count()==5
-                assert page.locator('#modal [data-target]:not([data-mine])').count()==0
-                tap('[data-corps-role=guard]')
-                assert page.locator('#modal [data-target]').count()==0
-                check_layout(page)
-                tap('[data-corps-role=mining]')
+                assert page.locator('#modal [data-mine]:visible').count()==3
+                assert page.locator('#modal [data-corps-role]:visible').count()==0
+                assert page.locator('#modal [data-corps-action=recall]').count()==0
+            elif tab=='sail':
+                assert page.locator('#modal [data-sail]:enabled').count()==2
+                assert page.locator('#modal [data-berth-state=home]').is_disabled()
+                assert page.locator('#modal [data-berth-state=enemy]').is_disabled()
+            else:
+                assert page.locator('#modal [data-corps-role]:visible').count()==7
+    for site in (1,3):
+        tap('[data-sail="'+str(site)+'"]')
+        assert page.evaluate("state.events.find(e=>e.type==='carrier'&&!e.side).site")==site
+    tap('[data-sail="3"]')
+    assert page.evaluate("!state.events.some(e=>e.type==='carrier'&&!e.side)")
+    tap('[data-carrier-page=buy]')
     assert page.locator('#modal [data-recruit]').is_disabled()
     # Combat squads only expose their automatic orders and optional recall.
     # Switching roles must never mutate the mining route.
@@ -61,26 +72,25 @@ def exercise(page,out):
     assert page.evaluate("TrooperCorps.info(0,'fire').count===1")
     tap('[data-carrier-page=up]');tap('[data-corps-action=cap]');tap('[data-corps-action=tier]')
     assert page.evaluate("TrooperCorps.info(0,'fire').tier===2&&TrooperCorps.info(0,'fire').cap===3")
-    tap('[data-carrier-page=buy]');tap('[data-recruit]');tap('[data-carrier-page=ops]')
+    tap('[data-carrier-page=buy]');tap('[data-recruit]')
     for role in ['guard','rush','control','sniper','support','fire']:
         tap('[data-corps-role='+role+']')
         assert page.locator('#modal [data-target]').count()==0
-        assert page.locator('#modal .squadAuto b').text_content()=='AI 자동 교전'
+        assert 'AI 자동 교전' in page.locator('#modal .squadNote').text_content()
         assert page.locator('#modal [data-corps-action=recall]').is_disabled()
     assert page.evaluate('state.mineSelection[0]')==routes
     if out:page.screenshot(path=out/'dock-combat.png')
     page.evaluate("TrooperCorps.hurt(state.troops.find(t=>t.role==='fire'),60);updateHUD()")
     tap('[data-corps-action=recall]')
     assert page.evaluate("TrooperCorps.info(0,'fire').repairing===1")
-    tap('[data-corps-role=mining]')
-    assert page.locator('#modal .squadAuto').count()==0
+    tap('[data-carrier-page=ops]')
     tap('[data-target="0"]')
     assert page.evaluate('state.mineSelection[0]')==[not routes[0],*routes[1:]]
-    tap('[data-corps-role=sniper]')
+    tap('[data-carrier-page=up]');tap('[data-corps-role=sniper]')
     assert page.locator('#modal [data-target]').count()==0
     tap('.cmdClose')
     page.evaluate('showCarrier()')
-    assert page.locator('#modal [data-corps-role=mining]').get_attribute('aria-pressed')=='true'
+    assert page.locator('#modal [data-corps-role]:visible').count()==0
     assert page.locator('#modal [data-target="0"]').get_attribute('aria-pressed')==str(not routes[0]).lower()
     tap('[data-hand]')
     assert page.evaluate("drawer")
@@ -90,9 +100,25 @@ def exercise(page,out):
     check_layout(page)
     page.evaluate('hidePanels();phaseAction();showCarrier()')
     assert page.locator('#modal [data-target]:enabled').count()==0
-    tap('[data-carrier-page=buy]')
-    assert page.locator('#modal [data-recruit]').is_disabled()
-    tap('.cmdClose')
+    tap('[data-carrier-page=sail]')
+    assert page.locator('#modal [data-sail]:enabled').count()==0
+    tap('[data-carrier-page=buy]');tap('[data-corps-role=guard]')
+    tap('[data-recruit]')
+    assert page.evaluate("TrooperCorps.info(0,'guard').count===1")
+    assert page.locator('#modal [data-corps-action=recall]').is_disabled()
+    tap('[data-hand]')
+    assert page.evaluate("drawer&&state.phase==='action'")
+    token=page.locator('#tags [data-deploy]').first.bounding_box()
+    target=page.evaluate("""()=>{const p=viewEnv().gridPoint(4,9),r=c.getBoundingClientRect();
+        return {x:r.left+p.x,y:r.top+p.y}}""")
+    page.mouse.move(token['x']+token['width']/2,token['y']+token['height']/2)
+    page.mouse.down()
+    page.mouse.move(target['x'],target['y'],steps=8)
+    page.mouse.up()
+    assert page.evaluate("state.captains.some(cp=>!cp.side&&waitingForCommand(cp))")
+    page.evaluate("showCaptain(state.captains.find(cp=>!cp.side))")
+    assert page.locator('#modal [data-action-command]:enabled').count()==0
+    assert '다음 커맨드' in page.locator('#modal').inner_text()
     print('Dock layout and controls passed',flush=True)
 
 def train(page,names):
@@ -100,14 +126,14 @@ def train(page,names):
     # those events and ticks live, but avoid redundant repaints in SwiftShader.
     page.evaluate("()=>{mute=true;scenePaintDue=()=>false}")
     page.locator('.homeLinks [data-page=training]').tap()
-    for name,actions in [('09D',['next','next','tile','tile','next','play','tile','next','[data-mode=attack]',
+    for name,actions in [('09D',['next','next','tile','[data-carrier-page=sail]','[data-sail="1"]','next','play','tile','next','[data-mode=attack]',
                                 'tile','next','play']),
                          ('09E',['produce','hold','answer0','play','answer1','answer0','play']),
                          ('09C',['[data-hand]','shuffle','next','answer0','next','[data-mode=move]','tile',
                                 'answer0','next','play','deploy']),
                          ('01',['next','tile','next','tile','next','tile','tile','next','turn','next']),
-                         ('09A',['tile','next','[data-corps-role=fire]','[data-carrier-page=buy]','[data-recruit]',
-                                '[data-carrier-page=ops]','[data-corps-action=recall]','play']),
+                         ('09A',['tile','next','[data-carrier-page=buy]','[data-corps-role=fire]','[data-recruit]',
+                                'next','[data-corps-action=recall]','play']),
                          ('09B',['[data-carrier-page=up]','[data-corps-action=cap]','[data-carrier-page=buy]',
                                 '[data-recruit]','[data-carrier-page=up]','[data-corps-action=tier]',
                                 '[data-carrier-page=ops]','[data-target="0"]']),

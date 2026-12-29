@@ -8,7 +8,7 @@ const engine=readFileSync(join(process.env.CORIUM_PLAYER,'campaign-study.js'),'u
 const check=Function('self','assert','kind',engine+'\n;('+verify.toString()+')(kind);');
 function verify(kind){
   mute=true;
-  const lesson=kind==='lesson',n=lesson?8:10,count=lesson?3:5;
+  const lesson=kind==='lesson',n=lesson?8:10,count=3;
   const cycle=new Set(),sizes=new Set(),layouts=new Set();
   for(let stageId=1;stageId<=20;stageId++)for(let seat=0;seat<4;seat++){
     const sites=[seat,(seat+2)%4];
@@ -18,6 +18,13 @@ function verify(kind){
     start(settings,stageId,{prefFaction:'union',deck:SQUAD_STARTERS.union.slice()});
     assert.equal(state.boardSize,n);
     assert.equal(state.mines.length,count);
+    if(!lesson){
+      const [rich,left,right]=state.mines;
+      assert.ok(rich.every(x=>x===4||x===5));
+      assert.ok(left[0]<5 && right[0]>=5);
+      assert.equal(left[1]<5,!!(stageId%2));
+      assert.deepEqual(right,left.map(x=>9-x));
+    }
     assert.deepEqual(state.mineFaces.map(f=>f.length),[2,...Array(count-1).fill(1)]);
     const points=state.mineFaces.flat(),deposits=state.mines.map(([x,y])=>({x,y}));
     const labels=[...state.mines,...state.obstacles].map(([x,y])=>cellKey({x,y}));
@@ -33,6 +40,7 @@ function verify(kind){
     const berths=[0,1,2,3].flatMap(border);
     assert.equal(new Set(berths.map(cellKey)).size,16);
     for(const p of berths)assert.ok(valid(p.x,p.y));
+    const opening=[];
     for(const [side,site] of sites.entries()){
       const slots=border(site);
       assert.ok(slots.every(p=>inHomeBerth({side},p)));
@@ -43,8 +51,10 @@ function verify(kind){
       assert.equal(open.length,count);
       assert.equal(open.filter(Boolean).length,1);
       assert.equal(d[open.findIndex(Boolean)],Math.min(...d.slice(1)));
-      sizes.add(Math.min(...d.slice(1)));
+      opening.push(Math.min(...d.slice(1)));
+      sizes.add(opening.at(-1));
     }
+    if(!lesson)assert.equal(opening[0],opening[1],'Mirrored small-mine approaches');
     const distance=buildOreDistances(border(seat));
     assert.equal(distance.length,n*n);
     for(let y=0;y<n;y++)for(let x=0;x<n;x++){
@@ -81,9 +91,9 @@ function verify(kind){
   }
   assert.ok(cycle.has('outer'));
   if(!lesson){
-    assert.ok(layouts.size>=18);
-    assert.ok([...sizes].every(v=>v>=1&&v<=2));
+    assert.equal(layouts.size,20);
+    assert.deepEqual([...sizes].sort(),[1,2,3]);
   }
 }
-test('20 stages × four seats: lanes, five deposits, collision, weather and supply routes',()=>check({},assert,'field'));
+test('20 stages × four seats: lanes, three deposits, collision, weather and supply routes',()=>check({},assert,'field'));
 test('Scripted lessons: original sites, mines, routing and regional mechanics',()=>check({},assert,'lesson'));
