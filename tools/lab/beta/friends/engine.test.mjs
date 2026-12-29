@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createEngine,isValidSquad} from './engine.mjs';
+import {project} from './view.mjs';
+import './codec.js';
 
 const source=readFileSync(join(process.env.CORIUM_PLAYER,'campaign-study.js'),'utf8');
 const player=(level=1,faction='union',prefix='U')=>({
@@ -235,6 +237,44 @@ for(const side of [0,1]){
     }
   });
 
+  test('seat '+side+' · pursuit follows the real dodging unit and spends only its own cooldown',()=>{
+    const e=room(),s=e.state(),u=deploy(e,side),v=deploy(e,1-side);
+    s.troops=[];s.mines=[];s.obstacles=[];s.environment.rocks=[];s.wallCells.clear();
+    Object.assign(u,{x:3,y:3});Object.assign(v,{x:4,y:3});
+    const chase={type:'pursue',id:u.id,deployment:u.deployment};
+    const evade={type:'evade',id:v.id,deployment:v.deployment};
+    assert.equal(e.act(side,chase),false);
+    assert.equal(e.act(1-side,evade),false);
+    assert.ok(e.act(side,{type:'attack',id:u.id,target:{id:v.id,side:v.side}}));
+    commit(e);e.step(.05);
+    assert.equal(u.shotsFired,1);
+    assert.equal(e.act(1-side,{...evade,queued:true}),false);
+    assert.ok(e.act(1-side,evade));
+    assert.equal(e.act(1-side,evade),false);
+    const energy=u.energy,ammo=u.autoShotsLeft,key=side+'/'+u.id+'/pursue';
+    assert.equal(e.act(1-side,chase),false);
+    for(const extra of [{queued:true},{retarget:true},{phase:'command'},{round:s.round+1},
+      {deployment:undefined},{deployment:v.deployment},{x:0,y:0},{target:{id:v.id,side:v.side}},
+      {skill:'C09'},{type:'skill',skill:'pursue'}])assert.equal(e.act(side,{...chase,...extra}),false);
+    assert.equal(s.cooldowns[key],undefined);
+    assert.ok(e.act(side,chase));
+    assert.equal(e.act(side,chase),false);
+    assert.equal(u.energy,energy);
+    assert.equal(u.autoShotsLeft,ammo);
+    assert.equal(s.cooldowns[key].round,s.round+3);
+    for(const seat of [0,1]){
+      const view=FriendCodec.decode(JSON.parse(JSON.stringify(project(s,seat))));
+      const owner=side^seat,unit=view.captains.find(c=>c.side===owner);
+      assert.equal(unit.chase786.deployment,v.deployment);
+      assert.equal(view.cooldowns[owner+'/'+u.id+'/pursue'].round,s.round+3);
+      assert.equal(view.cooldowns[(1-owner)+'/'+v.id+'/C09'].round,s.round+3);
+    }
+    const hp=v.curhp;
+    e.step(2);
+    assert.ok(v.curhp<hp);
+    assert.ok(Math.max(Math.abs(u.x-v.x),Math.abs(u.y-v.y))<=u.rng);
+  });
+
   for(const [skill,faction,prefix,slot] of [
     ['PU05','union','U',5],['PA08','astra','A',8],['PB05','black_comet','B',5],['PA05','astra','A',5]
   ]){
@@ -261,7 +301,8 @@ for(const side of [0,1]){
       assert.equal(e.act(side,{...legacy,queued:true}),false);
       assert.equal(e.act(side,{...legacy,retarget:true}),false);
       const ownHp=u.curhp,foeHp=foe.curhp;
-      assert.deepEqual(u.activeSkills,['C09',skill]);
+      assert.deepEqual(u.activeSkills,[skill]);
+      assert.deepEqual(u.actionCommands,['evade','pursue']);
       u.energy=100;
       assert.equal(e.act(side,{...op,target:{id:'U99',side:1}}),false);
       assert.equal(s.castQueue.length,0);

@@ -136,8 +136,10 @@ def check_energy(page):
     step(0)
     page.locator('#training [data-next]').tap()
     step(1)
-    assert page.locator('[data-skills]').count()==1
-    page.locator('[data-skills="C09"]').tap()
+    assert page.locator('[data-skills]').count()==0
+    assert page.locator('[data-action-command]').all_text_contents()==['긴급 회피','추격']
+    assert page.locator('[data-action-command="pursue"]').is_disabled()
+    page.locator('[data-action-command="evade"]').tap()
     step(2)
     assert page.evaluate("""()=>{
         const [u,enemy]=state.captains;

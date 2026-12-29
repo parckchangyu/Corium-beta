@@ -183,5 +183,5 @@ for(const [owner,name,range,shape,sequence,brief] of signatures784){
     ...(actions.some(a=>['dash','join','retreat'].includes(a))?['이동']:[]),...(intrinsic[owner]?['상시 효과']:[])]};
   entries.set(id,{rule,tuning});
   FieldAbilities.registerSkill(rule);rule.baseIcon='skill-'+icon;
-  unit.personalPassives=[];unit.activeSkills=['C09',id];unit.skillId=id;
+  unit.personalPassives=[];unit.activeSkills=[id];unit.actionCommands=['evade','pursue'];unit.skillId=id;
 }

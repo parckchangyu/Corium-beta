@@ -272,7 +272,7 @@ def headquarters(p):
     p.locator('.homeLinks [data-page="archive"]').click()
     assert p.locator('.menuLeft button:visible').all_inner_texts()==names
     assert p.locator('[data-rule="0"]').get_attribute('aria-pressed')=='true'
-    assert p.locator('[data-rule]').count()==27 and not p.locator('[data-archive]').count()
+    assert p.locator('[data-rule]').count()==28 and not p.locator('[data-archive]').count()
     nav=p.locator('.guideLayout nav')
     assert nav.evaluate('n=>n.scrollWidth>n.clientWidth')
     def topic(label):
@@ -299,8 +299,11 @@ def headquarters(p):
     assert '적중' in topic('타격 판정')
     assert p.locator('#archiveBody strong').all_inner_texts()==['100%','200%','0%','0%']
     assert '자율 교전' in topic('예측과 자율') and p.locator('.followBoards figure').count()==3
+    rules=topic('액션 명령')
+    assert all(word in rules for word in ['긴급 회피','추격','직접','3라운드','남은 횟수'])
     rules=topic('스킬')
-    assert all(word in rules for word in ['고유 스킬','에너지가 100','긴급 회피','직접','필살기'])
+    assert all(word in rules for word in ['고유 스킬','에너지가 100','필살기'])
+    assert '긴급 회피' not in rules and '추격' not in rules
     p.locator('#menuShop').click()
     assert p.locator('.packs .packArt').first.locator('img').count()==1
     assert '모나크 인장' in p.locator('.packs').inner_text() and '확률' not in p.locator('.packs').inner_text()

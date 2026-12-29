@@ -229,7 +229,12 @@ function exercise(){
     assert.ok(!u.order);
     assert.equal(u.shotsFired,1);
     assert.equal(u.autoMoveLeft,mov);
+    assert.equal(canPursue786(u),false);
     run(40);
+    assert.equal(u.autoMoveLeft,mov);
+    assert.equal(u.shotsFired,1);
+    assert.equal(pursue786(u),true);
+    run(12);
     assert.equal(u.autoMoveLeft,mov-1);
     assert.equal(u.shotsFired,2);
     assert.equal(u.autoShotsLeft,attackCount(u)-2);
@@ -295,7 +300,73 @@ function exercise(){
     assert.ok(trace.some(row=>row.length===8&&!row.includes('/')&&row.at(-1)));
     return trace;
   }
-  return {idleAndMove,priorities,sight,chain,walk,approach,contest,controls,noRedirect,empty,campaign};
+  function pursuit(){
+    const trace=[];
+    // A second target on the next square cannot steal the lock. Switching
+    // from commanded fire also cannot reset the volley timer.
+    for(const manual of [true,false]){
+      const {s,u,hold}=field(),v=hold('A03',4,4);
+      if(manual)assert.ok(planAttack(u,v,v));
+      assert.equal(pursue786(u),false);
+      phaseAction();run(1);
+      assert.equal(u.shotsFired,1);
+      const saved=u.autoShotsLeft,energy=u.energy,first=cellKey(u);
+      const due=manual?u.tileNextAt:u.motion.nextShot;
+      v.x=6;
+      run(3);
+      assert.equal(cellKey(u),first);
+      assert.equal(u.shotsFired,1);
+      s.orders400={U01:{focus:'elite',posture:'hold'}};
+      assert.ok(pursue786(u));
+      assert.equal(pursue786(u),false);
+      assert.equal(u.motion.nextShot,due);
+      assert.equal(u.autoShotsLeft,saved);
+      assert.equal(pursuitLeft786(u),3);
+      assert.equal(u.energy,energy);
+      const other=hold('A01',3,5);
+      other.motion=motionPlan(other);other.autoShotsLeft=0;
+      run(75);
+      assert.ok(u.shotsFired>1&&u.shotsFired+u.autoShotsLeft===attackCount(u));
+      assert.equal(u.order.originalDeployment,v.deployment);
+      assert.equal(other.curhp,other.hp);
+      assert.equal(u.motion.autoSteps.length,2);
+      assert.equal(u.autoMoveLeft,0);
+      assert.equal(cellKey(u.post785),first);
+      trace.push([u.shotsFired,u.x,u.y,v.curhp]);
+      assert.ok(FieldAbilities.playerSkill(0,u,null,'C09'));
+      assert.equal(u.chase786,null);
+      assert.equal(pursuitLeft786(u),3);
+      commandStart();
+      assert.equal(cellKey(u),first);
+      const replacement=makeCaptain(u.id,u.side,u.x,u.y);
+      for(let i=2;i<=4;i++){
+        s.round=i;assert.equal(pursuitLeft786(replacement),4-i);
+      }
+    }
+    {
+      const {s,u,hold}=field(),v=hold('A01',4,4);
+      phaseAction();run(1);
+      v.live=false;
+      hold(v.id,4,4);
+      assert.equal(pursue786(u),false);
+      assert.equal(pursuitLeft786(u),0);
+      assert.equal(u.chase786,null);
+    }
+    {
+      const {s,u}=field();
+      spawnTrooper(0);spawnTrooper(1);
+      const [ally,foe]=s.troops;
+      Object.assign(ally,{x:1,y:1,serial:7});
+      Object.assign(foe,{x:4,y:4,serial:7,hp:9999});
+      assert.ok(planAttack(u,foe,foe));phaseAction();run(1);
+      assert.equal(pursuitTarget786(u),foe);
+      foe.x=5;
+      assert.ok(pursue786(u));
+      assert.equal(resolveFoe786(u,u.chase786),foe);
+    }
+    return trace;
+  }
+  return {pursuit,idleAndMove,priorities,sight,chain,walk,approach,contest,controls,noRedirect,empty,campaign};
 }
 
 const engines=[runtime(false),runtime(true)];
@@ -334,4 +405,8 @@ test('A commanded tile stays fixed after a kill even for assault units',()=>{
 });
 test('Live AI in both seats moves, approaches and engages under identical player and study clocks',()=>{
   assert.equal(...engines.map(e=>JSON.stringify(e.campaign())));
+});
+
+test('Manual pursuit shares ammo, pace and regroup point across player and worker, tracks one deployment and respects cooldowns',()=>{
+  assert.equal(...engines.map(e=>JSON.stringify(e.pursuit())));
 });

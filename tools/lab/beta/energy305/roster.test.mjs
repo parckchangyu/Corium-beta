@@ -58,22 +58,28 @@ if(player)test('Packaged index, reverse links, squad suggestions and signature s
     CoriumEnergy:{skill:energy.skill,detail:()=>''}
   });
   const rows=book.entries(),actives=rows.filter(s=>s.kind==='active');
-  assert.equal(actives.length,81);
+  assert.equal(actives.length,80);
+  assert.ok(!rows.some(s=>s.id==='C09'||s.name==='추격'));
+  assert.deepEqual(Array.from(book.categories.active),['고유']);
   for(const s of actives){
-    const manual=s.id==='C09',facts=Object.fromEntries(book.facts(s));
-    const owners=units.filter(u=>manual||energy.skill(u)===s.id);
+    const facts=Object.fromEntries(book.facts(s));
+    const owners=units.filter(u=>energy.skill(u)===s.id);
+    assert.equal(s.category,'고유');
+    assert.equal(s.holders.length,1);
     assert.deepEqual(Array.from(s.holders,u=>u.id).sort(),Array.from(owners,u=>u.id).sort(),s.id);
-    assert.equal(facts['에너지'],manual?undefined:'100');
-    assert.equal(facts['재사용'],manual?'3라운드':undefined);
+    assert.equal(facts['에너지'],'100');
+    assert.equal(facts['재사용'],undefined);
     assert.ok(!facts['예약 시전']);
-    if(!manual)assert.doesNotMatch(s.description,/누르면|직접 사용|예약 시전/);
+    assert.doesNotMatch(s.description,/누르면|직접 사용|예약 시전/);
   }
   const strike=actives.find(s=>s.id==='PU05');
   assert.ok(strike.tags.includes('제어')&&book.activeSummary(strike).includes('기절'));
   assert.equal(book.searchUnits(units,'기절').length,actives.filter(s=>s.description.includes('기절')).length);
   for(const u of units){
     const {passive,active}=book.unitSkills(u);
-    assert.deepEqual(Array.from(active,s=>s.id),['C09',energy.skill(u)]);
+    assert.deepEqual(Array.from(u.actionCommands),['evade','pursue']);
+    assert.deepEqual(Array.from(u.activeSkills),['P'+u.id]);
+    assert.deepEqual(Array.from(active,s=>s.id),[energy.skill(u)]);
     assert.deepEqual(Array.from(rules.skills(u),s=>s.id),[energy.skill(u)]);
     assert.deepEqual(Array.from(passive,s=>s.id),Array.from(field.list(u),s=>s.id));
     assert.deepEqual(Array.from(passive,s=>s.id),[...new Set([

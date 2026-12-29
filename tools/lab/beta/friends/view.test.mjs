@@ -112,6 +112,7 @@ for(const seat of [0,1]){
     other.skillTargets={'skill/C01':target};other.ultimatePlan={tiles:[target]};
     other.order={kind:'attack',to:target};other.commands.push('skill/C01','attack');
     other.pursuitAim=target;other.motion={goal:target,path:[target]};
+    other.lastFoe786=other.chase786=target;
     s.castQueue.push({unit:other,side:1-seat,id:'C01',target});
     assert.equal(wire(s,seat),before);
     own.skillTargets={'skill/C05':other};s.damageCues.set(other,{source:own,target:other});

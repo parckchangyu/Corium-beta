@@ -98,16 +98,16 @@ try:
    passive_count=sum(s["kind"]=="passive" for s in expected_skills)
    assignment=page.evaluate("""id=>{
      const u=unitById(id),auto=CoriumEnergy.skill(u);
-     const pool=FieldAbilities.activeList(u).filter(s=>s.id!=='C09');
-     if(!auto||auto!==(pool.find(s=>s.faction)||pool[0])?.id)throw Error('Invalid auto skill '+id);
-     return [...FieldAbilities.list(u).map(s=>'passive/'+s.id),'active/C09','active/'+auto];
+     if(auto!=='P'+id||u.activeSkills.join()!==auto||u.actionCommands?.join()!=='evade,pursue')
+       throw Error('Invalid signature or action commands '+id);
+     return [...FieldAbilities.list(u).map(s=>'passive/'+s.id),'active/'+auto];
    }""",uid)
-   assert page.locator("#eliteSkillCount").inner_text()==f"패시브 {passive_count} · 회피 1 · 고유 1"
+   assert page.locator("#eliteSkillCount").inner_text()==f"패시브 {passive_count} · 고유 1"
    assert skill_keys==assignment,uid
-   assert buttons.nth(passive_count).get_attribute('aria-label').endswith('수동 회피 스킬')
+   assert buttons.count()==passive_count+1
    assert buttons.last.get_attribute('aria-label').endswith('고유 스킬')
    if uid=="B13":
-    assert buttons.locator("b").all_inner_texts()==["약탈","제압","긴급 회피","끌어 뜯기"]
+    assert buttons.locator("b").all_inner_texts()==["약탈","제압","끌어 뜯기"]
    assert buttons.locator("svg").count()==len(expected_skills)
    assert buttons.evaluate_all("bs=>bs.every(b=>b.getBoundingClientRect().height>0)")
    page.wait_for_function("document.querySelector('#sheetToken img')?.complete&&document.querySelector('#sheetToken img')?.naturalWidth>0")
@@ -150,7 +150,7 @@ try:
       const marks=[...el.querySelectorAll('.skillMarks button')],box=el.querySelector('.engraving').getBoundingClientRect();
       return new Set(marks.map(m=>m.dataset.skill)).size===marks.length
         && marks.every(m=>m.getBoundingClientRect().left>=box.left-1&&m.getBoundingClientRect().right<=box.right+1)
-        && new Set(marks.map(m=>m.offsetTop)).size===2;
+        && new Set(marks.map(m=>m.offsetTop)).size===1;
     }""")
     for kind in ("active","passive"):
      mark=reverse.locator(f'[data-kind="{kind}"]').last

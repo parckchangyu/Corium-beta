@@ -154,8 +154,8 @@ test('Stat lines keep the base, merge simultaneous modifiers and omit current HP
   const actor={curhp:12,hp:280,baseHealth785:260,baseAttack785:91,atk:97,defense:.15,mov:4,rng:1,spd:184};
   const show=()=>draw(actor,{stat:(u,k)=>u[k]+({atk:4,mov:-1,defense:.05,spd:-10}[k]||0)},n=>(n/10).toFixed(1));
   const html=show();
-  for(const entry of ['260<em class="buff">+20','91<em class="buff">+10','15%<em class="buff">+5%p','4<em class="debuff">-1','18.4<em class="debuff">-1'])assert.ok(html.includes(entry));
-  assert.ok(!html.includes('12 /')&&!html.includes('+0'));
+  for(const entry of ['260<em class="buff">+20','91<em class="buff">+10','15%<em class="buff">+5%','4<em class="debuff">-1','18.4<em class="debuff">-1'])assert.ok(html.includes(entry));
+  assert.ok(!html.includes('12 /')&&!html.includes('+0')&&!html.includes('%p'));
   actor.atk=80;
   assert.match(show(),/91<em class="debuff">-7/);
 });

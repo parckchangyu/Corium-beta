@@ -133,10 +133,16 @@ function launchRoom(mapId,seed,players){
     }
     const u=find(side,op.id);
     if(!u||op.deployment!==undefined&&op.deployment!==u.deployment)return false;
-    // Special attacks belong to the server clock. Only dodge accepts player input.
-    if(op.type==='skill'){
-      if(op.skill!=='C09'||state.phase!=='action'||op.queued||op.retarget||!u.activeSkills.includes('C09'))return false;
-      return FieldAbilities.playerSkill(side,u,null,'C09');
+    // Reactions are immediate, tied to one deployment, and never take a
+    // destination or victim from a client. Keep the old C09 wire alias.
+    const legacyDodge=op.type==='skill'&&op.skill==='C09';
+    if(legacyDodge||op.type==='evade'||op.type==='pursue'){
+      if(state.phase!=='action'||op.queued||op.retarget)return false;
+      if(!legacyDodge&&(op.deployment!==u.deployment||op.target!=null||
+         op.x!=null||op.y!=null||op.skill!=null))return false;
+      const command=legacyDodge?'evade':op.type;
+      if(!u.actionCommands?.includes(command))return false;
+      return command==='pursue'?pursue786(u):FieldAbilities.playerSkill(side,u,null,'C09');
     }
     const reference=op.target?.id!=null||op.target?.serial!=null;
     const body=reference?identify(op.target):null;

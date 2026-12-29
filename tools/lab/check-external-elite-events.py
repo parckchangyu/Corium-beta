@@ -106,7 +106,7 @@ try:
         print("Field motions:",json.dumps(data["observations"],ensure_ascii=False),flush=True)
         pg.evaluate("showMenu('skills')")
         pg.locator('.bookTabs [data-kind="active"]').click()
-        pg.locator('[data-skill-key="active/C09"]').first.click()
+        pg.locator('[data-skill-key="active/PU01"]').first.click()
         try:
             pg.wait_for_function("""()=>{
               const t=document.querySelector('#skillFrame')?.contentWindow?.CoriumThree;

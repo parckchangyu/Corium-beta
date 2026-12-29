@@ -21,7 +21,7 @@ const secretEffects=new Set(['trap','snare']);
 const hiddenSkill=id=>id==='SB02'||id==='FA05';
 const concealCue=v=>secretEffects.has(v.effect)||hiddenSkill(v.id)||hiddenSkill(v.s?.id);
 const opponentPlan=new Set((
-  'order commands route holdOrdered ultimatePlan pursuitAim pursuitMark skillTargets skillStarted '+
+  'order commands route holdOrdered ultimatePlan pursuitAim pursuitMark lastFoe786 chase786 skillTargets skillStarted '+
   'mode targetSkillId actionAt actionIndex motion exchangeLeader exchangeAt commandTransition '+
   'walkSlots watch guardFocus nextGuardAt pendingOrder plannedOrigin'
 ).split(' '));

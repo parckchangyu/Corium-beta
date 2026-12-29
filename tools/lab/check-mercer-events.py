@@ -80,9 +80,32 @@ with sync_playwright() as pw:
       return observations
     }""")
     pg.screenshot(path=str(out/'U01-field-combat.png'))
+    # Exercise the live button after an enemy leaves its target cell.
+    pg.evaluate("""()=>{
+      Object.assign(state,{phase:'command',captains:[],troops:[],skillSides:[],cooldowns:{},castQueue:[],
+        energyCombat:true,ready:[false,false],pause:false,events:[],tacticalStats:null});
+      state.wallCells.clear();state.environment.rocks=[];
+      const a=makeCaptain('U01',0,2,3),b=makeCaptain('U01',1,3,3);
+      state.captains=[a,b];
+      if(!planAttack(a,b,b)||!planGuard(b))throw Error('Pursuit setup');
+      phaseAction();battleTick(BATTLE_STEP);b.x=4;
+      showCaptain(a);
+      const panel=$('modal'),keys=[...panel.querySelectorAll('.commandActions>button')].map(b=>
+        b.dataset.mode||b.dataset.actionCommand||b.dataset.energySkill);
+      if(keys.slice(2,8).join()!=='move,attack,guard,evade,pursue,PU01')throw Error('Action order '+keys);
+      const cmd=k=>panel.querySelector('[data-action-command='+k+']');
+      if(cmd('pursue').disabled||a.shotsFired!==1)throw Error('Missing pursuit target');
+      const left=a.autoShotsLeft;
+      cmd('pursue').click();
+      if(a.chase786?.deployment!==b.deployment||a.autoShotsLeft!==left||cmd('evade').disabled||
+        !cmd('pursue').disabled||cmd('pursue').querySelector('em').textContent!=='3')throw Error('Action cooldown');
+      for(let i=0;i<15;i++){state.elapsed+=BATTLE_STEP;battleTick(BATTLE_STEP)}
+      if(a.x!==3||attackDistance(a,b)!==1)throw Error('No pursuit step');
+      hidePanels();
+    }""")
     pg.evaluate("showMenu('skills')")
     pg.locator('.bookTabs [data-kind="active"]').click()
-    pg.locator('[data-skill-key="active/C09"]').first.click()
+    pg.locator('[data-skill-key="active/PU01"]').first.click()
     pg.wait_for_function("document.querySelector('#skillFrame')?.contentWindow?.CoriumThree?.state().actors>=2")
     frame=pg.locator('#skillFrame').element_handle().content_frame()
     data['skillActors']=frame.evaluate("CoriumThree.actorInfo().map(a=>[a.id,a.signature])")

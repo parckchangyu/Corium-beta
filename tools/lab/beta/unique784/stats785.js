@@ -6,6 +6,6 @@
     const base=format(initial??cp[key]);
     const diff=Number((Number(format(current))-Number(base)).toFixed(2));
     const value=base+(key==='defense'?'%':'');
-    const delta=diff?'<em class="'+(diff>0?'buff':'debuff')+'">'+(diff>0?'+':'')+diff+(key==='defense'?'%p':'')+'</em>':'';
+    const delta=diff?'<em class="'+(diff>0?'buff':'debuff')+'">'+(diff>0?'+':'')+diff+(key==='defense'?'%':'')+'</em>':'';
     return '<div class="statLine"><span>'+label+'</span><b>'+value+delta+'</b></div>';
   }).join('');

@@ -18,7 +18,8 @@ function exercise(run){
   s.troops=[];s.captains=[];s.obstacles=[];s.environment.rocks=[];s.wallCells.clear();s.mines=[];
   function add(id,x,y,side=0){
     const u=makeCaptain(id,side,x,y);
-    assert.deepEqual(u.activeSkills,['C09',u.skillId]);
+    assert.deepEqual(u.activeSkills,[u.skillId]);
+    assert.deepEqual(u.actionCommands,['evade','pursue']);
     s.captains.push(u);return u;
   }
   const advance=n=>{for(let i=0;i<n;i++)tick(BATTLE_STEP)};

@@ -144,16 +144,19 @@ try:
       const assets=await fetch('./assets/three/unit-art-manifest-v1313.json').then(r=>r.json());
       if(!assets.passed||assets.unchangedModels!==60||assets.signaturePilot.join(',')!=='U01,B08,A01'||Object.keys(assets.units).length!==60||Object.keys(assets.troopers).length!==3)throw Error('Unit asset pack missing');
       const glyphs=[...SkillCatalog.entries(),...SkillCatalog.ultimates()].map(s=>symbols[s.icon]);
-      if(glyphs.length!==95||glyphs.some(d=>!d)||new Set(glyphs).size!==95)throw Error('Missing or duplicate skill symbols');
+      if(glyphs.length!==94||glyphs.some(d=>!d)||new Set(glyphs).size!==94)throw Error('Missing or duplicate skill symbols');
+      const commandGlyphs=[symbols['skill-C09'],symbols.pursue786];
+      if(commandGlyphs.some(d=>!d)||new Set([...glyphs,...commandGlyphs]).size!==96)throw Error('Missing or duplicate action command symbols');
       const royals=UNITS.filter(u=>u.faction==='monarch');
-      if(royals.length!==20||SkillCatalog.entries().filter(s=>s.kind==='active').length!==81||SkillCatalog.entries().filter(s=>s.kind==='passive').length!==10)throw Error('Season 1 roster or skills');
+      if(royals.length!==20||SkillCatalog.entries().filter(s=>s.kind==='active').length!==80||SkillCatalog.entries().filter(s=>s.kind==='passive').length!==10)throw Error('Season 1 roster or skills');
+      if(UNITS.some(u=>u.activeSkills.join()!=='P'+u.id||u.actionCommands?.join()!=='evade,pursue'))throw Error('Action commands and signature skills');
       await Promise.all(royals.map(async u=>{
         const pic=new Image();pic.src=PortraitArt.url(u.id);await pic.decode();
         if(!pic.naturalWidth||!tokenUrl(u).endsWith(u.id+'.webp?v=1423')||!tokenUrl(u,true).endsWith('monarch-back.webp?v=1423'))throw Error('Monarch token '+u.id);
       }));
       for(const u of UNITS.filter(u=>u.faction!=='monarch')){
         const a=byId.get(u.id),b=assets.units[u.id];
-        if(!a||!b||a.name!==u.name||a.faction!==u.faction||a.role!==u.role||a.stats.cost!==u.cost||a.signature!==b.signature||b.portraitStyle!=='illustrated-original'||b.tokenStyle!=='original-portrait-relief'||!a.skillIds.includes('C09')||u.activeSkills.join()!=='C09,P'+u.id||u.personalPassives.length||!PortraitArt.url(u.id).endsWith(u.id+'.webp?v=1503')||!tokenUrl(u).endsWith(u.id+'.webp?v=1419'))throw Error('Unit art/data mismatch '+u.id);
+        if(!a||!b||a.name!==u.name||a.faction!==u.faction||a.role!==u.role||a.stats.cost!==u.cost||a.signature!==b.signature||b.portraitStyle!=='illustrated-original'||b.tokenStyle!=='original-portrait-relief'||!a.skillIds.includes('C09')||u.personalPassives.length||!PortraitArt.url(u.id).endsWith(u.id+'.webp?v=1503')||!tokenUrl(u).endsWith(u.id+'.webp?v=1419'))throw Error('Unit art/data mismatch '+u.id);
       }
       const plan=await fetch('./assets/three/unit-art-v1313.json').then(r=>r.json());
       for(const [id,sig] of Object.entries(plan.contract.unchangedSignatures)){if(byId.get(id)?.signature!==sig)throw Error('Non-pilot model changed '+id)}
@@ -173,7 +176,7 @@ try:
     report["finale"]=runpy.run_path(str(Path(__file__).with_name("check-finale.py")))["check_finale"](page)
     report["relock"]=runpy.run_path(str(Path(__file__).with_name("check-relock.py")))["check_relock"](page)
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.785 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.786 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:215,B14:215,A14:220,M09:245};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -440,9 +443,9 @@ try:
         row.querySelector('[data-mode='+mode+']').replaceWith(b);
       }
       const hero=unitById('U05');
+      row.append(card({'action-command':'evade',status:'COOLDOWN'},'skill-C09','긴급 회피','2',120),
+        card({'action-command':'pursue',status:'COOLDOWN'},'pursue786','추격','3',0));
       row.insertAdjacentHTML('beforeend',EnergyHUD.chip(hero));
-      row.append(
-        card({skills:'C09',status:'COOLDOWN'},'speed','긴급 회피','2',120));
       return [...document.querySelectorAll('link[rel=stylesheet]')].map(l=>'<link rel="stylesheet" href="'+l.href+'">').join('')+
         '<div id="app"><div id="modal" class="open actionDock eliteDock">'+row.outerHTML+'</div></div>';
     }""")
@@ -555,11 +558,12 @@ try:
     assert page.locator('#skillRows .skillCard').evaluate_all("rows=>rows.map(b=>b.dataset.skillKey)")==[
         'ultimate/union','ultimate/black_comet','ultimate/astra','ultimate/monarch']
     page.locator('.bookTabs [data-kind="active"]').click()
-    assert page.locator('#skillRows .skillCard').first.get_attribute('data-skill-key')=='active/C09'
+    cards=page.locator('#skillRows .skillCard')
+    assert cards.count()==80 and page.locator('#skillRows .skillGroup h3').all_inner_texts()==['고유']
+    assert cards.evaluate_all("rows=>rows.every(b=>/^active\\/P[UBAM][0-9]{2}$/.test(b.dataset.skillKey))")
     assert page.evaluate("""()=>SkillCatalog.facts(SkillCatalog.entries().find(s=>s.id==='PU05'))
         .some(([key,value])=>key==='에너지' && value==='100')""")
-    assert page.evaluate("""()=>SkillCatalog.facts(SkillCatalog.entries().find(s=>s.id==='C09'))
-        .some(([key,value])=>key==='재사용' && value==='3라운드')""")
+    assert page.evaluate("()=>!SkillCatalog.entries().some(s=>s.id==='C09'||s.name==='추격')")
     active=page.evaluate("()=>SkillCatalog.entries().find(s=>s.id==='PU05'&&s.holders.length===1).id")
     page.locator(f'[data-skill-key="active/{active}"]').first.click()
     page.wait_for_function("()=>{const w=document.querySelector('#skillFrame')?.contentWindow;return w?.CoriumThree?.state().stage===0&&w.CoriumThree.state().actors>=2&&document.querySelector('#skillFrame').dataset.phase==='playing'}",timeout=30000)
