@@ -55,7 +55,7 @@ def stage(site, dst, endpoint):
 
     shutil.copytree(site, dst, ignore=check, copy_function=copy)
     html = (dst / 'unity-beta/index.html').read_text()
-    return bool(re.search(r'<meta\b[^>]*\bname=["\x27]corium-online["\x27]', html, re.I))
+    return bool(re.search(r'<meta\b[^>]*\bname=["\x27]corium-stage["\x27]', html, re.I))
 
 
 class Files(SimpleHTTPRequestHandler):
@@ -154,34 +154,28 @@ def battle(pages, number, native):
         if native:
             wait(p, """()=>{
               const el=document.querySelector('#corium-match'), w=el?.contentWindow;
-              return document.documentElement.dataset.onlineUnity==='playing'&&
-                getComputedStyle(el).opacity==='1'&&w?.CoriumOnline===true&&
-                w.coriumView==='battle'&&w.coriumLoaded>0&&w.coriumLoaded===w.coriumExpected&&
-                JSON.parse(w.CoriumGame.Snapshot()).captain===state.squadIds[0][0];
-            }""", timeout=100000)
+              if(document.documentElement.dataset.coriumStage!=='unity'||!w?.CoriumStage||
+                 w.CoriumOnline!==true||w.coriumView!=='battle'||!w.coriumLoaded||
+                 w.coriumLoaded!==w.coriumExpected)return false;
+              const frame=JSON.parse(w.CoriumGame.Snapshot());
+              return getComputedStyle(el).opacity==='1'&&getComputedStyle(el).pointerEvents==='none'&&
+                frame.matchMode==='friend'&&frame.captain===state.squadIds[0][0]&&
+                frame.hand.length===0&&Array.isArray(frame.camera?.poses);
+            }""", timeout=130000)
         else:
             wait(p, "globalThis.CoriumThree?.state().loadState==='ready'")
             assert not p.locator('#corium-match').count()
     print(f'Match {number}: both seats playing on {"Unity WebGL" if native else "web fallback"}', flush=True)
 
 
-def deploy(page, native):
+def deploy(page):
     wait(page, """()=>!FriendLink.waiting()&&state.hand.some(id=>deployCost(0,id)<=state.corium[0])""")
-    return page.evaluate("""native=>{
+    return page.evaluate("""()=>{
         const id=state.hand.find(id=>deployCost(0,id)<=state.corium[0]);
-        let accepted;
-        if(native){
-          const g=document.querySelector('#corium-match').contentWindow.CoriumGame;
-          const frame=JSON.parse(g.Snapshot());
-          if(!frame.hand.includes(id))throw Error('Missing projected hand');
-          accepted=g.Order(JSON.stringify({type:'deploy',id,x:-1,y:-1,round:frame.round}));
-        }else{
-          const berth=border(state.site[0]).find(p=>deploymentCell(0,p));
-          accepted=deployElite(0,id,berth);
-        }
-        if(!accepted)throw Error('Local order was rejected');
+        const berth=border(state.site[0]).find(p=>deploymentCell(0,p));
+        if(!berth||!deployElite(0,id,berth))throw Error('Local order was rejected');
         return id;
-    }""", native)
+    }""")
 
 
 def confirm(pages, ids, native):
@@ -198,19 +192,15 @@ def confirm(pages, ids, native):
     print('Both deployments confirmed from server projections', flush=True)
 
 
-def surrender(pages, seat, native):
+def surrender(pages, seat):
     loser = pages[seat]
-    if native:
-        assert loser.evaluate("document.querySelector('#corium-match').contentWindow.CoriumSurrender()")
-    else:
-        loser.evaluate('FriendField.surrender()')
-        tap(loser, '#friendBattleSheet button.danger')
+    loser.evaluate('FriendField.surrender()')
+    tap(loser, '#friendBattleSheet button.danger')
     for i, p in enumerate(pages):
         wait(p, """title=>FriendLink.room()?.status==='finished'&&
             document.getElementById('friendHeadline')?.textContent===title""",
              '패배' if i == seat else '승리', timeout=30000)
         assert '기권' in p.locator('#friendBattleSheet p').inner_text()
-        assert not p.locator('#corium-match').count()
         assert p.evaluate('!state?.receipt')
     print('Surrender and both result screens confirmed', flush=True)
 
@@ -231,18 +221,18 @@ def play(browser, root, endpoint, native):
         print('Canonical friend entry and invitation preview confirmed', flush=True)
         ready(host, guest)
         battle(pages, 1, native)
-        confirm(pages, [deploy(p, native) for p in pages], native)
-        surrender(pages, 1, native)
+        confirm(pages, [deploy(p) for p in pages], native)
+        surrender(pages, 1)
         vote = '#friendBattleSheet [data-rematch]'
         tap(host, vote)
         wait(guest, "FriendLink.room().votes?.[0]&&FriendLink.room().status==='finished'")
         tap(guest, vote)
         battle(pages, 2, native)
-        surrender(pages, 0, native)
+        surrender(pages, 0)
         for p in pages:
             tap(p, '#friendBattleSheet button')
             wait(p, """()=>!FriendField.active()&&!FriendLink.room()&&!state&&
-                !!document.querySelector('.friendLobby')&&!location.hash""")
+                !!document.querySelector('.friendLobby')&&!location.hash&&!document.querySelector('#corium-match')""")
         assert not errors, errors[:5]
         print('PASS private readiness, rematch, reversed results and return to lobby', flush=True)
     except Exception:

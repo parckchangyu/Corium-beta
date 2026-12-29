@@ -21,6 +21,12 @@ done
 export CORIUM_PLAYER="$PAGES" CORIUM_JS="$scratch/solo.js"
 node "$here/assemble.mjs" "$PAGES" "$scratch"
 node --test "$here/remote.test.mjs"
-jq -e '.version=="2.000" and .friend.renderer=="unity" and .engine==.friend.engine' "$PAGES/release.json" >/dev/null
+jq -e '.version=="2.000" and .interface=="account" and .renderer=="unity" and .friend.renderer=="unity" and .engine==.friend.engine' "$PAGES/release.json" >/dev/null
+for file in online.js territos/battle-v15.js territos/v17/stage-renderer.js territos/v16/stage-view.js; do
+    node --check "$PAGES/$file"
+done
+[[ $(find "$PAGES/territos/v17/tokens/regalia" -name '*.webp' -type f | wc -l) == 504 ]]
+grep -Fq 'id="flipToken"' "$PAGES/territos/v17/tactics.js"
+grep -Fq 'data-deploy=' "$PAGES/territos/v17/tactics.js"
 # No game-auth tokens are used to validate this release.
 CORIUM_FRIENDS_DEPLOY_HOOK="$hook" bash "$here/friend-gate.sh" "$PAGES"

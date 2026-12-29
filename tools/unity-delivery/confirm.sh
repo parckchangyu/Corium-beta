@@ -14,7 +14,7 @@ matches() {
 for pass in {1..80}; do
     if matches release.json release.json && matches '' index.html; then
         ready=true
-        for f in command.html online.js beta-portal.js campaign-study.js beta-build.json three-build.json assets/identity/beta/manifest.webmanifest unity-beta/index.html unity-beta/battle.js unity-beta/revision.json; do
+        for f in command.html online.js territos/battle-v15.js territos/v17/stage-renderer.js territos/v16/stage-view.js beta-portal.js campaign-study.js beta-build.json three-build.json assets/identity/beta/manifest.webmanifest unity-beta/index.html unity-beta/battle.js unity-beta/revision.json; do
             if ! matches "$f" "$f"; then ready=false; break; fi
         done
         if [[ "$ready" == true ]] &&

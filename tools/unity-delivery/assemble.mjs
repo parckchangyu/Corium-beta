@@ -24,7 +24,7 @@ assert(Number.isSafeInteger(u.run)&&u.run>0);
 assert.deepEqual([web.corps.board,web.corps.mines,web.corps.roles],[10,3,7]);
 const rel='r-'+u.source+'-'+u.run;
 const current=get('index.html');
-const renew=current.includes('data-beta-pages');
+const renew=current.includes('data-beta-pages')&&!current.includes('data-corium-release=');
 const archive='base-shell.txt';
 if(renew) put(archive,current);
 const base=get(archive);
@@ -34,6 +34,7 @@ if(!raw.includes('data-unified-boot'))put('unity-beta/boot.txt',raw);
 const rawUnity=get('unity-beta/boot.txt');
 assert(rawUnity.includes(rel+'/CoriumGame.js'));
 const capable=rawUnity.includes('<meta name="corium-online" content="1">');
+const stage=rawUnity.includes('<meta name="corium-stage" content="1">');
 const version=u.version;
 const engine=hash(get('campaign-study.js'));
 const {generate}=await import(pathToFileURL(join(generator,'generate.mjs')));
@@ -52,7 +53,7 @@ for(let stage=1;stage<=20;stage++){
   assert.equal(s.mines.length,3);assert.equal(s.houses.length,2);assert.equal(s.actors.length,2);
   assert.equal(s.stage,stage);
 }
-const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['root.html','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['camera.js','poses.js','pinch.js','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
 const prefetch=[...rawUnity.matchAll(/(?:codeUrl|dataUrl):'([^']+)'/g)].map(m=>'./unity-beta/'+m[1]);
 assert.equal(prefetch.length,2);
@@ -63,29 +64,69 @@ const change=(s,needle,repl)=>{
 };
 const clean=rawUnity.replace(/src="r-[\da-f]{40}-\d+\/CoriumGame\.js[^"]*"/,'src="battle.js?rev='+id+'"');
 assert.notEqual(clean,rawUnity);
-let boot=change(clean,'<script>\nconst statusLine=', '<script data-unified-boot>\n'+src('boot.js')+'\n</script>\n<script>\nconst statusLine=');
+let boot=change(clean,'<script>\nconst statusLine=', '<script data-unified-boot>\n'+build(src('boot.js'))+'\n</script>\n<script>\nconst statusLine=');
 boot=change(boot,".then(()=>document.querySelector('main').remove())",".then(instance=>{window.CoriumQuit=()=>instance.Quit();document.querySelector('main').remove()})");
+boot=change(boot,'if(!window.CoriumGame||', 'if(!window.CoriumStage){}else if(!window.CoriumGame||');
 put('unity-beta/battle.js',adapted);
 put('unity-beta/index.html',boot);
 const init='<script>history.replaceState(history.state,"","./"+location.search+location.hash)</script>';
-let command=base.replace('<head>','<head>'+init).replace(/v[12]\.\d{3} · BETA/,'v'+version+' · BETA')
+const shell=base.replace('data-beta-pages','data-beta-pages data-corium-release="'+id+'"')
+  .replace(/v[12]\.\d{3} · BETA/,'v'+version+' · BETA')
   .replace(/\| v[12]\.\d{3}<\/title>/,'| v'+version+'</title>')
   .replace(/beta-portal.js\?v=[^"]+/,'beta-portal.js?v='+version+'&rev='+id)
   .replace(/battle-v15.js\?[^"]+/, 'battle-v15.js?rev='+id)
+  .replace(/three-renderer.js\?[^"]+/, 'stage-renderer.js?rev='+id)
+  .replace(/v16\/world.js\?[^"]+/, 'v16/stage-view.js?rev='+id)
   .replace(/<\/body>/,'<script src="./online.js?rev='+id+'"></script></body>');
+assert(shell.includes('stage-renderer.js?rev=')&&shell.includes('stage-view.js?rev='));
+assert(shell.includes('id="drawer"')&&shell.includes('id="tags"')&&shell.includes('id="menuDeck"'));
 if(renew){
   const portal=get('beta-portal.js');
   assert(portal.includes('wss://corium-friends.onrender.com/play')&&portal.includes('FriendField.receive(next,silent)'));
   put('beta-portal.js',change(portal,"const build='"+web.version+"',endpoint=","const build='"+version+"',endpoint="));
-  const loop=get('territos/battle-v15.js');
-  put('territos/battle-v15.js',change(loop,'  requestAnimationFrame(frame);','  requestAnimationFrame(frame);\n  if(document.documentElement.dataset.onlineUnity){last=now;return}'));
 }
+const loop=get('territos/battle-v15.js').replace('  if(document.documentElement.dataset.onlineUnity){last=now;return}\n','');
+const begin=loop.indexOf('  const [a,b]=fingers.values()'),end=loop.indexOf("\n}\nc.addEventListener('lostpointercapture'",begin);
+assert(begin>0&&end>begin&&loop.slice(begin,end).includes('gesture.twist'));
+const line=loop.indexOf('\n',begin);
+put('territos/battle-v15.js',loop.slice(0,line+1)+src('pinch.js').trimEnd()+loop.slice(end));
+let renderer=change(get('territos/v17/three-renderer.js'),'new T.WebGLRenderer({canvas,antialias:true,alpha:false,',
+  "new T.WebGLRenderer({canvas,antialias:true,alpha:input.id==='stage',");
+renderer=change(renderer,'actorPixelPass(i,w,h);i.lastSubmitMs=',`
+          i.stagePresented=!showcase&&!e.preview&&input.id==='stage'&&
+             !!globalThis.CoriumPaintStage?.(i,e,current,time,w,h);
+          if(i.stagePresented)globalThis.CoriumTacticalLayer(i,e);
+          else actorPixelPass(i,w,h);
+          i.lastSubmitMs=`);
+renderer=change(renderer,'if(i.gridLine)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;',`
+      if(!showcase&&!e.preview&&input.id==='stage'&&globalThis.CoriumStraightGrid){
+        globalThis.CoriumStraightGrid(g,e,gridAppearance(e,false));i.overlayGridSegments=2*(i.boardSize+1);
+      }else if(i.gridLine)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;`);
+renderer=change(renderer,'i.reliefGridLine.material.opacity=i.gridAppearance.inner;', "i.reliefGridLine.material.opacity=input.id==='stage'&&!showcase?0:i.gridAppearance.inner;");
+put('territos/v17/stage-renderer.js',renderer);
+// Keep staging on a single flat tactical coordinate system. The scenery and
+// posed units retain the original surface height. Picks invert that same plane.
+const world=change(get('territos/v16/world.js'),'    return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};',`
+    if(!showcase && !globalThis.CORIUM_SKILL_PREVIEW){
+      const flat=(x,y)=>{
+        const p=unproject(x,y),a=Math.floor(p.x+.5),b=Math.floor(p.y+.5);
+        return a<0||b<0||a>=boardSize||b>=boardSize?{x:-1,y:-1}:{x:a,y:b};
+      };
+      const outline=(x,y)=>[plane(x-.5,y-.5),plane(x+.5,y-.5),plane(x+.5,y+.5),plane(x-.5,y+.5)];
+      return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,
+        gridPoint:plane,pick:flat,pickGrid:flat,tileOutline:outline,
+        gridPath:(a,b,c,d)=>[plane(a,b),plane(c,d)],
+        gridSegments:(x,y)=>{const p=outline(x,y);return p.map((a,k)=>[a,p[(k+1)%4]])}};
+    }
+    return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};`);
+put('territos/v16/stage-view.js',world);
 assert(get('beta-portal.js').includes("const build='"+version+"',endpoint="));
-put('online.js',build(src('host.js')).replaceAll('__CAPABLE__',capable?'yes':'no').replace('__PREFETCH__',JSON.stringify(prefetch)));
-put('command.html',command);
-put('index.html',build(src('root.html')));
+const host=build(src('host.js')).replaceAll('__CAPABLE__',stage?'yes':'no').replace('__PREFETCH__',JSON.stringify(prefetch));
+put('online.js',src('camera.js')+'\n'+src('poses.js')+'\n'+host);
+put('command.html',shell.replace('<head>','<head>'+init));
+put('index.html',shell);
 put('sw.js',get('sw.js').replace('fetch(event.request).catch','fetch(event.request,{cache:"no-cache"}).catch'));
-const record={version,release:id,renderer:'unity',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:capable?'unity':'three'},corps:web.corps};
+const record={version,release:id,interface:'account',renderer:stage?'unity':'three',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:stage&&capable?'unity':'three'},corps:web.corps};
 put('three-build.json',JSON.stringify({...web,webVersion:web.webVersion??web.version,version,release:id,engine,unity:u.source},null,2)+'\n');
 put('beta-build.json',JSON.stringify({...beta,version,release:id,engine,unity:u.source})+'\n');
 put('release.json',JSON.stringify(record,null,2)+'\n');

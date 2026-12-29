@@ -161,3 +161,94 @@ test('Repeated packets do not replay confirmed hit cues or infantry attacks',()=
   }
   assert.ok(hit&&shot);
 });
+
+// The original battle window owns a live campaign graph with callbacks,
+// cycles and private progress. Never serialize that graph across the frame.
+const launch=runInNewContext(source+`
+;(mode,squadTraining=false)=>{
+  stage=1;mute=true;Math.random=seeded(50);
+  prefFaction='union';deck=SQUAD_STARTERS.union.slice();
+  start({mode,squadTraining,openingFunds:[2500,2500],teams:['union','astra'],sites:[0,2],
+    viewSide:1,enemyDeck:SQUAD_STARTERS.astra.slice()});
+  return {state,makeCaptain,position:CombatArt.position};
+}`,{self:{},setTimeout(){},clearTimeout(){},performance:{now:()=>0}},
+  {contextCodeGeneration:{strings:false,wasm:false}});
+
+test('BindField mirrors a live window without authority over any orders, clocks or account data',()=>{
+  const g=client(),offline=g.Start('{"stage":7}');
+  let previousId=0;
+  for(const mode of ['campaign','arena','duel','training-mock','tutorial']){
+    const {state:s,makeCaptain,position}=launch(mode);
+    const lead=makeCaptain('U01',0,4,5),foe=makeCaptain('A01',1,4,3);
+    s.captains.push(lead,foe);
+    s.elapsed=2;
+    Object.assign(lead,{stepAt:1.95,stepDuration:.38,sx:4,sy:6,commands:['move']});
+    const before=JSON.stringify(project(s,0));
+    s.private={self:s,callback(){throw Error('do not call UI code')}};
+    Object.defineProperty(s,'credentials',{enumerable:true,configurable:true,get(){throw Error('private field read')}});
+    const camera={turn:1.25,x:14,y:26,width:810,height:389,selected:'U01',
+      poses:[{side:0,serial:lead.deployment,member:-1,x:46,y:52,joints:[.15,.27]}]};
+    assert.ok(g.BindField(s,2.037,camera));
+    const f=JSON.parse(g.Start('{"stage":18}'));
+    assert.ok(f.fieldId>previousId);previousId=f.fieldId;
+    assert.equal(f.boardSize,mode==='tutorial'?8:10);
+    assert.equal(f.matchMode,mode);
+    assert.equal(f.viewSide,s.viewSide);
+    assert.equal(f.captain,s.squadIds[s.viewSide][0]);
+    assert.deepEqual(f.camera,camera);
+    assert.equal(f.time,2.037);
+    assert.equal(f.clock,2);
+    assert.deepEqual(f.houses.map(h=>h.faction),['union','astra']);
+    assert.equal(f.houses[0].y,f.boardSize);
+    assert.deepEqual(f.actors.slice(0,2).map(u=>[u.id,u.side,u.faction]),[['U01',0,'union'],['A01',1,'astra']]);
+    const expected=position(lead,f.time);
+    assert.equal(f.actors[0].y,expected.y);
+    assert.equal(f.actors[0].step,expected.travel);
+    const workers=f.actors.filter(u=>!u.id);
+    assert.equal(workers.length,s.troops.length);
+    assert.ok(workers.every(t=>t.members.length===(mode==='tutorial'?1:3)));
+    assert.equal(g.Order('{"type":"ready"}'),false);
+    assert.equal(g.Order('{"type":"corps","role":"rush","action":"buy"}'),false);
+    assert.deepEqual(JSON.parse(g.Preview('U01')),{move:[],attack:[],path:[]});
+    g.Tick(20);assert.deepEqual(JSON.parse(g.Snapshot()),f);
+    delete s.credentials;delete s.private;
+    assert.equal(JSON.stringify(project(s,0)),before);
+    s.pause=true;s.troops[0].carry=20;camera.poses[0].x=70;
+    assert.deepEqual(JSON.parse(g.Snapshot()),f);
+    assert.ok(g.BindField(s,2.039,camera));
+    const changed=JSON.parse(g.Snapshot());
+    assert.equal(changed.fieldId,f.fieldId);
+    assert.equal(changed.camera.poses[0].x,70);
+    assert.ok(changed.paused);
+    assert.equal(changed.actors[2].carry,20);
+    s.elapsed=.8;
+    assert.ok(g.BindField(s));
+    const restored=JSON.parse(g.Snapshot());
+    assert.equal(restored.time,.8);
+    assert.ok(restored.fieldId>f.fieldId);
+    assert.deepEqual(restored.signals,[]);
+  }
+  assert.ok(g.BindField(null));
+  assert.equal(g.Snapshot(),offline);
+});
+
+test('Friend and squad tutorial frames preserve member identities and never forward a field order',()=>{
+  const {sides:[,seat],engine}=room(),g=seat.g;
+  assert.ok(seat.issue('deploy',{id:seat.id}));
+  assert.ok(g.BindField(seat.read()));
+  const initial=seat.frame();
+  assert.equal(initial.viewSide,0);
+  assert.equal(initial.houses[0].faction,'astra');
+  assert.equal(initial.captain,'A01');
+  assert.equal(seat.issue('withdraw',{id:seat.id}),false);
+  assert.equal(seat.ops.length,1);
+  engine.step(.15);
+  assert.ok(g.BindField(seat.read()));
+  assert.equal(seat.frame().fieldId,initial.fieldId);
+  const {state:s}=launch('tutorial',true);
+  assert.ok(g.BindField(s));
+  assert.equal(seat.frame().actors[0].members.length,3);
+  assert.ok(seat.bind());
+  assert.equal(seat.frame().captain,'A01');
+  assert.ok(seat.issue('withdraw',{id:seat.id}));
+});

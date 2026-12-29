@@ -165,6 +165,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
+          if ! grep -Fq 'name="corium-stage" content="1"' pages/unity-beta/index.html; then
+            echo 'Waiting for an approved Unity stage player. Previous deployment retained.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           bash tools/unity-delivery/pack.sh
           git -C pages add -A
           if ! git -C pages diff --cached --quiet; then
