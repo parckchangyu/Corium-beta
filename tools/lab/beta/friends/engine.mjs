@@ -137,10 +137,15 @@ function launchRoom(mapId,seed,players){
     }
     const u=find(side,op.id);
     if(!u||op.deployment!==undefined&&op.deployment!==u.deployment)return false;
-    // Only emergency evasion is a client command. The fixed-step simulation
+    // Both buttons send intent only. The fixed-step simulation
     // owns charge, cast timing and targets for both human seats.
     if(op.type==='skill'){
-      if(op.skill!=='C09'||state.phase!=='action'||op.queued||op.retarget||!u.activeSkills.includes('C09'))return false;
+      if(state.phase!=='action'||op.queued||op.retarget||!u.activeSkills.includes(op.skill))return false;
+      if(op.skill==='P'+u.id){
+        if(op.target!=null||op.deployment!==u.deployment)return false;
+        return FieldAbilities.playerSkill(side,u,null,op.skill);
+      }
+      if(op.skill!=='C09')return false;
       return FieldAbilities.playerSkill(side,u,null,'C09');
     }
     const reference=op.target?.id!=null||op.target?.serial!=null;

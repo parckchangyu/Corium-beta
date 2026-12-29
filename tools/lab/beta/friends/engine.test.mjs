@@ -236,9 +236,9 @@ for(const side of [0,1]){
   });
 
   for(const [skill,faction,prefix,slot] of [
-    ['C01','union','U',5],['FA03','astra','A',8],['FB04','black_comet','B',5],['SA01','astra','A',5]
+    ['PU05','union','U',5],['PA08','astra','A',8],['PB05','black_comet','B',5],['PA05','astra','A',5]
   ]){
-    test('seat '+side+' · '+skill+' automatically resolves a legal target, never a reservation',()=>{
+    test('seat '+side+' · '+skill+' manually triggers and resolves a legal target, never a reservation',()=>{
       const squad=player(1,faction,prefix),id=prefix+'0'+slot;
       if(slot===5)[squad.squad[2],squad.squad[4]]=[squad.squad[4],squad.squad[2]];
       else squad.squad[2].id=id;
@@ -249,28 +249,30 @@ for(const side of [0,1]){
       Object.assign(u,{x:4,y:3});Object.assign(foe,{x:7,y:4});
       s.troops=[];s.wallCells.clear();s.obstacles=[];s.environment.rocks=[];
       const op={type:'skill',id,skill,deployment:u.deployment};
-      const legacy={...op,target:{id,side:skill==='FA03'?side:1-side,x:5,y:4,curhp:1}};
+      const legacy={...op,target:{id,side:skill==='PA08'?side:1-side,x:5,y:4,curhp:1}};
       assert.equal(e.act(side,legacy),false);
       assert.ok(!u.commands?.length);
       commit(e);
       assert.equal(e.act(side,legacy),false); // A forged wound or nearby position has no effect.
-      if(skill==='FA03')u.curhp-=90;
+      if(skill==='PA08')u.curhp-=90;
       else foe.x=5;
       assert.equal(e.act(side,{...op,deployment:foe.deployment}),false);
-      assert.equal(e.act(side,{...op,skill:skill==='FA03'?'FB04':'FA03'}),false);
+      assert.equal(e.act(side,{...op,skill:skill==='PA08'?'FB04':'FA03'}),false);
       assert.equal(e.act(side,{...legacy,queued:true}),false);
       assert.equal(e.act(side,{...legacy,retarget:true}),false);
       const ownHp=u.curhp,foeHp=foe.curhp;
       assert.deepEqual(u.activeSkills,['C09',skill]);
       u.energy=100;
-      assert.equal(e.act(side,side?{...op,target:{id:'U99',side:1}}:op),false);
+      assert.equal(e.act(side,{...op,target:{id:'U99',side:1}}),false);
       assert.equal(s.castQueue.length,0);
       e.step(.05);
+      assert.equal(s.castQueue.length,0);
+      assert.equal(e.act(side,op),true);
       assert.equal(s.castQueue[0]?.id,skill);
       assert.equal(u.energy,100);
       e.step(.3);
       assert.ok(u.energy<5);
-      if(skill==='FA03')assert.ok(u.curhp>ownHp);
+      if(skill==='PA08')assert.ok(u.curhp>ownHp);
       else assert.ok(foe.curhp<foeHp);
       assert.equal(s.skillMetrics[skill].casts,1);
       assert.equal(s.castQueue.length,0);
@@ -301,9 +303,9 @@ for(const side of [0,1]){
     commit(e);
     u.energy=100;
     assert.equal(e.act(side,edit),false);
+    assert.equal(e.act(side,{type:'skill',id:u.id,deployment:u.deployment,skill:'PU03'}),true);
     e.step(.35);
-    assert.ok(foe.stunEnd>s.elapsed);
-    assert.equal(s.skillMetrics.C04.casts,1);
+    assert.equal(s.skillMetrics.PU03.casts,1);
     assert.equal(foe.x,4);
     assert.equal(target.curhp,1);
   });

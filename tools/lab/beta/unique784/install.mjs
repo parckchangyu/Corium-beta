@@ -15,6 +15,7 @@ export async function install784(patch,one){
     return one(s,'function playerSkill(side,u,target,id){',`function playerSkill(side,u,target,id){
     if(id&&id==='P'+u?.id){
       if(side!==u.side||state.phase!=='action'||!CoriumEnergy.enabled()||id!==CoriumEnergy.skill(u))return false;
+      if(state.matchMode==='friend'&&typeof FriendField!=='undefined')return side===0&&FriendField.skill(u,null,id);
       return CoriumEnergy.attempt(u);
     }`);
   };
@@ -80,6 +81,7 @@ export async function install784(patch,one){
     .replace('일부 엘리트에게는 개인 패시브도 있습니다.','일부 고유 스킬에는 상시 효과도 있습니다.')
     .replace('엘리트마다 공통 또는 세력 전용 스킬을 하나씩 갖고 있습니다. 액션 중 에너지가 100이 되면 조건에 맞는 대상이나 위치를 찾아 자동으로 사용합니다.','엘리트마다 다른 기술이 있습니다. 액션 중 에너지가 100이 되면 스킬을 누르세요. 조건에 맞는 대상이 없으면 충전이 유지됩니다.'));
   await patch('beta-portal.js',s=>revise(s).replace('자동　','고유　')
+    .replace("if(FieldAbilities.isAutomatic(id))return !retarget","if(FieldAbilities.isAutomatic(id)||id==='P'+u.id)return !retarget")
     .replace(/\{title:'유닛마다 다른 개인 패시브'.*/, "{title:'방패 전개',text:'존 머서는 협동과 수호 병과의 희생을 갖고 있어요. 고유 스킬로 뒤쪽 아군을 보호해요.'},")
     .replaceAll('C01','PU05').replace('강타를 눌러','철갑 분쇄를 눌러')
     .replace(/\{title:'강타 자동 발동'.*/,"{title:'철갑 분쇄를 누르세요',text:'충전이 끝나면 직접 눌러 적을 기절시키세요',play:true,enter:()=>showCaptain(a),focus:'[data-energy-skill]',hold:true,follow:.3,"));
