@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=98dcadfa9cbc47c51a',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('skill-objects.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('field-weather.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=8c800a6947a1b263f1',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('skill-objects.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=8c800a6947a1b263f1',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -2974,13 +2974,17 @@ const FieldRig=(()=>{
         continue;
       }
       const advance=beast?.202:.255;
+      // Counter the body's vertical travel on the supporting foot. The
+      // opposite diagonal continues to lift on a four-legged miniature.
+      const rise=h*(beast?.027:.014)*step*step;
+      leg.position.y-=rise;if(beast)arm.position.y-=rise;
       leg.rotation.x=advance*lead;
       leg.position.y+=h*.044*Math.max(0,lead);
       if(beast){
         arm.rotation.x=-lead*.23+.125*fire;
         arm.position.y+=h*.049*Math.max(0,-lead);
       }else{
-        arm.rotation.set(-lead*.144-.16*fire-.212*work-settle-.166*aim+.204*service-.131*weight,.122*s*fire*side,.046*air*s);
+        arm.rotation.set(-lead*.144*(1-.85*Math.max(aim,fire))-.16*fire-.212*work-settle-.166*aim+.204*service-.131*weight,.122*s*fire*side,.046*air*s);
         arm.position.z+=.062*h*(fire+settle);
       }
     }
@@ -3204,44 +3208,62 @@ const Platoon=(()=>{
     const rest=alive&&!walking&&u.mode!=='combat'&&u.mode!=='mining'&&u.mode!=='repair';
     const brace=alive&&role==='guard'&&(u.mode==='combat'||impact<.3);
     const weld=alive&&u.mode==='repair',mining=alive&&u.mode==='mining';
-    const work=mining?((m.progress||0)+index*.19+Math.max(0,time-current.elapsed)*(u.workRate||0))/.86:0;
-    const dig=mining?Math.cos(work*TAU):0;
+
+    // The strike of a mining tool belongs to the worker's extraction
+    // boundary. Finish a short worker's recovery without looping at the cap.
+    const work=mining?((m.progress||0)+index*.19+Math.min(.05,Math.max(0,time-current.elapsed))*(u.workRate||0))/.86:0;
+    const cut=fraction(work),chip=time-(m.chippedAt??-100);
+    const digging=mining&&m.progress<5-(u.members.length-1-index)*.18-1e-8;
+    const dig=digging?smooth((cut-.21)/(.38+delay*.32))*(-.64+1.64*smooth((cut-.72)/.28))
+      +(work>=1?1-smooth(cut/.27):0):mining&&chip>=0?1-smooth(chip/.17):0;
     const interval=u.cadence??(role==='sniper'?3.4:role==='control'?2.7:2.35);
     const alternate=((Math.floor((strike?.at??0)/interval)+seed)&1)?1:-1;
     const ranged=!strike?.melee&&u.rng!==1&&role!=='guard'&&role!=='rush';
-    const action=!dead&&elapsed>=0&&elapsed<(still?.12:.43/speed);
-    const attack=action?(still?.25:Math.sin(Math.PI*Math.min(1,.21+elapsed*speed*1.83))):0;
-    const kick=action&&!still&&ranged?Math.exp(-elapsed*speed*12):0;
+
+    // The event is contact, not the start of a second wind-up. A heavy
+    // launcher settles later than a support pulse. Melee follows through
+    // across the body without a muzzle or a backwards gun kick.
+    const mass=(.88+.12*u.tier)*(role==='fire'||role==='guard'?1.17:role==='rush'?.84:1);
+    const span=(ranged?.29:.36)*mass/speed;
+    const action=!dead&&elapsed>=0&&elapsed<(still?.12:span);
+    const release=action&&!still?elapsed/span:0;
+    const attack=action?(still?.25:1-smooth((release-.10)/.90)):0;
+    const follow=attack*Math.sin(Math.PI*release);
+    const kick=action&&!still&&ranged?attack*Math.exp(-release*3.8)*
+      (role==='support'?.24:role==='control'?.53:role==='fire'?1.13:1):0;
     const hit=alive&&impact>=0&&impact*speed<.29?Math.sin(impact*speed/.29*Math.PI):0;
-    const aim=alive&&u.mode==='combat'?smooth(1-Math.min(1,Math.max(0,((m.nextAt??Infinity)-time)/.39))):0;
-    const cycle=(p.travel??p.progress??0),plant=Math.sin(cycle*Math.PI);
-    // The squad's logical path is shared. Warp only each gait inside the
-    // current crossing and return to the exact same endpoint at foot plant.
-    const tempo=delay+(n.rate-1)*Math.cos(TAU*cycle);
-    const stride=walking?Math.sin(Math.PI*(3*cycle+(u.ix||0)+(u.iy||0)+index+tempo*plant)):0;
+
+    const until=(m.nextAt??Infinity)-time;
+    const prepare=alive&&u.mode==='combat'&&until>0&&until<.34?smooth(1-until/.34):0;
+    const aim=ranged?Math.max(prepare,attack):0;
+    const cycle=n.travel,plant=Math.sin(cycle*Math.PI);
+    const tempo=.14*(n.rate-1)*Math.sin(TAU*cycle);
+    const stride=walking?Math.sin(Math.PI*(3*cycle+(u.ix||0)+(u.iy||0)+index+tempo)):0;
+    const drive=walking?smooth(plant*3.6):0;
     const drift=rest?profile.drift:0,sway=drift*(idle===0?.008*inhale:idle===1?.027*scan:-.016*inhale);
     const tip=dead?smooth(fall/.58):0,sink=dead?smooth((fall-.76)/.40):0;
     const lower=brace?.023:0;
     const deploy=alive&&u.crewSpawnAt!=null?1-smooth((time-u.crewSpawnAt)/delay):0;
     const weight=alive&&loaded?1:0;
-    const recoil=action&&!still?(alternate>0?attack:(.67+.33*Math.cos(26*elapsed))*attack):0;
+    const recoil=still?0:attack-(ranged?.25:.40)*follow;
     n.activity=dead?'death':hit?'hit':action?alternate>0?'strike':'volley':weld?'repair':
       mining?'mine':walking?loaded?'haul':'walk':loaded?'carry':brace?'shield':u.mode==='combat'?'aim':'idle-'+idle;
     if(goal!=null){
       const desired=arc(goal-row.g.rotation.y);
       pivot.rotation.y=desired;
     }else pivot.rotation.y=0;
-    deck.rotation.set((walking?profile.lean:0)+.11*dig-.119*hit+.13*attack*!ranged+.11*lower+
+    deck.rotation.set(drive*profile.lean+.11*dig-.119*hit+.11*lower+
+      (ranged?(role==='sniper'?.065*aim:0)-.078*kick:.124*attack-.048*follow-.054*prepare)+
       (weld?.17+.035*Math.sin(6*clock):0)+(loaded?.031:0)+(dead?tip*1.34:0),
-      (idle===2?-.153:idle===1?.20:.02)*scan*drift+alternate*attack*(ranged?.036:.21),
+      (idle===2?-.153:idle===1?.20:.02)*scan*drift+alternate*(ranged?.036*attack-.024*follow:.18*attack+.11*follow-.09*prepare),
       .04*stride*profile.drift+sway+(index%2?-.09:.09)*hit+(dead?.26*tip:0));
     const wing=model.locomotion==='hover',beast=model.locomotion==='beast',raider=f==='black_comet';
-    const bounce=walking&&!tank?(beast?.051:.023)*Math.abs(stride):0;
+    const bounce=walking&&!tank&&!wing?(beast?.027:.014)*stride*stride:0;
     const hover=wing&&!dead?.071+(still?0:.02*Math.sin(clock*3.2)):0;
     const form=alive&&raider?.071*Math.sin(clock*7.114+stride):0;
     if(wing&&!dead){
       deck.rotation.z=still?0:(.054*Math.sin(clock*2.28)+stride*.032+(hit-.48*attack)*.18);
-      deck.rotation.x+=walking?.06+.032*plant:.06*attack-.052*hit;
+      deck.rotation.x+=drive*(.06+.032*plant)+.06*attack-.052*hit;
       deck.rotation.y+=.052*inhale*Number(!still);
     }else if(wing){
       deck.rotation.y+=tip*1.35;deck.rotation.z+=tip*.48;
@@ -3261,7 +3283,7 @@ const Platoon=(()=>{
     FieldRig.sample(n,clock,stride,alive?inhale:0,drift*gaze,
       recoil,alternate,dig,hit,brace,Number(weld),tip,aim,weight);
     deck.position.set(sway,hover+(bounce+(rest?.007*inhale:0)-.024*hit-lower)*h,
-      ranged?-profile.kick*kick:.085*attack);
+      ranged?-profile.kick*kick:(brace?.045:.083)*attack-.025*follow-.018*prepare);
     deck.scale.setScalar(Math.max(.001,1-sink-.47*deploy));
     n.shadow.visible=!dead||tip<.82;
     if(n.cargo){n.cargo.visible=loaded&&!dead;n.cargo.rotation.y=clock*.79}
@@ -3301,43 +3323,63 @@ const Platoon=(()=>{
     if(prior?.faced&&prior!==row){
       // An arriving GLB replaces the offline body in its current turn.
       row.g.rotation.y=prior.g.rotation.y;
-      for(const k of ['faced','from','target','start','lastTime'])row[k]=prior[k];
+      for(const k of ['faced','target','lastTime','slotX','slotZ','tight','bearings'])row[k]=prior[k];
     }
     row.exit=exit;row.cargo.visible=!!u.carry;
-    const top=i.stack.get(u),dx=top?.x||0,dz=top?.y||0;
+
+    // The formation follows the route. Each member faces its own work.
+    const reset=!row.faced||e.reduced||time<row.lastTime||time-row.lastTime>.75;
+    const dt=reset?0:time-row.lastTime;
+    const top=i.stack.get(u),blend=reset?1:-Math.expm1(-dt*13);
+    row.slotX=(row.slotX||0)*(1-blend)+(top?.x||0)*blend;
+    row.slotZ=(row.slotZ||0)*(1-blend)+(top?.y||0)*blend;
+    row.tight=(row.tight??1)*(1-blend)+(top?.79:1)*blend;
+    const dx=row.slotX,dz=row.slotZ;
     row.g.position.copy(pos(e,p.x+dx,p.y+dz));
     const mine=u.mode==='mining'&&current.mines[u.mine];
-    let lead=null;
-    for(const m of u.members)if(m.hp>0&&m.strike?.at<=time&&m.strike.at>time-1.20&&(!lead||m.strike.at>lead.at))lead=m.strike;
-    let x=mine?mine[0]-u.x:lead?lead.tx-u.x:p.moving?u.x-u.ix:0;
-    let y=mine?mine[1]-u.y:lead?lead.ty-u.y:p.moving?u.y-u.iy:0;
-    if(!x&&!y&&!row.faced){
-      x=current.mines[u.mine]?.[0]-u.x||0;
-      y=current.mines[u.mine]?.[1]-u.y||0;
-    }
+    const started=p.moving&&Number.isFinite(u.ix)&&Number.isFinite(u.iy);
+    const x=started?u.x-u.ix:!row.faced?(current.mines[u.mine]?.[0]-u.x||0):0;
+    const y=started?u.y-u.iy:!row.faced?(current.mines[u.mine]?.[1]-u.y||0):0;
     const heading=x||y?Math.atan2(x,y):row.faced?row.target:u.side?Math.PI:0;
-    if(!row.faced||time<row.lastTime||e.reduced)row.g.rotation.y=heading;
-    if(heading!==row.target||time<row.lastTime){row.start=time;row.from=row.g.rotation.y;row.target=heading}
-    row.faced=true;row.lastTime=time;
-    row.g.rotation.y=e.reduced?heading:row.from+arc(heading-row.from)*smooth((time-row.start)/.178);
+    // Symmetric two- and three-person layouts may keep their nearest
+    // orientation. A U-turn should not make soldiers orbit their centre.
+    const count=row.platoon.length,yaw=row.g.rotation.y;
+    const turn=arc((heading-yaw)*count)/count;
+    row.g.rotation.y=reset?heading:yaw+turn*(-Math.expm1(-dt*9));
+    row.faced=true;row.target=heading;row.lastTime=time;
+    if(reset||!row.bearings)row.bearings=[];
     const c=Math.cos(row.g.rotation.y),s=Math.sin(row.g.rotation.y);
     const base=row.g.position.y,profile=motion[faction];
     for(const n of row.platoon){
       const at=u.members[n.index],m=at&&(at.index??n.index)===n.index?at:u.members.find(v=>v.index===n.index);
       if(!m){n.pivot.visible=false;continue}
       const spot=slots[u.tier][n.index],stagger=profile.drift*.016;
-      const ox=spot[0]*(top?.79:1)+stagger*(hash(n.seed,6)-.5),
-        oz=spot[1]*(top?.79:1)+stagger*(hash(n.seed,7)-.5);
+      const ox=spot[0]*row.tight+stagger*(hash(n.seed,6)-.5),
+        oz=spot[1]*row.tight+stagger*(hash(n.seed,7)-.5);
       // Ease the visible followers into a step, along the same segment.
       // Zero at both foot plants. Do not carry an offset across teleports.
       const f=p.travel??p.progress??0;
       const lag=!e.reduced&&p.moving&&m.hp>0&&u.ix!=null&&u.iy!=null?
-        n.delay*.22*Math.sin(Math.PI*f):0;
+        (.018+.027*n.index+.054*n.delay)*Math.sin(Math.PI*f)**2:0;
+      n.travel=clamp(f-lag);
       const ax=(u.ix-u.x||0)*lag,az=(u.iy-u.y||0)*lag;
       const tx=c*ox+s*oz+ax,tz=c*oz-s*ox+az;
       n.pivot.position.set(ox+c*ax-s*az,height(e,p.x+dx+tx,p.y+dz+tz)-base,oz+s*ax+c*az);
-      const shot=m.strike,recent=shot&&time>=shot.at&&time-shot.at<1.20;
-      const goal=recent?Math.atan2(shot.tx-p.x-tx,shot.ty-p.y-tz):mine?Math.atan2(mine[0]-p.x-tx,mine[1]-p.y-tz):null;
+
+      const shot=m.strike,age=time-(shot?.at??-100);
+      // A shot briefly takes priority over the march. Never rotate the
+      // other two members to follow it or sample a future shot.
+      const focus=age>=0&&age<(started?.34:u.mode==='combat'?(u.cadence||2.35):.86);
+      const gx=(focus?shot.tx:mine?.[0])-p.x-dx-tx;
+      const gz=(focus?shot.ty:mine?.[1])-p.y-dz-tz;
+      const old=row.bearings[n.index];
+      const facing=gx*gx+gz*gz>.0025?Math.atan2(gx,gz):
+        started||old==null?heading:old;
+      const wanted=m.hp>0&&!exit?facing:old??heading;
+      const gap=arc(wanted-(old??wanted));
+      const rate=(n.tank?10:16)*n.rate*(focus?1.3:1);
+      const goal=old==null?wanted:old+clamp(gap*(-Math.expm1(-rate*dt)),-rate*dt,rate*dt);
+      row.bearings[n.index]=goal;
       pose(n,row,u,m,p,e,time,current,exit,goal);
     }
     row.g.visible=row.platoon.some(n=>n.pivot.visible);
@@ -3559,7 +3601,9 @@ const Platoon=(()=>{
         if(row.turnAt!==u.stepAt||!Number.isFinite(row.turnFrom)){row.turnAt=u.stepAt;row.turnFrom=row.lastYaw}
         const f=smooth(clamp((p.progress??1)/.32));
         p.turn=Math.atan2(Math.sin(a-row.turnFrom),Math.cos(a-row.turnFrom));
-        row.g.rotation.y=row.turnFrom+p.turn*f;
+        
+        const regroup=fieldElite?globalThis.CoriumFieldPolish?.turn(u,p):null;
+        row.g.rotation.y=row.turnFrom+p.turn*(regroup??f);
       }else row.turnAt=null;
       if(fieldElite){
         const intercept=strike&&!windup&&u.strike.result==='intercept'&&!directedRelease;
@@ -6013,6 +6057,8 @@ function drawFinaleCargo(i,e,current,time,showcase){
         globalThis.CoriumStraightGrid(g,e,gridAppearance(e,false));i.overlayGridSegments=2*(i.boardSize+1);
       }else if(i.gridLine)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;
       
+      if(i.stagePresented&&!showcase&&!e.preview&&!e.reduced&&!e.sequence&&i.stageSteps?.length)
+        globalThis.CoriumFieldPolish?.tracks(g,e,i,time,climate.surfaceContact,low);
       globalThis.CoriumSkillFX?.draw(g,e,current,time,shots);
       if(!e.preview&&!showcase){
         globalThis.CoriumSquadInspector?.frame(i,e,current,g);

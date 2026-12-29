@@ -527,6 +527,78 @@ globalThis.CoriumCombatMotion=(()=>{
 })();
 
 ;
+// Field presentation only. The simulation owns the route, clock and arrival.
+;globalThis.CoriumFieldPolish=(()=>{
+  'use strict';
+  const ease=q=>q<=0?0:q>=1?1:q*q*(3-2*q);
+  function returning(u,p){
+    return u.locomotion?.regroup&&u.locomotion.at===u.stepAt&&u.stepDuration>0&&
+      p.field&&!p.relock&&!p.forced&&!p.backStep&&!u.passing;
+  }
+  function turn(u,p){
+    if(!p.moving||!returning(u,p)||!Number.isFinite(p.progress)||!Number.isFinite(p.turn))return;
+    // A half-turn needs a longer plant than a small correction. The travel
+    // clock is untouched, including both acceleration ramps at route ends.
+    const weight=ease((Math.abs(p.turn)-.24)/(Math.PI-.24));
+    p.rejoinSpan=.32+weight*(u.id[0]==='A'?.16:u.id[0]==='M'?.115:.14);
+    return ease(p.progress/p.rejoinSpan);
+  }
+  function body(plan,u,p,now){
+    if(!returning(u,p))return;
+    const span=p.rejoinSpan,gait=plan.gait;
+    if(span&&gait?.bend){
+      const start=u.locomotion.entry?0:.045,end=u.locomotion.exit?0:.045;
+      const strike=start+gait.beats.front*(1-start-end);
+      gait.bend.turned=p.turn*ease(p.progress/span);
+      gait.bend.atHeel=p.turn*(1-ease(strike/span));
+    }
+    if((plan.name!=='walk'&&plan.name!=='idle')||plan.contact||u.windup||p.miss||
+       now-(u.impact?.at??-Infinity)<.32||now-(u.strike?.at??-Infinity)<.32)return;
+    // The eyes find the post first. The shoulders follow the gaze, while the
+    // opposite hip holds the supporting leg. Settle across walk -> idle.
+    const arc=span?p.turn/Math.PI:0;
+    const lead=span?arc*ease(p.progress/(span*.34))*(1-ease((p.progress/span-.34)/.66)):0;
+    const end=now-u.stepAt-u.stepDuration;
+    const stop=u.locomotion.exit?0:ease((end+.11)/.11)*(1-ease(end/.17));
+    if(!lead&&!stop)return;
+    const add=(name,x,y,z)=>{
+      const v=plan.offsets[name]??=[0,0,0];
+      v[0]+=x;v[1]+=y;v[2]+=z;
+    };
+    add('head',-1.45*stop,11*lead,.8*lead);
+    add('chest',2.2*stop,6*lead,-3.1*lead);
+    add('pelvis',-.75*stop,-2.5*lead,1.35*lead);
+  }
+
+  // Unity replaces the opaque terrain pass. Reproject only fresh contacts,
+  // never the whole trail, and cap the cost during a dense exchange.
+  function tracks(g,e,i,time,contact,low){
+    const marks=i.stageSteps,region=Math.max(0,Math.min(3,Math.floor((e.stage-1)/5)));
+    if(!marks?.length||!i.stageWind||!e.point||e.reduced||globalThis.CORIUM_VIEW?.particles===false)return;
+    const k=e.scale||1;
+    let left=low?6:14;
+    function fleck(x,y,z,w,h,c,o){
+      if(o<.055||!left)return;
+      const p=e.point(x,y),a=Math.max(1,Math.round(w*46*k)),b=Math.max(1,Math.round(h*46*k));
+      const px=Math.round(p.x-a*.5),py=Math.round(p.y-b*.5-z*45*k);
+      if(px>i.w||py>i.h||px+a<0||py+b<0)return;
+      g.fillStyle='#'+c.toString(16).padStart(6,'0');
+      g.globalAlpha=o*.84;
+      g.fillRect(px,py,a,b);left--;
+    }
+    function ground(x,y,w,h,a,c,o){fleck(x,y,0,w,h,c,o*.78)}
+    g.save();
+    try{
+      for(let n=marks.length-1;n>=0&&left;n--){
+        const m=marks[n],age=time-m.at;
+        if(age>=0&&age<.55)contact(m,age,region,i.stageWind,ground,fleck,low);
+      }
+    }finally{g.restore()}
+  }
+  return {turn,body,tracks};
+})();
+
+;
 // CORIUM / battle overlay. The battle owns all contact times, receipts and
 // target tiles. Drawing the same packet twice does not advance any emitter.
 ;globalThis.CoriumSkillFX=(()=>{
@@ -658,14 +730,35 @@ globalThis.CoriumCombatMotion=(()=>{
     if(cast){
       const span=c.castSpan||c.castTime||spec?.castTime||(spec?.glyph==='shot'?.32:.25);
       if(t>=span)return;
-      const target=project(c,4),q=t/span,r=24-10*out(q);
-      halo(target,r,hot,.74,.54,0,TAU,1.5,8);
-      if(reduced)return;
-      for(let j=0;j<4;j++){
-        const d=(j*.5+q*.36*side)*PI;
-        cut(ray(target,d,r+8,.58),ray(target,d,r-3,.58),2,hot,.98);
+      // Pin the footprint to the ordered cell. Only the weapon and sight
+      // marks close in. A shield or healing cast should not look like fire.
+      const target=project(c,4),q=reduced?1:t/span,r=24-10*out(q);
+      const glyph=c.glyph||spec?.glyph,heal=glyph==='heal',guard=glyph==='shield';
+      const tone=heal?mint:hot;
+      halo(target,15,tone,.74,.54,0,TAU,1.5,8);
+      if(heal||guard){
+        mark(offset(target,0,-15),heal?'cross':'plate',tone,edge,.84,1.23);
+        if(!reduced)halo(target,r,tone,.67,.54,0,TAU,1.6,8);
+      }else if(glyph==='shot'||glyph==='burst'){
+        const sight=project(c,17);
+        for(let j=0;j<4;j++){
+          const d=j*PI/2;
+          line(ray(sight,d,r*.45),ray(sight,d,r*.45+4),2,tone,.9);
+        }
+      }else if(glyph==='dash'||glyph==='pull'||glyph==='push'){
+        const d=heading(project(src,4),target)+(glyph==='pull'?PI:0);
+        const tip=ray(target,d,15-r,.54);
+        for(const sign of [-1,1])line(tip,ray(tip,d+sign*2.39,12,.65),2,light,.9);
+      }else if(glyph==='slash'){
+        const d=heading(start,project(c,17)),hand=spec?.hand||side;
+        crescent(start,d-hand*(.28+.84*q),13,3,tone,.87,.94,.92);
+      }else{
+        for(let j=0;j<4;j++){
+          const d=(j+.5)*PI/2;
+          cut(ray(target,d,r+4,.58),ray(target,d,r-2,.58),1.75,tone,.89);
+        }
       }
-      glow(start,15,hot,.32);pixel(start,5,light,.86);
+      if(!reduced){glow(start,12,hot,.22);pixel(start,3,light,.82)}
       return;
     }
     const list=c.points?.length?c.points:[c];
@@ -911,7 +1004,7 @@ globalThis.CoriumCombatMotion=(()=>{
     const spec=globalThis.CoriumChoreography?.[id],take=event.take||0;
     const n=id&&globalThis.CoriumAttackPose?globalThis.CoriumAttackPose(id,event.deployment,take):take%6;
     const hand=spec?.hands?.[n]??spec?.hand??(take%2?1:-1);
-    const melee=spec?.melee??(event.melee??(event.kind==='근접'||role==='guard'||role==='rush'));
+    const melee=spec?.melee??(event.melee===true||event.kind==='근접'||event.rng===1||role==='guard'||role==='rush');
     const kind=spec?.kinds?.[n]||spec?.kind||(melee?role==='guard'?'shield':'close':role==='fire'?'lob':role==='sniper'?'aim':'shot');
     const from={x:event.sx??event.x,y:event.sy??event.y},to={x:event.tx,y:event.ty};
     if(!valid(from)||!valid(to))return;
@@ -921,9 +1014,13 @@ globalThis.CoriumCombatMotion=(()=>{
     const col=heal?mint:base,span=event.duration||(melee?.31:.25),q=age/span,a=1-q*q;
     if(!(q>=0&&q<1))return;
     const src=ray(ray(origin,d,min(id?11:6,r*.25)),d+PI/2,hand*(id?4:2));
-    if(reduced){pixel(src,4,col,a);pixel(p,3,light,a);return}
-    const miss=['miss','evade','blocked'].includes(event.result);
+    if(event.result==='blocked'){
+      // Interrupted at the grip. Do not draw a projectile past the cover.
+      line(ray(src,d+PI/2,-5),ray(src,d+PI/2,5),2.6,arcBlue,a);return;
+    }
+    const miss=event.result==='miss'||event.result==='evade';
     const target=miss?ray(p,d+PI/2,hand*11):p;
+    if(reduced){pixel(src,4,col,a);if(!miss)pixel(target,3,light,a);return}
     if(heal){
       const h=mix(src,target,out(q));line(src,h,1.6,mint,a);pixel(h,5,white,a);return;
     }
@@ -931,8 +1028,13 @@ globalThis.CoriumCombatMotion=(()=>{
       const k=id?1:.72,at=ray(target,d,-7*k);
       if(kind==='sweep'){
         const turn=d+hand*(out(q)-.49)*1.67;
-        crescent(ray(at,d,-6),turn,21*k,6*k,col,a,2.24,.91);
-        if(!compact)crescent(ray(at,d,-6),turn-hand*.22,24*k,2*k,light,a*.68,1.81,.91);
+        const pivot=ray(at,d,-10*k),width=(1-.72*q)*k;
+        if(spec?.weapon==='claw'){
+          for(const sign of [-1,1])crescent(pivot,turn+sign*(1-q)*.25,(20+sign*2)*k,3.5*width,col,a,1.7,.91);
+        }else{
+          crescent(pivot,turn,21*k,6*width,col,a,2.24,.91);
+          if(!compact)crescent(pivot,turn-hand*.22,24*k,2*width,light,a*.68,1.81,.91);
+        }
       }else if(kind==='pole'||kind==='thrust'){
         cut(ray(target,d,-23*k),ray(target,d,9*k*(1-q)),3.6*k,col,a);
       }else if(kind==='slam'){
@@ -943,17 +1045,23 @@ globalThis.CoriumCombatMotion=(()=>{
       }else{
         cut(ray(at,d+.36*hand,-12*k),ray(at,d,8),4.3*k,col,a);
       }
-      if(!miss)sparks(target,d,q,col,a,n,4,2.28,15*k);
+      // Debris only comes from the resolved receipt. A blade passing an
+      // empty cell or deflecting off guard cannot emit a second hit.
       return;
     }
-    const t=clamp(q*2.7),advance=out(t),tail=clamp(advance-.66*(1-q));
+    // Direct fire lands on the stamped simulation tick. An after-trace
+    // closes behind it. Arrows, orbs and shells get a brief visible arc.
+    const arc=kind==='bow'||kind==='lob'||kind==='spell';
+    const t=clamp(age/(kind==='lob'?.086:.064)),advance=arc?out(t):1;
+    const tail=arc?max(0,advance-.66*(1-q)):out(q*1.34);
     const path=f=>offset(mix(src,target,f),0,kind==='lob'?-sin(PI*f)*min(27,r*.31):kind==='bow'?-sin(PI*f)*6:0);
     const tip=path(advance),basePos=path(tail);
-    if(!compact&&q<.41){
+    if(!compact&&q<.41&&kind!=='bow'&&kind!=='spell'){
       glow(src,10,col,.4*a);cut(ray(src,d+PI/2,-5),ray(src,d+PI/2,5),2.2,light,a);
     }
     if(kind==='aim'){
-      line(src,target,2.9,shadow,.51*a);line(src,target,1.25,light,.89*a);
+      const fade=(1-q)**1.8;
+      line(src,target,2.9,shadow,.51*fade);line(src,target,1.25,light,.89*fade);
     }else if(kind==='spell'){
       for(let j=1;j<=4;j++)pixel(path(max(0,advance-j*.087)),5-j,j%2?col:white,a*.8);
       halo(tip,5,col,a,.81,0,TAU,1.5,6);
@@ -963,7 +1071,7 @@ globalThis.CoriumCombatMotion=(()=>{
     }else if(kind==='bow'){
       cut(basePos,tip,2.5,col,a);for(const sign of [-1,1])line(tip,ray(tip,d+PI+sign*.43,8),1.5,light,a);
     }else{
-      cut(basePos,tip,id?2.05:1.45,col,a);
+      if(tail<.995)cut(basePos,tip,id?2.05:1.45,col,a);
       // Offset tracer strips within a single stamped salvo. They meet at
       // the same receipt; no extra target flashes, damage or action clocks.
       const salvo=spec?.salvo||1,spacing=salvo===3?.055:.074;
@@ -974,7 +1082,7 @@ globalThis.CoriumCombatMotion=(()=>{
         cut(track(clamp(u*1.48-.48)),track(clamp(u*1.48+.07)),2.05,gold,1-u*u);
       }
     }
-    pixel(tip,id?4:3,white,a);
+    if(!miss||advance<.98)pixel(tip,id?4:3,white,a*(1-q));
   }
   const echoByCue=new WeakMap();
   function isolated(c,state){
@@ -984,12 +1092,20 @@ globalThis.CoriumCombatMotion=(()=>{
     // resolve784 uses the Chebyshev neighbourhood of the victim. Include
     // occupied diagonals and same-cell allies. Sample once, never re-evaluate
     // after a subsequent move while the echo is finishing.
-    const nearby=[...(state.captains||[]),...(state.troops||[])].filter(u=>
-      u.side!==c.side&&!u.hidden&&(u.id?u.live:u.hp>0)&&max(abs(u.x-target.x),abs(u.y-target.y))<=1);
+    // A casualty is removed before the frame is painted. The battle keeps
+    // its logical tile in the same-tick receipt until the contact fades.
+    const candidates=new Set([...(state.captains||[]),...(state.troops||[])]);
+    const hitAt=new Set();
+    if(state.damageCues?.[Symbol.iterator])for(const [u,receipt] of state.damageCues){
+      if(u&&receipt?.at===c.at){candidates.add(u);hitAt.add(u)}
+    }
+    const nearby=[...candidates].filter(u=>
+      u.side!==c.side&&!u.hidden&&(hitAt.has(u)||(u.id?u.live:u.hp>0))&&
+      max(abs(u.x-target.x),abs(u.y-target.y))<=1);
     const victim=nearby.find(u=>target.x===u.x&&target.y===u.y);
     const wall=(x,y)=>state.wallCells?.has?.(y*(state.boardSize||10)+x)||
       state.obstacles?.some(p=>p[0]===x&&p[1]===y)||state.mines?.some(p=>p[0]===x&&p[1]===y);
-    const solo=!nearby.some(u=>u!==victim&&!(u.x!==target.x&&u.y!==target.y&&
+    const solo=!!victim&&!nearby.some(u=>u!==victim&&!(u.x!==target.x&&u.y!==target.y&&
       wall(u.x,target.y)&&wall(target.x,u.y)));
     echoByCue.set(c,solo);return solo;
   }
@@ -998,15 +1114,27 @@ globalThis.CoriumCombatMotion=(()=>{
   };
   function receipt(data,where,t,env,hull=false){
     if(!(t>=0&&t<.46)||!valid(where)||data.loss===0)return;
-    const {project,art,reduced}=env,{glow,cut,halo,crescent,sparks,pixel}=art;
+    const {project,art,reduced,compact}=env,{glow,cut,halo,crescent,sparks,pixel,line}=art;
     const key=data.result;
     if(key==='evade'||key==='miss')return;
     const [col,span]=Object.hasOwn(hitStyle,key)?hitStyle[key]:hitStyle.hit;
-    const q=t/span;if(q>=1)return;
+    const spec=globalThis.CoriumChoreography?.[data.weaponId];
+    const take=spec&&globalThis.CoriumAttackPose?globalThis.CoriumAttackPose(data.weaponId,data.serial,data.stroke||0):0;
+    const kind=spec?.kinds?.[take]||spec?.kind;
+    const wait=reduced?0:kind==='lob'?.065:kind==='bow'||kind==='spell'?.045:0;
+    const q=(t-wait)/span;if(q<0||q>=1)return;
     const p=project(where,hull?22:17),a=(1-q)**.67;
     const src=valid(data.from)?data.from:{x:data.sx,y:data.sy};
     const d=valid(src)?heading(project(src,17),p):-.53;
-    if(reduced){pixel(p,6,col,a);return}
+    if(reduced){
+      // Still, small and legible without color: notch, slash, diamond, cross.
+      if(key==='intercept'||key==='blocked'){
+        for(const side of [-1,1])line(offset(p,0,3),offset(p,side*5,-3),2,arcBlue,a);
+      }else if(key==='graze')line(offset(p,-5,3),offset(p,5,-3),2,col,a);
+      else if(key==='predicted'){halo(p,7,col,a,1,0,TAU,2,4);pixel(p,3,white,a)}
+      else for(const side of [-1,1])line(offset(p,-4,side*4),offset(p,4,-side*4),2,col,a);
+      return;
+    }
     if(key==='intercept'||key==='blocked'){
       crescent(p,d+PI,14+6*q,5,arcBlue,a,1.94);sparks(p,d+PI,q,arcBlue,a,3,5,1.7,16);return;
     }
@@ -1014,13 +1142,29 @@ globalThis.CoriumCombatMotion=(()=>{
       const at=ray(p,d+PI/2,8);
       cut(ray(at,d,-9),ray(at,d,9+9*q),2,gold,a);sparks(at,d,q,gold,a,1,3,1.12,19);return;
     }
-    const crit=key==='predicted',size=(crit?24:hull?20:13)*(1-.72*q);
-    glow(p,size*1.38,col,.69*a);
-    for(const angle of [d+.63,d-.83]){
-      cut(ray(p,angle,-size*.85),ray(p,angle,size),size*.2,col,a);
+    const crit=key==='predicted',size=(crit?20:hull?18:12)*(1-.72*q);
+    const hand=spec?.hands?.[take]??1;
+    const heavy=kind==='slam'||kind==='shield'||kind==='lob';
+    const piercing=kind==='pole'||kind==='thrust'||kind==='bow'||kind==='aim';
+    const axis=kind==='sweep'?d+hand*1.12:kind==='slam'?PI/2:d;
+    const seed=(data.take||0)+take*7;
+    glow(p,size*1.29,col,.54*a);
+    if(heavy){
+      const floor=offset(p,0,7),r=6+14*out(q);
+      for(const side of [-1,1])halo(floor,r,col,a,.48,side*PI/2-1,2,2.5*(1-q),8);
+      cut(ray(p,axis,-size*.55),ray(p,axis,size*.78),size*.33,col,a);
+    }else if(kind==='sweep'||piercing){
+      cut(ray(p,axis,-size*.74),ray(p,axis,size*1.34),size*.19,col,a);
+      if(!compact)cut(ray(p,axis+1.55,-size*.5),ray(p,axis+1.55,size*.51),size*.11,white,a);
+    }else if(kind==='spell'){
+      for(const side of [-1,1])crescent(p,d+side*PI/2,6+10*out(q),3,col,a,1.75,1);
+    }else{
+      for(const angle of [d+.63,d-.83])cut(ray(p,angle,-size*.85),ray(p,angle,size),size*.2,col,a);
     }
     if(crit||hull)halo(p,7+17*out(q),crit?gold:col,a,.76,d+q*.7,TAU,2.1,8);
-    pixel(p,6*(1-q),white,a);sparks(p,d,q,crit?gold:col,a,data.take||0,crit?11:6,4.9,crit?31:19);
+    pixel(p,6*(1-q),white,a);
+    sparks(p,heavy?-PI/2:axis,q,crit?gold:col,a,seed,crit?9:heavy?7:5,
+      piercing?1.16:heavy?2.96:kind==='sweep'?2.23:4.9,crit?30:heavy?24:19);
   }
   const validSkill=/^P[UBAM](0[1-9]|1[0-9]|20)$/;
   function draw(g,e,view,time,shots=[]){
@@ -1033,17 +1177,27 @@ globalThis.CoriumCombatMotion=(()=>{
     g.save();
     try{
       g.scale(scale,scale);g.imageSmoothingEnabled=false;g.lineCap='butt';g.lineJoin='bevel';
-      const issued=new Set(),received=new Set(),repaired=new Set();
+      const issued=new Map(),received=new Set(),repaired=new Set();
       const team=u=>u.faction||view.teams?.[u.side];
-      const key=(r,side)=>side+'/'+r.tx+'/'+r.ty+'/'+round(r.at*100);
+      const lane=u=>u.side+'/'+u.lane;
+      // shots.life is decremented once in the birth tick. Match that
+      // 50 ms skew to the owner's lane rather than rounding a target/time
+      // key, which double-painted one squad and swallowed nearby volleys.
+      const sameShot=(shot,r,age)=>r&&abs((view.elapsed??time)-r.at-age)<.051&&
+        r.tx===shot.tx&&r.ty===shot.ty;
       for(const troop of troops){
         if(troop.hidden)continue;
         for(const m of troop.members||[]){
           const r=m.strike,age=time-r?.at;
           if(!(age>=0&&age<r.duration))continue;
           const aid=troop.role==='support'&&troops.some(v=>v.side===troop.side&&v.healedAt===r.at&&v.x===r.tx&&v.y===r.ty);
-          issued.add(key(r,troop.side));
-          attack(r,age,null,troop.role,team(troop),env,aid);
+          const shot=!aid&&troop.strike?.at===r.at?troop.strike:r;
+          if(!aid&&troop.lane!=null){
+            const key=lane(troop);
+            if(!issued.has(key))issued.set(key,[]);
+            issued.get(key).push(shot);
+          }
+          attack(shot,age,null,troop.role,team(troop),env,aid);
         }
       }
       // The renderer supplies shots with remaining lifetime. The network
@@ -1055,13 +1209,13 @@ globalThis.CoriumCombatMotion=(()=>{
           const u=caps.find(v=>v.id===shot.eliteId&&v.side===shot.side&&
             (shot.deployment==null||shot.deployment===v.deployment));
           if(u?.hidden)continue;
-          if(u&&abs((time-u.strike?.at)-age)<.09)issued.add(u);
-        }else if(!shot.counter&&issued.has(key({tx:shot.tx,ty:shot.ty,at:(view.elapsed??time)-age},shot.side)))continue;
+          if(sameShot(shot,u?.strike,age))continue;
+        }else if(!shot.counter&&issued.get(lane(shot))?.some(r=>sameShot(shot,r,age)))continue;
         attack(shot,max(0,age),shot.eliteId,shot.counter?'carrier':null,shot.faction,env);
       }
       for(const u of caps){
         const r=u.strike;
-        if(!r||u.hidden||issued.has(u)||r.at<(u.entryAt??0))continue;
+        if(!r||u.hidden||r.at<(u.entryAt??0))continue;
         const age=time-r.at;
         if(age>=0&&age<(r.duration||.31))attack({...r,deployment:u.deployment},age,u.id,u.role,team(u),env);
       }
@@ -1131,21 +1285,27 @@ globalThis.CoriumCombatMotion=(()=>{
     return (!t.side&&({front:'전선 유지',aid:'아군 지원',escort:'아군 호위',intercept:'적군 차단',push:'진격 중'})[t.duty])||'자동 전투';
   }
   const hp=n=>Math.max(0,Math.ceil(n));
+  function text(node,value){
+    if(node.textContent!==value)node.textContent=value;
+  }
   function update(t){
     const members=t.members,alive=members.filter(m=>m.hp>0),size=members.length;
-    const activity=action(t),label=TrooperCorps.info(t.side,t.role)?.label;
+    const activity=action(t);
     const count=alive.length;
-    const sig=[t.side,t.serial,t.tier,activity,t.carry,t.directive,t.repairing,state.phase,state.ready[0],state.pause,hp(t.hp),...members.map(m=>hp(m.hp))].join('/');
+    const sig=[t.side,t.serial,t.tier,activity,t.carry,t.directive,t.repairing,state.phase,state.ready[0],state.pause,hp(t.hp),t.maxhp,t.hp>=t.maxhp,alive[0]?.atk,t.rng,...members.map(m=>hp(m.hp))].join('/');
     if(sig===stamp)return;
     stamp=sig;
     const side=t.side?'적군':'아군',tier=['','★','★★','★★★'][t.tier];
     const value=t.role==='mining'?'적재 '+hp(t.carry||0):'개체 공격 '+hp(alive[0]?.atk||0)+' · 사거리 '+t.rng;
     sheet.dataset.team=t.side;
-    sheet.querySelector('strong').textContent=label+' 트루퍼';
-    sheet.querySelector('small').textContent=side+' '+(t.serial+1)+'분대 · '+tier+' '+count+'/'+size+'기';
-    sheet.querySelector('em').textContent=activity;
-    sheet.querySelector('b').textContent='HP '+hp(t.hp)+' / '+hp(t.maxhp);
-    sheet.querySelector('footer').textContent=value;
+    sheet.dataset.tier=t.tier;
+    text(sheet.querySelector('strong'),TrooperCorps.labels[t.role]+' 트루퍼');
+    text(sheet.querySelector('small span'),side+' '+(t.serial+1)+'분대');
+    text(sheet.querySelector('small i'),tier);
+    text(sheet.querySelector('small b'),count+'/'+size+'기');
+    text(sheet.querySelector('em'),activity);
+    text(sheet.querySelector('.squadHP'),'HP '+hp(t.hp)+' / '+hp(t.maxhp));
+    text(sheet.querySelector('footer'),value+(!t.side&&t.directive<0?'　·　자동':''));
     const orders=sheet.querySelector('nav');
     orders.hidden=!!t.side;
     if(!t.side){
@@ -1155,21 +1315,21 @@ globalThis.CoriumCombatMotion=(()=>{
         b.setAttribute('aria-pressed',String(t.directive===id));
         b.disabled=!ready||id===3&&t.role==='mining'||id===4&&t.hp>=t.maxhp;
       }
-      sheet.querySelector('footer').textContent+='　·　'+(t.repairing?'정비':t.directive>=0?'지정':'자동');
     }
     const bars=sheet.querySelector('ol');
     if(bars.children.length!==size){
       bars.replaceChildren();
       for(let i=0;i<size;i++){
         const cell=document.createElement('li');
-        cell.innerHTML='<span></span><i></i>';
+        cell.innerHTML='<span></span><b></b><i aria-hidden="true"></i>';
         bars.append(cell);
       }
     }
     for(const [k,m] of members.entries()){
       const cell=bars.children[k];
-      cell.firstChild.textContent=(m.index+1)+'호기  '+(m.hp>0?hp(m.hp)+'/'+hp(m.maxhp):'결원');
-      cell.style.setProperty('--life',Math.min(100,100*hp(m.hp)/m.maxhp)+'%');
+      text(cell.firstChild,(m.index+1)+'호기');
+      text(cell.children[1],m.hp>0?hp(m.hp)+'/'+hp(m.maxhp):'결원');
+      cell.style.setProperty('--life',Math.min(1,hp(m.hp)/m.maxhp));
       cell.dataset.condition=m.hp<=0?'out':m.hp*2<=m.maxhp?'low':'ok';
     }
   }
@@ -1178,10 +1338,10 @@ globalThis.CoriumCombatMotion=(()=>{
     if(!sheet){
       sheet=document.createElement('aside');
       sheet.id='squadInspect';sheet.setAttribute('aria-label','트루퍼 분대 상태');
-      sheet.innerHTML='<div><strong></strong><small></small><button type="button" aria-label="분대 상태 닫기">×</button></div>'+
-        '<div><b></b><em></em></div><ol></ol><footer></footer><nav aria-label="분대 배치">'+
+      sheet.innerHTML='<div><strong></strong><small><span></span><i></i><b></b></small><button type="button" aria-label="분대 상태 닫기">×</button></div>'+
+        '<div><b class="squadHP"></b><em></em></div><ol></ol><footer></footer><nav aria-label="분대 배치">'+
         ['광산 1','광산 2','광산 3','강습','정비'].map((name,i)=>
-          '<button type="button" data-squad-order="'+i+'" aria-pressed="false" title="'+(i===3?'적 캐리어 직접 공격':i===4?'본진에서 체력과 결원 회복':name)+'">'+name+'</button>').join('')+'</nav>';
+          '<button type="button" data-squad-order="'+i+'" aria-pressed="false"'+(i===3?' aria-description="적 캐리어 직접 공격"':i===4?' aria-description="본진에서 체력과 결원 회복"':'')+'>'+name+'</button>').join('')+'</nav>';
       sheet.querySelector('nav').onclick=ev=>{
         const b=ev.target.closest('[data-squad-order]');
         if(!b||b.disabled||!focused||focused.side||!state?.corps)return;
@@ -1224,6 +1384,21 @@ globalThis.CoriumCombatMotion=(()=>{
     if(focused&&!t)close();
     if(t)update(t);
     g.save();
+    // Only an explicit friendly mine order gets a destination cue.
+    // Use the same projected corners as the grid. No route guesses through fog.
+    const mine=t&&!t.side&&!t.repairing&&t.directive>=0&&t.directive<3&&view.mines?.[t.directive];
+    if(mine&&e.tileOutline){
+      const corners=e.tileOutline(mine[0],mine[1]);
+      g.beginPath();
+      for(let j=0;j<4;j++){
+        const a=corners[(j+3)%4],b=corners[j],c=corners[(j+1)%4];
+        g.moveTo(b.x+.21*(a.x-b.x),b.y+.21*(a.y-b.y));
+        g.lineTo(b.x,b.y);
+        g.lineTo(b.x+.21*(c.x-b.x),b.y+.21*(c.y-b.y));
+      }
+      g.strokeStyle='rgba(4,25,32,.82)';g.lineWidth=3.4;g.stroke();
+      g.strokeStyle='#adfff0';g.lineWidth=1.6;g.stroke();
+    }
     for(const [u,row] of i.actorsByUnit){
       if(!row.g.visible||!row.platoon||!(u.hp>0))continue;
       for(const n of row.platoon){
@@ -1233,8 +1408,14 @@ globalThis.CoriumCombatMotion=(()=>{
         const radius=[0,9,12,16][u.tier]*e.scale;
         points.push({x,y:y-radius*.73,rx:Math.max(10,radius),ry:Math.max(12,radius*1.22),side:u.side,serial:u.serial});
         if(t&&u.side===t.side&&u.serial===t.serial){
-          g.strokeStyle=u.side?'#ff9e86':'#affff0';g.lineWidth=1.4;
-          g.beginPath();g.ellipse(x,y,radius,.49*radius,0,0,2*Math.PI);g.stroke();
+          // A short break at each side keeps adjacent rings distinct.
+          g.beginPath();
+          for(const a of [0,Math.PI]){
+            g.moveTo(x+radius*Math.cos(a+.16),y+.49*radius*Math.sin(a+.16));
+            g.ellipse(x,y,radius,.49*radius,0,a+.16,a+Math.PI-.16);
+          }
+          g.strokeStyle='rgba(4,21,32,.78)';g.lineWidth=3.1;g.stroke();
+          g.strokeStyle=u.side?'#ff9e86':'#affff0';g.lineWidth=1.45;g.stroke();
         }
       }
     }
@@ -1318,10 +1499,13 @@ globalThis.CoriumStagePoses=(()=>{
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='98dcadfa9cbc47c51a';
+  const activeBuild='8c800a6947a1b263f1';
   const capable='yes'==='yes';
   const doc=document.documentElement;
-  let frame=null, board=null, active=false, broken=false, sample=null;
+  // Keep compatibility mode for this match only. A later sortie may have
+  // a healthy WebGL context. Never start a new player on every failed frame.
+  const failed=new WeakSet();
+  let frame=null, board=null, active=false, sample=null;
   let lastPaint=0, stopTimer, preload=false;
   function stop(){
     clearTimeout(stopTimer);
@@ -1336,7 +1520,8 @@ globalThis.CoriumStagePoses=(()=>{
     old.remove();
   }
   function fallback(){
-    broken=true;stop();
+    if(sample?.view)failed.add(sample.view);
+    stop();
     doc.dataset.coriumStage='compatibility';
     return false;
   }
@@ -1359,7 +1544,7 @@ globalThis.CoriumStagePoses=(()=>{
     try{return push(w)}catch{return fallback()}
   };
   window.CoriumPaintStage=(i,e,view,time,w,h)=>{
-    if(!capable||broken||!view||view!==state||e.preview||i.input.id!=='stage'||!w||!h)return false;
+    if(!capable||!view||failed.has(view)||view!==state||e.preview||i.input.id!=='stage'||!w||!h)return false;
     try{
       if(board&&board!==i.canvas)stop();
       lastPaint=performance.now();
@@ -1425,6 +1610,7 @@ globalThis.CoriumStagePoses=(()=>{
     ctx.restore();
   };
   function maintain(){
+    if(!frame&&!state&&doc.dataset.coriumStage==='compatibility')delete doc.dataset.coriumStage;
     if(!window.FriendLink)return;
     if(wantsRoom&&FriendLink.available()&&!document.querySelector('#coriumBoot,dialog[open]')&&!FriendField.active()){
       wantsRoom=false;
@@ -1434,7 +1620,7 @@ globalThis.CoriumStagePoses=(()=>{
     }
     if(frame&&(!state||!board?.isConnected||(!document.hidden&&performance.now()-lastPaint>750&&
        !document.getElementById('main')?.classList.contains('hide')))){
-      stop();broken=false;
+      stop();
     }
     if(capable&&!frame&&!preload&&!navigator.connection?.saveData&&
        (FriendLink.room()?.seat!=null||document.getElementById('main')?.dataset.screen==='stages')){

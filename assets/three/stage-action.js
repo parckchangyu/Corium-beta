@@ -1579,6 +1579,8 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options,take){
    }
  if(p.field&&!options.terminal&&!options.showcase&&!options.reduced&&!motion.skillId)
    carryWound302(id,plan,u,p,now,battle);
+ if(p.field&&!options.terminal&&!options.showcase&&!options.reduced&&!motion.skillId)
+   globalThis.CoriumFieldPolish?.body(plan,u,p,now);
  if(options.terminal?.name==='death'&&plan.collapse&&!options.showcase&&!options.reduced)
    landingWeight(id,plan,u,p,now,c);
  return plan;
