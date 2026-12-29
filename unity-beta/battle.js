@@ -8806,13 +8806,24 @@ function actor(u,time,death=null){
   const soldiers=u.members||[];
   const mine=u.mode==='mining'&&state.mines[u.mine];
   const strike=soldiers.reduce((best,m)=>m.strike&&(m.strike.at>(best?.at??emptyTime))?m.strike:best,u.strike);
-  const target=strike||u.order?.to||{};
+  const cast=elite&&state.castQueue.find(q=>q.unit===u);
+  const castSpan=cast?FieldAbilities.skillFor(u,cast.id)?.castTime||0:0;
+  const release=elite&&state.skillCues?.slice().reverse().find(c=>c?.side===u.side&&
+    c.phase==='release'&&c.caster===u.deployment&&c.at<=time&&time-c.at<.65);
+  const forced=!!(elite&&u.locomotion?.at!==u.stepAt&&Number.isFinite(u.stepAt)&&time>=u.stepAt&&
+    time-u.stepAt<(u.stepDuration||0)+.18&&state.skillCues?.some(c=>c?.at===u.stepAt&&
+      c.phase==='release'&&c.side!==u.side&&(c.effect==='pull'||c.effect==='push')&&
+      c.arrival?.x===u.x&&c.arrival?.y===u.y&&(c.displaced===u.deployment||
+      c.displaced===undefined&&c.x===u.sx&&c.y===u.sy)));
+  const wind=u.windup;
+  const winding=wind&&wind.at<=time&&time-wind.at<(wind.duration??.18)+.05&&wind.at>=(strike?.at??emptyTime);
+  const target=(winding&&wind)||strike||u.order?.to||{};
   const tx=mine?mine[0]:target.tx??target.x??u.x;
   const ty=mine?mine[1]:target.ty??target.y??u.y;
   const at=strike?.at??emptyTime;
   const faceShot=time-at<.5;
   const prevX=elite?u.sx:u.ix,prevY=elite?u.sy:u.iy;
-  const aim=faceShot||mine||(!p.moving&&at>=(u.stepAt??0));
+  const aim=winding||faceShot||mine||(!p.moving&&at>=(u.stepAt??0));
   const dx=aim?tx-p.x:u.x-(prevX??u.x),dy=aim?ty-p.y:u.y-(prevY??u.y);
   const heading=dx||dy?Math.atan2(dx,dy)*180/Math.PI:[180,-90,0,90][state.site[u.side]];
   const mode=death?'death':u.boardAt!=null?'retreat':elite?u.order?.kind||currentCommand(u)||'idle':u.mode;
@@ -8827,9 +8838,9 @@ function actor(u,time,death=null){
   if(elite){
     play('deploy',u.entryAt,.65);
     play('heal',u.healedAt,.4);
-    const cast=state.castQueue.find(q=>q.unit===u);
-    if(cast)play('cast',Math.max(0,cast.at-(FieldAbilities.skillFor(u,cast.id)?.castTime||0)),Infinity);
+    if(cast)play('cast',Math.max(0,cast.at-castSpan),Infinity);
     play('skill',u.energyPulse?.at,.5);
+    if(release)play(release.effect==='evade'?'dodge':'skill',release.at,release.effect==='evade'?.36:.62);
     const special=state.ultimateCues.find(beat=>beat.caster===u.deployment);
     if(special)play('skill',special.at,.95);
     play('dodge',u.evadedAt,.48);
@@ -8839,14 +8850,17 @@ function actor(u,time,death=null){
   play('retreat',u.boardAt,1.04);
   play('death',death?.at,1.2);
   return {side:u.side,serial:elite?u.deployment:u.serial,tier:elite?1:u.tier,
+    skillId:cast?.id||release?.id||(time-u.energyPulse?.at<.65?u.energyPulse?.id:'')||'',castSpan,
+    forced,impactResult:u.impact?.result||'',sourceX:u.impact?.sx??p.x,sourceY:u.impact?.sy??p.y,
+    windupAt:wind?.at??emptyTime,windupSpan:wind?.duration??0,
     id:u.id||'',waiting,role:u.role,faction:state.teams[u.side],mode,motion,motionAt,hp:death?0:elite?u.curhp:u.hp,
     maxhp:elite?u.hp:u.maxhp,x:p.x,y:p.y,cx:u.x,cy:u.y,heading,carry:u.carry||0,
     moving:!!p.moving,step:p.travel??0,attackAt:at,hitAt:impact,deathAt:death?.at??emptyTime,tx,ty,
     commands:elite&&u.live&&!waiting?[...(u.commands||[]),...(u.ultimatePlan?['ultimate']:[])]:[],
-    atk:elite?Math.round(FieldAbilities.stat(u,'atk')):0,defense:elite?Math.round(FieldAbilities.stat(u,'defense')*100):0,
-    mov:elite?Math.floor(FieldAbilities.stat(u,'mov')):0,rng:elite?Math.floor(FieldAbilities.stat(u,'rng')):0,
+    atk:elite?Math.round((state.fieldPresentation?u.atk:FieldAbilities.stat(u,'atk'))):0,defense:elite?Math.round((state.fieldPresentation?u.defense:FieldAbilities.stat(u,'defense'))*100):0,
+    mov:elite?Math.floor((state.fieldPresentation?u.mov:FieldAbilities.stat(u,'mov'))):0,rng:elite?Math.floor((state.fieldPresentation?u.rng:FieldAbilities.stat(u,'rng'))):0,
     energy:elite?Math.round(u.energy||0):0,
-    skills:elite?abilities(u):[],
+    skills:elite&&!state.fieldPresentation?abilities(u):[],
     members:soldiers.map(m=>({index:m.index,hp:m.hp,maxhp:m.maxhp,progress:m.progress,
       healing:!!m.strike&&aidStrokes.has(m.strike),melee:!!m.strike?.melee,attackAt:m.strike?.at??emptyTime,hitAt:m.impact?.at??emptyTime,deathAt:m.fellAt??emptyTime,
       chipAt:m.chippedAt??emptyTime,tx:mine?tx:m.strike?.tx??tx,ty:mine?ty:m.strike?.ty??ty}))};
@@ -9000,6 +9014,74 @@ function remoteReader(){
     present(previous);
     return true;
   }
+
+  // The original window owns the entire session, including the clock and
+  // camera. Only the presentation data is read. In particular, never walk
+  // or clone account data, UI callbacks, textures or the private enemy deck.
+  let sourceView=null,fieldId=0,paint='{}';
+  function BindField(view,paintedAt,camera,newId){
+    if(!view||!finite(view.elapsed)||!Array.isArray(view.captains)||!Array.isArray(view.troops)||
+       !Array.isArray(view.teams)||view.teams.length!==2||!view.teams.every(t=>factions.includes(t))||
+       !Array.isArray(view.site)||!Array.isArray(view.mines))return false;
+    const size=view.boardSize??(view.matchMode==='tutorial'?8:10);
+    if(size!==8&&size!==10)return false;
+    const mode=view.matchMode||'campaign',side=view.viewSide===1?1:0;
+    const time=finite(paintedAt)?paintedAt:view.elapsed;
+    const changed=!state||state.matchMode!==mode||state.stageId!==(view.stageId||1)||
+      state.boardSize!==size||view.elapsed<state.elapsed||state.round>view.round||
+      (sourceView!==view&&mode!=='friend');
+    const previous=changed?-Infinity:state.elapsed;
+    if(changed){
+      fieldId=newId();known.clear();fieldSignals.length=0;
+    }
+    sourceView=view;
+    stage=view.stageId||1;prefFaction=view.teams[side];
+    const units=new Map();
+    const valid=u=>point(u)&&(u.side===0||u.side===1);
+    function officer(u){
+      const v={...u,commands:list(u.commands),route:list(u.route)};
+      units.set(u,v);
+      return v;
+    }
+    function troop(t){
+      // Older eight-cell training scripts still use individual miners.
+      // A single actor keeps the same HP, cargo and event timestamps.
+      const members=Array.isArray(t.members)?t.members.filter(Boolean):[{
+        index:0,hp:t.hp,maxhp:t.maxhp,progress:t.progress,impact:t.impact,
+        strike:t.strike,chippedAt:t.chippedAt,fellAt:t.fellAt
+      }];
+      return {...t,serial:t.serial??t.lane,role:t.role||'mining',tier:t.tier||1,members};
+    }
+    state={fieldPresentation:true,matchMode:mode,stageId:stage,boardSize:size,teams:view.teams,
+      elapsed:view.elapsed,time:view.time||0,round:view.round,phase:view.phase,winner:view.winner,
+      mines:view.mines,site:view.site,carrierHP:view.carrierHP,carrierMaxHP:view.carrierMaxHP,
+      corium:view.corium,ready:view.ready,voyages:view.voyages||[],hullHits:view.hullHits,
+      economy:view.economy,energyCombat:view.energyCombat,
+      captains:view.captains.filter(valid).map(officer),boarders:list(view.boarders).filter(valid).map(officer),
+      troops:view.troops.filter(valid).map(troop),fallen:list(view.fallen).filter(point),
+      events:list(view.events),skillCues:list(view.skillCues),ultimateCues:list(view.ultimateCues)};
+    state.castQueue=list(view.castQueue).filter(Boolean).map(q=>({...q,unit:units.get(q.unit)}));
+    present(previous);
+    const actors=[];
+    for(const u of state.captains)if(u.live)actors.push(actor(u,time));
+    for(const t of state.troops)if(t.hp>0)actors.push(actor(t,time));
+    for(const u of state.boarders)if(time-u.boardAt<1.04)actors.push(actor(u,time));
+    for(const body of state.fallen){
+      const u=fallenActors.get(body);
+      if(u&&time-body.at<1.2)actors.push(actor(u,time,body));
+    }
+    // Freeze a complete frame now. A parent may advance or even replace
+    // the scene before the next Unity update. No live references escape.
+    paint=JSON.stringify({fieldId,stage,boardSize:size,matchMode:mode,viewSide:side,paused:!!view.pause,
+      camera:camera??null,captain:view.squadIds?.[side]?.[0]||'',round:view.round,goal:CFG.goal,
+      winner:view.winner??-1,time,clock:view.elapsed,left:Math.max(0,view.left||0),
+      phase:view.phase,reason:view.endReason||'',houses:[home(0,time),home(1,time)],
+      mines:cells(view.mines),obstacles:cells(list(view.obstacles)),workFaces:cells(list(view.mineFaces).flat()),
+      actors,signals:fieldSignals.filter(e=>e.at>=view.elapsed-.36),hand:[],corps:[],canExchange:false});
+    return true;
+  }
+  const field={BindField,Lobby,Snapshot:()=>paint,Tick(){},Order:()=>false,
+    Preview:()=>'{"move":[],"attack":[],"path":[]}'};
   function RemoteTick(seconds){
     // Interpolate art only. Neither decision clocks nor combat advance here.
     if(finite(seconds)&&seconds>0&&state.winner==null&&!state.pause)
@@ -9043,16 +9125,22 @@ function remoteReader(){
       default:return false;
     }
   }
-  return {BindRemote,Tick:RemoteTick,Order:RemoteOrder,Snapshot,Lobby,Preview};
+  return {field,BindRemote,Tick:RemoteTick,Order:RemoteOrder,Snapshot,Lobby,Preview};
 }
 return {Start,Tick,Order,Snapshot,Lobby,Preview,remote:remoteReader()};
 
   }
-  let current=fresh(),local=current;
+  let current=fresh(),local=current,nextFieldId=0;
   return Object.freeze({
+    BindField(view,paintedAt,camera){
+      if(view==null){current=local;return true;}
+      const field=current.BindField?current:fresh().remote.field;
+      if(!field.BindField(view,paintedAt,camera,()=>++nextFieldId))return false;
+      current=field;return true;
+    },
     BindRemote(view,act){
       if(view==null){current=local;return true;}
-      const reader=current===local?fresh().remote:current;
+      const reader=current.BindRemote?current:fresh().remote;
       if(!reader.BindRemote(view,act))return false;
       current=reader;return true;
     },

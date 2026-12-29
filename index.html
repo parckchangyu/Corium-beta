@@ -1,50 +1,139 @@
 <!doctype html>
-<html lang="ko" data-corium-release="23120e9518b37f66f9">
+<html lang="ko" data-beta-pages data-corium-release="90439e9668573bffd3">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071521">
 <title>CORIUM · 테리토스 원정 | v2.000</title>
-<meta name="theme-color" content="#091725">
+<link rel="manifest" href="./assets/identity/beta/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/identity/beta/icon-180.png">
+<link rel="icon" type="image/png" href="./assets/identity/beta/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="CORIUM BETA">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./assets/identity/beta/manifest.webmanifest">
-<link rel="apple-touch-icon" href="./assets/identity/beta/icon-180.png">
-<link rel="icon" href="./assets/identity/beta/icon-192.png">
-<style>
-*{box-sizing:border-box}html,body,iframe{width:100%;height:100%;margin:0;border:none;overflow:hidden}
-body{background:#08111a;color:#deefff;font:16px system-ui;display:grid;place-items:center}
-iframe{position:absolute;inset:0;display:block}
-main{padding:20px;text-align:center}strong{letter-spacing:.25em;font-size:5vw}
-a{display:inline-block;background:#94e4f9;padding:12px 24px;text-decoration:none;color:#0b1b27;font-weight:800}
-</style>
-</head>
-<body><main><strong>CORIUM</strong><p id="status">테리토스　 /　2.000</p><a href="?mode=hq">본부로 이동</a></main>
+<link rel="stylesheet" href="./territos/battle.css?rev=751dd88d307ce210188cd84eeefbde800b72ea05">
+<link rel="stylesheet" href="./territos/command.css?rev=751dd88d307ce210188cd84eeefbde800b72ea05">
+<link rel="stylesheet" href="./territos/v16/interface.css?rev=751dd88d307ce210188cd84eeefbde800b72ea05">
+<link rel="stylesheet" href="./territos/v16/landscape.css?rev=751dd88d307ce210188cd84eeefbde800b72ea05">
+<link rel="stylesheet" href="./territos/v17/command.css?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05">
+<script src="./territos/v16/landscape.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script>
+<!-- native-renderer-art-v1 -->
+<!-- coastal-grain-compare-v1 -->
+<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.798&rev=751dd88d307ce210188cd84eeefbde800b72ea05"><link rel="stylesheet" href="./territos/v17/elite-dossier.css?v=1.798&rev=751dd88d307ce210188cd84eeefbde800b72ea05"><style>.knightReview{position:absolute;inset:15% 6% 13%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#f0d39b;font-weight:700;gap:6px}.knightReview img{height:62%;border-radius:6px;max-width:75%}.knightReview p{margin:0;color:#d3e6ed;font-size:12px;max-width:21em;word-break:keep-all;line-height:1.5}.eliteExhibit[data-model-state=pending] .eliteModelStage::after{display:none}.eliteExhibit[data-model-state=pending] [data-model-status]{position:absolute;inset:auto 0 3%;transform:none;font-size:11px;text-align:center;color:#9ab6c0}</style><link rel="stylesheet" href="./beta-portal.css?v=1.798"></head>
+<body><div id="coriumBoot" role="status" aria-label="코리움 로딩 중">
+  <div class="bootMark" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11 1 6 12 1 16l10 7-4-9 6-9 7 9-5 3 2 4 7-6L15 1z"/></svg><b>CORIUM</b></div>
+  <button type="button" id="openingSound" hidden>소리 켜기</button>
+  <button type="button" id="skipBoot">건너뛰기</button>
+</div>
 <script>
 (()=>{
-  'use strict';
-  const root=new URL('./',location.href);
-  const query=new URLSearchParams(location.search);
-  function openMode(mode){
-    if(mode!=='friends'&&mode!=='hq')return;
-    location.assign(root.href+'?mode='+mode);
+  const root=document.getElementById('coriumBoot'), skip=document.getElementById('skipBoot');
+  if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal')){
+    root.remove();return;
   }
-  const portal=()=>location.replace('./command.html'+location.search+location.hash);
-  const legacy=()=>location.hash.length>1||['friends','hq'].includes(query.get('mode'))||query.has('portal');
-  if(legacy()){portal();return}
-  addEventListener('hashchange',()=>{if(legacy())portal()});
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
-  const canvas=document.createElement('canvas');
-  if(!canvas.getContext('webgl2')){
-    document.getElementById('status').textContent='Unity 실행에 WebGL 2가 필요합니다. 본부에서 친선전을 이용할 수 있습니다.';
-    return;
-  }
-  canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
-  window.CoriumOpen=openMode;
-  const player=document.createElement('iframe');
-  player.id='corium-player';player.title='CORIUM 2.000';player.allow='autoplay; fullscreen; gamepad';
-  // Do not change the Unity persistentDataPath of installed preview players.
-  player.src='./unity-beta/?release=23120e9518b37f66f9';
-  document.body.append(player);
+  const soundButton=document.getElementById('openingSound');
+  let less=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try{
+    const motion=JSON.parse(localStorage.getItem('corium:beta:display:v1'))?.reduceMotion;
+    if(typeof motion==='boolean')less=motion;
+  }catch{}
+  let returning=false;
+  const seen='corium:beta:opening';
+  try{const k='corium:beta:logout';returning=!!sessionStorage.getItem(k)||sessionStorage.getItem(seen)==='1';sessionStorage.removeItem(k)}catch{}
+  // Start at first paint. Download game scripts and refresh the saved session in parallel.
+  window.coriumOpening=new Promise(done=>{
+    let timer,video,ended=false;
+    function finish(){
+      if(ended)return;ended=true;
+      try{sessionStorage.setItem(seen,'1')}catch{}
+      clearTimeout(timer);
+      if(video){video.pause();video.remove()}
+      root.classList.remove('playing');root.classList.add('waiting');skip.hidden=soundButton.hidden=true;
+      done();
+    }
+    if(returning||less){finish();return}
+    skip.onclick=finish;
+    const audible=()=>{
+      if(!video||ended)return;
+      video.muted=false;
+      video.play().then(()=>{soundButton.hidden=true}).catch(()=>{
+        video.muted=true;video.play().catch(finish);
+      });
+    };
+    soundButton.onclick=audible;
+    // Keep soundtrack unlock events out of the lobby while the ident owns the screen.
+    for(const type of ['pointerdown','touchend','click','keydown']){
+      window.addEventListener(type,e=>{
+        if(!root.contains(e.target))return;
+        e.stopImmediatePropagation();
+        if(type==='click'||(type==='keydown'&&['Enter',' '].includes(e.key))){
+          if(e.target===skip)finish();
+          else if(!soundButton.hidden)audible();
+        }
+      },true);
+    }
+    const src='./corium-intro.mp4?v=1.798';
+    timer=setTimeout(finish,1900);
+    if(!src||navigator.connection?.saveData)return;
+    video=document.createElement('video');
+    video.muted=true;video.defaultMuted=true;video.playsInline=true;
+    video.setAttribute('aria-hidden','true');
+    video.onended=finish;
+    video.onplaying=()=>{
+      if(ended)return;
+      if(root.classList.contains('playing'))return;
+      soundButton.hidden=!video.muted;root.classList.add('playing');clearTimeout(timer);
+      timer=setTimeout(finish,4700);
+    };
+    video.onerror=()=>{if(root.classList.contains('playing'))finish()};
+    video.src=src;root.insertBefore(video,skip);
+    // Muted autoplay works on the first visit. Only an explicit tap turns on sound.
+    video.play().catch(()=>{});
+  });
 })();
-</script></body></html>
+</script>
+
+<aside id="orientationGate" hidden aria-live="polite"><div><div class="rotateMark" aria-hidden="true"></div><h1>가로로 돌려 주세요</h1><p>가로 화면으로 돌아오면 작전이 이어집니다</p></div></aside>
+<div id="app">
+<canvas id="stage" aria-label="등각 전술 전장"></canvas>
+<span id="fieldCue" role="status" hidden></span><div id="fieldLocation"><span id="missionMeter" hidden></span><span id="cargoTrack" role="status" hidden></span><span id="watchText" role="status"></span><span class="overline">TERRITOS &nbsp;/&nbsp; SEASON 01</span><strong id="fieldName">해안 부두 · STAGE 1</strong><small id="regionStatus" hidden></small></div>
+<button id="cinemaSkip" hidden type="button" aria-label="연출 건너뛰기"><small></small><strong></strong><span>건너뛰기 ›</span></button>
+<dialog id="outcomeLayer" aria-labelledby="outcomeTitle">
+  <button type="button" id="openBattleReport" aria-describedby="outcomeHint">
+    <span id="outcomeMark" aria-hidden="true"></span><strong id="outcomeTitle"></strong>
+    <small id="outcomeHint">전투 기록 보기 <span aria-hidden="true">›</span></small>
+  </button>
+</dialog>
+<div id="hud">
+  <div class="score" id="score0" role="group" aria-label="아군 점수"></div>
+  <div class="center">
+    <div id="phaseLabel" role="status" aria-live="polite" aria-atomic="true"></div><div id="timerText"></div>
+    <div id="timebar"><div id="timefill"></div></div>
+  </div>
+  <div class="score" id="score1" role="group" aria-label="적군 점수"></div>
+</div>
+<div id="left"></div>
+<div id="toolbar"><button id="watchToggle" type="button" hidden aria-label="정박지 전술 시야" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4l9-2 9 2v7c0 5-5 9-9 11-4-2-9-6-9-11z"/><path d="M6 11Q12 3 18 11Q12 19 6 11Z"/><circle cx="12" cy="11" r="1.5"/></svg></button><button id="tacticsMenu" type="button" aria-label="작전 메뉴" aria-controls="battleTools" aria-expanded="false"></button><div id="battleTools" hidden><button id="pauseBtn" aria-pressed="false">일시정지</button><button id="lobbyBtn">작전 종료</button><button id="soundBtn" aria-pressed="true">게임음 켜짐</button><button id="musicBtn" aria-pressed="true">배경음 켜짐</button><div id="terrainGrainTools" role="group" aria-label="해안 지면 도트 비교" hidden><small>타일 도트 비교</small><div class="grainChoices"><button type="button" data-grain="2" aria-label="정밀 원화 2픽셀" aria-pressed="true">정밀</button><button type="button" data-grain="4" aria-label="3–4픽셀" aria-pressed="false">3–4</button><button type="button" data-grain="6" aria-label="5–6픽셀" aria-pressed="false">5–6</button><button type="button" data-grain="8" aria-label="7–8픽셀" aria-pressed="false">7–8</button></div><span id="terrainGrainStatus" aria-live="polite">192px 타일</span></div></div></div>
+
+<div id="drawer"><div id="tags"></div><div class="drawerActions"><button id="shuffleBtn">토큰 교체</button><button id="manifestBtn">탑승 명단</button><button id="drawerClose" aria-label="출격 대기 닫기">×</button></div></div>
+<button id="aimCancel" hidden>지정 취소</button><div id="modal"></div><div id="toast" role="status"></div>
+<div id="main" data-screen="home">
+<header class="mast"><button id="homeLink" class="brand" aria-label="코리움 메인 화면"><i data-icon="brand"></i><b>CORIUM</b></button><span class="mastRule"></span><span class="mastText" lang="en">SIMULTANEOUS COMMAND TACTICS</span><div class="mastEnd"><span class="balance" title="골드"><span class="hqGoldLabel">골드</span><i data-icon="credit"></i><b id="creditReadout">350</b></span><div id="commanderProgress">
+      <span><b id="commanderLv"></b><span id="commanderXP"></span></span>
+      <progress id="commanderBar" aria-label="지휘관 경험치"></progress>
+    </div><button id="mainAudio" aria-label="배경음 끄기" aria-pressed="true"></button></div></header>
+<div class="menuWrap">
+<nav class="menuLeft" aria-label="주 메뉴"><button id="menuPlay" hidden></button><button id="menuStages"><i data-icon="mission"></i>작전 선택</button><button id="menuTraining"><i data-icon="guard"></i>훈련</button><button id="menuArchive"><i data-icon="route"></i>전술 교범</button><button id="menuDeck"><i data-icon="deck"></i>스쿼드 편성</button><button id="menuElites"><i data-icon="scan"></i>세력 본부</button><button id="menuSkills"><i data-icon="spark"></i>스킬 교본</button><button id="menuShop"><i data-icon="crate"></i>보급고</button><button id="menuSettings"><i data-icon="settings"></i>설정</button></nav>
+<main class="menuRight" id="menuPanel"></main></div>
+<div id="opsActions" hidden></div>
+<footer id="homeFooter"><div class="seasonTrack"><span class="trackIcon" data-icon="route"></span><span><small>시즌 작전</small><b id="routeProgress"></b></span><div class="ticks" aria-hidden="true"></div></div><div class="quickFormation">
+  <button type="button" class="factionFoot" id="formationSwitch" aria-controls="formationPicker" aria-expanded="false"><span id="factionPortraits"></span><span><small>현재 스쿼드</small><b id="factionReadout"></b></span><i class="presetChevron" aria-hidden="true"></i></button>
+  <section id="formationPicker" aria-label="스쿼드 선택" hidden></section>
+</div><span class="version">v2.000 · BETA</span></footer>
+</div></div>
+<div id="recruitOverlay"></div>
+<script src="./territos/captains.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/registry.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/abilities.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/actives.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/roles.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/union.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/black_comet.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/astra.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/monarch.js?v=1.400"></script><script src="./territos/v16/portraits.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/terrain/relief-data.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/terrain-relief.js?v=1.211&render=18&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/coastal-island.js?v=1.211&render=18&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/terrain/bold-pixel.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/district-art.js?v=1.211&render=20&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/presentation-bridge.js?v=1.200&render=3&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v16/terrain.js?v=1.211&render=20&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/figures/hulls.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v16/ships.js?v=1.211&render=17&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/figures/rig.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/elite-motion.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v16/figures.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/signature-fx.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/combat-art.js?v=1.226&render=17&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/stage-renderer.js?rev=90439e9668573bffd3"></script><script src="./territos/v16/stage-view.js?rev=90439e9668573bffd3"></script>
+<script src="./territos/v17/season.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/rewards.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/environment.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/battle-v15.js?rev=90439e9668573bffd3"></script><script src="./territos/v17/feedback.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./assets/vendor/howler-2.2.4.min.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/sound.js?v=1.236&audio=3&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/legacy.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/commander.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><dialog id="rewardDialog" aria-labelledby="rewardHeading"></dialog><script src="./territos/v17/reward-ui.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/elite-dossier-loader.js?v=1.798&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/expedition.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/skill-catalog.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/skill-book.js?v=1.200&render=6&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/shell.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/elite-stories.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/tactics.js?v=1.233&render=15&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script>
+
+<script src="./territos/v17/beta-entry.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./beta-portal.js?v=2.000&rev=90439e9668573bffd3"></script><script src="./online.js?rev=90439e9668573bffd3"></script></body></html>
