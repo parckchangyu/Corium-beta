@@ -4187,6 +4187,7 @@ function finishReadyWindow(){
 function frame(now) {
   const stage=state?.stageId;
   requestAnimationFrame(frame);
+  if(document.documentElement.dataset.onlineUnity){last=now;return}
   const dt = Math.max(0, (now - last) / 1000);
   last = now;
   const reel=typeof BattleCinema!=='undefined'?BattleCinema.frame(now):null;
