@@ -83,6 +83,10 @@ function launchRoom(mapId,seed,players){
     return begin();
   };
   function sail(side,site){
+    // Legacy fixtures only support queued voyages. Live action decisions must
+    // be accepted synchronously against the current, authoritative docks.
+    if(state.phase==='action')return typeof sailDuringAction==='function'&&sailDuringAction(side,site);
+    if(typeof sailDuringAction==='function'&&!canPlanCarrier(side))return false;
     if(state.phase!=='command')return false;
     const keep=state.events.filter(e=>e.type!=='carrier'||e.side!==side);
     if(site==null){
@@ -115,11 +119,15 @@ function launchRoom(mapId,seed,players){
         if(op.drawCount!==undefined&&op.drawCount!==state.handExchanges[side])return false;
         return swapFullHand(side,random[side]);
       case 'corps':{
-        if(!state.corps||typeof TrooperCorps==='undefined'||!command&&op.action!=='buy'||
+        if(!state.corps||typeof TrooperCorps==='undefined'||
            !TrooperCorps.roles.includes(op.role)||
            !['target','buy','cap','tier','recall'].includes(op.action))return false;
         return TrooperCorps.apply(side,op.role,op.action,op.index,op.on);
       }
+      case 'squad':
+        if(!state.corps||typeof TrooperCorps==='undefined'||!TrooperCorps.applySquad||
+           op.side!==undefined||op.target!==undefined||op.id!==undefined)return false;
+        return TrooperCorps.applySquad(side,op.serial,op.index);
       case 'trooper':return !state.corps&&produceTrooper(side);
       case 'mine':{
         if(state.corps)return false;

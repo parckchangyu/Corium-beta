@@ -4988,7 +4988,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
   const roles=Object.freeze(Object.keys(specs));
   const labels=Object.freeze(Object.fromEntries(roles.map(r=>[r,specs[r][0]])));
   const key=u=>u.id?roles.find(r=>labels[r]===u.role):u.role;
-  const capacity=[1,3,6,10];
+  const capacity=[3,5,7,9];
   // Tuning is per member. All houses share one reinforcement schedule.
   const profiles={
     union:{guard:{durability:1.12},fire:{cadence:.92}},
@@ -5052,13 +5052,14 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     const siblings=activeTroops(side),lanes=new Set(siblings.map(t=>t.lane));
     let lane=0;while(lanes.has(lane))lane++;
     const preferred=state.corps[side][role].preferred;
-    const target=stat.targets[preferred]?preferred:stat.targets.findIndex(Boolean);
+    const target=role==='mining'&&individualRoutes(side)?nearestMine(side):
+      stat.targets[preferred]?preferred:stat.targets.findIndex(Boolean);
     const steps=target<0?null:distances(side,target);
     const cost=p=>siblings.filter(t=>!dist(t,p)).length*3+(steps?steps[cellKey(p)]:0);
     berth.sort((a,b)=>cost(a)-cost(b));
     const p=berth[0],serial=state.spawns[side]++;
     const t={side,role,faction:state.teams[side],serial,lane,foreman:false,variant:(serial+1)%7,
-      x:p.x,y:p.y,ix:p.x,iy:p.y,carry:0,progress:0,mode:'to',mine:null,move:0,hit:0,repairing:false};
+      x:p.x,y:p.y,ix:p.x,iy:p.y,carry:0,progress:0,mode:'to',mine:null,move:0,hit:0,repairing:false,directive:-1};
     if(!opening)t.crewSpawnAt=state.elapsed;
     members(t,stat);
     // Launch from the berth on the next simulation step, keeping normal travel time.
@@ -5080,6 +5081,60 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     for(const m of t.members){m.progress=0;delete m.chippedAt}
     if(!t.repairing)t.mode=t.carry?'back':'to';
   }
+  // The serial is scoped to its owner. Never accept a troop object, HP,
+  // route or target position from a network peer.
+  function canOrderSquad(side,serial,index){
+    if((side!==0&&side!==1)||!Number.isSafeInteger(serial)||serial<0||
+       !Number.isInteger(index)||index< -1||index>4||!canManageField()||
+       !state.corps||state.winner!==null||state.carrierHP[side]<=0||
+       state.phase==='command'&&state.ready[side])return false;
+    const t=state.troops.find(t=>t.side===side&&t.serial===serial);
+    if(!t?.members||!(t.hp>0)||t.repairing||t.directive===index)return false;
+    if(index===4)return t.hp<t.maxhp;
+    if(index===3)return t.role!=='mining'&&state.carrierHP[1-side]>0;
+    return index===-1||!!state.mineFaces[index]?.length;
+  }
+  function refit(t){
+    t.resumeDirective=t.directive??-1;
+    t.resumeMine=t.mine;
+    t.directive=4;t.repairing=true;t.mine=null;t.mode='return';t.move=0;
+    resetWork(t);forgetPost(t);state.nextFrontAt=0;
+  }
+  function applySquad(side,serial,index){
+    if(!canOrderSquad(side,serial,index))return false;
+    const t=state.troops.find(t=>t.side===side&&t.serial===serial);
+    state.nextFrontAt=0;
+    if(index===4)refit(t);
+    else{
+      t.directive=index;
+      if(t.role!=='mining'){
+        forgetPost(t);
+        t.mine=index===-1?0:index;
+        t.mode='to';
+      }else{
+        // A loaded crew finishes its current delivery even if the next
+        // destination is changed. Do not lose work on an unchanged face.
+        const next=index===-1?nearestMine(side):index;
+        if(t.mine!==next){t.mine=next;resetWork(t)}
+      }
+    }
+    if(t.role==='mining')allocate(side,'mining');
+    return true;
+  }
+  function orderSquad(side,serial,index){
+    if(state?.matchMode==='friend'&&typeof FriendField!=='undefined'){
+      return !side&&canOrderSquad(side,serial,index)&&FriendField.send({type:'squad',serial,index});
+    }
+    return applySquad(side,serial,index);
+  }
+  function nearestMine(side){
+    const steps=mineDistancesFromDock(side),best=Math.min(...steps);
+    return Number.isFinite(best)?steps.indexOf(best):null;
+  }
+  function individualRoutes(side){
+    return !state.corps[side].mining.legacyRoutes&&
+      (side===0||state.matchMode==='friend');
+  }
   function allocate(side,role){
     const {targets:slots,preferred}=state.corps[side][role];
     state.nextFrontAt=0;
@@ -5088,9 +5143,19 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
       for(const t of list(side,role))if(!t.repairing&&t.mine==null)t.mine=0;
       return;
     }
-    state.mineSelection[side]=slots.slice(0,carrier());
+    const all=list(side,role).filter(t=>!t.repairing);
+    if(individualRoutes(side)){
+      // Existing squads keep their job when a sibling spawns or returns.
+      for(const t of all)if(t.mine==null)t.mine=t.directive>=0?t.directive:nearestMine(side);
+      const selected=state.mines.map((_,i)=>all.some(t=>t.mine===i));
+      state.mineSelection[side]=selected;
+      state.corps[side].mining.targets=[...selected,false];
+      return;
+    }
+    // The economy AI and older clients can still allocate unpinned crews.
+    state.mineSelection[side]=slots.slice(0,carrier()).map((on,i)=>on||all.some(t=>t.directive===i));
     const choices=slots.flatMap((on,i)=>on?[i]:[]);
-    const rows=list(side,role).filter(t=>!t.repairing);
+    const rows=all.filter(t=>t.directive===-1);
     // Preserve work and accepted orders wherever possible. Distribute the
     // remainder to already busy objectives, then prefer the shorter route.
     const groups=choices.map(i=>({i,rows:rows.filter(t=>t.mine===i),d:distances(side,i)}));
@@ -5117,7 +5182,8 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     }
   }
   function canOrder(side,action){
-    return state.phase==='command'?!state.ready[side]:state.phase==='action'&&action==='buy';
+    return state.phase==='command'?!state.ready[side]:state.phase==='action'&&
+      ['buy','cap','tier','target','recall'].includes(action);
   }
   function apply(side,role,action,index,on){
     if(!state?.corps||!(side===0||side===1)||!roles.includes(role)||state.winner!=null||
@@ -5126,16 +5192,16 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     if(action==='target'){
       if(role!=='mining'||!Number.isInteger(index)||index<0||index>=carrier()||
          typeof on!=='boolean'||record.targets[index]===on)return false;
-      record.targets[index]=on;
+      record.legacyRoutes=true;record.targets[index]=on;
       if(on)record.preferred=index;
       else if(record.preferred===index)delete record.preferred;
       allocate(side,role);return true;
     }
     if(action==='recall'){
-      if(!data.returnable)return false;
-      for(const t of list(side,role))if(eligible(t)){
-        t.repairing=true;t.mine=null;t.mode='return';t.move=0;resetWork(t);forgetPost(t);state.nextFrontAt=0;
-      }
+      const returning=list(side,role).filter(t=>eligible(t)&&t.directive===-1);
+      if(!returning.length)return false;
+      for(const t of returning)refit(t);
+      if(role==='mining')allocate(side,role);
       // Other squads keep their current positions and accepted destinations.
       return true;
     }
@@ -5319,7 +5385,10 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     if(t.hp>=t.maxhp-1e-8){
       for(const m of t.members)m.hp=m.maxhp;
       t.hp=t.maxhp;
-      t.repairing=false;t.mode='to';t.move=0;resetWork(t);
+      t.repairing=false;t.mode='to';t.move=0;
+      t.directive=t.resumeDirective??-1;t.mine=t.resumeMine??null;
+      delete t.resumeDirective;delete t.resumeMine;
+      resetWork(t);
       allocate(t.side,t.role);
     }
     return n;
@@ -5384,7 +5453,8 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
         if(score<value){best=v;value=score}
       }
     }
-    const aim=!best&&hullAim(t,1-t.side);
+    const aim=(!best||t.directive===3)&&hullAim(t,1-t.side);
+    if(aim)best=null;
     let busy=!!(best||aim);
     const interval=t.cadence;
     // Stagger the first salvo and keep each surviving soldier's cadence
@@ -5394,7 +5464,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     }
     for(const m of t.members){
       if(m.hp<=0||m.nextAt>state.elapsed+1e-8)continue;
-      if(t.role==='support'&&assist(t,m))busy=true;
+      if(t.role==='support'&&!(aim&&t.directive===3)&&assist(t,m))busy=true;
       else if(best||aim)fire(t,best||aim,m,hits,!!aim);
       else continue;
       m.nextAt=state.elapsed+interval;
@@ -5426,7 +5496,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     const allies=friends.filter(v=>(v.id||v.role==='mining')&&!inHomeBerth(v));
     const home=border(state.site[side]),away=border(state.site[1-side]);
     const own=oreDistance('dock'+state.site[side],home),foe=distances(side,carrier());
-    const tasks=[],open=new Set(troops),count=troops.length;
+    const tasks=[],open=new Set(troops.filter(t=>t.directive===-1)),count=open.size;
     const add=(priority,duty,v=null)=>tasks.push({priority,duty,v,index:tasks.length});
     // Screen each separate danger before sending a second responder. A
     // single raider must never pull the whole formation off its line.
@@ -5468,7 +5538,14 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
           (protectedCells.has(k)?8:0)+(occupied.has(k)&&origin!==k?1.5:0)+
           (t.post===k?-1.8:0)+reach[k]*.42;
         const depth=own[k]-foe[k];
-        if(duty==='front'){
+        if(duty==='protect'){
+          const gap=distances(side,t.directive)[k];
+          if(gap<0)continue;
+          // Defend access to the deposit from adjacent clear ground.
+          // Leave all work faces unobstructed, including the centre pair.
+          n+=Math.abs(gap-(melee?1:2))*7+density[k]*1.3;
+          if(!gap)n+=28;
+        }else if(duty==='front'){
           // A band across the actual traversable routes. Melee holds the
           // forward edge while ranged units cover it from one row back.
           n+=Math.abs(depth-(melee?1:-2))*1.8+density[k]*3.4;
@@ -5485,6 +5562,11 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
           if(!escort&&(!basicAttackInRange(p,v,range)||
             (t.role!=='sniper'&&!lineOfSight(p,v,false,null,t,v))))n+=20;
           if(escort)n+=(melee?-1:1)*depth*.55;
+          if(t.directive>=0&&t.directive<3){
+            const gap=distances(side,t.directive)[k];
+            if(gap<0)continue;
+            n+=Math.max(0,gap-2)*9;
+          }
         }
         if(n<cost){best=p;cost=n}
       }
@@ -5498,10 +5580,26 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
       if(duty==='push')sector=carrier();
       else for(let i=1;i<carrier();i++)
         if(distances(side,i)[best.k]<distances(side,sector)[best.k])sector=i;
-      t.mine=sector;
+      t.mine=t.directive>=0?t.directive:sector;
       if(v&&duty==='intercept'){
         intercepts.push(v);
         for(const a of allies)if(attackDistance(a,v)<=2)covered.add(a);
+      }
+    }
+    // Give explicit assignments first choice of posts. The regular
+    // planner fills uncovered tasks with the remaining autonomous squads.
+    for(const t of troops){
+      if(t.directive===3)assign(t,'push',null);
+      else if(t.directive>=0&&t.directive<3){
+        const faces=state.mineFaces[t.directive];
+        let threat=null,score=Infinity;
+        for(const v of enemies){
+          const gap=Math.min(...faces.map(p=>attackDistance(p,v)));
+          if(gap>2)continue;
+          const n=gap*3+rank(t,v)+attackDistance(t,v)*.25;
+          if(n<score){threat=v;score=n}
+        }
+        assign(t,threat?'intercept':'protect',threat);
       }
     }
     const escortLimit=Math.max(1,Math.floor(count/3));
@@ -5575,7 +5673,9 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
           !dist(a,t)&&a!==t&&(a.role==='mining'||a.serial<t.serial||a.post===cellKey(t)));
         const relief=outOfPlace&&(t.duty==='escort'||t.duty==='aid'||t.duty==='intercept')&&
           attackDistance(t,postCell(t.post))>2;
-        if(!stacked&&!relief){t.move=0;return}
+        const directed=outOfPlace&&t.directive>=0&&
+          (t.directive!==3||!hullAim(t,1-t.side));
+        if(!stacked&&!relief&&!directed){t.move=0;return}
       }
     }
     if(SeasonActives.current(t,'bind'))return;
@@ -5674,7 +5774,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     }
   }
   return Object.freeze({roles,labels,init,info,order,apply,allocate,plan,step,rank,heal,hurt,missing,perish,fallen,replenish,ai,
-    hullAim,carrierHit,retaliation});
+    hullAim,carrierHit,retaliation,canOrderSquad,orderSquad,applySquad});
 })();
 
 function makeCaptain(id,side,x,y){let u=statsFor(id,side);
@@ -6014,8 +6114,19 @@ const cellKey=p=>p.y*fieldSize()+p.x;
 function canPlan(cp){
   return canManageField() && state.phase==='command' && cp.live && !state.ready[cp.side];
 }
-function canPlanCarrier(){
-  return canToggleReady()&&!state.ready[0];
+function canPlanCarrier(side=0){
+  if(!canManageField()||state.winner!==null||state.carrierHP[side]<=0)return false;
+  if(!state.corps)return state.phase==='command'&&!state.ready[side];
+  return (state.phase==='action'||!state.ready[side])&&dockedSite(state,side)!=null;
+}
+function sailDuringAction(side,site){
+  if((side!==0&&side!==1)||state.phase!=='action'||!canPlanCarrier(side)||
+     !Number.isInteger(site)||site<0||site>3||state.site.includes(site)||
+     Math.abs(site-state.site[side])%2!==1)return false;
+  startCarrierVoyage({side,site});
+  state.nextFrontAt=0;
+  state.formationDirty=true;
+  return true;
 }
 function canToggleReady(){
   return canManageField()&&state.phase==='command'&&state.winner===null;
@@ -7158,18 +7269,19 @@ function scheduleAlliedMoves(fleet){
 const eliteMovePace=2;
 function walkRate785(){return CoriumEnergy.enabled()?1.5:1}
 function troopTime785(){return TROOP_STEP_SECONDS/walkRate785()}
+function startCarrierVoyage(e){
+  const from=state.site[e.side],delta=(e.site-from+6)%4-2;
+  if(state.missionStats&&e.side===0&&e.site!==from)state.missionStats.sails++;
+  state.site[e.side]=e.site;
+  state.voyages[e.side]={from,delta,at:state.elapsed};
+  audio('departure',border(state.site[e.side])[1]);
+  queueMotionCue(.45,'thrust',null,e.side);
+  queueMotionCue(1.1,'docking',null,e.side);
+}
 function phaseAction(){
   state.settlingCommand=false;
   state.phase='action';state.left=CFG.action;state.time=0;state.ready=[false,false];
-  for(const e of state.events)if(e.type==='carrier'){
-    const from=state.site[e.side],delta=(e.site-from+6)%4-2;
-    if(state.missionStats&&e.side===0&&e.site!==from)state.missionStats.sails++;
-    state.site[e.side]=e.site;
-    state.voyages[e.side]={from,delta,at:state.elapsed};
-    audio('departure',border(state.site[e.side])[1]);
-    queueMotionCue(.45,'thrust',null,e.side);
-    queueMotionCue(1.1,'docking',null,e.side);
-  }
+  for(const e of state.events)if(e.type==='carrier')startCarrierVoyage(e);
   state.events=[];
   if(state.tacticalStats){state.tacticalStats.rounds++;state.tacticalStats.damage=0}
   state.report={moved:0,blocked:0,kills:0,losses:0,loot:0};
