@@ -2,6 +2,7 @@
 // CORIUM_JS and CORIUM_WORKER optionally point to files outside this folder.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readCampaign} from './generate.mjs';
 import {existsSync,readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {pathToFileURL} from 'node:url';
@@ -120,22 +121,61 @@ test('Orders keep native phases and let an elite react during action, without a 
   assert.ok(send({type:'attack',id,x:u.cx,y:u.cy+1}));
 });
 
-test('All seven corps accept independent targets, paid upgrades and reinforcement limits',()=>{
+test('The Unity build uses the web troop engine for both hosts',()=>{
+  const core=readFileSync(here('../lab/beta/trooper/core-runtime.js'),'utf8');
+  assert.ok(code.includes(core));
+  if(!process.env.CORIUM_JS)
+    assert.equal(readFileSync(here('../../unity/Corium/Assets/Resources/Corium/Rules.txt'),'utf8'),code);
+});
+
+test('Only miners accept mine targets. All seven roles retain upgrades and reinforcement limits',()=>{
   for(const {role} of launch(config).corps){
     const p=launch(config).corps.find(r=>r.role===role);
     const cmd=(action,more={})=>send({type:'corps',action,role,...more});
-    assert.ok(cmd('target',{index:0,on:true}));
-    assert.equal(cmd('target',{index:5,on:true}),role!=='mining');
+    const before=snap();
+    assert.equal(cmd('target',{index:5,on:true}),false);
+    assert.equal(cmd('target',{index:0,on:true}),role==='mining');
+    if(role!=='mining')assert.deepEqual(snap(),before);
     assert.ok(cmd('cap'));
     assert.ok(cmd('buy'));
     assert.equal(cmd('recall'),false);
     const f=snap(),r=f.corps.find(u=>u.role===role);
     assert.equal(r.count,role==='mining'?2:1);
-    assert.equal(r.cap,3);assert.equal(r.assigned.reduce((x,y)=>x+y),r.count);
+    assert.equal(r.cap,3);
+    if(role==='mining')assert.equal(r.assigned.reduce((x,y)=>x+y),r.count);
+    else{
+      for(let i=0;i<=f.mines.length;i++)
+        assert.equal(cmd('target',{index:i,on:!r.targets[i]}),false);
+      assert.deepEqual(snap(),f);
+    }
     assert.equal(f.houses[0].ore,200-p.capCost-p.cost);
     game.Tick(60.05);
     assert.ok(cmd('tier'));
     assert.ok(snap().actors.filter(t=>!t.side&&t.role===role).every(t=>t.tier===2&&t.members.length===2));
+  }
+});
+
+test('All six combat roles enter a fight on their own with every mine order disabled',()=>{
+  const roles=launch(config).corps.map(c=>c.role).filter(r=>r!=='mining');
+  assert.equal(roles.length,6);
+  for(const role of roles){
+    const f=launch(config);
+    f.corps[0].targets.forEach((selected,index)=>{
+      if(selected)assert.ok(send({type:'corps',role:'mining',action:'target',index,on:false}));
+    });
+    assert.ok(send({type:'corps',role,action:'buy'}));
+    const own=s=>s.actors.find(a=>!a.side&&a.role===role);
+    const start=own(snap());
+    let hit;
+    for(let n=0;n<30&&!hit;n++){
+      game.Tick(1);
+      const s=snap(),t=own(s);
+      assert.ok(s.corps[0].targets.every(on=>!on));
+      assert.ok(s.actors.find(a=>!a.side&&a.role==='mining').attackAt<0);
+      if(t?.attackAt>0)hit=t;
+    }
+    assert.ok(hit,role+' never attacked');
+    assert.notDeepEqual([hit.cx,hit.cy],[start.cx,start.cy]);
   }
 });
 
@@ -169,13 +209,25 @@ test('Carrier stays off-board throughout the 1.2-second transit to its next site
 test('An elite death is visible for 1.2 seconds and cannot be redeployed even next round',()=>{
   const f=launch({...config,stage:5}),id='U10';
   assert.ok(f.hand.includes(id)&&send({type:'deploy',id}));
-  game.Tick(589);
   const own=u=>!u.side&&u.id===id;
-  const fallen=snap().actors.find(own);
-  assert.equal(fallen.hp,0);assert.equal(fallen.motion,'death');
-  assert.ok(fallen.deathAt>587.8&&fallen.deathAt<=589);
-  game.Tick(12);
-  assert.equal(snap().phase,'command');
+  // The opposing patrol now decides when this encounter happens. Follow the
+  // actual death event and check both edges of the 1.2 s animation window.
+  let s=snap(),previousRound=s.round;
+  for(let i=0;i<1200&&s.winner<0&&s.actors.find(own)?.hp>0;i++){
+    previousRound=s.round;
+    game.Tick(1);s=snap();
+  }
+  const fallen=s.actors.find(own);
+  assert.equal(fallen?.hp,0);assert.equal(fallen.motion,'death');
+  assert.ok(fallen.deathAt>s.time-1.01&&fallen.deathAt<=s.time+.001);
+  game.Tick(fallen.deathAt+1.15-s.time);
+  assert.equal(snap().actors.find(own)?.motion,'death');
+  game.Tick(.1);s=snap();
+  assert.ok(!s.actors.some(own));
+  for(let i=0;i<2&&s.round===previousRound&&s.winner<0;i++){
+    game.Tick(s.left+.05);s=snap();
+  }
+  assert.equal(s.phase,'command');assert.ok(s.round>previousRound);
   assert.ok(snap().houses[0].ore>200&&!snap().actors.some(own)&&!snap().hand.includes(id));
   assert.equal(send({type:'deploy',id}),false);
 });
@@ -184,7 +236,18 @@ test('Captain special unlocks in round 11, supports a cancel and spends exactly 
   const id='U01',command={type:'ultimate',id,x:3,y:3};
   launch(config);assert.ok(send({type:'deploy',id}));
   assert.equal(send(command),false);
-  game.Tick(600.05);
+  // An unattended carrier can now fall before R11. Keep two escorts in
+  // service with normal purchases and no manual combat destinations.
+  game.Tick(60.05);
+  for(let round=2;round<11;round++){
+    assert.equal(snap().round,round);
+    assert.equal(send(command),false);
+    for(const role of ['guard','sniper']){
+      const f=snap(),r=f.corps.find(t=>t.role===role);
+      if(!r.count&&f.houses[0].ore>=r.cost)assert.ok(send({type:'corps',role,action:'buy'}));
+    }
+    game.Tick(60);
+  }
   assert.equal(snap().round,11);assert.ok(send(command));
   assert.ok(send({type:'cancel',id,key:'ultimate'}));
   assert.ok(send(command));
@@ -216,11 +279,11 @@ test('All 20 regional campaigns reach an actual result with an active enemy',()=
   console.log('20 campaigns',reasons);
 });
 
-// The unmodified simulator runs in a separate realm with its original study
-// shims. Compare the same seed, campaign deck, commands and complete ledger.
-test('Direct campaign worker agrees at completion in each region',{skip:!existsSync(worker)},()=>{
+// Run the full worker in a separate realm with its original study shims.
+// Compare the same seed, campaign deck, commands and complete ledger.
+test('Direct campaign worker agrees at completion in each region',{skip:!existsSync(worker)},async()=>{
   const missions=JSON.parse(readFileSync(here('missions.json'),'utf8'));
-  const ref=runInNewContext(readFileSync(worker,'utf8')+`
+  const ref=runInNewContext(await readCampaign(worker)+`
     ;({stage:map,faction,seed,enemyDeck})=>{
       stage=map;prefFaction=faction;deck=SQUAD_STARTERS[faction].slice();
       mute=true;Math.random=seeded(seed);

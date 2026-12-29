@@ -12,11 +12,11 @@ namespace Corium.V2
         readonly string[] directions={
             "캐리어를 열고 업그레이드에서 채굴 분대를 증원하세요",
             "생산에서 채굴 분대를 하나 더 생산하세요",
-            "배치에서 분대가 없는 광산을 추가로 선택하세요",
+            "배치 · 귀환에서 채굴 분대가 없는 광산을 하나 더 선택하세요",
             "생산에서 수호 병과를 선택하고 1분대를 생산하세요",
             "캐리어를 닫고 준비 완료를 눌러 전투를 시작하세요",
-            "채굴과 수호가 시작됐습니다. 전장을 가로로 밀어 시점을 돌려 보세요",
-            "체력 50% 이하인 분대는 배치에서 귀환시키면 정비 후 다시 합류합니다"
+            "채굴만 직접 배치합니다. 수호 분대는 AI가 맡아 아군을 지킵니다",
+            "체력 50% 이하인 분대는 귀환시키면 정비 후 다시 합류합니다"
         };
         bool WaitForPractice=>practice&&lesson<5&&frame.round==1&&frame.phase=="command";
         bool IsExercise(string type,string action,string corps,int index,bool on){

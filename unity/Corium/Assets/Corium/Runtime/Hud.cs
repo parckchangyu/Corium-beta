@@ -148,7 +148,7 @@ namespace Corium.V2
         if(finished||paused){Overlay();return;}
         if(dock||enemyDock){Dock();return;}
         Fill(R(-22,h-92,w+44,118),C(0x071723,.97f));
-        if(Button(R(12,h-79,140,65),"캐리어 "+(char)('A'+me.site))){dock=true;stats=false;pending="";return;}
+        if(Button(R(12,h-79,140,65),"캐리어 "+(char)('A'+me.site))){dock=true;tab=role=0;stats=false;pending="";return;}
         bool command=s.phase=="command";
         if(Button(R(w-153,h-79,142,65),command?(me.ready?"준비 취소":"준비 완료"):"교전 중",true,command))Issue("ready");
         if(Selected==null)Hand();else Elite(Selected);
@@ -246,10 +246,18 @@ namespace Corium.V2
         string Cost(int n)=>n<0?"최대":n+" C";
         string note="";
         if(tab==0){
-            for(int i=0;i<6;i++){
-                bool ship=i==5;
-                if(Button(R(16+i*span,z,span-6,58),(ship?"적 캐리어":(i+1)+"번 광산")+"\n"+d.assigned[i]+"분대",d.targets[i],live&&(!ship||d.role!="mining"),17))
-                    Issue("corps",action:"target",index:i,on:!d.targets[i]);
+            if(d.role=="mining"){
+                float mineWidth=6*span/s.mines.Length;
+                for(int i=0;i<s.mines.Length;i++){
+                    if(Button(R(16+i*mineWidth,z,mineWidth-6,58),(i+1)+"번 광산\n"+d.assigned[i]+"분대",d.targets[i],live,17))
+                        Issue("corps",action:"target",index:i,on:!d.targets[i]);
+                }
+            }else{
+                int fighting=0;
+                foreach(var a in s.actors)
+                    if(a.side==0&&a.role==d.role&&a.hp>0&&a.mode=="combat")fighting++;
+                Left(R(22,z,6*span-16,30),"AI 자동 교전    /    작전 중 "+(d.count-d.repairing)+"분대    /    교전 중 "+fighting+"분대",19,Key);
+                Left(R(22,z+30,6*span-16,28),"전선을 나눠 맡고 채굴 분대와 엘리트를 지키며 적을 공격합니다",16,Light);
             }
             if(Button(R(16+6*span,z,span-6,58),"귀환 "+d.returnable,false,live&&d.returnable>0))Issue("corps",action:"recall");
             note="체력 50% 이하만 귀환    /    정비 중 "+d.repairing+"분대    /    완전 회복 후 자동 합류";
@@ -260,7 +268,8 @@ namespace Corium.V2
         }else{
             Left(R(22,z,540,58),d.label+"   "+(4-d.tier)+"기     체력 "+d.hp+"     공격 "+d.atk+"     사거리 "+d.range,19,Light);
             if(Button(R(w-390,z,372,58),"1분대 생산     "+Cost(d.cost),true,d.count<d.cap&&Pay(d.cost)))Issue("corps",action:"buy");
-            note=d.count>=d.cap?"보유 한도에 도달했습니다":"분대별로 움직이며 각 병사가 체력을 갖습니다";
+            note=d.count>=d.cap?"보유 한도에 도달했습니다":d.role=="mining"?
+                "배치에서 채굴할 광산을 선택하세요":"생산 즉시 AI가 전투 분대를 배치하고 교전합니다";
         }
         Text(R(15,z+62,w-398,40),note,16,Muted);
         for(int i=0;i<4;i++){

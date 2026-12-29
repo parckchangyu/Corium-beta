@@ -23,7 +23,7 @@ namespace Corium.V2
         static readonly string[] Zones={"해안 부두","채석장","수맥림","행성핵"};
         static readonly string[] Plates={"quay","quarry","grove","core"};
         static readonly string[] Tiers={"","소형","중형","대형"};
-        static readonly string[] Tabs={"배치","업그레이드","생산"};
+        static readonly string[] Tabs={"배치 · 귀환","업그레이드","생산"};
         static readonly Color[] Keys={C(0x59cce9),C(0xe97e70),C(0xa4e69d),C(0xe3cea0)};
         static Color C(int rgb,float a=1)=>new Color((rgb>>16)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,a);
         static readonly Color Ink=C(0x091622),Panel=C(0x0f2234,.96f),Edge=C(0x395164),Light=C(0xeaf4ff),
