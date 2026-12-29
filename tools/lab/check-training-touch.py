@@ -102,7 +102,7 @@ def verify(page):
 
 
 def check_energy(page):
-    """Read the skill without casting, then let the same battle clock trigger it."""
+    """Read the skill without casting, then cast from the same button during action."""
     def step(n):
         page.wait_for_function("n=>+$('training').dataset.step===n", arg=n)
 
@@ -110,24 +110,27 @@ def check_energy(page):
     step(0)
     assert page.evaluate("""()=>{
         const u=state.captains[0];
-        return CoriumEnergy.skill(u)==='C01' && u.energy===94 && !u.commands?.length;
+        return CoriumEnergy.skill(u)==='PU05' && u.energy===94 && !u.commands?.length;
     }""")
     assert not page.locator('[data-skills]').count()
-    page.locator('[data-energy-skill="C01"]').tap()
+    page.locator('[data-energy-skill="PU05"]').tap()
     step(1)
-    assert page.evaluate("eliteInfo==='active/C01' && !state.captains[0].commands?.length")
+    assert page.evaluate("eliteInfo==='active/PU05' && !state.captains[0].commands?.length")
     page.locator('#training [data-next]').tap()
     step(2)
     page.locator('#readyBtn').tap()
     step(3)
+    page.wait_for_function("()=>state.phase==='action' && state.captains[0].energy===100")
+    assert page.evaluate("()=>!state.captains[0].energyPulse && !state.castQueue.some(c=>c.unit===state.captains[0])")
+    page.locator('[data-energy-skill="PU05"]').tap()
     page.evaluate("""()=>{
         for(let i=0;i<180 && Training.playing();i++)Training.step(BATTLE_STEP);
     }""")
     assert_still(page)
     assert page.evaluate("""()=>{
         const [u,enemy]=state.captains;
-        return u.energyPulse?.id==='C01' && u.energy<100 && CoriumEnergy.stunned(enemy)
-          && state.skillMetrics.C01?.casts===1 && !u.commands?.includes('skill/C01');
+        return u.energyPulse?.id==='PU05' && u.energy<100 && CoriumEnergy.stunned(enemy)
+          && state.skillMetrics.PU05?.casts===1 && !u.commands?.includes('skill/PU05');
     }""")
     page.locator('#training [data-exit]').tap()
     page.evaluate("Training.start('08C',false,true)")
@@ -240,6 +243,6 @@ if __name__ == '__main__':
             check_districts(page)
             assert not errors, errors
             page.close()
-            print(f'{w} × {h} prediction, auto skill, manual dodge, tutorial freeze, district trials and receipts OK', flush=True)
+            print(f'{w} × {h} prediction, manual skill, manual dodge, tutorial freeze, district trials and receipts OK', flush=True)
         browser.close()
         web.shutdown()

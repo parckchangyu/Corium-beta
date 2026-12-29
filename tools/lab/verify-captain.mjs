@@ -648,6 +648,7 @@ function suite(){
   }
   {
     const [u,v]=orderFixture('U10');
+    u.activeSkills=['C03','C09'];
     assert.ok(FieldAbilities.playerSkill(0,u,{x:3,y:3},'C03')&&planAttack(u,v,v));
     assert.deepEqual(cancelCommand(u,'skill/C03'),['attack']);
     assert.ok(!hasFieldOrder(u)&&!u.pursuitMark);
@@ -660,6 +661,7 @@ function suite(){
   }
   {
     const [u,v]=orderFixture('M05'),landing={x:4,y:3};
+    u.activeSkills=['FM02','C09'];
     Succession.mark(makeCaptain('M02',0,1,2),landing,0);
     assert.ok(FieldAbilities.playerSkill(0,u,landing,'FM02')&&planAttack(u,v,v));
     assert.deepEqual(cancelCommand(u,'skill/FM02'),['attack']);
@@ -667,6 +669,7 @@ function suite(){
   }
   {
     const [u,v]=orderFixture('A11'),ally=makeCaptain('A02',0,4,3);
+    u.activeSkills=['SA02','C07','C09'];
     state.captains.push(ally);
     assert.ok(FieldAbilities.playerSkill(0,u,ally,'SA02')&&planAttack(u,v,v));
     assert.ok(FieldAbilities.playerSkill(0,u,u,'C07'));

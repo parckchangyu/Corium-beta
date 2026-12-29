@@ -267,7 +267,7 @@ function exercise(){
     const trace=[],movingShots=new Set(),approaches=new Set();
     assert.ok(CoriumEnergy.enabled());
     // Include reshuffled deployments, which change which side advances first.
-    for(let round=0;round<6;round++){
+    for(let round=0;round<12;round++){
       AIplan(0);AIplan(1);
       phaseAction();
       const units=state.captains.filter(u=>u.live).map(u=>({u,moves:u.autoMoveLeft,shots:u.autoShotsLeft}));

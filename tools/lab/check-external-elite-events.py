@@ -75,11 +75,11 @@ try:
             requireMotion('cast');
             state.elapsed+=.26;FieldAbilities.flush([]);requireMotion('skill');
           }finally{a.activeSkills=originalSkills;}
-          clear();a.curhp=a.hp*.4;const spec=FactionRegistry.roster('astra').find(u=>u.activeSkills?.includes('FA01'));
+          clear();a.curhp=a.hp*.4;const spec=FactionRegistry.roster('astra').find(u=>u.activeSkills?.includes('PA17'));
           if(!spec)throw Error('No Astra healer');
           const medic=makeCaptain(spec.id,0,a.x,a.y-1);state.captains.push(medic);
           medic.energy=100;
-          if(CoriumEnergy.skill(medic)!=='FA01'||!CoriumEnergy.attempt(medic))throw Error('FA01');
+          if(CoriumEnergy.skill(medic)!=='PA17'||!CoriumEnergy.attempt(medic))throw Error('PA17');
           state.elapsed+=.26;FieldAbilities.flush([]);
           state.elapsed+=1.01;SeasonActives.tickZones([]);requireMotion('heal');
           clear();a.entryAt=state.elapsed;requireMotion('deploy');
