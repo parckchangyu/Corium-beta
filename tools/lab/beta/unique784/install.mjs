@@ -59,10 +59,10 @@ export async function install784(patch,one){
       if(s)return '<div class="battleSkill"><div><b>'+s.name+'</b></div><p>'+s.description+'</p></div>';
     }`);
   });
-  await patch('territos/v17/expedition.js',s=>revise(s).replace('어떤 스킬이 자동으로 발동하나요?','고유 스킬은 어떻게 쓰나요?')
+  await patch('territos/v17/expedition.js',s=>revise(s).replace('엘리트를 공격할 수는 없지만 엘리트의 공격을 받습니다.','적 엘리트에게 피해를 받으면 인접한 공격자에게 한 번 반격합니다. 추격하지 않습니다.').replace('어떤 스킬이 자동으로 발동하나요?','고유 스킬은 어떻게 쓰나요?')
     .replace('일부 엘리트에게는 개인 패시브도 있습니다.','일부 고유 스킬에는 상시 효과도 있습니다.')
     .replace('엘리트마다 공통 또는 세력 전용 스킬을 하나씩 갖고 있습니다. 액션 중 에너지가 100이 되면 조건에 맞는 대상이나 위치를 찾아 자동으로 사용합니다.','엘리트마다 다른 기술이 있습니다. 액션 중 에너지가 100이 되면 조건에 맞춰 발동합니다. 조건에 맞는 대상이 없으면 충전이 유지됩니다.'));
-  await patch('beta-portal.js',s=>revise(s).replace('자동　','고유　')
+  await patch('beta-portal.js',s=>revise(s).replace('자동　','고유　').replace('엘리트가 오면 호위가 필요해요','트루퍼도 반격해요').replace('적 엘리트에게 공격받으면 반격할 수 없어요','피해를 받으면 바로 옆의 적 엘리트에게 한 번 반격해요')
     .replace(/\{title:'유닛마다 다른 개인 패시브'.*/, "{title:'방패 전개',text:'존 머서는 협동과 수호 병과의 희생을 갖고 있어요. 고유 스킬로 뒤쪽 아군을 보호해요.'},")
     .replace('원의 숫자가 0%가 되면 충전 완료예요','체력 아래 마나가 가득 차면 발동해요')
     .replace('충전까지 6% 남았어요','고유 스킬을 살펴보세요')

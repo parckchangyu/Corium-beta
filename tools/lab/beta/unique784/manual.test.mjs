@@ -42,6 +42,30 @@ function run(){
   queueHit(null,u,v,9999,'shot');
   assert.equal(u.eliteKills,1);assert.equal(FieldAbilities.stat(u,'atk'),before*1.06);
   u.eliteKills=7;assert.equal(FieldAbilities.stat(u,'atk'),before*1.30);
+  for(const foreman of [false,true]){
+    const [attacker]=field('U05');
+    assert.equal(walkRate785(),1.5);
+    assert.ok(Math.abs(troopTime785()-.96)<1e-7);
+    spawnTrooper(1,foreman);
+    const crew=state.troops.at(-1), hits=[];
+    Object.assign(crew,{x:2,y:4,carry:5,mode:'back'});
+    assert.equal(reply785(crew,hits),false);
+    const hp=attacker.curhp;
+    queueHit(null,attacker,crew,2,'shot');
+    assert.equal(reply785(crew,hits),false);
+    state.elapsed+=.16;
+    troopStep(crew,.05,new Map(),hits);
+    assert.equal(hits.length,1);
+    assert.equal(hits[0].target,attacker);
+    settleHits(hits);
+    assert.ok(attacker.curhp<hp);
+    assert.equal(crew.carry,5);
+    assert.equal(reply785(crew,[]),false);
+    queueHit(null,attacker,crew,2,'shot');
+    attacker.x=5;state.elapsed+=.16;
+    assert.equal(reply785(crew,[]),false);
+    assert.equal(crew.x,2);
+  }
   const [hero,foe]=field('U05');
   state.matchMode='friend';state.skillSides=[];foe.energy=100;CoriumEnergy.step(.05);
   assert.ok(CoriumEnergy.casting(hero)&&CoriumEnergy.casting(foe));
