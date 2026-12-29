@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.785',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.786',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -803,7 +803,7 @@
       const names=items=>items.map(s=>s.name).join(' · ');
       $('labAbilities').textContent=teamName(u.faction)+' · '+u.role+' · 출격 '+u.cost+' · 체력 '+u.hp+' · 공격 '+u.atk+
         ' · 방어 '+Math.round(u.defense*100)+'% · 속도 '+u.spd+' · 이동 '+u.mov+' · 사거리 '+u.rng+
-        '\n패시브　'+names(FieldAbilities.list(u))+'\n고유　'+names(SkillCatalog.unitSkills(u).active.filter(s=>s.id!=='C09'))+'　·　수동　긴급 회피';
+        '\n패시브　'+names(FieldAbilities.list(u))+'\n고유　'+names(SkillCatalog.unitSkills(u).active)+'\n액션 명령　긴급 회피 · 추격';
     }
     function listUnits(){
       units.replaceChildren();
@@ -1013,7 +1013,7 @@ globalThis.TrainingProfile=(()=>{
       ['.houseTabs [aria-pressed=true],.eliteFactionLine','세력과 엘리트','엘리트를 고르고 스킬을 눌러 시연을 보세요'],
       ['#eliteQuery,#sheetInfo','모집과 승급','이름이나 스킬로 찾아보세요\n엘리트 정보에서 획득 경로를 확인하고 전용 조각으로 승급하세요']],
     skills:[
-      ['.bookTabs [aria-pressed=true],.bookDetail h2','스킬 분류','패시브와 고유 스킬, 직접 쓰는 긴급 회피와 캡틴 필살기를 살펴보세요'],
+      ['.bookTabs [aria-pressed=true],.bookDetail h2','스킬 분류','패시브와 고유 스킬, 캡틴 필살기를 살펴보세요'],
       ['#skillSearch,.demoBox','시연 보기','스킬을 골라 시연을 보세요\n+0.1초로 한 장면씩 살펴볼 수 있어요']],
     shop:[
       ['[data-pack="mixed"][data-count="1"]','통합 상자','여러 세력에서 한 명을 모집해요\n열기 전에 횟수와 골드 비용을 확인하세요'],
@@ -1470,15 +1470,15 @@ globalThis.TrainingProfile=(()=>{
   function incoming(){
     setup(front,{x:4,y:4});planAttack(b,a,a);lock();phaseAction();showCaptain(a);
   }
-  const dodge='[data-skills="C09"]';
+  const dodge='[data-action-command="evade"]';
   const escaped=()=>FieldAbilities.status(a,'C09').remaining>0;
   const evade=[
-    {checkpoint:true,title:'통뼈가 이 칸을 노려요',text:'액션을 잠시 멈췄어요\n긴급 회피는 지휘관이 직접 사용해요',enter:incoming},
+    {checkpoint:true,title:'통뼈가 이 칸을 노려요',text:'액션을 잠시 멈췄어요\n긴급 회피와 추격은 액션 중 직접 내리는 명령이에요',enter:incoming},
     tap('긴급 회피를 누르세요','주변 8칸 중 적 사거리 밖의 빈칸으로 우선 이동해요',dodge,escaped),
     {title:'노린 칸을 벗어났어요',text:'적의 공격은 처음 정한 칸만 노려요\n자리를 옮긴 마테오를 따라가지 않아요',play:true,hold:true,speed:.5,done:()=>state.time>.65},
     {title:'다시 쓰려면 3라운드',text:'안전한 칸이 없으면 주변 빈칸 중 한 곳으로 이동해요\n빈칸이 없으면 발동하지 않아요'},
     {checkpoint:true,title:'다시 한 번 피하세요',text:'이번엔 설명을 기다리지 않고 직접 눌러 보세요',enter:incoming,focus:dodge,done:escaped},
-    {title:'회피 성공',text:'고유 스킬과 별개로 긴급 회피를 쓸 수 있어요\n훈련 목록에서 멈춤 없이 연습해 보세요'}
+    {title:'회피 성공',text:'공격하던 적이 멀어지면 추격을 눌러 보세요\n두 명령은 각각 3라운드 뒤에 다시 쓸 수 있어요'}
   ];
   const timed=[
     {title:'실전 연습',text:'액션이 시작되면 3초 안에 긴급 회피를 누르세요',next:'도전 시작',enter:contact},

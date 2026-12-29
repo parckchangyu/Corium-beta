@@ -756,7 +756,7 @@ function mineLine(u,t,enemies){
       if(!u.live||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
       const enemies=living().filter(v=>v.side!==u.side);
       if(CoriumEnergy.enabled()){
-        if(state.phase==='action'&&u.activeSkills.includes('C09')&&!CoriumEnergy.stunned(u))react(u,enemies);
+        if(state.phase==='action'&&u.actionCommands?.includes('evade')&&!CoriumEnergy.stunned(u))react(u,enemies);
         continue;
       }
       if(reactToFollowUp(u,enemies)||reactToOpening(u,enemies))continue;
@@ -1053,7 +1053,7 @@ for(const [owner,name,range,shape,sequence,brief] of signatures784){
     ...(actions.some(a=>['dash','join','retreat'].includes(a))?['이동']:[]),...(intrinsic[owner]?['상시 효과']:[])]};
   entries.set(id,{rule,tuning});
   FieldAbilities.registerSkill(rule);rule.baseIcon='skill-'+icon;
-  unit.personalPassives=[];unit.activeSkills=['C09',id];unit.skillId=id;
+  unit.personalPassives=[];unit.activeSkills=[id];unit.actionCommands=['evade','pursue'];unit.skillId=id;
 }
 
   return {archivedOrders,innate,candidates,entries,chainHint,chainTarget,score,defaults,configured,feedback,landing,shiftCell,dock,spotter,patients,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells,evadeDanger};

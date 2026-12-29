@@ -70,6 +70,8 @@ const FieldAbilities = (() => {
   const activeList=u=>[...new Set([...(u.activeSkills||[]),u.skillId].filter(Boolean))].map(id=>skills.get(id)).filter(Boolean);
   function skillFor(u,id){
     const requested=id||u.skillId;
+    // C09 is the existing movement resolver and animation key, not a roster skill.
+    if(requested==='C09'&&u.actionCommands?.includes('evade'))return SeasonActives.configured(skills.get('C09'));
     const s=activeList(u).find(s=>!requested||requested===s.id);
     return s?.effect?SeasonActives.configured(s):s;
   }
@@ -242,6 +244,7 @@ function quickTarget(u,id){
 }
   function playerSkill(side,u,target,id){
     if(CoriumEnergy.enabled()&&id!=='C09')return false;
+    if(state?.matchMode==='friend'&&id==='C09')return !side&&state.phase==='action'&&status(u,id).name==='READY'&&FriendField.order(u,'evade');
     if(state?.matchMode==='friend')return !side&&(FieldAbilities.isAutomatic(id)||valid(side,u,target,id,state.phase==='command'))&&FriendField.skill(u,target,id);
     if(isAutomatic(id)){
       if(side!==u?.side||state.phase!=='action')return false;

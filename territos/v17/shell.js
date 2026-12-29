@@ -2023,6 +2023,7 @@ for(const {rule:s} of SeasonActives.entries.values()){
   symbols[s.icon]='<g transform="translate(3 3) scale(.75)">'+symbols[s.baseIcon]+'</g><path d="'+form+frame+inner+'"/>';
 }
 
+symbols.pursue786='<path d="M2 7l5 5-5 5m6-10 5 5-5 5M14 4a8 8 0 1 1 0 16M19 12h3m-6-2v4"/>';
 function icon(key){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${symbols[key]}</svg>`}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const tokenBase='./territos/v17/tokens/';
@@ -3120,7 +3121,7 @@ function previewSquad(target=''){
 
 const FieldDesk400=(()=>{
   const focuses={elite:'엘리트',troop:'트루퍼',cargo:'수송 중인 적',weak:'남은 HP 최저',assist:'아군 집중 사격'};
-  const stances={press:'추격',safe:'위험 회피',line:'대형 유지',hold:'자리 사수'};
+  const stances={press:'전진',safe:'위험 회피',line:'대형 유지',hold:'자리 사수'};
   const preset=()=>prefFaction+'-'+activePreset;
   const key=()=>['corium400',activeProfile,profileData?.rewardBook?.epoch].join(':');
   const read=()=>{try{return JSON.parse(localStorage.getItem(key()))||{}}catch{return {}}};
@@ -3172,7 +3173,7 @@ const FieldDesk400=(()=>{
     const d=modal('교전 지침 · 스쿼드 '+activePreset,
       '<p>캠페인에서 이동 후 적용 · 직접 지정한 공격과 경계가 우선합니다.</p>'+
       '<div class="columns400"><b>전투 기록</b><b>우선 목표</b><b>교전 방식</b></div>'+items.join('')+
-      '<p>대형 유지　아군과 2칸 이내를 유지하며 추격<br>위험 회피　경고 구역 진입 금지<br>자리 사수　도착한 칸에서 사거리 안의 적만 공격</p>'+
+      '<p>대형 유지　아군과 2칸 이내를 유지하며 접근<br>위험 회피　경고 구역 진입 금지<br>자리 사수　도착한 칸에서 사거리 안의 적만 공격</p>'+
       '<footer><button data-default>기본값</button><button data-trends>작전 분석</button><small role="status"></small><button data-apply>저장</button></footer>');
     d.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>history(b.dataset.history));
     d.querySelector('[data-trends]').onclick=trends;

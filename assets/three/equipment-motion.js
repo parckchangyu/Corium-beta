@@ -1,8 +1,8 @@
-import {fitting} from './armament.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
-import {missedBeat} from './battle-life.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
-import {characterFor} from './elite-character.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
-import {captainSignal,companyPose} from './field-company.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
-import {hitSpan} from './impact-art.js?rev=dddf270e0a211f53ecc15a76283a8a6445160423';
+import {fitting} from './armament.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {missedBeat} from './battle-life.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {characterFor} from './elite-character.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {captainSignal,companyPose} from './field-company.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {hitSpan} from './impact-art.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
 
 const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 const beat=(t,a,b,c)=>ease((t-a)/(b-a))*(1-ease((t-b)/(c-b)));

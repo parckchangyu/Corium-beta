@@ -1274,7 +1274,7 @@ function infoContent(cp){
     const base=format(initial??cp[key]);
     const diff=Number((Number(format(current))-Number(base)).toFixed(2));
     const value=base+(key==='defense'?'%':'');
-    const delta=diff?'<em class="'+(diff>0?'buff':'debuff')+'">'+(diff>0?'+':'')+diff+(key==='defense'?'%p':'')+'</em>':'';
+    const delta=diff?'<em class="'+(diff>0?'buff':'debuff')+'">'+(diff>0?'+':'')+diff+(key==='defense'?'%':'')+'</em>':'';
     return '<div class="statLine"><span>'+label+'</span><b>'+value+delta+'</b></div>';
   }).join('');
 }
@@ -1357,6 +1357,50 @@ function orderStrip(dock,unit,scene,resolveSkill){
   strip.replaceChildren(...fragments);strip.dataset.sequence=signature;
   strip.setAttribute('aria-label','예약 순서 '+words.join(', '));
 }
+// Commands have their own controls: no skill reservation or drag-to-aim.
+const ActionDock786=(()=>{
+  function buttons(u){
+    if(u.side||state.phase!=='action')return '';
+    return [['evade','긴급 회피','skill-C09'],['pursue','추격','pursue786']]
+      .map(([key,label,symbol])=>'<button type="button" data-action-command="'+key+'" aria-label="'+label+'">'+
+        CaptainHUD.dial(symbol,'commandRemaining')+'<span>'+label+'</span></button>').join('');
+  }
+  function sync(u,panel){
+    for(const b of panel.querySelectorAll('[data-action-command]')){
+      const evade=b.dataset.actionCommand==='evade';
+      const status=evade?FieldAbilities.status(u,'C09'):null;
+      const left=evade?(status.remaining||0):pursuitLeft786(u);
+      const ready=evade?status.name==='READY':canPursue786(u);
+      const label=left?left+'라운드 후 사용':evade?commandSkillState(u,'C09',status):
+        ready?'공격하던 적 추격 · 재사용 3라운드':
+        !u.autoShotsLeft?'공격 소진':!u.autoMoveLeft?'이동력 소진':
+        !pursuitTarget786(u)?'추격할 대상 없음':'지금은 이동 불가';
+      const next=left?'COOLDOWN':ready?'READY':'LOCKED';
+      if(b.dataset.status!==next)b.dataset.status=next;
+      b.disabled=!ready;
+      if(b.title!==label){b.title=label;b.setAttribute('aria-description',label)}
+      const em=b.querySelector('em'),n=left?String(left):'';
+      if(em.textContent!==n)em.textContent=n;
+      if(em.hidden!==!left)em.hidden=!left;
+      if(left)b.style.setProperty('--charge',120*(3-left)+'deg');
+      b.classList.toggle('pursuing',!evade&&!!u.chase786&&u.autoShotsLeft>0);
+    }
+  }
+  function bind(panel){
+    for(const button of panel.querySelectorAll('[data-action-command]')){
+      button.onclick=()=>{
+        const u=selection;
+        if(!u?.live||u.side||popup!=='captain'||state.phase!=='action'||!canManageField()||button.disabled)return;
+        closeEliteInfo();
+        if(button.dataset.actionCommand==='evade')return instantTap(u,button,'C09');
+        if(!pursue786(u)){sync(u,panel);return}
+        if(state.matchMode!=='friend')finishTargeting(u);
+      };
+    }
+  }
+  return {buttons,sync,bind};
+})();
+
 function syncCaptain(){
   const cp=selection;
   if(!cp?.live){hidePanels();return}
@@ -1378,7 +1422,7 @@ function syncCaptain(){
   }
   m.querySelector('.commandActions')?.toggleAttribute('data-action',state.phase==='action');
   CaptainHUD.sync(cp,m);
-  if(EnergyHUD.active())EnergyHUD.sync(cp,m);
+  if(EnergyHUD.active()){EnergyHUD.sync(cp,m);ActionDock786.sync(cp,m)}
   if(EnergyHUD.active())EnergyHUD.orderLine(m,cp,state);
   else orderStrip(m,cp,state,(unit,id)=>FieldAbilities.skillFor(unit,id));
   if(!cp.side){
@@ -1417,10 +1461,8 @@ function renderCaptain(){
   const cp=selection,editable=cp.side===0&&canPlan(cp);
   const actions='<button data-info-elite="stats" aria-label="상세 스탯">'+icon('stats')+'<span>스탯</span></button><button data-info-elite="passive" aria-label="보유 패시브">'+icon(FieldAbilities.list(cp)[0]?.icon||'guard')+'<span>특성</span></button>'+
     ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${mode==='attack'?CaptainHUD.dial('strike','strikeRemaining'):icon(mode)}<span>${['이동','공격','경계'][i]}</span></button>`).join('')+
-    (EnergyHUD.active()?EnergyHUD.chip(cp):'')+
-    FieldAbilities.activeList(cp).filter(s=>EnergyHUD.active()
-      ?s.id==='C09'&&!cp.side&&state.phase==='action'
-      :state.matchMode!=='tutorial').map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon(s.icon||'spark')}<em></em></i><span>${s.name||s.id}</span></button>`).join('')+
+    (EnergyHUD.active()?ActionDock786.buttons(cp)+EnergyHUD.chip(cp):'')+
+    FieldAbilities.activeList(cp).filter(s=>!EnergyHUD.active()&&state.matchMode!=='tutorial').map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon(s.icon||'spark')}<em></em></i><span>${s.name||s.id}</span></button>`).join('')+
     CaptainHUD.action(cp);
   commandDock(cp.name,CaptainHUD.identity(cp),actions);
   const modal=$('modal');modal.classList.add('eliteDock');modal.classList.toggle('enemyDock',!!cp.side);
@@ -1446,6 +1488,7 @@ function renderCaptain(){
   modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-battle-level></small>');
   modal.querySelectorAll('[data-info-elite]').forEach(bindEliteInfo);
   CaptainHUD.bind(cp,modal);
+  ActionDock786.bind(modal);
   for(const button of modal.querySelectorAll('[data-skills]'))button.onclick=()=>{
     const id=button.dataset.skills,s=FieldAbilities.skillFor(cp,id);
     if(!cp.side&&canPlan(cp)&&cp.commands?.includes('skill/'+id)){

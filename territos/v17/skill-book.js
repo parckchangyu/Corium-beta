@@ -40,8 +40,8 @@ const SkillBook=(()=>{
     const group=kind=>assigned[kind].map(s=>published.get(kind+'/'+s.id)).filter(Boolean);
     const passive=group('passive'),active=group('active'),skills=[...passive,...active];
     const counts=$('eliteSkillCount');
-    if(counts)counts.textContent=`패시브 ${passive.length} · 회피 ${active.filter(s=>s.id==='C09').length} · 고유 ${active.filter(s=>s.id!=='C09').length}`;
-    box.innerHTML=skills.map(s=>`<button type="button" class="eliteSkillIcon ${s.kind}" data-category="${esc(s.category)}" data-skill-key="${esc(key(s))}" aria-label="${esc(s.name)} · ${s.kind==='active'?(s.id==='C09'?'수동 회피':'고유'):'패시브'} 스킬" title="${esc(s.category)} · ${esc(s.name)}"><i aria-hidden="true">${icon(s.icon||'spark')}</i><b>${esc(s.name)}</b></button>`).join('')||'<small>보유 스킬 없음</small>';
+    if(counts)counts.textContent=`패시브 ${passive.length} · 고유 ${active.length}`;
+    box.innerHTML=skills.map(s=>`<button type="button" class="eliteSkillIcon ${s.kind}" data-category="${esc(s.category)}" data-skill-key="${esc(key(s))}" aria-label="${esc(s.name)} · ${s.kind==='active'?'고유':'패시브'} 스킬" title="${esc(s.category)} · ${esc(s.name)}"><i aria-hidden="true">${icon(s.icon||'spark')}</i><b>${esc(s.name)}</b></button>`).join('')||'<small>보유 스킬 없음</small>';
     box.onclick=e=>{const b=e.target.closest('[data-skill-key]');if(b)open(b.dataset.skillKey,Expedition.rememberElite(),u.id)};
   }
 function actionPanel(s){
@@ -148,7 +148,7 @@ function castChoice(s,caster){
         frame.dataset.cycle=cycle;
         read.textContent=message;
       };
-      demo.mount({id:s.id,name:s.name,kind:s.kind,template:s.template,holder:caster?.id??(s.id==='C09'&&s.holders.find(u=>u.id==='U01')||s.holders[0])?.id,description:s.description,
+      demo.mount({id:s.id,name:s.name,kind:s.kind,template:s.template,holder:caster?.id??s.holders[0]?.id,description:s.description,
         landscape:window.matchMedia('(orientation: landscape)'),preferences:{...globalThis.CORIUM_VIEW},sound:(kind,pan)=>{if(!mute)FieldSound.play(kind,pan)},onStatus});
     };
     frame.srcdoc=`<!doctype html><html lang="ko"><meta charset="utf-8"><base href="${esc(document.baseURI)}"><style>*{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;display:block;overflow:hidden;background:#10232c}</style><canvas id="stage" aria-label="5×5 스킬 시연 전장"></canvas><script>globalThis.CORIUM_SKILL_PREVIEW=true<\/script>${scripts.map(src=>`<script src="${esc(src)}"><\/script>`).join('')}</html>`;

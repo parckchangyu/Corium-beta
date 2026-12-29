@@ -2,7 +2,7 @@
 const SkillCatalog=(()=>{
   const alphabet=new Intl.Collator('ko-KR');
   const compare=(a,b)=>alphabet.compare(a.name,b.name)||(a.id<b.id?-1:a.id>b.id?1:0);
-  const categories={passive:['세력','병과'],active:['공통','고유'],ultimate:['캡틴']};
+  const categories={passive:['세력','병과'],active:['고유'],ultimate:['캡틴']};
   const factions=['union','black_comet','astra','monarch'],roles=['수호','돌격','화력','저격','제어','지원'];
   const rank=(values,key)=>{const i=values.indexOf(key);return i<0?values.length:i};
   const factionOrder=(a,b)=>rank(factions,a.id)-rank(factions,b.id);
@@ -63,12 +63,10 @@ const SkillCatalog=(()=>{
   // Keep the assigned order within each group, including multiple personal passives.
   function assignedActives(u){
     const id=CoriumEnergy.skill(u);
-    return FieldAbilities.activeList(u).filter(s=>s.id==='C09'||s.id===id);
+    return FieldAbilities.activeList(u).filter(s=>s.id===id&&s.owner===u.id);
   }
   function unitSkills(u){
     const passive=FieldAbilities.list(u),active=assignedActives(u);
-    const priority=s=>s.id==='C09'?0:s.faction?2:1;
-    active.sort((a,b)=>priority(a)-priority(b));
     return {passive,active};
   }
   function entries(){
