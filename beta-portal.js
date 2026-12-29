@@ -828,7 +828,7 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build+'&rev=3be8f4c3eb09de12b2');
+      worker=new Worker('./campaign-study.js?v='+build+'&rev=9132cad98e3414160f');
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
         stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');

@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=babae53815bad94362',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=babae53815bad94362',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=babae53815bad94362',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=a68cc85cd640c15482',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=a68cc85cd640c15482',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=a68cc85cd640c15482',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -2976,7 +2976,7 @@ const FieldRig=(()=>{
       const advance=beast?.202:.255;
       // Counter the body's vertical travel on the supporting foot. The
       // opposite diagonal continues to lift on a four-legged miniature.
-      const rise=h*(beast?.047:.031)*step*step;
+      const rise=h*(beast?.047:.031)*step*step*n.loading;
       leg.position.y-=rise;if(beast)arm.position.y-=rise;
       leg.rotation.x=advance*lead;
       leg.position.y+=h*.044*Math.max(0,lead);
@@ -3288,7 +3288,11 @@ const Platoon=(()=>{
     const cock=smooth(windup/.42)*(1-smooth((windup-.47)/.53));
     const aim=ranged?Math.max(prepare,attack):0;
     const cycle=n.travel,plant=Math.sin(cycle*Math.PI);
-    const drive=walking?smooth(plant*4):0;
+    // Three weight transfers per tile, now three per second at walking
+    // pace. Preserve reach while softening the run's lift and forward lean.
+    // Only locomotion responds to slow terrain, never work or combat beats.
+    const loading=n.loading=.52+.48*clamp(.5/(u.stepDuration||1));
+    const drive=walking?smooth(plant*4)*loading:0;
     const swingPhase=Math.PI*(3*cycle+(u.ix||0)+(u.iy||0)+index)+
       plant*(n.pace*3.7+.36*Math.sin(n.phase));
     const stride=walking?Math.sin(swingPhase):0;
@@ -3326,7 +3330,7 @@ const Platoon=(()=>{
       support?.19*follow-.16*prepare:control?.16*attack-.15*prepare:
       (sniper?.031:.079)*attack-.063*follow;
     const altitude=wing&&!dead?.084+(still?0:.038*inhale+.018*Math.sin(breath*1.81)):0;
-    const spring=walking&&!tank&&!wing?(beast?.047:.031)*stride*stride:0;
+    const spring=walking&&!tank&&!wing?(beast?.047:.031)*stride*stride*loading:0;
     // The base has regained its footing before the shoulder or barrel
     // finishes damping. Only the upper gesture continues into the hold.
     const slide=ranged?-profile.kick*(kick*1.18-.2*settle)*smooth((.36-elapsed)/.15):
@@ -3493,7 +3497,7 @@ const Platoon=(()=>{
 
       // Each fireteam has a point, a steady pace and a tail. Swap the
       // flanks on alternate deployments. The derivative stays positive,
-      // and all roots cross the same cell boundary on the half-second.
+      // and the stagger eases out before the next shared foot plant.
       if(n.pace==null){
         const left=(u.serial+u.side)%2===0?1:-1;
         const slot=count===1?0:count===2?(n.index===0?left:-left):
@@ -3505,8 +3509,9 @@ const Platoon=(()=>{
         n.hand=hash(n.seed,19)<.5?-1:1;
       }
       const f=clamp(p.travel??p.progress??0);
+      const staggerEnvelope=4*f*(1-f);
       const lag=!e.reduced&&started&&m.hp>0?
-        -4*f*(1-f)*(n.offset+.009*Math.sin(TAU*f+n.phase)):0;
+        -staggerEnvelope*staggerEnvelope*(n.offset+.009*Math.sin(TAU*f+n.phase)):0;
       n.travel=f-lag;
       const ax=(u.ix-u.x||0)*lag,az=(u.iy-u.y||0)*lag;
       const tx=c*ox+s*oz+ax,tz=c*oz-s*ox+az;

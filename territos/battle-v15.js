@@ -2831,7 +2831,7 @@ function scheduleAlliedMoves(fleet){
   units.forEach((cp,i)=>{cp.walkSlots=[];slots.forEach((mask,slot)=>{if(mask&(1<<i))cp.walkSlots.push(slot)})});
   return slots.length;
 }
-const FIELD_STEP_SECONDS=.5;
+const FIELD_STEP_SECONDS=1;
 function troopTime785(){return FIELD_STEP_SECONDS}
 function startCarrierVoyage(e){
   const from=state.site[e.side],delta=(e.site-from+6)%4-2;
@@ -4234,7 +4234,7 @@ function advanceQueuedCommand(cp,hits,movers,deferredAttacks){
         cp.motion.path=repairRoute(cp,occupied);cp.motion.replans++;
         if(!cp.motion.path.length)stopMotion(cp,'경로 차단');
       }
-      if(cp.motion.status!=='done'&&age>=3-1e-8)stopMotion(cp,'경로 차단');
+      if(cp.motion.status!=='done'&&age>=6*FIELD_STEP_SECONDS-1e-8)stopMotion(cp,'경로 차단');
       if(cp.motion.status!=='done'){
         if(state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
         return;
@@ -4276,7 +4276,7 @@ function battleTick(dt){
     for(const cp of group){
       const leader=cp.exchangeLeader;
       if(leader&&cp.motion.status!=='done'){
-        if(!leader.live||leader.motion.failure||cp.exchangeAt!=null&&state.time-cp.exchangeAt>=3)stopMotion(cp,'경로 차단');
+        if(!leader.live||leader.motion.failure||cp.exchangeAt!=null&&state.time-cp.exchangeAt>=6*FIELD_STEP_SECONDS)stopMotion(cp,'경로 차단');
         else if(currentCommand(leader)==='move'||leader.motion.arrived){
           cp.exchangeAt??=state.time;
           if(state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
