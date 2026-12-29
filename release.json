@@ -1,6 +1,7 @@
 {
   "version": "2.000",
-  "release": "bcb3322c8178319e2c",
+  "release": "babae53815bad94362",
+  "art": "art-a611904f5b92",
   "goal": 5000,
   "stepSeconds": 0.5,
   "interface": "account",

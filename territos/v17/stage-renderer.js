@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=bcb3322c8178319e2c',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('skill-objects.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=bcb3322c8178319e2c',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=babae53815bad94362',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=babae53815bad94362',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=babae53815bad94362',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -3212,16 +3212,23 @@ const Platoon=(()=>{
     const guard=role==='guard',rush=role==='rush',sniper=role==='sniper';
     const cannon=role==='fire',support=role==='support',control=role==='control';
     const ranged=!strike?.melee&&u.rng!==1&&role!=='guard'&&role!=='rush';
-    const combat=u.mode==='combat',brace=alive&&guard&&(combat||impact>=0&&impact<.3);
+    const combat=u.mode==='combat';
+    const brace=alive&&guard?(combat?1:impact>=0?1-smooth((impact-.17)/.21):0):0;
     const weld=alive&&u.mode==='repair',mining=alive&&u.mode==='mining';
+    // Long, quiet beats separate a quick flank check, regrip, shoulder
+    // drop and sentry hold. No per-frame randomness or periodic hard cuts.
     const loop=clock/(geared?2.48:3.42)+seed*.217;
-    const phase=fraction(loop),idle=((Math.floor(loop)%3)+3)%3;
-    const scan=smooth((phase-.13)/.22)*(1-smooth((phase-.56)/.29));
-    const shift=smooth((phase-.06)/.37)*(1-smooth((phase-.55)/.4));
-    const breath=clock*(organic?3.86:raider?3.08:2.72)+n.phase;
+    const phase=fraction(loop),bar=Math.floor(loop),accent=hash(seed,bar+51);
+    const idle=(bar+seed)%5,watch=idle===0||idle===1;
+    const scan=smooth((phase-.065-.15*accent)/(.12+.13*accent))*
+      (1-smooth((phase-.47-.12*accent)/.26));
+    const shift=smooth((phase-.06)/(.26+.16*accent))*(1-smooth((phase-.55)/.4));
+    const check=scan*(1-.36*smooth((phase-.38)/.15));
+    const breath=clock*(organic?3.86:raider?3.08:2.72)+n.phase+.22*Math.sin(clock*1.04+n.phase);
     const inhale=alive?Math.sin(breath):0;
-    const service=weld?fraction(clock/(.71+delay)+seed*.136):0;
-    const wrench=smooth(service/.21)*(1-smooth((service-.54)/.31));
+    const repairClock=weld?clock/(.71+delay)+seed*.136:0;
+    const service=fraction(repairClock),grip=hash(seed,Math.floor(repairClock)+33);
+    const wrench=smooth(service/(.16+.15*grip))*(1-smooth((service-.36-.24*grip)/.32));
     const carry=alive&&loaded?1:0;
 
     // Extraction progress determines the actual tool contact. Each worker
@@ -3229,31 +3236,56 @@ const Platoon=(()=>{
     const work=mining?((m.progress||0)+index*.19+Math.min(.05,Math.max(0,time-current.elapsed))*(u.workRate||0))/.86:0;
     const cut=fraction(work),chip=time-(m.chippedAt??-100);
     const digging=mining&&m.progress<5-(u.members.length-1-index)*.18-1e-8;
-    const wind=digging?smooth((cut-.2)/(.45-.47*n.pace)):0;
-    const driveTool=digging?smooth((cut-.72-.24*n.pace)/(.28-.24*n.pace)):0;
+    const stroke=Math.floor(work),ore=hash(seed,stroke+75);
+    const hoist=.17+.09*ore,drop=.68+.11*ore+.14*n.pace;
+    const wind=digging?smooth((cut-hoist)/(drop-hoist-.056)):0;
+    const driveTool=digging?smooth((cut-drop)/(1-drop)):0;
     const catchTool=digging&&work>=1?1-smooth(cut*speed/.26):0;
     const chipBeat=mining&&chip>=0?1-smooth(chip*speed/.155):0;
-    const dig=Math.max(chipBeat,catchTool)-.72*wind+1.72*driveTool;
+    const leverage=.53+.40*ore;
+    const dig=Math.max(chipBeat,catchTool)-leverage*wind+(1+leverage)*driveTool;
+    const scoop=(wind-driveTool)*(.18*ore-.09)+chipBeat*.062*n.hand;
     const interval=u.cadence??(sniper?3.4:control?2.7:2.35);
-    const alternate=((Math.floor((strike?.at??0)/interval)+seed)&1)?1:-1;
+    // Contact time selects reach, hold, recovery and the return path.
+    // A charge can dig in, cut across the body or pass on a shorter line.
+    // Heavy fire rolls through the rear support before dropping to aim.
+    const stamp=elapsed>=0?strike?.at??0:0;
+    const take=Math.floor(stamp/interval)+seed;
+    const force=hash(seed,Math.round(stamp*20)+21),style=take%4;
+    const hand=take&1?1:-1;
     const mass=(.88+.12*u.tier)*(cannon||guard?1.17:rush?.84:1);
-    const span=(ranged?.39:.43)*mass/speed;
+    const span=(ranged?.39:.43)*mass*(.89+.22*force)/speed;
     const action=!dead&&elapsed>=0&&elapsed<(still?.12:span);
     const release=action&&!still?elapsed/span:0;
-    const attack=action?(still?.25:1-smooth((release-.1)/.90)):0;
+    const lock=.065+.092*force;
+    const attack=action?(still?.25:1-smooth((release-lock)/(.91-lock))):0;
     const follow=attack*Math.sin(Math.PI*release);
-    const kick=action&&!still&&ranged?attack*Math.exp(-release*4.7)*
-      (support?.18:control?.53:cannon?1.28:sniper?1.03:1):0;
+    const kick=action&&!still&&ranged?attack*Math.exp(-release*(4.1+force))*
+      (support?.18:control?.53:cannon?1.28:sniper?1.03:1)*(.86+.29*force):0;
     const settle=action&&!still?smooth((release-.22)/.27)*(1-smooth((release-.53)/.47)):0;
-    const hit=alive&&impact>=0?(.53+.47*smooth(impact*speed/.066))*(1-smooth((impact*speed-.068)/.25)):0;
-    const incoming=hit&&Number.isFinite(m.impact?.sx)&&Number.isFinite(m.impact?.sy)?
+    const returnArm=smooth((release-.37)/.32)*(1-smooth((release-.69)/.31));
+    // Compression, deflection, then a short counterbalance. A hit does
+    // not restart the stride, create a return strike or rewind the tool.
+    const wound=alive&&impact>=0&&impact<.72;
+    const severity=wound?hash(seed,Math.round(m.impact.at*20)+47):0;
+    const repel=wound?clamp(impact*speed/(.32+.115*severity)):0;
+    const hit=wound?(.47+.53*smooth(repel/.17))*(1-smooth((repel-.19)/.59))*
+      (.82+.36*severity)*(brace?.72:1):0;
+    const catchHit=smooth((repel-.40)/.28)*(1-smooth((repel-.68)/.32));
+    const incoming=wound&&Number.isFinite(m.impact?.sx)&&Number.isFinite(m.impact?.sy)?
       Math.atan2(m.impact.sx-p.x,m.impact.sy-p.y)-goal:0;
     const sideHit=hit*Math.sin(incoming),frontHit=hit*Math.cos(incoming);
+    const bankHit=(hit-.43*catchHit)*Math.sin(incoming);
     // A ready clock may be cancelled. It can only raise a weapon, never
     // start an attack or draw a flash without a confirmed contact.
     const until=(m.nextAt??Infinity)-time;
-    const loadTime=(sniper?.68:guard?.39:support?.48:.32)*mass/speed;
-    const prepare=alive&&combat&&until>0&&!action?smooth(1-until/loadTime):0;
+    const planned=Number.isFinite(until)&&until>0?m.nextAt:0;
+    const alternate=planned&&!action?((Math.floor(planned/interval)+seed)&1?1:-1):hand;
+    const loadTime=(sniper?.68:guard?.39:support?.48:.32)*mass/speed*
+      (.90+.23*hash(seed,Math.round(planned*20)+21));
+    const windup=alive&&combat&&until>0&&!action?clamp(1-until/loadTime):0;
+    const prepare=.74*smooth(windup/.54)+.26*smooth((windup-.61)/.32);
+    const cock=smooth(windup/.42)*(1-smooth((windup-.47)/.53));
     const aim=ranged?Math.max(prepare,attack):0;
     const cycle=n.travel,plant=Math.sin(cycle*Math.PI);
     const drive=walking?smooth(plant*4):0;
@@ -3265,10 +3297,13 @@ const Platoon=(()=>{
     const since=time-(u.stepAt??-100)-(u.stepDuration||0);
     const relax=rest?smooth(since*speed/.26):0;
     const drift=relax*(geared?.71:.55+.52*profile.drift);
-    const glance=idle===0?-.25*scan:idle===1?.37*scan:.085*inhale*shift;
+    const glance=watch?(idle===0?-.32:.43)*check*(.72+.46*accent):.085*inhale*shift;
     const sway=drift*n.hand*(idle===2?.038*shift:.015*inhale*shift);
+    const adjust=idle===3?relax*check:0;
+    const sentry=alive&&combat&&!walking&&!action?
+      (1-prepare)*(1-hit)*smooth((elapsed-span)/.21)*Math.sin(phase*Math.PI)**2:0;
     const tip=dead?smooth(fall/.58):0,sink=dead?smooth((fall-.76)/.40):0;
-    const lower=brace?.023:0;
+    const lower=.023*brace;
     const deploy=alive&&u.crewSpawnAt!=null?1-smooth((time-u.crewSpawnAt)/delay):0;
     const weight=carry;
     const recoil=still?0:attack-(ranged?.25:.40)*follow;
@@ -3298,15 +3333,33 @@ const Platoon=(()=>{
       ((guard?.107:.154)*attack-.039*follow)*smooth((.52-elapsed)/.17)-.046*prepare;
     const flex=geared?.48:organic?1.25:1;
     const recoilBank=raider?.172:geared?.04:.075;
-    const patrol=alive&&combat&&!action&&!prepare&&!walking&&control?.11*inhale:0;
+    const patrol=sentry*(control?.11*inhale:(sniper?.024:.127)*n.hand*(accent-.54)*2);
+    const guardLoad=brace*sentry*(.62+.38*inhale);
+    const stagger=hit*(.037+.061*severity)*(severity>.5?1:-1);
+    const cutAcross=style===0?.68:style===1?1.26:style===2?.94:1.13;
+    const reach=style===0?1.21:style===1?.86:style===2?.99:.93;
     let pitch=drive*(profile.lean+(rush?.074:.034))+.022*trail+
-      press-.127*kick+.038*settle+.197*dig-.166*frontHit+
-      (brace?.073:0)+.045*carry+.04*air*flex+.085*weightShift+
+      press*(1+attack*(reach-1))-.127*kick+.038*settle+.197*dig-.166*frontHit+
+      .051*catchHit*Math.cos(incoming)-.055*returnArm-.053*cock-.087*adjust+.049*guardLoad+
+      .073*brace+.045*carry+.04*air*flex+.085*weightShift+
       (weld?.07+.16*wrench:0);
-    let twist=glance*drift*n.hand+alternate*sweep+patrol+.056*trail*flex+
-      n.hand*(.127*dig-.092*wrench+.062*weightShift)-.105*sideHit;
-    let bank=.073*stride*flex+sway*1.17+.077*sideHit+.043*hit*n.hand+
-      n.hand*(.054*dig+.037*wrench)+alternate*(recoilBank*kick-.093*follow);
+    let twist=glance*drift*n.hand+alternate*(sweep*cutAcross-.087*returnArm)+
+      patrol+.056*trail*flex+scoop+stagger*Math.cos(incoming)+
+      n.hand*(.127*dig-.092*wrench+.062*weightShift+.132*adjust)-.105*bankHit;
+    let bank=.073*stride*flex+sway*1.17+.091*bankHit+.043*hit*n.hand+
+      n.hand*(.054*dig+.037*wrench-.071*adjust+.042*cock-.04*guardLoad)+
+      alternate*(recoilBank*kick-.093*follow+.052*returnArm);
+    // Lead with the shoulders, shift weight onto the outside leg, turn
+    // through the short arc, then catch the torso over the planted foot.
+    const track=alive&&n.turn;
+    const q=track?clamp((time-track.at)/track.span):0;
+    const amount=track?track.gap/Math.PI:0;
+    const load=smooth(q/.19)*(1-smooth((q-.19)/.26));
+    const sweepTurn=smooth((q-.12)/.34)*(1-smooth((q-.46)/.36));
+    const stop=smooth((q-.54)/.21)*(1-smooth((q-.75)/.25));
+    twist+=amount*(.175*load+.111*sweepTurn-.115*stop);
+    pitch+=Math.abs(amount)*(.073*load-.049*stop);
+    bank+=amount*(-.08*load+.141*sweepTurn-.039*stop);
     if(wing&&!dead){
       bank+=.103*air+.043*stride+.147*(hit-.48*attack);
       pitch+=drive*(.072+.041*plant)+.042*attack-.052*hit;
@@ -3325,14 +3378,37 @@ const Platoon=(()=>{
     }
     deck.rotation.set(pitch+tip*(tank?.38:1.34),twist+(wing?tip*1.35:0),bank+tip*(wing?.48:.26));
     const gaze=n.hand*(idle===2?-.24*inhale*shift:.34*scan);
-    FieldRig.sample(n,clock,stride,inhale,drift*gaze,
+    FieldRig.sample(n,clock,stride,inhale,drift*gaze+amount*.19*load+patrol,
       recoil,alternate,dig,hit,brace,wrench,tip,aim,weight);
     const vertical=spring+.013*air*flex-.026*weightShift-.037*hit-lower-
-      .019*prepare-.022*wrench-.024*Math.max(0,dig)+(support?.036*follow:0);
+      .019*prepare-.022*wrench-.024*Math.max(0,dig)+(support?.036*follow:0)-
+      Math.abs(amount)*(.043*load+.026*stop)+.009*catchHit-.013*adjust;
     deck.position.set((tank?.22:1)*(sway-.017*stride-.037*sideHit+
+        amount*(.041*sweepTurn-.027*load)+
         n.hand*.019*dig+alternate*(rush?.048*follow:.013*kick)),
       altitude+vertical*h*(tank?.32:1),
-      (tank?.68:1)*(slide+.044*dig-.046*frontHit+.024*wrench));
+      (tank?.68:1)*(slide*(1+attack*(reach-1))+.044*dig-.046*frontHit+.024*wrench));
+    // Carry a cancelled wind-up, a worker's last downstroke or a guard's
+    // lowered stance into the new mode. Confirmed contacts own their tick.
+    const pose=row.postures[index]??={};
+    const mode=walking?'step':weld?'repair':mining?'mine':combat?'combat':'rest';
+    const r=deck.rotation,d=deck.position;
+    if(!alive||action||hit)pose.from=null;
+    else if(pose.mode&&pose.mode!==mode&&pose.sample){
+      pose.from=pose.sample.slice();pose.at=time;
+      if(mode==='step'&&u.stepAt<=time)pose.at=u.stepAt;
+    }
+    if(pose.from){
+      const blend=1-smooth((time-pose.at)*speed/(mode==='step'?.099:.16)),v=pose.from;
+      if(!blend)pose.from=null;
+      else{
+        r.x+=(v[0]-r.x)*blend;r.y+=(v[1]-r.y)*blend;r.z+=(v[2]-r.z)*blend;
+        d.x+=(v[3]-d.x)*blend;d.y+=(v[4]-d.y)*blend;d.z+=(v[5]-d.z)*blend;
+      }
+    }
+    pose.mode=alive?mode:null;
+    const v=pose.sample??=[];
+    v[0]=r.x;v[1]=r.y;v[2]=r.z;v[3]=d.x;v[4]=d.y;v[5]=d.z;
     deck.scale.setScalar(Math.max(.001,1-sink-.47*deploy));
     n.shadow.visible=!dead||tip<.82;
     if(n.cargo){n.cargo.visible=loaded&&!dead;n.cargo.rotation.y=clock*.79}
@@ -3372,7 +3448,7 @@ const Platoon=(()=>{
     if(prior?.faced&&prior!==row){
       // An arriving GLB replaces the offline body in its current turn.
       row.g.rotation.y=prior.g.rotation.y;
-      for(const k of ['faced','target','lastTime','slotX','slotZ','tight','bearings'])row[k]=prior[k];
+      for(const k of ['faced','target','lastTime','slotX','slotZ','tight','bearings','arcs','postures'])row[k]=prior[k];
     }
     row.exit=exit;row.cargo.visible=!!u.carry;
 
@@ -3396,7 +3472,7 @@ const Platoon=(()=>{
     const turn=arc((heading-yaw)*count)/count;
     row.g.rotation.y=reset?heading:yaw+turn*(-Math.expm1(-dt*9));
     row.faced=true;row.target=heading;row.lastTime=time;
-    if(reset||!row.bearings)row.bearings=[];
+    if(reset||!row.bearings){row.bearings=[];row.arcs=[];row.postures=[]}
     // The second and third gunners can see a squadmate's shot before
     // their own trigger. Do not look ahead at a queued target.
     let report=null;
@@ -3444,15 +3520,45 @@ const Platoon=(()=>{
       const cue=ready?report:focus?shot:null;
       const gx=(cue?cue.tx:mine?.[0])-p.x-dx-tx;
       const gz=(cue?cue.ty:mine?.[1])-p.y-dz-tz;
+      // The hips absorb the turn after the gaze commits. Keep the path
+      // continuous when a new order replaces the original mid-pivot.
       const old=row.bearings[n.index];
+      let track=row.arcs[n.index];
       const facing=gx*gx+gz*gz>.0025?Math.atan2(gx,gz):
-        started||old==null?heading:old;
-      const wanted=m.hp>0&&!exit?facing:old??heading;
-      const gap=arc(wanted-(old??wanted));
-      const rate=(n.tank?10:16)*(1+n.pace)*(focus?1.3:1);
-      const lead=focus&&age<.1&&dt>0?.76*gap:0;
-      const turnBy=clamp(gap*(-Math.expm1(-rate*dt)),-rate*dt,rate*dt);
-      const goal=old==null?wanted:old+(Math.abs(lead)>Math.abs(turnBy)?lead:turnBy);
+        started||old==null?heading:track?.to??old;
+      const free=m.hp>0&&!exit&&!e.reduced;
+      const wanted=free?facing:old??facing;
+      const gap=arc(wanted-(old??wanted)),amount=Math.abs(gap);
+      let goal=old??wanted;
+      if(!free||old==null){
+        row.arcs[n.index]=track=null;
+      }else if(dt>0){
+        const urgent=focus&&age<.16&&!ready;
+        const redirect=!track||Math.abs(arc(wanted-track.to))>.16;
+        if(amount>.115&&redirect){
+          const weight=n.tank?1.22:n.model.locomotion==='beast'?.94:1;
+          const length=(.105+.176*Math.sqrt(amount/Math.PI))*weight/(1+n.pace*.54);
+          const start=cue?cue.at:started?u.stepAt:time;
+          // Existing contacts shorten the transfer. A stride may already
+          // be part-way through on the first paint after a delayed packet.
+          const marked=Number.isFinite(start)&&start<=time&&time-start<.15;
+          const at=marked?start-(urgent?.006:0):time;
+          track=row.arcs[n.index]={from:old,to:wanted,gap,at,
+            span:length*(urgent?.78:1),rush:urgent};
+        }
+        if(track){
+          const q=clamp((time-track.at)/track.span);
+          const lead=track.rush?0:.13;
+          const rotate=smooth((q-lead)/(.84-lead));
+          const settle=smooth((q-.42)/.58);
+          const adjust=arc(wanted-track.to);
+          goal=track.from+track.gap*rotate+adjust*settle;
+          if(q===1)row.arcs[n.index]=track=null;
+        }else{
+          goal=old+gap*(-Math.expm1(-dt*17*(1+n.pace)));
+        }
+      }
+      n.turn=track;
       row.bearings[n.index]=goal;
       pose(n,row,u,m,p,e,time,current,exit,goal);
     }
@@ -3663,6 +3769,10 @@ const Platoon=(()=>{
         if(row.pivotAt!==w.at){row.pivotAt=w.at;row.pivotFrom=row.lastYaw}
         const span=Math.min(.15,.78*Math.max(.001,w.duration??.18));
         const progress=(time-w.at)/span;
+        if(progress>=0&&progress<1){
+          const a=row.g.rotation.y-row.pivotFrom;
+          p.sightTurn={arc:Math.atan2(Math.sin(a),Math.cos(a)),t:progress};
+        }
         if(progress<1){
           const arc=row.g.rotation.y-row.pivotFrom;
           row.g.rotation.y=row.pivotFrom+Math.atan2(Math.sin(arc),Math.cos(arc))*smooth(progress);
@@ -4403,7 +4513,7 @@ function aftermath400(i,s,time,paint){
     }
     paint.detail270=!low&&!e.reduced&&paint.particles&&!(i.pacing?.step>0)&&i.used<150&&
       (!paint.crowding||paint.crowding.size<=8);
-    i.skillObjects.draw(current,time,paint,i.actorsByUnit);
+    i.skillObjects.draw(current,time,paint,i.actorsByUnit);i.stageArrival=!!paint.arriving;
     if(!authored&&!showcase&&!e.preview)globalThis.CoriumBattleArt?.field(current,time,paint,i.actorsByUnit);
     if(current.skillCues?.length||current.passiveCues?.length){
       for(const c of current.skillCues||[]){
@@ -6122,7 +6232,7 @@ function drawFinaleCargo(i,e,current,time,showcase){
         const drawStart=performance.now();
           i.stagePresented=!showcase&&!e.preview&&input.id==='stage'&&
              !!globalThis.CoriumPaintStage?.(i,e,current,time,w,h);
-          if(i.stagePresented)globalThis.CoriumTacticalLayer(i,e);
+          if(i.stagePresented)globalThis.CoriumTacticalLayer(i,e,current);
           else actorPixelPass(i,w,h);
           i.lastSubmitMs=performance.now()-drawStart;i.frames++;
       }finally{i.scene.matrixWorldAutoUpdate=automatic}

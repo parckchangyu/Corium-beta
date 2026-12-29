@@ -614,6 +614,21 @@ function predictionBrackets(g,e,tile){
   // The native actor provides a projected animated silhouette and one shared
   // layout for health, commander status, and feedback. No legacy sprite offset.
   function drawNativeUnitHud(g,u,h,time,trooper,e){
+    // Keep the pack's climb and summoning circle clear for a fraction
+    // of a second. Real damage, targeting and selection stay readable.
+    if(!trooper&&!e.reduced&&!e.preview&&u.live!==false&&u.curhp>=u.hp&&
+       !u.impact&&!u.strike&&u.stepAt==null&&!(typeof selection!=='undefined'&&selection===u)){
+      const age=time-u.entryAt,land=u.faction==='monarch'?.38:u.faction==='black_comet'?.88:.58;
+      if(age>=0&&age<land+.14){
+        if(age<land)return;
+        g.save();g.globalAlpha*=Math.min(1,(age-land)/.14);
+        try{paintDeployedHud(g,u,h,time,trooper,e)}finally{g.restore()}
+        return;
+      }
+    }
+    paintDeployedHud(g,u,h,time,trooper,e);
+  }
+  function paintDeployedHud(g,u,h,time,trooper,e){
     if(h.hidden)return;
     g.save();g.lineJoin='round';g.lineCap='round';
     const b=h.bar;

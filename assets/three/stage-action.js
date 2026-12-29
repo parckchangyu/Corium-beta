@@ -1582,7 +1582,11 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options,take){
  if(p.field&&!options.terminal&&!options.showcase&&!options.reduced&&!motion.skillId)
    globalThis.CoriumFieldPolish?.body(plan,u,p,now);
  if(p.field&&!options.terminal&&!options.showcase&&!options.reduced)
-   globalThis.CoriumEliteAction?.apply(id,plan,u,p,now,battle,motion);
+   {
+     globalThis.CoriumEliteAction?.apply(id,plan,u,p,now,battle,motion);
+     globalThis.CoriumSkillStrokes?.apply(id,plan,u,p,now,battle,motion,progress);
+     globalThis.CoriumBearing?.apply(id,plan,u,p,now,battle,motion);
+   }
  if(options.terminal?.name==='death'&&plan.collapse&&!options.showcase&&!options.reduced)
    landingWeight(id,plan,u,p,now,c);
  return plan;

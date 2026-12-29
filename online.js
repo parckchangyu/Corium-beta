@@ -411,6 +411,20 @@
       head[j]=limit(head[j]-change*(j===2?.56:.79),-47,47);
     }
   }
+  // The clip hand repeats after six poses. Keep the path, but carry the
+  // previous foot plant and weapon mass into this particular exchange.
+  function cadence(u,v,event){
+    const strike=u.strike,previous=v.prep?strike?.at:strike?.at-strike?.interval;
+    const gap=event.at-previous;
+    const chain=gap>0&&gap<.68 ? 1-span(gap,.18,.68) : 0;
+    const landed=event.at-(u.stepAt+u.stepDuration);
+    const arrival=u.locomotion&&landed>=0&&landed<.24?1-span(landed,0,.24):0;
+    const take=(strike?.take??-1)+(v.prep?1:0);
+    const beat=take*2.399963+(u.deployment||0)*.917+Number(u.id.slice(1))*.743;
+    const lift=Math.sin(beat),bank=Math.cos(beat);
+    const fast=chain*.48+arrival*.29;
+    return {lift,bank,fast};
+  }
   function attack(plan,u,now,spec){
     const v=plan.delivery,{kind,prep,hand,shot,i}=v;
     const profile=strokes[kind],event=prep?u.windup:u.strike;
@@ -424,7 +438,8 @@
     const heavy=kind==='slam'||kind==='shield'||kind==='lob';
     const sweep=kind==='sweep',cross=sweep&&v.family!=='twin'&&i%2?-hand:hand;
     const late=(plan.name==='critical'||event.finishing) ? .09 : 0;
-    const rhythm=[0,.03,-.025,.043,.025,-.036][i]||0;
+    const {lift,bank,fast}=cadence(u,v,event);
+    const rhythm=([0,.03,-.025,.043,.025,-.036][i]||0)+.023*lift-.044*fast;
     const strength=(plan.reaction?.5:1)*(event.result==='graze'?.65:1);
     const sink=event.result==='blocked'||event.result==='intercept';
     const intent=prep?span(t,0,.44):1-span(t,.52+late,1.07+late);
@@ -464,6 +479,28 @@
         (sweep?37:caster?10:5)*weight+17*catchUp);
       roll=cross*side*(wind-.63*extension+(sweep?1.42:.46)*weight-.58*catchUp);
     }
+    // The hands arrive first with a point. Heavy blades continue down,
+    // long shafts retract on axis and a shield meets resistance squarely.
+    // The counterweight is a separate, slower beat with no further reach.
+    const brace=prep?0:wave(t,.03,heavy?.36:.24,.74+late);
+    const settle=prep?0:wave(t,.34,heavy?.82:.71,1.10+late);
+    const returning=settle*(1-fast*.55);
+    const steel=kind==='pole'||kind==='thrust';
+    const oppose=sink?1.32:event.result==='graze'?.48:1;
+    const tension=wind+brace-.68*returning;
+    const weightShift=heavy?7.5:gun?3.3:5;
+    pitch+=weightShift*((heavy?.81:.45)*brace-returning*.62+
+      lift*tension*.56-fast*wind)*oppose;
+    yaw+=cross*(sweep?11:steel?3.5:6.5)*(bank*tension-.63*returning);
+    roll+=cross*(gun?3:5)*lift*(wind+returning-.47*brace);
+    if(balance?.support>0&&!plan.arrival&&!plan.reaction){
+      const k=balance.support*strength;
+      // plantFeet re-solves both soles after this short redistribution.
+      plan.shift[0]=limit(plan.shift[0]+k*cross*(.018*bank*wind-.023*returning),-.14,.14);
+      const resist=gun?-.019:heavy?-.024:steel?-.013:.009;
+      plan.shift[1]=limit(plan.shift[1]+k*(resist*oppose*brace-.016*returning),-.14,.14);
+      balance.depth=Math.min(.164,balance.depth+k*.014*returning);
+    }
     // Oppose the weapon through the neck and trailing shoulder. Keep the
     // original stance accents, especially adjacent left/right-hand strikes.
     const mix=strength*intent*(spec.salvo>1?.39:machine?.73:.65);
@@ -477,6 +514,15 @@
     lead[2]+=(.024*extension-.045*wind-.058*catchUp)*mix;
     lead[3]+=(-18*stop+8*catchUp)*mix;
     lead[4]+=cross*18*arc*mix;
+    // Break the weapon line only after contact. A shaft stays parallel,
+    // a shield rolls out and a blade follows the cutting shoulder.
+    if(!prep&&!steel){
+      const drift=returning*mix;
+      const tip=kind==='slam'?15:kind==='shield'?-7:sweep?10:4;
+      lead[3]+=tip*drift;
+      lead[4]+=cross*(sweep?17:kind==='shield'?12:6)*drift;
+      lead[1]+=(kind==='slam'?-.064:kind==='close'?.057:.033)*drift;
+    }
     // Never move a secondary hand off a shared shaft.
     if(v.family==='fist'||v.family==='claw'||v.family==='twin'){
       const off=grip.other??=[0,0,0,0,0,0];
@@ -484,6 +530,114 @@
       off[1]+=.063*extension*mix;
       off[2]-=.062*extension*mix;
     }
+  }
+  // Only the resolved receipt is authoritative. Its source and victim
+  // coordinates stay valid if either unit has since moved or disappeared.
+  const windows={intercept:.16,graze:.225,hit:.295,predicted:.46};
+  function receive(plan,u,p,now,spec){
+    const hit=u.impact;
+    if(!hit||!(hit.loss>0&&u.hp>0)||hit.result!==plan.reaction||
+       !(hit.at>=Math.max(0,u.entryAt??0,u.deployedAt??0)))return;
+    const t=(now-hit.at)/windows[hit.result];
+    if(!(t>=0&&t<1))return;
+    const dx=hit.sx-hit.x,dz=hit.sy-hit.y,len=Math.hypot(dx,dz);
+    if(!(len>1e-4&&Number.isFinite(len)))return;
+    const a=p.yaw||0,cs=Math.cos(a),sn=Math.sin(a);
+    const side=(dx*cs-dz*sn)/len,front=(dx*sn+dz*cs)/len;
+    const braced=plan.delivery?.brace;
+    const guard=hit.result==='intercept',glance=hit.result==='graze';
+    const critical=hit.result==='predicted',machine=spec.faction==='monarch';
+    const shield=spec.weapon==='shield';
+    const seed=hit.at*1.37+(hit.stroke||0)*2.4+(hit.take||0)*1.61+
+      (hit.serial||0)*.39+(u.deployment||0)*1.06;
+    const turn=Math.sin(seed),lean=Math.cos(seed);
+    const near=Math.abs(side)>.15?Math.sign(side):turn>0?1:-1;
+    const weapon=globalThis.CoriumChoreography?.[hit.weaponId];
+    const kind=weapon?.kinds?.[globalThis.CoriumAttackPose?.(hit.weaponId,hit.serial,hit.stroke||0)]||weapon?.kind;
+    const blunt=kind==='slam'||kind==='shield'||kind==='lob';
+    const cut=kind==='sweep',point=kind==='pole'||kind==='thrust'||kind==='aim';
+    // One dominant reaction for simultaneous strikes. A rapid second hit
+    // catches a loaded leg instead of repeating another full extension.
+    let previous=Infinity;
+    for(const e of globalThis.CoriumContact400?.get(u)||[]){
+      const dt=hit.at-e.at;
+      if(e.loss>0&&dt>1e-6&&e.at>=(u.entryAt??0))previous=Math.min(previous,dt);
+    }
+    const stagger=1-span(previous,.09,.39);
+    const intensity=span(Math.sqrt(hit.loss/u.hp),.08,.55);
+    const power=(.53+.57*intensity)*(machine?.88:1)*(1-.27*stagger);
+    const start=point?.079:blunt?.143:.108;
+    const impact=wave(t,-.055,start+.023*turn,.44+.035*lean);
+    const lag=wave(t,.055,start+.13,.54);
+    const catchUp=wave(t,.18,machine?.42:.54+.042*lean,.85);
+    const restore=wave(t,.48,.746+.035*turn,1);
+    const force=power*(critical?1.19:guard?.57:glance?.71:1);
+    const blow=impact*force,recoil=lag*force,load=catchUp*force;
+    const push=(blunt?1.17:point?.87:1)*(critical?1.23:1);
+    const individual=plan.name==='hit'&&!p.moving&&!plan.arrival&&!braced;
+    const torso=plan.offsets;
+    if(individual){
+      let pitch,twist,bank;
+      if(guard){
+        pitch=(shield?12:8)*blow+6*load;
+        twist=near*(13*blow-6*load);
+        bank=near*(5*recoil-3*load);
+      }else if(glance){
+        pitch=8*blow-5*restore;
+        twist=near*(40*blow+12*recoil-15*load);
+        bank=near*(18*recoil-7*load);
+      }else{
+        const arc=push*(point?34:31)*blow;
+        pitch=-front*arc+(blunt?26:19)*load+turn*6*recoil-6*restore;
+        twist=near*((cut?28:point?9:15)*blow+(6+8*lean)*recoil-11*load);
+        bank=side*arc+near*((cut?10:4)*recoil-5*load);
+      }
+      steer(torso,pitch,twist,bank,(.81-.15*intensity)*(1-span(t,.78,1)));
+      // Hit clips have no locomotion IK by default. Keep the bind stance
+      // under both hips while the knees take the load and the far foot
+      // catches it. Raise only a heel on a heavy impact. No grid offset.
+      if(!plan.delivery&&!plan.balance&&plan.shift){
+        const anchor=1-span(t,.74,1);
+        const contact=guard?.018:glance?.027:critical?.099:.065;
+        const dip=contact*(.22*blow+.52*recoil+load*(1+.33*stagger));
+        const shift=plan.shift;
+        const lateral=glance?near*.035*lag:0;
+        shift[0]=limit(.47*shift[0]-.045*side*blow-lateral*front,-.102,.102);
+        shift[1]=limit(.47*shift[1]-.039*front*blow+lateral*side,-.112,.112);
+        plan.balance={lead:near,support:anchor,pivot:0,travel:0,width:0,
+          front:0,back:0,depth:Math.min(.148,dip+.34*Math.hypot(...shift)),
+          lift:critical&&!machine?.023*recoil:0};
+        plan.delivery={e:0};
+      }
+      if(!spec.fused&&!spec.mounted&&!plan.linked){
+        // Let the exposed arm yield first. The other arm closes across the
+        // centre later. Preserve the grip of any two-handed prop.
+        const paired=spec.weapon==='pole'||spec.weapon==='bow'||spec.weapon==='rifle'||
+          spec.weapon==='heavy'||spec.weapon==='staff';
+        if(!paired)for(const sign of [-1,1]){
+          const arm=sign===1?'left_':'right_',same=sign===near;
+          const raise=(same?recoil:load)*(shield&&sign===spec.hand?1.21:1);
+          const cast=(same?blow:recoil)*(glance?-1:1);
+          add(torso,arm+'upper_arm',13*cast-17*raise,near*(7*cast-4*raise),sign*9*raise);
+          add(torso,arm+'forearm',-15*raise+5*restore,sign*6*cast,-near*4*raise);
+          add(torso,arm+'hand',-6*cast+5*raise,near*4*raise,sign*6*cast);
+        }
+      }
+    }else if(braced){
+      // Keep both shield grips and the brace solver, absorb into the rear
+      // knee, then tip the outer edge back toward the source.
+      braced.depth=Math.min(.206,braced.depth+.031*(recoil+.74*load));
+      braced.flinch=Math.min(1,braced.flinch+.48*blow);
+      add(torso,'chest',-9*front*blow+6*load,near*(8*blow-4*load),side*8*recoil);
+    }else{
+      // A moving or attacking unit keeps its gait and fitted contact.
+      const k=p.moving?.66:.43;
+      add(torso,'chest',k*(-10*front*blow+4*load),k*near*7*recoil,k*side*10*blow);
+    }
+    // The eyes return before the weight comes off the catching foot.
+    const k=individual?1:.56;
+    add(torso,'head',k*(guard?9*blow:-6*front*recoil+8*load),
+      k*near*(8*load-6*restore),-k*near*5*recoil);
   }
   function alert(plan,u,now,spec){
     if(plan.phase!=='idle'||plan.name!=='idle'||plan.reaction||plan.inertia||
@@ -511,9 +665,11 @@
   function apply(id,plan,u,p,now,battle,motion){
     const spec=globalThis.CoriumChoreography?.[id];
     if(!spec||!p.field||u.hidden||u.live===false||u.curhp<=0||battle?.winner!=null||
-       p.moving||p.backStep||p.forced||p.relock||p.pivot||p.miss||p.lookAhead||motion.walk||
+       p.backStep||p.forced||p.relock||p.pivot||p.miss||p.lookAhead||motion.walk||
        plan.forced||plan.status||plan.collapse||plan.relock||plan.pivot||plan.turnStep||
-       plan.outcome||plan.delivery?.brace||plan.gait)return;
+       plan.outcome||plan.name==='death'||plan.name==='dodge'||plan.name==='deploy'||plan.name==='retreat')return;
+    if(!motion.skillId&&plan.reaction&&battle?.phase==='action')receive(plan,u,p,now,spec);
+    if(p.moving||plan.delivery?.brace||plan.gait)return;
     if(motion.skillId){
       const v=plan.delivery;
       if(!v?.skill||spec.fused||spec.mounted||plan.linked||plan.name==='dodge')return;
@@ -525,7 +681,7 @@
     }
     if(plan.delivery?.attack){
       if(battle.phase==='action')attack(plan,u,now,spec);
-    }else alert(plan,u,now,spec);
+    }else if(!globalThis.CoriumBearing)alert(plan,u,now,spec);
   }
   return Object.freeze({apply});
 })();
@@ -686,6 +842,489 @@ globalThis.CoriumCombatMotion=(()=>{
     else if(!locked.has(id))d.e*=slices.has(style)?.12:style==='thrust'?.38:.49;
   }
   return {pose,grip};
+})();
+
+;
+// Local secondary motion, sampled from the same clip time as combat-motion.
+// The clip owns contact, reach, stepping, aim and the two-handed grip solve.
+;globalThis.CoriumSkillStrokes=(()=>{
+  'use strict';
+  // Each skill has a distinct braking pose. Shoulder catch (fraction of
+  // release), torso pitch, twist, wrist roll (degrees in the leading hand).
+  // A negative pitch opens the chest, e.g. venting steam or raising a signal.
+  const catchPose={
+    U01:[.43, 8,-3,  5], U02:[.31, 7, 8, -6], U03:[.32, 6,14, -9], U04:[.46, 6,-4,  0],
+    U05:[.26,10, 7, -8], U06:[.40, 7,15, 13], U07:[.38,13, 6,  0], U08:[.25,10, 4, -5],
+    U09:[.27,-3,-2,  0], U10:[.37,-6,-4,  0], U11:[.35,-5, 5,  0], U12:[.31,-5,-2,  0],
+    U13:[.40,-6, 6,  0], U14:[.47, 6,-5,  0], U15:[.44,-4,-9, 11], U16:[.36, 8,-5,  0],
+    U17:[.50, 7, 4,  0], U18:[.31, 9, 8, -5], U19:[.52, 5, 8,  8], U20:[.47,-8,-3, 12],
+    B01:[.37, 9,-5, -6], B02:[.25,11, 8, -4], B03:[.43,-9,-9,  5], B04:[.27,10,11, -9],
+    B05:[.23,10,-9, -8], B06:[.28, 7,11,-14], B07:[.34,-9,-9,-12], B08:[.31,12, 5, -9],
+    B09:[.25,-5, 3,  0], B10:[.28,-8,-6,  0], B11:[.35,-8, 3,  0], B12:[.40,-7,10, 13],
+    B13:[.38,-8,13,-14], B14:[.32,11, 7,-10], B15:[.46,-7, 9, -9], B16:[.21, 9,-9, -5],
+    B17:[.42, 8,-9, -7], B18:[.37, 6, 8,-11], B19:[.28, 5,-8,  0], B20:[.37, 4, 7,  0],
+    A01:[.55,10, 4, -5], A02:[.41,-3,16, 10], A03:[.57,-9,-6, 12], A04:[.37,12,-7, -6],
+    A05:[.44, 6,14, 10], A06:[.38, 7,-8, -5], A07:[.49, 9,11, -7], A08:[.52,-6, 8,  9],
+    A09:[.29,-3,-4,  0], A10:[.41,-7, 3,  0], A11:[.45, 4,-16, 9], A12:[.35,-3, 4,  0],
+    A13:[.41,12,-6, -8], A14:[.54,-4,11, 13], A15:[.51,-6,-12,-9], A16:[.39, 4,-7,  0],
+    A17:[.50,-8,-4, 14], A18:[.49, 4,-10,12], A19:[.55, 6,12, -9], A20:[.56,-10,4, 10],
+    M01:[.34, 8,-7, -5], M02:[.45,-6, 6,  7], M03:[.49,-4,-3,  8], M04:[.40, 3,-11,10],
+    M05:[.23,12, 5, -6], M06:[.29, 8,15,-12], M07:[.39, 7,16, 11], M08:[.22, 9,-12,-8],
+    M09:[.30,12, 7, -6], M10:[.34,-9, 6, 10], M11:[.35,-5,-15,12], M12:[.24,-4,-2,  0],
+    M13:[.33,-6, 5,  0], M14:[.37, 7,-9,  7], M15:[.33, 6,15,  6], M16:[.41, 5,-11, 0],
+    M17:[.48,-5, 8, -9], M18:[.32,-4, 6,  0], M19:[.46, 4,-6, 10], M20:[.44, 4,11,  8]
+  };
+  const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+  const wave=(t,a,b,c)=>ease((t-a)/(b-a))*(1-ease((t-b)/(c-b)));
+  const holds=new Set(['wall','cover','lock','root','mend','snare']);
+  const rolls=new Set(['bloom','weave','signal','arc','draw','vent']);
+  const clamp=(x,m)=>Math.max(-m,Math.min(m,x));
+  function add(o,k,x,y,z){
+    const r=o[k]??=[0,0,0];
+    r[0]+=x;r[1]+=y;r[2]+=z;
+  }
+  function apply(id,plan,u,p,now,battle,motion,progress){
+    if(!motion.skillId||!p.field||u.hidden||u.live===false||u.curhp<=0||
+       battle?.winner!=null||p.backStep||p.forced||p.relock||p.pivot||p.miss||
+       plan.forced||plan.status||plan.collapse||plan.relock||plan.pivot||
+       plan.turnStep||plan.outcome||!plan.delivery?.skill)return;
+    const spec=globalThis.CoriumChoreography?.[id],casting=motion.name==='cast';
+    if(!spec||spec.skill!==motion.skillId||!plan.variant?.startsWith(id+'/')||
+       (!casting&&motion.name!=='skill'))return;
+    const t=progress??plan.delivery.t;
+    if(!(0<t&&t<1))return; // exact original pose on both sides of the splice
+    const style=plan.variant.slice(id.length+1),[stop,lean,turn,roll]=catchPose[id];
+    const fixed=spec.fused||spec.mounted||plan.linked||!roll;
+    const sight=plan.delivery.aim,hold=holds.has(style),flow=rolls.has(style);
+    const walking=!!(p.moving||motion.walk||plan.gait),brace=plan.delivery.brace;
+    // Derive variation from the public cue, independent of render history.
+    // Reconstruct the release stamp for the gather, even on skipped frames.
+    const stamp=Math.round(1000*((motion.startedAt??0)+(casting?spec.castTime:0)));
+    const actor=(u.deployment||0)*83+id.charCodeAt(0)*37+Number(id.slice(1));
+    const seed=Math.imul(stamp+actor,0x9e3779b1)>>>0;
+    const take=seed/4294967296,side=((seed>>>8)&255)/127.5-1;
+    const force=(.84+take*.32)*(plan.reaction?.33:brace?.58:walking?.72:1);
+    const organic=spec.faction==='astra',machine=spec.faction==='monarch';
+    const lag=(organic?.088:machine?.035:.061)+.016*side;
+    const load=(sight?.34:flow?.48:.53)+.1*side;
+    const stopAt=stop+.042*side,returnAt=stopAt+(1-stopAt)*(hold?.68:flow?.60:.42);
+    // Hips change direction before the chest. Shields sustain pressure,
+    // heavy impacts compress early, blooms unfold out to the fingertips.
+    const plant=casting?wave(t,0,load*.72,.92):wave(t,0,stopAt*.59,returnAt);
+    const set=casting?wave(t,.025,load,sight?.78:1):0;
+    const push=casting?0:wave(t,0,sight?.14:stopAt,returnAt);
+    const holdWeight=!casting&&hold?wave(t,stopAt*.55,stopAt+.13,returnAt+.07):0;
+    const catchBack=casting?wave(t,.56,.79,1):wave(t,stopAt,returnAt,1);
+    // Follow the authored alternating beats, including a cross cut changing
+    // shoulder at .31. Never replay a conditional hit or emit a new shot.
+    let reverse=0;
+    if(!casting){
+      if(style==='cross'||style==='double')reverse=-1.45*wave(t,.05,.31,.63);
+      if(style==='triple'||style==='shutter'||style==='barrage')
+        reverse=wave(t,.01,.16,.30)-1.4*wave(t,.21,.37,.59);
+      if(style==='weave')reverse=-.81*wave(t,.12,.31,.54);
+    }
+    const drive=push-.82*set-.39*catchBack+.34*holdWeight;
+    const rotation=drive+reverse;
+    const hip=walking||brace||plan.reaction?0:force*(sight?.35:1);
+    const x=hip*lean*.30*plant*(casting?-1:1);
+    const y=hip*turn*.33*plant*(casting?-1:1);
+    const z=hip*spec.hand*(1.8+side)*plant;
+    const o=plan.offsets;
+    add(o,'pelvis',x,y,z);
+    const pitch=force*lean*drive;
+    const twist=force*turn*rotation;
+    const bank=force*(sight?.14:1)*(turn*.30*rotation+spec.hand*(side*4*drive-2*plant));
+    add(o,'chest',pitch,twist,bank);
+    // Eyes acquire first and skim ahead of the recovery. Two-handed
+    // sights keep the head and both grips registered to their weapon.
+    const look=casting?wave(t,0,.25,.62):wave(t,stopAt*.74,returnAt,1);
+    const glance=sight||plan.reaction?0:force*look;
+    add(o,'head',-.71*(x+pitch)+clamp(-spec.rise*.09,5)*glance,
+        -.82*(y+twist)+glance*(side*4+turn*.24),-.65*(z+bank));
+    if(fixed||brace||plan.reaction)return;
+    // Let the elbow absorb momentum before the wrist unwinds. Retracting
+    // hooks pull through the elbow, shields stay up while the torso settles.
+    const pull=style==='hook'||style==='draw';
+    const open=flow||style==='crescent';
+    for(const s of [-1,1]){
+      const main=s===spec.hand,key=s===1?'left_':'right_';
+      const trail=lag*(main?1:1.55);
+      const strength=force*(main?1:(spec.gear==='twin'||spec.gear==='dual')?.88:.52);
+      const elbow=casting?-wave(t,trail,load+trail,1):
+        wave(t,trail,stopAt+trail,returnAt+trail*.42)+.52*reverse;
+      const wrist=casting?-wave(t,trail,.58+trail,1):
+        wave(t,trail,stopAt+1.45*trail,1)-.44*wave(t,returnAt,.92,1);
+      const arc=strength*(main?1:-1)*(elbow+.45*reverse);
+      add(o,key+'upper_arm',(pull?9:open?-8:-5)*arc,turn*.45*arc,
+        s*strength*((open?11:hold?5:-4)*elbow+side*3*catchBack));
+      add(o,key+'forearm',strength*((pull?-14:hold?-4:7)*elbow-6*catchBack),s*roll*.5*arc,0);
+      add(o,key+'hand',-4*strength*wrist,roll*.29*arc,s*roll*strength*wrist);
+    }
+  }
+  return Object.freeze({apply});
+})();
+
+;
+// Secondary acting on the public pose timeline, before grip and foot IK.
+// No hidden orders, wall clock, per-frame random choices or extra targets.
+;globalThis.CoriumBearing=(()=>{
+  'use strict';
+  const clip=n=>n<=0?0:n>=1?1:n;
+  const smooth=n=>{const t=clip(n);return t*t*(3-2*t)};
+  const rise=(t,a,b)=>smooth((t-a)/(b-a));
+  const beat=(t,a,b,c,d)=>rise(t,a,b)*(1-rise(t,c,d));
+  const priority={scan:0,check:1,adjust:1,shift:2,tilt:3,signature:3};
+  // Two different orders with the same first pose. Neighbouring phrases
+  // cannot repeat, even across a shuffle boundary.
+  const order=[[0,2,1,3],[0,1,3,2],[0,3,2,1]];
+  function add(o,key,x,y,z){
+    const q=o[key]??=[0,0,0];
+    q[0]+=x;q[1]+=y;q[2]+=z;
+  }
+  function pivot(spec,o,arc,t,moving,aiming){
+    if(!Number.isFinite(t)||!(t>0&&t<1)||!Number.isFinite(arc)||Math.abs(arc)<.055)return;
+    const clock=spec.faction==='monarch',weight=spec.gear==='heavy'||spec.gear==='hammer'||spec.gear==='shield';
+    const force=Math.min(1,Math.abs(arc)*.65)*(moving?.85:aiming?.7:1);
+    const side=Math.sign(arc),dir=side*force;
+    const eye=beat(t,0,clock?.12:.18,.21,.58);
+    const swivel=beat(t,.04,weight?.38:.29,.43,.78);
+    const catchFoot=beat(t,.34,.65,.70,1);
+    const check=beat(t,.62,clock?.77:.83,.85,1);
+    // Eyes break first. The loaded shoulder lags one beat, the pelvis
+    // resists and the upper body brakes on the receiving foot.
+    add(o,'head',force*(1.4*swivel-2*check),dir*(9*eye-4*swivel-2*check),-dir*2.8*catchFoot);
+    add(o,'chest',force*((weight?5:3)*catchFoot-1.7*check),
+      dir*(7.5*swivel-(clock?1:4)*check),dir*(3.8*catchFoot-2.2*swivel));
+    if(aiming)return;
+    add(o,'pelvis',1.2*force*catchFoot,-dir*4.5*swivel,dir*1.4*catchFoot);
+    if(!spec.fused&&!spec.mounted&&spec.melee&&spec.gear!=='pole'){
+      const near=side>0?'left_':'right_';
+      add(o,near+'upper_arm',3.8*force*catchFoot,-dir*4*swivel,dir*3*check);
+      add(o,near+'forearm',force*(-5*catchFoot+2*check),0,0);
+    }
+  }
+  function rest(spec,plan,u,p,now){
+    if(plan.name!=='idle'||plan.phase!=='idle'||plan.gait||plan.inertia||plan.arrival||
+       plan.delivery?.attack||plan.delivery?.brace||plan.recoveryLayer||plan.company||
+       plan.culture||plan.alert||u.windup||u.rejoining||p.watch?.turning)return;
+    const seed=Number(spec.id.slice(1))*41+spec.id.charCodeAt(0)*17+(u.deployment||0)*13+(u.side||0)*11;
+    const elapsed=now-(u.entryAt??0);
+    const last=Math.max((u.entryAt??0)+1.04,u.strike?.at??-1,u.impact?.at??-1,u.healedAt??-1,
+      Number.isFinite(u.stepAt)?u.stepAt+(u.stepDuration||0):-1);
+    const force=rise(now-last,.24,.64)*((plan.combatRest||plan.duel)?.42:1);
+    if(!force)return;
+    const clock=elapsed/spec.period+(seed%89)/89,slot=Math.floor(clock);
+    const take=(seed+Math.floor(slot/4))%3;
+    const gesture=(order[take][slot%4]+priority[spec.preferred])%4;
+    const hash=(seed*37+slot*71+Math.floor(slot/3)*29)%101;
+    const k=hash/100,sign=(hash%2?1:-1)*spec.hand;
+    const mech=spec.faction==='monarch',bio=spec.faction==='astra',rogue=spec.faction==='black_comet';
+    const drive=force*(bio?1.16:rogue?1.08:1),o=plan.offsets;
+    const t=clip((clock-slot-(.06+.22*k))/(.59-.21*k));
+    if(t<=0||t>=1)return;
+    const first=beat(t,.01,mech?.096:.17,.37,.61);
+    const echo=beat(t,.51,mech?.64:.71,.76,.94);
+    const roll=beat(t,.10,.34,.48,.87);
+    const settle=beat(t,.39,.54,.66,1);
+    const glance=drive*sign*(first-(mech?.24:.51)*echo);
+    const momentum=drive*sign*(roll-(mech?.15:.39)*settle);
+    const target=Math.min(1,Math.abs(p.watch?.gaze??0)/16);
+    const free=1-.82*target;
+    if(gesture===0){
+      // Check the flank, then the near edge. A moving threat owns the eyes.
+      add(o,'head',drive*(2*echo-first),free*(spec.role==='저격'?18:13)*glance,-2*momentum);
+      add(o,'chest',.8*drive*roll,free*6.5*momentum,1.6*momentum);
+    }else if(gesture===1){
+      // Check the active hand. Never break a two-handed or fused grip.
+      const hand=spec.hand,prefix=hand>0?'left_':'right_';
+      add(o,'head',free*drive*(8*first-2*echo),free*hand*drive*6*roll,hand*drive*3*roll);
+      add(o,'chest',drive*(3*roll-2*settle),-hand*drive*3*roll,0);
+      if(!spec.fused&&!spec.mounted&&['shield','fist','blade','dual','device','claw'].includes(spec.gear)){
+        const brace=spec.gear==='shield'?1.33:1;
+        add(o,prefix+'upper_arm',-drive*6*roll*brace,0,hand*drive*3*roll);
+        add(o,prefix+'forearm',-drive*10*settle*brace,hand*drive*4*roll,0);
+        add(o,prefix+'hand',drive*4*settle,0,hand*drive*5*echo);
+      }
+    }else if(gesture===2){
+      // Change the loaded leg without moving the root or the planted toes.
+      add(o,'pelvis',1.4*drive*roll,-2*momentum,2.7*momentum);
+      add(o,'chest',-2*drive*settle,5*momentum,-6*momentum);
+      add(o,'head',drive*settle,-3*momentum,2*momentum);
+    }else{
+      // Servo indexing, checking the sights, a wary glance over one shoulder,
+      // or a lifted chin and unfurling chest on living Astra rigs.
+      const lift=bio?-7:rogue?4:mech?2:-2;
+      add(o,'head',drive*lift*(first-.38*echo),free*(mech?16:rogue?15:7)*glance,(rogue?6:2)*momentum);
+      add(o,'chest',drive*(bio?-5:2)*roll,(rogue?8:4)*momentum,(bio?5:2)*momentum);
+    }
+  }
+  function apply(id,plan,u,p,now,battle,motion){
+    const spec=globalThis.CoriumChoreography?.[id];
+    if(!spec||!p.field||!plan.offsets||!Number.isFinite(now)||u.live===false||u.hidden||
+       u.curhp<=0||battle?.winner!=null||p.forced||p.backStep||p.relock||p.pivot||p.miss||
+       plan.reaction||plan.forced||plan.status||plan.collapse||plan.outcome||plan.pivot||
+       motion.skillId||u.locomotion?.regroup&&p.moving||
+       !['idle','walk','guard'].includes(plan.name))return;
+    if(p.sightTurn)return pivot(spec,plan.offsets,p.sightTurn.arc,p.sightTurn.t,false,true);
+    if(p.turnStep||p.moving){
+      const t=p.moving?(p.progress??1)/.32:p.turnProgress??p.turnStep.progress;
+      return pivot(spec,plan.offsets,p.turnStep?.turn??p.turn,t,p.moving,false);
+    }
+    rest(spec,plan,u,p,now);
+  }
+  return Object.freeze({apply});
+})();
+
+;
+// Paint a single continuous sheet in map space. Silhouette cutouts are
+// composited on a private surface, never erased from the live HUD canvas.
+;globalThis.CoriumTileArt=(()=>{
+  'use strict';
+  const {floor,sin,cos,round,abs,min,max,PI}=Math;
+  const banks=[
+    // Salt-dark basalt, wet slate, sea glass and shell sand.
+    ['#192b2f','#344944','#6d7e68','#b4b88e','#ffe8aa','#2d898a','#a6ecda'],
+    // Ironstone, hematite, oxidized flakes and fresh ochre cuts.
+    ['#48232c','#7e3931','#ae5842','#e79658','#ffdaa0','#703b42','#ffd184'],
+    // Damp undergrowth, old bark and bifurcated fronds.
+    ['#0c252a','#14433c','#237458','#81b75e','#d5ed88','#38635a','#7fdbaf'],
+    // Obsidian, mica chips, hot basalt fractures and a cooling crust.
+    ['#16152f','#2a2242','#433653','#74618b','#bda7be','#f5552b','#ffb957']
+  ];
+  let atlas=null;
+  function buffer(width){
+    const c=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,width):
+      globalThis.document?.createElement?.('canvas');
+    if(c&&c.width!==width)c.width=width;
+    if(c&&c.height!==width)c.height=width;
+    return c;
+  }
+  function relief(stage,n,unit){
+    const region=min(3,max(0,floor((stage-1)/5))),ink=banks[region];
+    const coast=region===0,iron=region===1,wood=region===2,core=region===3;
+    const size=n*unit,stone=buffer(size),sheet=buffer(size);
+    const g=stone?.getContext('2d'),mask=sheet?.getContext('2d');
+    if(!g||!mask)return;
+    let seed=stage*731+n*193;
+    function next(){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      return seed/4294967296;
+    }
+    const noise=()=>2*next()-1;
+    const pt=(x,y)=>[round(x*unit),round(y*unit)];
+    const offset=(p,u,v)=>[p[0]+u,p[1]+v];
+    function facet(points,c,a){
+      g.globalAlpha=a;g.fillStyle=ink[c];g.beginPath();
+      g.moveTo(...points[0]);
+      for(let j=1;j<points.length;j++)g.lineTo(...points[j]);
+      g.closePath();g.fill();
+    }
+    function cut(points,c,a,w){
+      g.globalAlpha=a;g.strokeStyle=ink[c];g.lineWidth=w*unit;g.beginPath();
+      g.moveTo(...points[0]);
+      for(let j=1;j<points.length;j++)g.lineTo(...points[j]);
+      g.stroke();
+    }
+    function glow(x,y,size,c,a){
+      const r=size*unit,dx=x*unit,dy=y*unit;
+      const ramp=g.createRadialGradient(dx,dy,0,dx,dy,r);
+      ramp.addColorStop(0,ink[c]);ramp.addColorStop(1,ink[c]+'00');
+      g.globalAlpha=a;g.fillStyle=ramp;
+      g.fillRect(dx-r,dy-r,2*r,2*r);
+    }
+    function shard(x,y,r,theta,amount){
+      const a=r*cos(theta),b=r*sin(theta),depth=.31+.37*next();
+      const drift=.17+.5*next();
+      const point=(u,v)=>pt(x+a*u-b*v*depth,y+b*u+a*v*depth);
+      const top=[point(-1,-.24),point(-drift,-.57-next()*.47),point(.53,-.44-next()*.37),
+        point(1,.14),point(drift,.36+next()*.44),point(-.45-next()*.4,.58)];
+      const level=max(1,round(unit*r*.33));
+      const front=top.map(p=>offset(p,0,level));
+      facet(front,0,amount*.92);
+      facet([top[3],front[3],front[4],top[4]],1,amount);
+      facet(top,2,amount);
+      facet([top[0],top[1],top[2],point(.23,-.12)],3,amount*.96);
+      cut(top.slice(0,3),4,.86*amount,min(.039,.18*r));
+    }
+    function stem(x,y,r,angle,amp){
+      const a=r*cos(angle),b=r*sin(angle);
+      const leaf=(u,v)=>pt(x+a*u-b*v,y+b*u+a*v);
+      const root=leaf(0,0),end=leaf(1,-.26),elbow=leaf(.64,-.04);
+      cut([root,elbow,end],1,.84*amp,.024);
+      for(let j=1;j<=4;j++)for(const sign of [-1,1]){
+        const t=.16*j,reach=sign*(.47-.38*t)*(.78+next()*.42);
+        const heel=leaf(t,-.11*t),tip=leaf(t+.24,reach-.06);
+        const spine=leaf(t+.19,reach*.63);
+        facet([heel,spine,tip,leaf(t+.065,reach*.61)],1,amp);
+        facet([heel,spine,tip,leaf(t+.21,reach*.31)],j===4?4:3,.9*amp);
+      }
+      cut([root,elbow,end],6,.65*amp,.014);
+    }
+    function pool(x,y,r,angle){
+      const a=cos(angle),b=sin(angle);
+      const ptAt=(u,v)=>pt(x+(u*a-v*b)*r,y+(u*b+v*a)*r);
+      const floor=[ptAt(-1,0),ptAt(-.55,-.37),ptAt(.2,-.49),ptAt(.98,-.23),
+        ptAt(.87,.19),ptAt(.11,.37),ptAt(-.4,.34)];
+      facet(floor,1,.55);
+      facet(floor.slice(1),5,.50);
+      cut(floor.slice(3),6,.63,.037);
+      for(let j=0;j<6;j++){
+        const u=noise()*.54,v=noise()*.25;
+        cut([ptAt(u,v),ptAt(u+.06+.22*next(),v-.03)],j<4?6:4,.77,.023);
+      }
+    }
+    // Independent strata cross cell boundaries. Fractures and rivulets
+    // branch inwards from the corners, never across the carrier frontages.
+    function seam(x,y,angle,count,radius,side){
+      let a=angle;
+      const chain=[pt(x,y)],links=[];
+      for(let k=0;k<count;k++){
+        a=angle+noise()*(iron?.58:wood?.52:.81);
+        const run=(.20+next()*.29)*(side?.72:1);
+        x+=cos(a)*run;y+=sin(a)*run;
+        if(x<0||y<0||x>n||y>n)break;
+        chain.push(pt(x,y));links.push([x,y,a]);
+      }
+      if(chain.length<2)return;
+      const dim=side?.64:1;
+      // A broad fracture fades into hairline tributaries. Overlapping
+      // round joins keep the banks connected when the width changes.
+      function taper(color,alpha,w,offsetY=0){
+        const rise=offsetY?chain.map(q=>offset(q,0,offsetY)):chain;
+        for(let k=1;k<rise.length;k++){
+          const width=radius*w*(1.10-.94*k/rise.length);
+          cut([rise[k-1],rise[k]],color,alpha*dim,width);
+        }
+      }
+      taper(0,.23,2.8);
+      taper(wood?3:4,.39,.64,-max(1,round(radius*unit*.68)));
+      taper(0,.72,1);
+      if(core){
+        taper(5,.92,.73);
+        taper(6,.89,.31);
+      }else if(wood||coast)taper(wood?2:5,.87,.58);
+      for(let j=0;j<links.length;j++){
+        const [mx,my,t]=links[j],sign=next()<.5?-1:1;
+        if(core&&!side&&j%2===0)glow(mx,my,.34,5,.37);
+        if(!side&&j%4===2)seam(mx,my,t+sign*(.7+next()*.62),3+floor(4*next()),radius*.48,true);
+        if(side)continue;
+        const dx=mx-sin(t)*sign*.21,dy=my+cos(t)*sign*.21;
+        if(wood)stem(dx,dy,.21+next()*.29,t+sign,.95);
+        else if(j%2===1)shard(dx,dy,.11+next()*.16,t,.70);
+        if(coast&&j%5===1)pool(mx,my,.32+next()*.29,t);
+      }
+    }
+    g.lineJoin='bevel';g.lineCap='round';
+    // Distinct ground by stage. Keep optical mass at the shoulders of
+    // the board and let the inherited surface show through the centre.
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const u=x+.5,v=y+.5;
+      const edge=min(u,v,n-u,n-v);
+      const frontage=edge<1&&min(abs(u-n*.5),abs(v-n*.5))<2;
+      const amount=frontage?.24:edge<1?.82:edge<2?.60:.34;
+      const a=region*.63+stage*.22+sin(x*.71+y*.43)*.87;
+      const cx=u+.39*noise(),cy=v+.39*noise();
+      glow(cx,cy,.5+next()*.7,next()<.61?1:3,.39*amount);
+      // Low, irregular bedding planes. No rectangular paving or board bevel.
+      const count=floor(next()*(wood?3:4));
+      for(let k=0;k<count;k++){
+        const dx=cx+noise()*.24,dy=cy+noise()*.23;
+        if(wood)stem(dx,dy,.19+next()*.24,a+1.2*k,amount);
+        else shard(dx,dy,.08+next()*(iron?.23:.16),a+.57*noise(),amount*(k===0?.93:.68));
+      }
+      for(let j=0;j<11;j++){
+        const dx=cx+noise()*.42,dy=cy+noise()*.42;
+        const w=1+floor(next()*.046*unit);
+        const [sx,sy]=pt(dx,dy);
+        g.globalAlpha=.76*amount;g.fillStyle=ink[0];g.fillRect(sx,sy+1,w+1,2);
+        g.fillStyle=ink[j<7?3:j<10?4:6];g.fillRect(sx,sy,w,1+floor(w/2));
+      }
+    }
+    for(let corner=0;corner<4;corner++){
+      const x=corner===1||corner===2?n:0,y=corner>=2?n:0;
+      const direction=Math.atan2(n/2-y,n/2-x);
+      for(const arm of [-1,1]){
+        if(arm===1&&next()<(coast?.6:wood?.32:.24))continue;
+        const a=direction+arm*(.06+.44*next());
+        const length=(.64+.55*next())*(wood?1.16:coast?.84:1);
+        const ux=x+(x?-1:1)*(arm<0?.07:next()*.77);
+        const uy=y+(y?-1:1)*(arm>0?.07:next()*.77);
+        seam(ux,uy,a,floor(n*length),coast?.156:iron?.091:wood?.135:.145,false);
+      }
+      for(let j=0;j<6;j++){
+        const dx=x+(x?-1:1)*(.11+next()*1.25),dy=y+(y?-1:1)*(.13+next()*1.14);
+        if(wood)stem(dx,dy,.27+.25*next(),direction+noise()*.91,1);
+        else shard(dx,dy,.12+.23*next(),direction+noise(),.86);
+      }
+    }
+    // Along exposed sides, leave a broken, raking lip of gravel and grass.
+    for(let side=0;side<4;side++)for(let j=0;j<n*5;j++){
+      const s=(j+next())/5;
+      if(abs(s-n*.5)<2.2||next()<.28)continue;
+      const w=.04+.15*next();
+      const x=side===0?w:side===1?n-w:s,y=side===2?w:side===3?n-w:s;
+      if(wood)stem(x,y,.27+next()*.23,side*1.39+noise(),.82);
+      else shard(x,y,.08+.16*next(),(side<2?PI/2:0)+noise()*.25,.72);
+    }
+    return {stone,sheet,mask,stage,n,unit,holes:[],token:[]};
+  }
+
+  function clearActors(cache,e){
+    const {mask:g,stone,unit,n}=cache;
+    const s=e.state||{},holes=cache.holes,token=cache.token;
+    const a=(e.rotation||0)*PI/2,x=cos(a)-sin(a),y=cos(a)+sin(a);
+    let j=0,dirty=false;
+    const write=k=>{if(token[j]!==k)dirty=true;holes[j++]=k};
+    function hole(u,v,r,h){
+      if(!Number.isFinite(u)||!Number.isFinite(v))return;
+      write(round((u+.5-x*h)*unit));write(round((v+.5-y*h)*unit));write(round(r*unit));
+    }
+    for(const p of s.mines||[])hole(p[0],p[1],.62,.12);
+    for(const p of s.obstacles||[])hole(p[0],p[1],.66,.19);
+    function cover(list,elite){
+      if(!list)return;
+      for(const u of list){
+        if(u.hidden||(elite?u.live===false:u.hp<=0))continue;
+        const p=typeof CombatArt!=='undefined'&&CombatArt.position?CombatArt.position(u,e.time):u;
+        hole(p.x,p.y,elite?.79:.84,elite?.34:.26);
+      }
+    }
+    cover(s.captains,true);cover(s.troops,false);
+    if(!dirty&&j===token.length&&cache.ready)return;
+    holes.length=j;cache.holes=token;cache.token=holes;cache.ready=true;
+    g.globalCompositeOperation='copy';
+    g.drawImage(stone,0,0);
+    if(!j)return;
+    g.globalCompositeOperation='destination-out';
+    if(!cache.brush){
+      const dot=cache.brush=buffer(96),brush=dot.getContext('2d');
+      const fade=brush.createRadialGradient(48,48,0,48,48,48);
+      fade.addColorStop(0,'#000');fade.addColorStop(.65,'#000');fade.addColorStop(1,'#0000');
+      brush.fillStyle=fade;brush.fillRect(0,0,96,96);
+    }
+    for(let i=0;i<j;i+=3){
+      const r=holes[i+2];g.drawImage(cache.brush,holes[i]-r,holes[i+1]-r,r*2,r*2);
+    }
+  }
+
+  function draw(g,e,style){
+    if(!g||!e?.plane||e.preview||!e.stage)return;
+    const n=e.boardSize||10,stage=e.stage;
+    const unit=globalThis.CORIUM_VIEW?.quality==='low'?56:84;
+    if(!atlas||atlas.stage!==stage||atlas.n!==n||atlas.unit!==unit)atlas=relief(stage,n,unit);
+    if(!atlas)return;
+    clearActors(atlas,e);
+    const p=e.plane(-.5,-.5),a=e.plane(.5,-.5),b=e.plane(-.5,.5);
+    g.save();
+    try{
+      g.transform(a.x-p.x,a.y-p.y,b.x-p.x,b.y-p.y,p.x,p.y);
+      g.globalAlpha*=style?.mode==='targeting'?.50:style?.mode==='action'?.76:.88;
+      g.imageSmoothingEnabled=true;
+      g.drawImage(atlas.sheet,0,0,n,n);
+    }finally{g.restore()}
+  }
+  return Object.freeze({draw});
 })();
 
 ;
@@ -1640,7 +2279,7 @@ globalThis.CoriumStagePoses=(()=>{
       const g=row.g,x=g.position.x+mid,y=g.position.z+mid,yaw=g.rotation.y;
       if(u.id){
         rows.push({id:u.id,side:u.side,serial:u.deployment,member:-1,x,y,yaw:yaw*deg,
-          lift:row.appearance?.lift||0,scale:row.appearance?.size||0,
+          lift:row.appearance?.lift||0,scale:row.appearance?Math.max(.001,row.appearance.size):0,
           roll:-(row.appearance?.bank||0)*deg,joints:palette(row.external?.scene)});
       }else if(row.platoon){
         const cs=Math.cos(yaw),sn=Math.sin(yaw);
@@ -1676,7 +2315,7 @@ globalThis.CoriumStagePoses=(()=>{
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='bcb3322c8178319e2c';
+  const activeBuild='babae53815bad94362';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have
@@ -1738,6 +2377,37 @@ globalThis.CoriumStagePoses=(()=>{
     if(!capable||!frame||w!==frame.contentWindow||!sample)return false;
     try{return push(w)}catch{return fallback()}
   };
+  // An elite can be deployed after the field opened. The first frame
+  // still reports the PREVIOUS population until the player consumes our
+  // packet. Use the warm, already animated rig for that gap as well.
+  function launchModels(i,child,poses,time){
+    const loans=i.launchModels??=new Set();
+    loans.clear();
+    if(!i.actorsByUnit)return;
+    const synced=ready(child);
+    for(const [u,row] of i.actorsByUnit){
+      if(!u.id||u.live===false||!row.g.visible||!Number.isFinite(u.entryAt))continue;
+      const age=time-u.entryAt;
+      if(row.launchAt!==u.entryAt){
+        row.launchAt=u.entryAt;
+        row.pendingLaunch=active&&age>=0&&age<1.32;
+        row.popBefore=child.coriumExpected;
+        row.observedAt=time;
+      }
+      if(!row.pendingLaunch)continue;
+      if(age<0||age>10||synced&&(child.coriumExpected!==row.popBefore||time-row.observedAt>.12)){
+        row.pendingLaunch=false;
+        continue;
+      }
+      if(!row.external?.scene)continue;
+      const pose=poses.find(v=>v.id===u.id&&v.side===u.side&&v.serial===u.deployment);
+      if(!pose?.joints)continue;
+      loans.add(row.g);
+      // The player still receives and imports this actor, with its complete
+      // pose. Both renderers must not display an opaque body on the same frame.
+      pose.scale=.001;
+    }
+  }
   window.CoriumPaintStage=(i,e,view,time,w,h)=>{
     if(!capable||!view||failed.has(view)||view!==state||e.preview||i.input.id!=='stage'||!w||!h)return false;
     try{
@@ -1753,6 +2423,7 @@ globalThis.CoriumStagePoses=(()=>{
       const child=frame.contentWindow;
       if(child.coriumStageFailed)return fallback();
       if(!child.CoriumStage||!child.CoriumGame)return false;
+      launchModels(i,child,camera.poses,time);
       if(!push(child))return fallback();
       // Never replace a responsive running board with loading placeholders.
       if(!active&&ready(child)){
@@ -1763,18 +2434,20 @@ globalThis.CoriumStagePoses=(()=>{
   };
   // Preserve the familiar planned silhouettes and authored skill overlays. Skip
   // the old terrain, model and post-processing passes once Unity is presenting.
-  window.CoriumTacticalLayer=(i,e)=>{
+  // The launch rig lives in i.fx. It is independent of skill cues. The
+  // detached comet vehicle still needs frames if its pilot dies or moves.
+  window.CoriumTacticalLayer=(i,e,view)=>{
     const r=i.renderer,s=i.scene,hidden=[],bg=s.background,alpha=r.getClearAlpha();
     try{
       s.background=null;r.setClearAlpha(0);
       for(const obj of s.children)if(obj.visible&&!obj.isLight&&obj!==i.actors&&obj!==i.fx){
         obj.visible=false;hidden.push(obj);
       }
-      for(const obj of i.actors.children)if(obj.visible&&!obj.userData.plannedGhost){
+      for(const obj of i.actors.children)if(obj.visible&&!obj.userData.plannedGhost&&!i.launchModels?.has(obj)){
         obj.visible=false;hidden.push(obj);
       }
       r.setRenderTarget(null);
-      if(i.planGhosts.size||e.state?.skillCues?.length||e.state?.ultimateCues?.length||e.sequence)
+      if(i.stageArrival||i.launchModels?.size||i.planGhosts.size||view?.skillCues?.length||view?.ultimateCues?.length||e.sequence)
         r.render(s,i.camera);
       else r.clear();
     }finally{
@@ -1787,6 +2460,7 @@ globalThis.CoriumStagePoses=(()=>{
   window.CoriumStraightGrid=(ctx,e,style)=>{
     const size=e.boardSize||10;
     ctx.save();
+    globalThis.CoriumTileArt?.draw(ctx,e,style);
     ctx.lineWidth=Math.max(.65,Math.min(1.12,e.scale*.82));
     const ink=e.stage>=16?'242,214,183':e.stage>=6?'27,22,35':'21,39,34';
     for(const rim of [false,true]){
