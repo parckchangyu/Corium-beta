@@ -325,7 +325,8 @@ namespace Corium.V2
         var old=GUI.matrix;
         GUI.matrix=Matrix4x4.TRS(new Vector3(area.xMin,Screen.height-area.yMax,0),Quaternion.identity,new Vector3(scale,scale,1));
         try{
-            if(frame==null)Lobby();else{Battle();if(frame!=null)Coach();}
+            if(frame==null){if(!online)Lobby();}
+            else{Battle();if(frame!=null)Coach();}
             if(message!=""&&Time.realtimeSinceStartup<messageUntil&&!paused&&!finished){
                 var note=R(w*.5f-268,practice?128:74,536,45);
                 Box(note,Gold);Text(Inset(note,6),message,18,Gold);
@@ -372,7 +373,16 @@ namespace Corium.V2
         Fill(R(31,y+108,65,3),Key);Stripe(R(101,y+108,40,3),Key);
         Fill(R(145,y+109,159,1),Fade(Key,.54f));
         Left(R(31,y+120,445,36),"코리움 "+lobby.goal.ToString("N0")+" 확보 또는 적 캐리어 격침",20,Light);
-        if(Button(R(30,y+171,217,53),"분대 운용 훈련",false,deck.Count==5,18,Mark.Training))Enter(true);
+        if(Button(R(30,y+171,217,53),"분대 운용 훈련",false,deck.Count==5,18,Mark.Training)){Enter(true);return;}
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // At minimum width the group ends at x=562. The map starts at x=593.
+        if(Button(R(258,y+171,158,53),"친선전",true,true,19,Mark.Wings)){
+            CoriumOpenPortal(1);return;
+        }
+        if(Button(R(427,y+171,135,53),"본부",false,true,19,Mark.Core)){
+            CoriumOpenPortal(0);return;
+        }
+#endif
 
         float x=w-487;
         Box(R(x,y+7,461,211),Key);
@@ -513,7 +523,9 @@ namespace Corium.V2
         Left(R(center+53,5,134,50),"목표 "+s.goal.ToString("N0"),18,Muted);
         var pauseButton=R(w-61,6,51,49);
         if(!blocked&&Button(pauseButton,"")){paused=true;return;}
-        for(int i=0;i<2;i++)Fill(R(w-44+11*i,21,6,19),Light);
+        if(online){
+            for(int i=0;i<3;i++)Fill(R(w-46,21+i*8,22,3),Light);
+        }else for(int i=0;i<2;i++)Fill(R(w-44+11*i,21,6,19),Light);
         if(blocked){Overlay();return;}
         if(dock||enemyDock){Dock();return;}
         Rail(h-93,ScreenRect.yMax-h+93);
@@ -568,7 +580,7 @@ namespace Corium.V2
             name.y+=31;
             Text(name,u.cost+" C",18,affordable?Ore:Enemy);
             PaintTexture(R(x+4,b.center.y-side*.5f,side,side),frameMask,enabled?Key:Edge);
-            if(id==deck[0]){
+            if(id==SquadCaptain){
                 Plate(R(x+4,y+4,21,21),Ink);
                 Insignia(R(x+6,y+6,17,17),Mark.Cap,Gold);
             }
@@ -861,7 +873,34 @@ namespace Corium.V2
             default:return "작전 종료";
         }
     }
+    void FriendOptions(){
+        Fill(ScreenRect,C(0x030d18,.78f));
+        float x=w*.5f-287,y=h*.5f-146;
+        Box(R(x,y,574,292),confirmExit?Enemy:Key);
+        Text(R(x,y+15,574,35),"친선전    /    "+Zones[Zone]+"    /    "+frame.round+"라운드",18,Key);
+        if(finished){
+            Text(R(x,y+98,574,65),"친선전 종료",36,Light);
+            return; // The authenticated host owns the result and any rematch.
+        }
+        Text(R(x,y+52,574,53),confirmExit?"기권할까요?":"대전 메뉴",33,Light);
+        Text(R(x+14,y+108,546,36),confirmExit?"기권하면 이번 대전에서 패배합니다":"메뉴를 열어도 대전은 계속됩니다",18,confirmExit?Enemy:Muted);
+        if(!confirmExit&&Button(R(x+195,y+151,184,46),muted?"소리 켜기":"소리 끄기",false,true,17)){
+            muted=!muted;sounds.enabled=!muted;
+        }
+        if(Button(R(x+24,y+212,254,58),confirmExit?"기권 확정":"기권하기")){
+            if(!confirmExit){confirmExit=true;return;}
+            confirmExit=paused=false;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(CoriumRequestSurrender()==0)Alert("연결 상태를 확인해 주세요");
+#endif
+            return;
+        }
+        if(Button(R(x+296,y+212,254,58),confirmExit?"취소":"전장으로",true)){
+            confirmExit=paused=false;
+        }
+    }
     void Overlay(){
+        if(online){FriendOptions();return;}
         Fill(ScreenRect,C(0x030d18,.78f));
         float x=w*.5f-302,y=h*.5f-178;
         bool won=finished&&frame.winner==0;

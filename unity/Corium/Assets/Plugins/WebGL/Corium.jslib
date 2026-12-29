@@ -1,7 +1,22 @@
 mergeInto(LibraryManager.library,{
   // Unity reports readiness only after the rules, roster and menu assets load.
   CoriumMenuReady: function(){
+    window['coriumOnlineCapable']=1;
     window['coriumReady']='2.000';
+  },
+  CoriumIsOnline: function(){return window['CoriumOnline']===true?1:0;},
+  CoriumOpenPortal: function(friends){
+    var route=friends?'friends':'hq';
+    if(typeof window['CoriumOpen']==='function')window['CoriumOpen'](route);
+    else window.location.assign('../?mode='+route);
+  },
+  CoriumRequestSurrender: function(){
+    if(window['CoriumOnline']!==true||typeof window['CoriumSurrender']!=='function')return 0;
+    try{
+      var request=window['CoriumSurrender']();
+      if(request&&typeof request.catch==='function')request.catch(function(){});
+      return request===false?0:1;
+    }catch(e){return 0;}
   },
   CoriumRendered: function(battle,loaded,expected){
     window['coriumView']=battle?'battle':'menu';

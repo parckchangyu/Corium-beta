@@ -4,7 +4,7 @@ import {readFile, mkdir, writeFile} from 'node:fs/promises';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-// The archived campaign owns the surrounding 1.796 rules. Pull troop decisions
+// The released campaign worker supplies the common rules. Pull troop decisions
 // from the same module as web and friend play without copying a second AI here.
 // A separately supplied worker is an independent comparison and stays untouched.
 export async function readCampaign(worker){

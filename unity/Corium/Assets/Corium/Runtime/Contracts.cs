@@ -21,7 +21,7 @@ namespace Corium.V2 {
   public float clock;
   public int stage,round,goal,winner,exchangeCost; public bool canExchange;
   public float time,left;
-  public string phase,reason;
+  public string phase,reason,captain;
   public Cell[] mines,obstacles,workFaces;
   public House[] houses;
   public CrewInfo[] corps;
