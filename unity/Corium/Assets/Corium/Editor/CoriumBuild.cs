@@ -59,7 +59,12 @@ namespace Corium.V2.Editor
                 if(!Resources.Load<Texture2D>("Corium/Atlas/"+name))throw new InvalidDataException("Missing campaign atlas "+name);
             foreach(string name in new[]{"ActorTroop","ActorRim","ActorMarker","V2Field/Ground","V2Field/Surf","V2Field/Facets"}){
                 var shader=Resources.Load<Shader>("Corium/"+name);
-                if(!shader||ShaderUtil.ShaderHasError(shader))throw new InvalidDataException("Missing or invalid shader "+name);
+                if(!shader)throw new InvalidDataException("Missing shader resource "+name);
+                if(ShaderUtil.ShaderHasError(shader)){
+                    var diagnostics=ShaderUtil.GetShaderMessages(shader)
+                        .Select(m=>m.file+"("+m.line+") "+m.severity+" "+m.message);
+                    throw new InvalidDataException("Invalid shader "+name+"\n"+string.Join("\n",diagnostics));
+                }
             }
             using(var rules=new Rules()){
                 var lobby=rules.Lobby();

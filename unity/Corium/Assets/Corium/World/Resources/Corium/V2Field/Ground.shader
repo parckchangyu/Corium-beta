@@ -111,8 +111,8 @@ Shader "CORIUM/V2/Territos"
                 float2 edge=.5-abs(local);
                 float seam=1-smoothstep(.003,.9*px+.006,min(edge.x,edge.y));
                 color=lerp(color,float3(.065,.087,.13),seam*.31);
-                float join=1-smoothstep(.024,.044+px,max(edge.x,edge.y));
-                color=lerp(color,float3(.94,.87,.64),join*.48);
+                float gridJoint=1-smoothstep(.024,.044+px,max(edge.x,edge.y));
+                color=lerp(color,float3(.94,.87,.64),gridJoint*.48);
                 float border=5-max(abs(p.x),abs(p.y));
                 color=lerp(color,float3(.96,.84,.62),.47*(1-smoothstep(.01,.022+px,border)));
                 float4 stamp=tex2Dlod(_Cells,float4((cell+.5)*.1,0,0));
@@ -120,8 +120,8 @@ Shader "CORIUM/V2/Territos"
                 if(stamp.a>.05)
                 {
                     float3 accent=stamp.a>.8?float3(1,.34,.22):stamp.a>.45?float3(.22,.87,1):float3(1,.82,.36);
-                    float line=1-smoothstep(.012,.022+px,abs(min(edge.x,edge.y)-.065));
-                    color=lerp(color,accent,.24+.59*line);
+                    float orderRim=1-smoothstep(.012,.022+px,abs(min(edge.x,edge.y)-.065));
+                    color=lerp(color,accent,.24+.59*orderRim);
                 }
                 float d2=dot(local,local);
                 color*=1-max(info.b,info.g)*.38*saturate(1.1-3.8*d2);
