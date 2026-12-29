@@ -23,8 +23,18 @@ class Files(SimpleHTTPRequestHandler):
         pass
 
 
-SETUP = """stage=>{
+SETUP = """number=>{
+  stage=number;
   mute=true;
+  // Suppress only redundant intermediate software-GPU paints. Input and
+  // simulation run normally. Each checkpoint waits for a fresh real draw.
+  if(!window.renderGate){
+    const due=scenePaintDue;
+    window.renderGate={pending:true};
+    scenePaintDue=(now,rate)=>renderGate.pending && due(now,rate);
+  }
+  renderGate.pending=true;
+  globalThis.CORIUM_VIEW.quality='low';
   startBase({mode:'arena',test:true,sites:[0,2],campaignDifficulty:false,environmentSeed:343,
     openingFunds:[4000,4000],enemyDeck:SQUAD_STARTERS.astra.slice()},stage,
     {deck:SQUAD_STARTERS.union.slice(),prefFaction:'union'});
@@ -94,7 +104,9 @@ def exercise(page, session, size, stage, unity):
 
     def inspect(label):
         nonlocal total, maximum
+        page.evaluate('renderGate.pending=true')
         page.wait_for_function(SYNC, arg=unity, polling=120, timeout=145000 if not total else 30000)
+        page.evaluate("renderGate.pending=false")
         row = page.evaluate(INSPECT)
         assert row['err'] < .05 and row['visible'] > 10, row
         assert row['pageScale'] == 1 and not row['busy'] and not row['selected'], row
@@ -162,6 +174,7 @@ def exercise(page, session, size, stage, unity):
         hit=page.evaluate('touchLog.at(-1)')
         assert (hit['x'],hit['y'],hit['name'],hit['trusted'])==(x,y,'pointerup',True), hit
 
+    page.evaluate("renderGate.pending=true")
     tap_tile(4,9)
     page.locator('#modal [data-mode=move]').tap(timeout=10000)
     page.wait_for_function("selection?.mode==='move'")

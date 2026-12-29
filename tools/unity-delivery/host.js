@@ -50,6 +50,7 @@
       if(board&&board!==i.canvas)stop();
       lastPaint=performance.now();
       const camera=CoriumStageCamera(e,w,h);
+      camera.authored=!!window.CoriumSkillFX?.active;
       camera.selected=typeof selection!=='undefined'&&selection?.id||'';
       sample={view,time,camera};
       if(!frame)open(i);

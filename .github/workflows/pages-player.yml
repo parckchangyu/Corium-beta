@@ -8,6 +8,8 @@ on:
       - '.github/workflows/unity-deploy.yml'
       - '.github/workflows/pages-player.yml'
       - 'tools/unity-delivery/**'
+      - 'tools/lab/beta/friends/engine.mjs'
+      - 'tools/lab/beta/friends/view.mjs'
   workflow_dispatch:
 permissions:
   contents: read

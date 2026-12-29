@@ -61,7 +61,7 @@ export function project(state,seat){
       [role,{tier:record.tier,level:record.level,targets:record.targets.map(()=>false)}]));
     if(frame.mineSelection)frame.mineSelection[1]=frame.mineSelection[1].map(()=>false);
     for(const t of state.troops)if(t.side===enemy){
-      const {post,duty,focusKey,...seen}=t;
+      const {post,duty,focusKey,directive,resumeDirective,resumeMine,...seen}=t;
       objects.set(t,{...seen,mine:null,face:null});
     }
   }
@@ -149,6 +149,13 @@ function graph(state,objects,hidden,local){
       const bag=Object.create(null);
       for(const [key,item] of Object.entries(value)){
         if(typeof item==='function')continue;
+        // A squad can outlive its active roster entry as a damage receipt
+        // or nested cue. Filter private orders even through these aliases.
+        if(value.members&&local(value.side)===1&&
+           ['directive','resumeDirective','resumeMine','post','duty','focusKey','mine','face'].includes(key)){
+          if(key==='mine'||key==='face')bag[key]=null;
+          continue;
+        }
         bag[key]=encode(seatFields.has(key)&&key!=='viewSide'?local(item):item);
       }
       nodes[id]=['o',bag];

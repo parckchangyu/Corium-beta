@@ -180,6 +180,15 @@ function remoteReader(){
       const u=fallenActors.get(body);
       if(u&&time-body.at<1.2)actors.push(actor(u,time,body));
     }
+    // The tactical layer owns weapon trails, hit receipts and ability effects.
+    // The stage poses already carry arm recoil, stance and the strike heading.
+    // Do not emit a second generic muzzle flash for a bow, a stave or a blade.
+    if(camera?.authored){
+      for(const actor of actors){
+        actor.attackAt=-100;
+        for(const member of actor.members||[])member.attackAt=-100;
+      }
+    }
     // Freeze a complete frame now. A parent may advance or even replace
     // the scene before the next Unity update. No live references escape.
     paint=JSON.stringify({fieldId,stage,boardSize:size,matchMode:mode,viewSide:side,paused:!!view.pause,
@@ -187,7 +196,8 @@ function remoteReader(){
       winner:view.winner??-1,time,clock:view.elapsed,left:Math.max(0,view.left||0),
       phase:view.phase,reason:view.endReason||'',houses:[home(0,time),home(1,time)],
       mines:cells(view.mines),obstacles:cells(list(view.obstacles)),workFaces:cells(list(view.mineFaces).flat()),
-      actors,signals:fieldSignals.filter(e=>e.at>=view.elapsed-.36),hand:[],corps:[],canExchange:false});
+      actors,signals:fieldSignals.filter(e=>e.at>=view.elapsed-.36&&
+        (!camera?.authored||['deploy','ultimate','fall','chip'].includes(e.kind))),hand:[],corps:[],canExchange:false});
     return true;
   }
   const field={BindField,Lobby,Snapshot:()=>paint,Tick(){},Order:()=>false,
@@ -211,14 +221,16 @@ function remoteReader(){
       case 'ready':return false; // online command timers are shared
       case 'corps':
         if(!roleRuntime.includes(role)||!['buy','target','cap','tier','recall'].includes(action)||
-           !plan&&action!=='buy')return false;
+           !plan&&state.phase!=='action')return false;
         return pass('corps',{role,action,index,on:op.on});
       case 'shuffle':return plan&&handEligible(0)&&pass('shuffle',{drawCount:state.handExchanges[0]});
       case 'deploy':{
         const p=x===-1&&y===-1?boardingCell(0):cell;
         return !!p&&state.hand.includes(id)&&deploymentCell(0,p)&&pass('deploy',{id,x:p.x,y:p.y});
       }
-      case 'sail':return plan&&Number.isInteger(index)&&pass('sail',{index});
+      case 'squad':return Number.isInteger(index)&&index>=-1&&index<=4&&Number.isInteger(op.serial)&&
+        state.troops.some(t=>!t.side&&t.serial===op.serial&&t.hp>0)&&pass('squad',{index,serial:op.serial});
+      case 'sail':return Number.isInteger(index)&&pass('sail',{index});
       case 'cancel':if(key==='sail')return plan&&pass('cancel',{key});break;
     }
     const u=state.captains.find(a=>a.side===0&&a.live&&a.id===id);
@@ -243,6 +255,9 @@ export function attachRemote(source){
     const i=source.indexOf(old);
     if(i<0||i!==source.lastIndexOf(old))throw Error('Unexpected Unity bridge: '+old.slice(0,52));
     source=source.slice(0,i)+next+source.slice(i+old.length);
+  }
+  if(source.includes('function sailDuringAction(')){
+    once('function sail(side,site){', "function sail(side,site){\n  if(state.phase==='action')return sailDuringAction(side,site);");
   }
   once('return {Start,Tick,Order,Snapshot,Lobby,Preview};',remoteReader.toString()+
     '\nreturn {Start,Tick,Order,Snapshot,Lobby,Preview,remote:remoteReader()};');

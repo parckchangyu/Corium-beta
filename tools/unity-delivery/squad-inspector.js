@@ -1,0 +1,132 @@
+// Tap targets come from the rendered member pivots, never from private
+// destinations. Seats receive fresh object instances on every server packet.
+;globalThis.CoriumSquadInspector=(()=>{
+  'use strict';
+  let sheet,focused=null,points=[],stamp='',last=null;
+  function close(){
+    focused=null;stamp='';
+    if(sheet)sheet.hidden=true;
+  }
+  function action(t){
+    if(t.mode==='repair')return '정비 중';
+    if(t.repairing)return '정비 복귀';
+    if(!t.side&&t.directive===3)return t.mode==='combat'?'캐리어 공격':'강습 이동';
+    if(!t.side&&t.role!=='mining'&&t.directive>=0&&t.directive<=2)return (t.directive+1)+'번 광산 '+(t.mode==='combat'?'교전':'수비');
+    if(t.mode==='back'||t.carry>0)return '자원 운반';
+    if(t.mode==='mining')return '채굴 중';
+    if(t.role==='mining')return t.side?'채굴 임무':t.mine==null?'대기 중':(t.mine+1)+'번 광산 이동';
+    if(t.mode==='combat')return t.role==='support'?'전투 지원':'교전 중';
+    return (!t.side&&({front:'전선 유지',aid:'아군 지원',escort:'아군 호위',intercept:'적군 차단',push:'진격 중'})[t.duty])||'자동 전투';
+  }
+  const hp=n=>Math.max(0,Math.ceil(n));
+  function update(t){
+    const members=t.members,alive=members.filter(m=>m.hp>0),size=members.length;
+    const activity=action(t),label=TrooperCorps.info(t.side,t.role)?.label;
+    const count=alive.length;
+    const sig=[t.side,t.serial,t.tier,activity,t.carry,t.directive,t.repairing,state.phase,state.ready[0],state.pause,hp(t.hp),...members.map(m=>hp(m.hp))].join('/');
+    if(sig===stamp)return;
+    stamp=sig;
+    const side=t.side?'적군':'아군',tier=['','★','★★','★★★'][t.tier];
+    const value=t.role==='mining'?'적재 '+hp(t.carry||0):'개체 공격 '+hp(alive[0]?.atk||0)+' · 사거리 '+t.rng;
+    sheet.dataset.team=t.side;
+    sheet.querySelector('strong').textContent=label+' 트루퍼';
+    sheet.querySelector('small').textContent=side+' '+(t.serial+1)+'분대 · '+tier+' '+count+'/'+size+'기';
+    sheet.querySelector('em').textContent=activity;
+    sheet.querySelector('b').textContent='HP '+hp(t.hp)+' / '+hp(t.maxhp);
+    sheet.querySelector('footer').textContent=value;
+    const orders=sheet.querySelector('nav');
+    orders.hidden=!!t.side;
+    if(!t.side){
+      const ready=canManageField()&&state.winner==null&&!t.repairing&&(state.phase==='action'||!state.ready[0]);
+      for(const b of orders.children){
+        const id=Number(b.dataset.squadOrder);
+        b.setAttribute('aria-pressed',String(t.directive===id));
+        b.disabled=!ready||id===3&&t.role==='mining'||id===4&&t.hp>=t.maxhp;
+      }
+      sheet.querySelector('footer').textContent+='　·　'+(t.repairing?'정비':t.directive>=0?'지정':'자동');
+    }
+    const bars=sheet.querySelector('ol');
+    if(bars.children.length!==size){
+      bars.replaceChildren();
+      for(let i=0;i<size;i++){
+        const cell=document.createElement('li');
+        cell.innerHTML='<span></span><i></i>';
+        bars.append(cell);
+      }
+    }
+    for(const [k,m] of members.entries()){
+      const cell=bars.children[k];
+      cell.firstChild.textContent=(m.index+1)+'호기  '+(m.hp>0?hp(m.hp)+'/'+hp(m.maxhp):'결원');
+      cell.style.setProperty('--life',Math.min(100,100*hp(m.hp)/m.maxhp)+'%');
+      cell.dataset.condition=m.hp<=0?'out':m.hp*2<=m.maxhp?'low':'ok';
+    }
+  }
+  function open(t){
+    hidePanels();last=state;
+    if(!sheet){
+      sheet=document.createElement('aside');
+      sheet.id='squadInspect';sheet.setAttribute('aria-label','트루퍼 분대 상태');
+      sheet.innerHTML='<div><strong></strong><small></small><button type="button" aria-label="분대 상태 닫기">×</button></div>'+
+        '<div><b></b><em></em></div><ol></ol><footer></footer><nav aria-label="분대 배치">'+
+        ['광산 1','광산 2','광산 3','강습','정비'].map((name,i)=>
+          '<button type="button" data-squad-order="'+i+'" aria-pressed="false" title="'+(i===3?'적 캐리어 직접 공격':i===4?'본진에서 체력과 결원 회복':name)+'">'+name+'</button>').join('')+'</nav>';
+      sheet.querySelector('nav').onclick=ev=>{
+        const b=ev.target.closest('[data-squad-order]');
+        if(!b||b.disabled||!focused||focused.side||!state?.corps)return;
+        const t=state.troops.find(v=>!v.side&&v.serial===focused.serial&&v.hp>0);
+        if(!t)return close();
+        const choice=Number(b.dataset.squadOrder),index=t.directive===choice?-1:choice;
+        if(!TrooperCorps.orderSquad(0,t.serial,index))return rejectAction('지금은 명령할 수 없습니다');
+        uiSound('route');
+        if(state.matchMode!=='friend')update(t);
+      };
+      sheet.querySelector('button').onclick=close;
+      document.getElementById('app').append(sheet);
+      document.addEventListener('keydown',ev=>{if(ev.key==='Escape')close()});
+    }
+    focused={side:t.side,serial:t.serial,round:state.round,mode:state.matchMode};
+    sheet.hidden=false;update(t);uiSound('open');
+  }
+  function tap(x,y,tile){
+    if(!state?.corps||selection?.mode||selectedTag||state.pause||state.winner!=null)return false;
+    const candidates=state.troops.filter(t=>t.hp>0&&t.members?.length);
+    let best=1,match=null;
+    for(const p of points){
+      const k=((x-p.x)/p.rx)**2+((y-p.y)/p.ry)**2;
+      if(k>best)continue;
+      const t=candidates.find(v=>v.side===p.side&&v.serial===p.serial);
+      if(t){best=k;match=t}
+    }
+    if(!match)match=candidates.find(t=>t.x===tile.x&&t.y===tile.y);
+    if(!match)return false;
+    open(match);return true;
+  }
+  function frame(i,e,view,g){
+    if(!view||view!==state||i.input.id!=='stage'||e.preview)return;
+    points.length=0;
+    if(!view.corps||view.winner!=null||!document.getElementById('main').classList.contains('hide')){close();return}
+    if(last!==view&&view.matchMode!=='friend')close();
+    last=view;
+    const t=focused&&focused.mode===view.matchMode&&view.round>=focused.round&&view.troops.find(
+      a=>a.side===focused.side&&a.serial===focused.serial&&a.hp>0&&a.members?.length);
+    if(focused&&!t)close();
+    if(t)update(t);
+    g.save();
+    for(const [u,row] of i.actorsByUnit){
+      if(!row.g.visible||!row.platoon||!(u.hp>0))continue;
+      for(const n of row.platoon){
+        if(!n.pivot.visible||!(u.members?.[n.index]?.hp>0))continue;
+        const v=n.pivot.position.clone().setFromMatrixPosition(n.pivot.matrixWorld);
+        const p=v.project(i.camera),x=(p.x+1)*i.w/2,y=(1-p.y)*i.h/2;
+        const radius=[0,9,12,16][u.tier]*e.scale;
+        points.push({x,y:y-radius*.73,rx:Math.max(10,radius),ry:Math.max(12,radius*1.22),side:u.side,serial:u.serial});
+        if(t&&u.side===t.side&&u.serial===t.serial){
+          g.strokeStyle=u.side?'#ff9e86':'#affff0';g.lineWidth=1.4;
+          g.beginPath();g.ellipse(x,y,radius,.49*radius,0,0,2*Math.PI);g.stroke();
+        }
+      }
+    }
+    g.restore();
+  }
+  return {frame,tap,close,open};
+})();

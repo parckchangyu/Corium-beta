@@ -104,7 +104,8 @@ test('Projected seats keep their own hand, captain, ship, plans and deployment I
     const dodge=ops.at(-1);
     assert.equal(dodge.deployment,hero().serial);
     assert.ok(!('x' in dodge)&&!('y' in dodge)&&!('target' in dodge));
-    assert.equal(issue('corps',{role:'guard',action:'tier'}),false);
+    assert.ok(issue('corps',{role:'guard',action:'tier'}));
+    assert.ok(issue('corps',{role:'guard',action:'cap'}));
     assert.ok(issue('corps',{role:'guard',action:'buy'}));
     const arrival=before.hand[0];
     assert.ok(issue('deploy',{id:arrival}));
