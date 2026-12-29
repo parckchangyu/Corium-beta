@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
 import {createEngine} from './engine.mjs';
 import {project} from './view.mjs';
 import './codec.js';
 
-const source=readFileSync(join(process.env.CORIUM_PLAYER,'campaign-study.js'),'utf8');
+// This suite exercises the 8×8 rules with the original packaged worker
+// from server/friends-1620 at 5c989a1. The current rules have their own
+// full-size board checks in squads.test.mjs and server.test.mjs.
+const source=readFileSync(new URL('./fixtures/campaign-study-1.786.js',import.meta.url),'utf8');
 const players=['union','black_comet'].map((faction,i)=>({
   faction,squad:[1,2,3,4,5].map(n=>({id:'UB'[i]+'0'+n,level:i?30:1}))
 }));

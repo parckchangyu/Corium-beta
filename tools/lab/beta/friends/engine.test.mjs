@@ -1,13 +1,16 @@
-// Use the generated release worker as the only source of battle rules.
+// Render explicitly invokes this file, view.test.mjs and server.test.mjs.
+import './squads.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
 import {createEngine,isValidSquad} from './engine.mjs';
 import {project} from './view.mjs';
 import './codec.js';
 
-const source=readFileSync(join(process.env.CORIUM_PLAYER,'campaign-study.js'),'utf8');
+// This suite exercises the 8×8 rules with the original packaged worker
+// from server/friends-1620 at 5c989a1. The current rules have their own
+// full-size board checks in squads.test.mjs and server.test.mjs.
+const source=readFileSync(new URL('./fixtures/campaign-study-1.786.js',import.meta.url),'utf8');
 const player=(level=1,faction='union',prefix='U')=>({
   faction,captain:prefix+'01',squad:[1,2,3,4,5].map(i=>({id:prefix+'0'+i,level}))
 });

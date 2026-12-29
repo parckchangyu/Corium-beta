@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test,{describe} from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,7 +7,16 @@ import {once} from 'node:events';
 import WebSocket from 'ws';
 import {allocateRoomCode,host,normalizeRoomCode} from './server.mjs';
 
-const source=readFileSync(join(process.env.CORIUM_PLAYER||'.','campaign-study.js'),'utf8');
+const deployed=readFileSync(join(process.env.CORIUM_PLAYER||'.','campaign-study.js'),'utf8');
+const legacy=readFileSync(new URL('./fixtures/campaign-study-1.786.js',import.meta.url),'utf8');
+
+// Test both protocol variants, including resume and rematch. Keep the
+// health probe separate: it must always describe the release file.
+for(const source of [legacy,deployed])describe(source===legacy?'1.786 fixture':'deployed worker',()=>{
+function toggleFirstMine(state){
+  return source===legacy?{type:'mine',index:0}
+    :{type:'corps',role:'mining',action:'target',index:0,on:!state.mineSelection[0][0]};
+}
 const decode=new Function(readFileSync(new URL('codec.js',import.meta.url),'utf8')+';return FriendCodec.decode')();
 const squad=level=>({faction:'union',captain:'U01',squad:[1,2,3,4,5].map(n=>({id:'U0'+n,level}))});
 async function setup(t,{joinGuest=true,...options}={}){
@@ -129,7 +138,7 @@ for(const rule of ['owned','equal'])test('Private match » '+rule+' ready, lock,
     for(const key of ['hp','atk','defense','mov','rng','cost'])assert.equal(seat.eliteStats[0][id][key],u[key]);
   }
   assert.equal((await a.call('act',{seq:1,op:{type:'ready',round:2,phase:'command'}})).type,'error');
-  const action={seq:2,op:{type:'mine',index:0,round:1,phase:'command'}};
+  const action={seq:2,op:{...toggleFirstMine(x),round:1,phase:'command'}};
   assert.equal((await a.call('act',action)).type,'ok');
   assert.equal((await a.call('act',action)).type,'error');
   a.ws.terminate();await once(a.ws,'close');
@@ -224,7 +233,7 @@ for(const bestOf of [1,3])test('Both seats confirm each rematch; series and stal
   assert.deepEqual(fresh.squadIds[0],initial.squadIds[0]);
   assert.equal(fresh.round,1);assert.equal(fresh.left,30);
   assert.deepEqual(fresh.ready,[false,false]);assert.ok(!fresh.receipt);
-  const act={seq:1,op:{type:'mine',index:0,phase:'command',round:1}};
+  const act={seq:1,op:{...toggleFirstMine(fresh),phase:'command',round:1}};
   assert.equal((await b.call('act',{match:1,...act})).type,'error');
   assert.equal((await b.call('act',{match:2,...act})).type,'ok');
   assert.equal((await b.call('surrender')).type,'error');
@@ -309,7 +318,10 @@ test('Final totals use the recipient’s seat and survive resuming a result',asy
   assert.deepEqual(await c.read(m=>m.type==='result'),first);
 });
 
+});
+
 test('Health probe identifies the exact deployed combat worker',async t=>{
+  const source=deployed;
   const {server,close}=host({source,local:true});
   server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(close);

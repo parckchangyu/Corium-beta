@@ -3,12 +3,12 @@
 // Do not infer a pair from length. Coordinates, visible routes, hand contents
 // and the cells of a zone can all be arrays of length two.
 const pairs=new Set((
-  'teams lastPlunder deposits corium site spawns redeployRound withdrawals upgrades mineSelection ready '+
+  'corps eliteLosses teams lastPlunder deposits corium site spawns redeployRound withdrawals upgrades mineSelection ready '+
   'carrierOrder voyages hatchAt eliteStats squadIds commanders coriumSpent plundered richDeposits '+
   'carrierHP hullHits hullImpacts patterns'
 ).split(' '));
 const publicFields=new Set((
-  'energyCombat formationDirty lostCargo cooldowns castQueue skillSides skillCues zones wallCells passiveCues '+
+  'boardSize energyCombat formationDirty lostCargo cooldowns castQueue skillSides skillCues zones wallCells passiveCues '+
   'factionBalance engineVersion balanceVersion round phase left captains troops mineWorkers '+
   'deliveryCues damageCues mines obstacles time elapsed fallen boarders motionCues economy winner '+
   'events killCount royalMarks matchMode stageId viewSide wings ultimateCues compressedSeconds '+
@@ -53,6 +53,20 @@ export function project(state,seat){
   frame.library=(seat?state.enemyLibrary:state.library)??[];
   frame.enemyHand=[];frame.enemyLibrary=[];frame.used=[];
   frame.viewSide=0;
+  // Private orders stay on the authority. Show only the observer's routes.
+  if(frame.corps){
+    // The enemy dock shows observed size and reinforcement limits. Do not
+    // leak either the selected route bits or the newest target through it.
+    frame.corps[1]=Object.fromEntries(Object.entries(frame.corps[1]).map(([role,record])=>
+      [role,{tier:record.tier,level:record.level,targets:record.targets.map(()=>false)}]));
+    if(frame.mineSelection)frame.mineSelection[1]=frame.mineSelection[1].map(()=>false);
+    for(const t of state.troops)if(t.side===enemy){
+      const {post,duty,focusKey,...seen}=t;
+      objects.set(t,{...seen,mine:null,face:null});
+    }
+  }
+  if(frame.eliteLosses)frame.eliteLosses[1]=frame.eliteLosses[1].filter(id=>deployed.has(id));
+
   // A private draw must not disclose the other seat's choice or free use.
   frame.handExchanges=[state.handExchanges?.[seat]??0,0];
   if(frame.skillSides)frame.skillSides=frame.skillSides.map(local);
