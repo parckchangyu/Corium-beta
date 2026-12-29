@@ -474,6 +474,25 @@ try:
         }
       }""",width)
       dock.locator('.commandActions').screenshot(path=out/f'action-dock-{width}.png')
+    assert page.locator('#readyBtn').count()==0
+    # Verify the whole command dock, including its identity, at either side of the former ready offset.
+    report["dockCenter"]=[]
+    for width in (568,667,812,844,890,932):
+      dock.set_viewport_size({"width":width,"height":390})
+      report["dockCenter"].append(dock.evaluate("""()=>{
+        const panel=document.querySelector('#modal'),app=document.querySelector('#app');
+        if(!panel.querySelector('.commandName'))panel.insertAdjacentHTML('afterbegin',
+          '<button class="commandPortrait"></button><div class="commandName"><small>연합 · 수호</small><strong>존 머서</strong></div>');
+        const result=[innerWidth];
+        for(const kind of ['eliteDock','carrierDock']){
+          panel.className='open actionDock '+kind;
+          const p=panel.getBoundingClientRect(),a=app.getBoundingClientRect();
+          const dx=(p.left+p.right-a.left-a.right)/2;
+          if(!p.width||Math.abs(dx)>1||p.bottom>a.bottom+1)throw Error('Dock offset '+kind+' '+[innerWidth,dx,p.bottom,a.bottom]);
+          result.push(dx);
+        }
+        return result;
+      }"""))
     dock.close()
     page.locator(".commandPortrait").click()
     page.wait_for_function("id=>{const i=document.querySelector('#recruitOverlay .tokenFront img');return i?.complete&&i.naturalWidth===448&&i.src.includes(id+'.webp?v=1419')}",arg=deployed,timeout=15000)

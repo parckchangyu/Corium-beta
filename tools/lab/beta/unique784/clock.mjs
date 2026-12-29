@@ -28,10 +28,13 @@ export async function installClock(patch,one){
   const value=`);
   });
   await patch('beta-portal.css',s=>s+`
-#app #modal.open.actionDock.eliteDock{
+#app #modal.open.actionDock:is(.eliteDock,.carrierDock){
   left:50%;right:auto;margin-inline:0;
   bottom:max(8px,env(safe-area-inset-bottom,0px));
   max-width:calc(100% - 2 * max(8px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));
+  transform:translateX(-50%)
+}
+#app #modal.open.actionDock.eliteDock{
   transform-origin:50% 100%;transform:translateX(-50%) scale(var(--elite-ui-scale,1))
 }
 `);
