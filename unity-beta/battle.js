@@ -9416,12 +9416,16 @@ function remoteReader(){
       if(u&&time-body.at<1.2)actors.push(actor(u,time,body));
     }
     // The tactical layer owns weapon trails, hit receipts and ability effects.
-    // The stage poses already carry arm recoil, stance and the strike heading.
+    // Elite joints carry the weapon motion. Trooper arms, jaws and slides use
+    // their own Unity shader, which still needs each confirmed attack clock.
     // Do not emit a second generic muzzle flash for a bow, a stave or a blade.
     if(camera?.authored){
       for(const actor of actors){
         actor.attackAt=-100;
-        for(const member of actor.members||[])member.attackAt=-100;
+        for(const member of actor.members||[]){
+          if(camera.reduced||member.healing||member.melee&&!['guard','rush'].includes(actor.role))
+            member.attackAt=-100;
+        }
       }
     }
     // Freeze a complete frame now. A parent may advance or even replace

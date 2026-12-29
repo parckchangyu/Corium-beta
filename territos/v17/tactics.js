@@ -1104,6 +1104,10 @@ const CorpsDock=(()=>{
     mine:'M3 9 8 3h8l5 6-9 12ZM3 9h18M8 3l4 18 4-18',
     ship:'M2 13l10-4 10 4-4 6H6ZM6 11V6h12v5M12 6V2M5 22h14',
     recall:'M5 8h9a6 6 0 0 1 0 12H9M10 3 5 8l5 5',
+    back:'M14 5 7 12l7 7M7 12h13',
+    buy:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4',
+    up:'M4 12l8-8 8 8M4 19l8-8 8 8M9 21l3-3 3 3',
+    sail:'M3 11 21 3l-8 18-2-8ZM11 13 21 3M4 20l3-3',
     more:'M4 14l8-8 8 8M4 20l8-8 8 8'
   };
   const glyph=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+art[k]+'"/></svg>';
@@ -1146,13 +1150,12 @@ const CorpsDock=(()=>{
     commandDock('','','');
     m.classList.add('carrierDock','corpsDock');
     if(enemy)m.classList.add('corpsRead');
-    const tabs=Object.entries(names).map(([id,n])=>'<button data-carrier-page="'+id+'">'+n+'</button>').join('');
     const rows=TrooperCorps.roles.map(r=>
       '<button data-corps-role="'+r+'"><span class="troopArt">'+glyph(r)+'<img alt="" draggable="false" hidden></span>'+
       '<span class="troopLabel"><b>'+TrooperCorps.labels[r]+'</b><small></small></span><i></i></button>').join('');
     m.innerHTML='<div class="squadPanel"><div class="squadBar">'+
-      '<div class="squadTitle">'+glyph('ship')+'<b>'+(enemy?'적 캐리어':'캐리어')+'</b><small data-berth></small></div>'+
-      (enemy?'<b class="enemyTitle">병과별 등급 · 분대 수</b>':'<div class="squadTabs" role="group" aria-label="캐리어 명령">'+tabs+'</div>')+
+      '<div class="squadTitle">'+(enemy?'':'<button data-carrier-back aria-label="캐리어 명령으로 돌아가기" hidden>'+glyph('back')+'</button>')+
+      glyph('ship')+'<b>'+(enemy?'적 캐리어':'캐리어')+'</b><small data-berth></small></div>'+
       '<span class="squadBank" data-balance></span>'+
       (enemy?'':'<button data-hand>손패</button>')+
       '<button class="cmdClose" aria-label="캐리어 명령 닫기">×</button></div>'+
@@ -1169,9 +1172,18 @@ const CorpsDock=(()=>{
       if(enemy)return;
       if(b.hasAttribute('data-hand'))return showDrawer();
       if(b.hasAttribute('data-sail'))return sail(Number(b.dataset.sail));
-      if(b.dataset.carrierPage||b.dataset.corpsRole){
-        if(b.dataset.carrierPage)carrierPage=b.dataset.carrierPage;
-        if(b.dataset.corpsRole)role=b.dataset.corpsRole;
+      if(b.hasAttribute('data-carrier-back')||b.dataset.carrierPage){
+        const previous=carrierPage;
+        carrierPage=b.dataset.carrierPage||'home';
+        uiSound('open');sync();
+        if(e.detail===0){
+          const selector=carrierPage==='home'?'[data-carrier-page="'+previous+'"]':'[data-carrier-back]';
+          panel.querySelector(selector)?.focus({preventScroll:true});
+        }
+        return;
+      }
+      if(b.dataset.corpsRole){
+        role=b.dataset.corpsRole;
         uiSound('open');sync();return;
       }
       const action=b.dataset.corpsAction,index=Number(b.dataset.target);
@@ -1187,11 +1199,14 @@ const CorpsDock=(()=>{
   }
   function layout(n){
     n.dataset.page=carrierPage;
-    if(carrierPage==='sail'){
+    if(carrierPage==='home'){
+      n.innerHTML=Object.entries(names).map(([id,name])=>
+        '<button data-carrier-page="'+id+'">'+glyph(id)+'<b>'+name+'</b></button>').join('');
+    }else if(carrierPage==='sail'){
       n.innerHTML=[...'ABCD'].map((letter,i)=>
         '<button data-sail="'+i+'"><b>'+letter+'</b><small></small></button>').join('');
     }else if(carrierPage==='up'){
-      n.innerHTML=['cap','tier'].map(action=>'<button data-corps-action="'+action+'">'+glyph('more')+
+      n.innerHTML='<div class="squadFacts"><b></b><small></small></div>'+['cap','tier'].map(action=>'<button data-corps-action="'+action+'">'+glyph('more')+
         '<span><b>'+(action==='cap'?'분대 증원':'등급 강화')+'</b><small></small></span><em></em></button>').join('');
     }else{
       n.innerHTML='<div class="squadFacts"><b></b><small></small></div>'+
@@ -1224,17 +1239,20 @@ const CorpsDock=(()=>{
       else b.setAttribute('aria-pressed',String(role===d.role));
       b.setAttribute('aria-label',d.label+' '+size[d.tier]+' · '+d.count+' / '+d.cap+'분대'+
         (d.repairing?' · 귀환·정비 '+d.repairing+'분대':''));
-      txt(b.querySelector('small'),d.count+' / '+d.cap);
+      txt(b.querySelector('small'),d.count+'/'+d.cap);
       txt(b.querySelector('i'),size[d.tier]);
       b.dataset.tier=d.tier;
       const img=b.querySelector('img'),url='./assets/three/squads/'+state.teams[side]+'-'+d.role+'-'+d.tier+'.webp?rev=1796';
       if(img.getAttribute('src')!==url)img.src=url;
     }
     if(enemy)return;
-    for(const b of m.querySelectorAll('[data-carrier-page]'))b.setAttribute('aria-pressed',String(b.dataset.carrierPage===carrierPage));
+    const back=m.querySelector('[data-carrier-back]');
+    back.hidden=carrierPage==='home';
+    txt(m.querySelector('.squadTitle b'),names[carrierPage]||'캐리어');
     m.querySelector('[data-hand]').disabled=!deploy;
     const n=m.querySelector('.squadTools');
     if(n.dataset.page!==carrierPage)layout(n);
+    if(carrierPage==='home')return;
     const label=r.label+' '+size[r.tier],count=r.size+'기';
     if(carrierPage==='sail'){
       for(const b of n.querySelectorAll('[data-sail]')){
@@ -1245,9 +1263,11 @@ const CorpsDock=(()=>{
         txt(b.querySelector('small'),{home:atDock?'현재 위치':'이동 중',enemy:'적 캐리어',far:'이동 불가',open:!atDock?'이동 중':state.phase==='action'?'즉시 출항':'이동 예약',pending:'예약 취소'}[b.dataset.berthState]);
       }
     }else if(carrierPage==='up'){
+      txt(n.querySelector('.squadFacts b'),label+'　·　'+count);
+      txt(n.querySelector('.squadFacts small'),r.count+' / '+r.cap+'분대');
       const cap=n.querySelector('[data-corps-action="cap"]'),tier=n.querySelector('[data-corps-action="tier"]');
       txt(cap.querySelector('small'),r.capCost==null?'최대 '+r.cap+'분대':r.cap+' → '+(r.cap+2)+'분대');
-      txt(tier.querySelector('small'),r.tierCost==null?'★★★ 1기':size[r.tier]+' '+count+' → '+size[r.tier+1]+' '+(r.size-1)+'기');
+      txt(tier.querySelector('small'),r.tierCost==null?'★★★ 1기':size[r.tier+1]+' '+(r.size-1)+'기');
       for(const [b,p] of [[cap,r.capCost],[tier,r.tierCost]]){
         txt(b.querySelector('em'),cost(p));b.disabled=!live||p==null||bank<p;
         b.classList.toggle('lack',p!=null&&bank<p);
@@ -1267,7 +1287,7 @@ const CorpsDock=(()=>{
 let carrierPage='ops',carrierReadout='';
 function showCarrier(){
   if(!state)return;
-  hidePanels();uiSound('open');popup='carrier';carrierPage=state.corps?'buy':'ops';renderCarrier();
+  hidePanels();uiSound('open');popup='carrier';carrierPage=state.corps?'home':'ops';renderCarrier();
 }
 function commandDock(identity,summary,actions){
   const m=$('modal'),opening=!m.classList.contains('open')||m.dataset.life==='closing';m.className='open actionDock';if(opening)Feedback.open(m);

@@ -1657,8 +1657,9 @@ globalThis.AdvancedTraining=function(h){
   const tab=(page,title,text)=>({title,text,focus:'[data-carrier-page="'+page+'"]',done:()=>carrierPage===page});
   return {
     operations:[
-      {checkpoint:true,title:'아군 캐리어를 누르세요',text:'생산 탭에서 전투 분대를 준비해 보세요.',
+      {checkpoint:true,title:'아군 캐리어를 누르세요',text:'전투 분대를 준비해 보세요.',
         enter(){h.start()},focus:'#stage',tiles:[h.ship(0,'캐리어')],done:()=>popup==='carrier'},
+      tab('buy','생산을 선택하세요','병과를 고르고 분대를 생산합니다.'),
       {title:'화력을 선택하세요',text:'화력 분대는 목표 주변의 적도 함께 공격해요.',focus:'[data-corps-role="fire"]',done:()=>active('fire')},
       {title:'화력 1분대를 생산하세요',text:'★ 병사 3기가 함께 출격해요. 액션 중에도 생산할 수 있어요.',focus:'[data-recruit]',done:()=>info('fire').count===1},
       practiceSquad(()=>activeTroops(0).find(u=>u.role==='fire'),'화력','화력 분대를 누르세요',
@@ -1676,8 +1677,10 @@ globalThis.AdvancedTraining=function(h){
     upgrades:[
       {checkpoint:true,...tab('up','업그레이드를 누르세요','채굴 분대의 정원과 등급을 올려 볼게요.'),enter(){h.start({funds:500});showCarrier()}},
       {title:'분대 증원을 누르세요',text:'채굴 분대의 정원이 3에서 5로 늘어나요. 증원할 때마다 2분대씩 늘어 최대 9분대까지 운용할 수 있어요.',focus:'[data-corps-action="cap"]',done:()=>info('mining').cap===5},
+      {title:'뒤로 가기를 누르세요',text:'캐리어 명령으로 돌아갑니다.',focus:'[data-carrier-back]',done:()=>carrierPage==='home'},
       tab('buy','생산을 누르세요','늘어난 정원에 채굴 분대를 더할 수 있어요.'),
       {title:'채굴 1분대를 생산하세요',text:'새 분대는 다른 분대와 따로 움직여요.',focus:'[data-recruit]',done:()=>info('mining').count===2},
+      {title:'뒤로 가기를 누르세요',text:'캐리어 명령으로 돌아갑니다.',focus:'[data-carrier-back]',done:()=>carrierPage==='home'},
       tab('up','업그레이드로 돌아가세요','두 분대를 함께 강화할게요.'),
       {title:'등급 강화를 누르세요',text:'★ 3기에서 ★★ 2기로 바뀌어요.\n한 분대가 더 많은 코리움을 옮깁니다.',focus:'[data-corps-action="tier"]',done:()=>info('mining').tier===2},
       practiceSquad(()=>activeTroops(0).filter(u=>u.role==='mining')[1],'채굴','새로 생산한 분대를 누르세요',
@@ -1756,6 +1759,7 @@ globalThis.AdvancedTraining=function(h){
       enter(){
         h.start({funds:250});state.troops=activeTroops(0);
         showCarrier();
+        carrierPage='buy';syncCarrier();
       },
       focus:'[data-recruit]',done:()=>count()===3},
     {...run('중앙 광산으로 출발','이번 훈련에서는 세 분대 모두 광산 1을 지정했어요\n선두가 광산에 도착하는 걸 지켜보세요',

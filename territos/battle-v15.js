@@ -4555,8 +4555,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, (now - last) / 1000);
   last = now;
+  if(globalThis.CoriumEntry?.hold && !document.hidden&&!LandscapeGate.blocked()&&globalThis.CoriumEntry.hold(now)){BattleFrameClock.reset();frameRemainder=0;return}
   const reel=typeof BattleCinema!=='undefined'?BattleCinema.frame(now):null;
-  if(document.hidden||LandscapeGate.blocked()||globalThis.CoriumRecovery?.hold(now)){
+  if(document.hidden||LandscapeGate.blocked()||(!globalThis.CoriumEntry&&globalThis.CoriumRecovery?.hold(now))){
     BattleFrameClock.reset();frameRemainder=0;return;
   }
   if(reel||state?.pause||state?.winner!==null)BattleFrameClock.reset();
