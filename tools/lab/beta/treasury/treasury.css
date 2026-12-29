@@ -185,10 +185,9 @@ dialog.vaultDialog{
 /* One skin for each original face. Both the colour and the moving light
    use its own alpha, including the chain links and the serrated leaf. */
 :is(.tokenFront,.tokenReverse)[data-coat]>.tokenInlay{display:none}
-:is(.tokenFront,.tokenReverse)[data-minted]>img{opacity:0}
 :is(.tokenFront,.tokenReverse)[data-minted]>.tokenInlay{
   display:block;position:absolute;inset:0;pointer-events:none;
-  background:var(--foil) center/contain no-repeat;image-rendering:auto
+  background:none;image-rendering:auto
 }
 .tokenFront[data-coat]>.rankClasp{display:none}
 .vaultLens{transform-style:preserve-3d}
@@ -207,7 +206,7 @@ dialog.vaultDialog{
 @media(prefers-reduced-motion:no-preference){
   html:not(.reduceFx) :is(.vaultLens,.artifactArt>.tokenFront){transition:transform .16s ease-out}
   html:not(.reduceFx) :is(.vaultPlinth[data-inspect] .vaultLens,.artifactArt[data-inspect]>.tokenFront){transition-duration:.055s}
-  html:not(.reduceFx) :is(.artifactArt,.vaultLens)>[data-minted]>.tokenInlay::after{animation:mint-glint 5.8s ease-in-out infinite}
+  html:not(.reduceFx) :is(.artifactArt,.vaultLens)>[data-minted]>.tokenInlay::after{animation:mint-glint 3.8s ease-in-out infinite}
   html:not(.reduceFx) [data-inspect]>.tokenFront[data-minted]>.tokenInlay::after,
   html:not(.reduceFx) [data-inspect] .vaultLens>[data-minted]>.tokenInlay::after{animation:none}
 }
@@ -291,3 +290,34 @@ dialog.vaultDialog[data-enlarged]{
   color:var(--rarity);border-color:currentColor;background:#071322cf;gap:.3em;padding:.4em .64em
 }
 .vaultDialog .mintViewer [data-turn-token] svg{width:1.15em;height:1.15em}
+/* White diffraction points move independently of the broad foil reflection.
+   A face mask clips the highlights to the original die and its cut-outs. */
+:is(.tokenFront,.tokenReverse)[data-minted]{--flash:#eaf7ff;--spark-time:3.9s}
+:is(.tokenFront,.tokenReverse)[data-minted][data-coat="2"]{--flash:#fff0a1;--spark-time:3.6s}
+:is(.tokenFront,.tokenReverse)[data-minted][data-coat="3"]{--flash:#7bcaff;--spark-time:3.4s}
+:is(.tokenFront,.tokenReverse)[data-minted][data-coat="4"]{--flash:#f2a3ff;--spark-time:3.1s}
+:is(.tokenFront,.tokenReverse)[data-minted][data-coat="5"]{--flash:#6affcd;--spark-time:2.9s}
+:is(.tokenFront,.tokenReverse)[data-minted][data-coat="6"]{--flash:#fff2be;--spark-time:2.55s}
+[data-minted]>.tokenInlay::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  -webkit-mask:var(--foil) center/contain no-repeat;mask:var(--foil) center/contain no-repeat;
+  background:
+    radial-gradient(ellipse 7% .62% at 32% 29%,white,transparent),
+    radial-gradient(ellipse .61% 7% at 32% 29%,white,transparent),
+    radial-gradient(circle at 32% 29%,white .6%,var(--flash) 1%,transparent 4%),
+    radial-gradient(ellipse 5% .5% at 67% 64%,white,transparent),
+    radial-gradient(ellipse .58% 6% at 67% 64%,white,transparent),
+    radial-gradient(circle at 67% 64%,white .6%,var(--flash) .9%,transparent 3.1%),
+    radial-gradient(circle at 38% 78%,white .45%,transparent 1.6%),
+    radial-gradient(circle at 65% 36%,white .55%,transparent 1.8%);
+  opacity:.7;mix-blend-mode:screen
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) :is(.artifactArt,.vaultLens,.sheetToken,.vaultDisplay,.inHand,[data-enlarge],button:hover) [data-minted]>.tokenInlay::before{
+    animation:facet-light var(--spark-time) ease-in-out infinite
+  }
+  html:not(.reduceFx) :is(.artifactArt,.vaultLens)>[data-minted]>.tokenInlay::after{animation-duration:var(--spark-time)}
+}
+@keyframes facet-light{
+  0%,100%{opacity:.22} 17%{opacity:.95} 31%{opacity:.42} 46%{opacity:1} 74%{opacity:.24}
+}

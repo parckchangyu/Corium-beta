@@ -1,22 +1,9 @@
-// Decode one foil face before covering the common image.
+// Use the already-loaded face itself as the optical mask.
 ;(()=>{
   if(typeof document==='undefined'||!document.addEventListener)return;
   const reduced=()=>document.documentElement.classList.contains('reduceFx')||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const active=new WeakSet();
-  const pending=new Map();
-  function ready(src){
-    if(!pending.has(src)){
-      const image=new Image();
-      image.src=src;
-      const task=image.decode().then(()=>{
-        if(image.naturalWidth!==448||image.naturalHeight!==448)throw Error('Incomplete token');
-        return image;
-      }).finally(()=>pending.delete(src));
-      pending.set(src,task);
-    }
-    return pending.get(src);
-  }
   function inspect(art){
     const tilt=e=>{
       if(reduced())return;
@@ -35,22 +22,14 @@
     for(const event of ['pointermove','pointerdown'])art.addEventListener(event,tilt,{passive:true});
     for(const event of ['pointerleave','pointercancel','pointerup'])art.addEventListener(event,rest,{passive:true});
   }
-  async function mount(img){
-    const token=img.parentElement;
-    if(!token)return;
-    const art=token.closest('.artifactArt');
-    if(art&&!active.has(art)){active.add(art);inspect(art)}
-    const r=Number(token.dataset.coat);
-    if(!Number.isInteger(r)||r<1||r>6||token.hasAttribute('data-minted'))return;
-    const src=img.src,id=token.dataset.reverse||new URL(src).pathname.match(/\/([UBAM]\d{2})\.webp$/)?.[1];
-    if(!id)return;
-    const name=token.dataset.reverse?id[0]+r+'-back':id+'-'+r;
-    const image=await ready(new URL('regalia/'+name+'.webp?v=1785',src).href);
-    if(!img.isConnected||img.parentElement!==token||img.src!==src||Number(token.dataset.coat)!==r)return;
-    token.style.setProperty('--foil','url("'+image.src+'")');
-    token.dataset.minted='';
-  }
   document.addEventListener('load',e=>{
-    if(e.target.matches?.('.tokenFront>img,.tokenReverse>img'))mount(e.target).catch(()=>{});
+    const img=e.target;
+    if(!img.matches?.('.tokenFront>img,.tokenReverse>img')||!img.isConnected)return;
+    const token=img.parentElement,art=token.closest('.artifactArt');
+    if(art&&!active.has(art)){active.add(art);inspect(art)}
+    const r=Number(token.dataset.coat),src=img.currentSrc||img.src;
+    if(!(r>=1&&r<=6)||!src.includes('/regalia/')||img.naturalWidth!==448)return;
+    token.style.setProperty('--foil','url("'+src+'")');
+    token.dataset.minted='';
   },true);
 })();

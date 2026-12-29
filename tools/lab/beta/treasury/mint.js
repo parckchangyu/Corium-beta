@@ -52,6 +52,30 @@
     const c=canvas.getContext('2d'),out=c.createImageData(side,side);
     const src=original.data,d=out.data,lut=table(metals[rank]);
     const prism=rank===6,gain={A:1.23,M:1.08,U:1.04,B:1.02}[faction];
+    // Diamond-cut foil facets. A shared optical axis keeps the fine grooves
+    // and concentrated highlights continuous across each die.
+    const facets=new Float32Array(side*side),stars=new Float32Array(side*side);
+    let seed=rank*137+faction.charCodeAt(0);
+    const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>8)/16777216;
+    for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+      const u=(x+y*.57)/23,v=(y-x*.57)/23;
+      const a=Math.floor(u),b=Math.floor(v),k=(u-a)+(v-b)>1?7:19;
+      const hash=(Math.imul(a*179+b*607+k,2654435761)>>>8)/16777216;
+      facets[y*side+x]=hash;
+    }
+    for(let j=0;j<90+rank*32;j++){
+      const x=0|noise()*side,y=0|noise()*side;
+      const size=j<17+rank*4?9+rank+noise()*12:2+noise()*3;
+      if(y<10||Math.hypot(x-224,y-214)<83)continue;
+      const intensity=.49+noise()*.63;
+      for(let dy=-Math.floor(size);dy<=size;dy++)for(let dx=-Math.floor(size);dx<=size;dx++){
+        if(x+dx<0||x+dx>=side||y+dy<0||y+dy>=side)continue;
+        const u=dx+dy*.12,v=dy-dx*.12,r=Math.sqrt(u*u+v*v),fall=clamp(1-r/size);
+        const ray=fall**2/(1+Math.min(u*u,v*v)*1.6);
+        const flare=1/(1+r*r*.32);
+        stars[(y+dy)*side+x+dx]+=intensity*(ray+flare);
+      }
+    }
     for(let i=0;i<src.length;i+=4){
       d[i+3]=src[i+3];
       if(!d[i+3])continue;
@@ -62,13 +86,18 @@
       const wave=.5+.5*Math.cos(ang*13.4+rank*.28);
       const stripe=wave**11,grain=((Math.imul(i+11,2654435761)>>>8)/16777216-.5);
       const glint=(.5+.5*Math.cos((x+.54*y)*2.2))**5;
-      const shine=(.12*stripe+.054*wave-.038+.026*glint+.032*grain)*Math.min(1,base*5);
-      const v=clamp(base*.86+.095*Math.sqrt(base)+shine);
+      const f=facets[i/4],outer=clamp((Math.hypot(x-224,y-220)-68)/60);
+      const axis=ang*18.6+.48*rank;
+      const flare=(.5+.5*Math.cos(axis))**22;
+      const facetspec=(f**6-.13)*(.045+.022*rank)*(.29+.71*outer);
+      const shine=(.17*stripe+.086*wave-.067+.037*glint+.027*grain+.135*flare+facetspec)*Math.min(1,base*5);
+      const light=stars[i/4];
+      const v=clamp(base*.98+.06*Math.sqrt(base)+shine);
       const tone=lut[Math.round(v*1023)];
       for(let k=0;k<3;k++){
-        const phase=ang*10.5+.48*Math.sin(y*.023)+k*2.0944;
-        const spectral=prism?Math.sin(phase)*Math.sin(v*Math.PI)*(.64+.36*wave)*65:0;
-        const metal=tone[k]+spectral+.09*(src[i+k]-lum*255);
+        const phase=ang*14.5+.56*Math.sin(y*.023)+.47*(f-.5)*outer+k*2.0944;
+        const spectral=prism?Math.sin(phase)*Math.sin(v*Math.PI)*(.84+.16*wave)*96:0;
+        const metal=tone[k]+spectral+.09*(src[i+k]-lum*255)+light*285;
         d[i+k]=metal+(src[i+k]-metal)*keep;
       }
     }

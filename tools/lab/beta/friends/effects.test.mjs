@@ -23,8 +23,7 @@ function duel(){
   }
   for(const side of [0,1])
     assert(room.act(side,{type:'attack',id:'U10',target:{id:'U10',side:1-side}}));
-  for(const side of [0,1])assert(room.act(side,{type:'ready'}));
-  room.step(.05);
+  room.step(s.left);
   assert.equal(s.phase,'action');
   function nextContact(take){
     for(let i=0;i<40&&!s.captains.every(u=>u.strike?.take===take);i++)room.step(.05);

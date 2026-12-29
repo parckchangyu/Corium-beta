@@ -54,8 +54,10 @@ function tokenFinish(u,personal,preview){
 function tokenFront(u,personal=false,preview){
   const {basic,coat}=tokenFinish(u,personal,preview);
   if(basic&&u.promoted)u={...u,promoted:false};
-  const foil=coat?'data-coat="'+coat+'" style="--cut:url('+tokenUrl(u)+')"':'';
+  const foil=coat?'data-coat="'+coat+'" style="--cut:url('+vaultFace785(u,coat)+')"':'';
 `);
+    s=one(s,'src="${tokenUrl(u)}">', 'src="${vaultFace785(u,coat)}">');
+    s=one(s,'src="${tokenUrl(u,true)}">', 'src="${vaultFace785(u,coat,true)}">');
     s=one(s,'<span class="tokenFront" ','<span class="tokenFront" ${foil} ');
     s=one(s,'${RankInsignia.pin(u.id,u.promoted)}',"${coat?vaultEtch(coat):''}${basic?'':RankInsignia.pin(u.id,u.promoted)}");
     s=one(s,'  function token(u){','  function token(u,options){');

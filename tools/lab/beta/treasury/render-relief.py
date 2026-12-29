@@ -112,6 +112,7 @@ def render(player, evidence):
             const [front,back]=pair.children;
             if(front.dataset.coat!==back.dataset.coat)throw Error('Mismatched grades');
             if(front.dataset.coat){
+              for(const face of [front,back])if(!face.querySelector('img').src.includes('/regalia/'))throw Error('Common image on promoted face');
               const id=back.dataset.reverse,r=front.dataset.coat;
               if(!front.style.getPropertyValue('--foil').includes(id+'-'+r+'.webp')||
                  !back.style.getPropertyValue('--foil').includes(id[0]+r+'-back.webp'))

@@ -38,37 +38,28 @@ test('every die uses six material grades, with no draw-time pixel extraction or 
   }
 });
 
-test('a missing foil keeps the original. Static, tilted, cached and detached tokens stay independent',async()=>{
+test('a loaded foil supplies its own mask with no second image or common flash',()=>{
   let listener;
-  const urls=[],handlers={},reduced={value:true};
+  const handlers={},reduced={value:true};
   const art={style:{setProperty(){},removeProperty(){}},dataset:{},
     addEventListener(event,fn,opts){assert.equal(opts.passive,true);handlers[event]=fn},
     getBoundingClientRect:()=>({width:200,height:200,left:0,top:0})};
   const document={documentElement:{classList:{contains:()=>false}},
     addEventListener(event,fn,capture){assert.equal(event,'load');assert.equal(capture,true);listener=fn}};
-  runInNewContext(read('relief.js'),{document,window:{matchMedia:()=>({matches:reduced.value})},
-    URL,Image:class{
-      naturalWidth=448;naturalHeight=448;
-      async decode(){urls.push(this.src);if(this.src.includes('U03-3'))throw Error('No foil')}
-    }});
+  runInNewContext(read('relief.js'),{document,window:{matchMedia:()=>({matches:reduced.value})}});
   function load(coat,connected=true,reverse=false){
     const record={};
-    const parentElement={dataset:{material:'union',coat,reverse:reverse?'U03':''},closest:()=>art,hasAttribute:()=>false,
+    const parentElement={dataset:{material:'union',coat},closest:()=>art,
       style:{setProperty:(k,v)=>record[k]=v}};
-    listener({target:{parentElement,isConnected:connected,matches:()=>true,naturalWidth:448,
-      src:'https://local.test/play/tokens/U03.webp?v=7'}});
-    return {data:parentElement.dataset,record};
+    const src='https://local.test/play/tokens/'+(coat?'regalia/'+(reverse?'U'+coat+'-back':'U03-'+coat):'U03')+'.webp?v=1785-prism';
+    listener({target:{parentElement,isConnected:connected,matches:()=>true,naturalWidth:448,src}});
+    return {record,data:parentElement.dataset,src};
   }
-  load(0);assert.equal(urls.length,0);
-  const back=load(6,true,true),a=load(6),b=load(6),missing=load(3),detached=load(2,false),silver=load(1);
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(urls.length,5);
-  assert.equal(back.data.minted,'');
-  assert.equal(back.record['--foil'],'url("https://local.test/play/tokens/regalia/U6-back.webp?v=1785")');
-  assert.equal(a.data.minted,'');assert.equal(b.data.minted,'');
-  assert.equal(a.record['--foil'],'url("https://local.test/play/tokens/regalia/U03-6.webp?v=1785")');
-  assert.equal(silver.data.minted,'');
-  for(const t of [missing,detached]){assert.equal(t.data.minted,undefined);assert.deepEqual(t.record,{})}
+  for(const face of [load(6,true,true),load(6),load(1)]){
+    assert.equal(face.data.minted,'');
+    assert.equal(face.record['--foil'],'url("'+face.src+'")');
+  }
+  for(const t of [load(0),load(2,false)])assert.equal(t.data.minted,undefined);
   handlers.pointermove({clientX:100,clientY:0});
   assert.equal(art.dataset.inspect,undefined);
   reduced.value=false;handlers.pointermove({clientX:100,clientY:0});
@@ -130,7 +121,9 @@ test('the 80 heroes use manual promotions and preserve pins; equal rooms, oppone
       if(!coat){assert.equal(front,plain);continue}
       assert.ok(front.includes('data-material="'+faction+'"'));
       assert.ok(front.includes('data-coat="'+coat+'"'));
-      assert.ok(front.includes('--cut:url(tokens/'+id+'.webp)'));
+      assert.ok(front.includes('src="tokens/regalia/'+id+'-'+coat+'.webp?v=1785-prism"'));
+      assert.ok(back.includes('src="tokens/regalia/'+id[0]+coat+'-back.webp?v=1785-prism"'));
+      assert.ok(!front.includes('tokens/'+id+'.webp'));
       assert.match(front,/<img [^>]+><i class="tokenInlay[^"]*" aria-hidden="true"><\/i><i class="rankClasp"/);
       assert.equal(front.includes('vaultEtch'),coat>=4);
     }
