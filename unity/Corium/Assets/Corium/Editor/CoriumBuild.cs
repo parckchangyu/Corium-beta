@@ -37,6 +37,7 @@ namespace Corium.V2.Editor
             if(!config)throw new InvalidDataException("Unity Graphics Settings not initialized");
             var graphics=new SerializedObject(config);
             var shaders=graphics.FindProperty("m_AlwaysIncludedShaders");
+            if(shaders==null||!shaders.isArray)throw new InvalidDataException("Unity shader list unavailable");
             foreach(string name in new[]{"glTF/PbrMetallicRoughness","glTF/PbrSpecularGlossiness","glTF/Unlit"}){
                 var shader=Shader.Find(name);
                 if(!shader)throw new InvalidDataException("Missing built-in shader "+name);
@@ -53,8 +54,13 @@ namespace Corium.V2.Editor
         {
             if(Directory.GetFiles("Assets/StreamingAssets/Corium","*.glb").Length!=168)
                 throw new InvalidDataException("Incomplete model directory");
-            if(!Resources.Load<Font>("Corium/NanumGothic-Bold")||!Resources.Load<Texture2D>("Corium/Atlas/Elites"))
-                throw new InvalidDataException("Font or portrait atlas not imported");
+            if(!Resources.Load<Font>("Corium/NanumGothic-Bold"))throw new InvalidDataException("Campaign font not imported");
+            foreach(string name in new[]{"Elites","Troops","quay","quarry","grove","core"})
+                if(!Resources.Load<Texture2D>("Corium/Atlas/"+name))throw new InvalidDataException("Missing campaign atlas "+name);
+            foreach(string name in new[]{"ActorTroop","ActorRim","ActorMarker","V2Field/Ground","V2Field/Surf","V2Field/Facets"}){
+                var shader=Resources.Load<Shader>("Corium/"+name);
+                if(!shader||ShaderUtil.ShaderHasError(shader))throw new InvalidDataException("Missing or invalid shader "+name);
+            }
             using(var rules=new Rules()){
                 var lobby=rules.Lobby();
                 if(lobby.units.Length!=80||lobby.starters.Length!=4)throw new InvalidDataException("Roster");
@@ -70,6 +76,8 @@ namespace Corium.V2.Editor
         }
         [MenuItem("CORIUM/Build Web 2.000")]
         public static void BuildWeb(){
+            if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL,BuildTarget.WebGL))
+                throw new InvalidOperationException("Install Web Build Support for Unity "+Application.unityVersion);
             Prepare();
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
                 scenes=new[]{Scene},locationPathName=Web,target=BuildTarget.WebGL,options=BuildOptions.None
@@ -77,8 +85,18 @@ namespace Corium.V2.Editor
             if(report.summary.result!=BuildResult.Succeeded)throw new Exception(report.summary.result.ToString());
             // Explicitly copy the rules regardless of template-processing settings.
             File.Copy("Assets/WebGLTemplates/Corium/CoriumGame.js",Path.Combine(Web,"CoriumGame.js"),true);
-            if(!File.Exists(Path.Combine(Web,"index.html"))||!Directory.EnumerateFiles(Path.Combine(Web,"Build"),"*.wasm").Any())
-                throw new FileNotFoundException("Web output missing");
+            string page=File.ReadAllText(Path.Combine(Web,"index.html"));
+            if(!page.Contains("CoriumGame.js")||!page.Contains("createUnityInstance")||page.Contains("{{{"))
+                throw new InvalidDataException("CORIUM Web template was not applied");
+            foreach(string pattern in new[]{"*.wasm","*.data","*.loader.js","*.framework.js"})
+                if(!Directory.EnumerateFiles(Path.Combine(Web,"Build"),pattern).Any(path=>new FileInfo(path).Length>0))
+                    throw new FileNotFoundException("Missing Web output "+pattern);
+            foreach(string model in Directory.EnumerateFiles("Assets/StreamingAssets/Corium","*.glb")){
+                string copy=Path.Combine(Web,"StreamingAssets","Corium",Path.GetFileName(model));
+                if(!File.Exists(copy)||new FileInfo(copy).Length!=new FileInfo(model).Length)
+                    throw new InvalidDataException("Missing or incomplete Web model "+copy);
+            }
+            Debug.Log("CORIUM_WEB_BUILD_OK "+Version+" Unity "+Application.unityVersion);
         }
     }
 }

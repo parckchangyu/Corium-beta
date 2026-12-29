@@ -1,0 +1,53 @@
+package main
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func TestOnlyTrustedSources(t *testing.T) {
+	id := strings.Repeat("a", 40)
+	good := run{ID: 8, Path: ".github/workflows/" + sourceYML, SHA: id, Event: "push", Status: "completed", Conclusion: "success", Branch: branch, Actor: user{owner}, Repo: repository{repo}}
+	if !trusted(good, id) {
+		t.Fatal("missing eligible build")
+	}
+	for _, change := range []func(*run){
+		func(r *run) { r.Actor.Login = "other" }, func(r *run) { r.Event = "pull_request" },
+		func(r *run) { r.Path = "build.yml" }, func(r *run) { r.Status = "pending" },
+		func(r *run) { r.Conclusion = "failure" }, func(r *run) { r.Repo.Name = "fork/" + repo },
+		func(r *run) { r.SHA = strings.Repeat("b", 40) }, func(r *run) { r.Branch = "main" },
+	} {
+		copy := good
+		change(&copy)
+		if trusted(copy, id) {
+			t.Fatalf("refused input accepted %+v", copy)
+		}
+	}
+}
+
+// Windows job uses read-only Actions access. It never launches a player,
+// publishes content, prompts for user credentials, or activates an Editor.
+func TestWindowsHandoff(t *testing.T) {
+	if os.Getenv("CORIUM_TEST_DOWNLOAD") != "1" {
+		t.Skip("only on GitHub Windows")
+	}
+	rid, err := strconv.ParseInt(os.Getenv("GITHUB_RUN_ID"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := os.Getenv("GITHUB_SHA")
+	c := client{ctx: context.Background(), root: t.TempDir()}
+	if err = c.cli(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = exec.LookPath(c.gh); err != nil {
+		t.Fatal(err)
+	}
+	if err = c.source(run{ID: rid, SHA: current}, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+}

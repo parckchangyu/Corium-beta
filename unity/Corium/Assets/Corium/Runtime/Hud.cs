@@ -13,6 +13,7 @@ namespace Corium.V2
         public Atlas(string id){
             string path="Corium/Atlas/"+id;
             texture=Resources.Load<Texture2D>(path);
+            if(!texture)throw new InvalidOperationException("Missing atlas "+path);
             var keys=Resources.Load<TextAsset>(path+"-keys").text.Split(new[]{'\n','\r'},StringSplitOptions.RemoveEmptyEntries);
             float rows=Mathf.Ceil(keys.Length/10f);
             for(int i=0;i<keys.Length;i++)cells[keys[i]]=new Rect(i%10*.1f,1-(1+i/10)/rows,.1f,1/rows);
@@ -61,6 +62,9 @@ namespace Corium.V2
             Fill(R(w/2-238,72,476,38),Ink);Text(R(w/2-238,72,476,38),message,17,Gold);
         }
         GUI.matrix=old;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        ReportRepaint();
+#endif
     }
     void Lobby(){
         if(backdrop)GUI.DrawTexture(R(-80,-80,w+160,h+160),backdrop,ScaleMode.ScaleAndCrop);

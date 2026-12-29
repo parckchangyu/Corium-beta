@@ -54,9 +54,22 @@ namespace Corium.V2
         Atlas elites,troopers;
         string Team=>Teams[house];
         Combatant Selected=>frame==null||selected==""?null:Array.Find(frame.actors,a=>a.id==selected&&a.side==0&&a.motion!="retreat"&&a.hp>0);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void CoriumMenuReady();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void CoriumRendered(int battle,int loaded,int expected);
+        int lastView=-1,lastLoaded=-1,lastExpected=-1;
+        void ReportRepaint(){
+            if(Event.current.type!=EventType.Repaint)return;
+            int view=frame==null?0:1;
+            int loaded=actors?actors.LoadedCount:0, expected=actors?actors.VisibleCount:0;
+            if(view==lastView&&loaded==lastLoaded&&expected==lastExpected)return;
+            CoriumRendered(view,loaded,expected);
+            lastView=view;lastLoaded=loaded;lastExpected=expected;
+        }
+#endif
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Run(){
-            if(UnityEngine.Object.FindObjectOfType<CoriumClient>()==null)
+            if(UnityEngine.Object.FindAnyObjectByType<CoriumClient>()==null)
                 new GameObject("CORIUM 2.000").AddComponent<CoriumClient>();
         }
         void Awake(){
@@ -66,16 +79,21 @@ namespace Corium.V2
                 font=Resources.Load<Font>("Corium/NanumGothic-Bold");
                 menu=gameObject.AddComponent<Camera>();
                 menu.clearFlags=CameraClearFlags.SolidColor;menu.backgroundColor=Ink;menu.cullingMask=0;
-                if(!UnityEngine.Object.FindObjectOfType<AudioListener>())gameObject.AddComponent<AudioListener>();
+                if(!UnityEngine.Object.FindAnyObjectByType<AudioListener>())gameObject.AddComponent<AudioListener>();
                 sounds=gameObject.AddComponent<FieldAudio>();
                 muted=PlayerPrefs.GetInt(Prefix+"mute")==1;sounds.enabled=!muted;
                 game=new Rules();lobby=game.Lobby();
-                if(lobby.units.Length!=80)throw new Exception("Elite roster");
+                if(lobby.units.Length!=80||lobby.starters.Length!=4)throw new Exception("Elite roster");
                 foreach(var u in lobby.units)roster.Add(u.id,u);
                 elites=new Atlas("Elites");troopers=new Atlas("Troops");
                 TryImportLegacy();
                 ChooseFaction(Mathf.Clamp(PlayerPrefs.GetInt(Prefix+"team"),0,3));
                 ChooseStage(Mathf.Clamp(PlayerPrefs.GetInt(Prefix+"stage",1),1,20));
+                if(!font||!backdrop||deck.Count!=5||deck.Any(id=>!roster.ContainsKey(id)))
+                    throw new InvalidOperationException("Missing menu resources or invalid campaign roster");
+#if UNITY_WEBGL && !UNITY_EDITOR
+                CoriumMenuReady();
+#endif
             }catch(Exception e){Fail(e);}
         }
         void Fail(Exception e){error=e.Message;Debug.LogException(e);}
