@@ -4,7 +4,7 @@ function rank785(u,level){
   u.baseHealth785??=u.hp;
   u.baseAttack785??=u.atk;
   const factor=1+.03*(level-1);
-  u.hp=Math.round(u.baseHealth785*factor);
+  u.hp=Math.round(u.baseHealth785*factor)*(u.ascended?3:1);
   u.atk=u.baseAttack785*factor;
 }
 function credit785(source,target){

@@ -40,7 +40,7 @@ def check_relock(page):
         function strike(kind,label,damage){
           const hits=[],hp=b.curhp;
           shots=[];
-          const delta=energyCombat?CFG.action/a.order.budget:2;
+          const delta=energyCombat?interval785(a.order.budget):2;
           state.elapsed+=delta;state.time=a.shotsFired*delta;
           advanceQueuedCommand(a,hits,[],[]);settleHits(hits);DeploymentHUD.update();
           const chip=document.querySelector('#left [data-side="1"] .slotReadout em');
@@ -120,6 +120,21 @@ def check_relock(page):
             !$('modal').querySelector('[data-order]'),'guard must not display any sequence badges');
           button('guard').click();
           expect(!a.order&&!a.commands.length,'guard toggle');
+          hidePanels();
+        }
+        {
+          const {a}=duel(false);
+          state.phase='command';state.ready=[false,false];state.site=[0,2];state.voyages=[null,null];
+          Object.assign(a,{x:3,y:1,commands:[],order:null});
+          expect(planMove(a,{x:3,y:0}),'dock path');
+          showCaptain(a);
+          const button=mode=>$('modal').querySelector('[data-mode="'+mode+'"]');
+          const label=()=>button('attack').querySelector('span').textContent;
+          expect(label()==='포격','dock button');
+          button('attack').click();
+          expect(a.order?.structure==='carrier'&&a.commands.join()==='move,attack','siege intent');
+          button('move').click();
+          expect(label()==='공격'&&!a.order&&!a.commands.length,'cancel siege');
           hidePanels();
         }
       }finally{

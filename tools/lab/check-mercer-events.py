@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         updateSlots();
         const panel=$('modal');
         $('left').querySelector('[data-enemy-slot="0"]').click();
-        if(selection!==enemy||!panel.querySelector('[data-health]')||!panel.querySelector('[data-ultimate]')||
+        if(selection!==enemy||panel.querySelector('[data-health]')||!panel.querySelector('[data-battle-level]')?.textContent.startsWith('Lv. ')||!panel.querySelector('[data-ultimate]')||
            panel.querySelector('.orderStrip,[data-order],[data-skills],[data-mode][aria-pressed="true"],[data-status="QUEUED"],[data-status="queued"],[aria-label*="번째"],[aria-label*="예약"]'))
           throw Error('Enemy plan leaked through the dock');
         $('left').querySelector('[data-slot="0"]').click();

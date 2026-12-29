@@ -148,3 +148,14 @@ test('XP is independent of mana and only non-intrinsic skills get a dial',()=>{
   return passives;`)({}, {}, assert,()=>'<svg/>');
   assert.equal(count,9);
 });
+
+test('Stat lines keep the base, merge simultaneous modifiers and omit current HP',()=>{
+  const draw=new Function('cp','FieldAbilities','displayAttackSpeed',readFileSync(new URL('stats785.js',import.meta.url),'utf8'));
+  const actor={curhp:12,hp:280,baseHealth785:260,baseAttack785:91,atk:97,defense:.15,mov:4,rng:1,spd:184};
+  const show=()=>draw(actor,{stat:(u,k)=>u[k]+({atk:4,mov:-1,defense:.05,spd:-10}[k]||0)},n=>(n/10).toFixed(1));
+  const html=show();
+  for(const entry of ['260<em class="buff">+20','91<em class="buff">+10','15%<em class="buff">+5%p','4<em class="debuff">-1','18.4<em class="debuff">-1'])assert.ok(html.includes(entry));
+  assert.ok(!html.includes('12 /')&&!html.includes('+0'));
+  actor.atk=80;
+  assert.match(show(),/91<em class="debuff">-7/);
+});

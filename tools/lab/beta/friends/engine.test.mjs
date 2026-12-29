@@ -379,3 +379,19 @@ for(const conflict of ['blocked','sail'])test('A '+conflict+' approach never dea
   commit(e);e.step(5);
   assert.equal(s.carrierHP[1],hp);
 });
+
+for(const side of [0,1])test('seat '+side+' · action rejects elite deployment and manual trooper production without spending',()=>{
+  const e=room(),s=e.state();
+  assert.ok(e.act(side,{type:'upgrade',key:'capacity'}));
+  commit(e);
+  s.corium[side]=2000;
+  const id=(side?s.enemyHand:s.hand)[0],op={type:'deploy',id,...dock(side)};
+  const before=JSON.stringify([s.corium,s.hand,s.enemyHand,s.coriumSpent,s.spawns,s.captains]);
+  assert.equal(e.act(side,op),false);
+  assert.equal(e.act(side,{type:'trooper'}),false);
+  assert.equal(before,JSON.stringify([s.corium,s.hand,s.enemyHand,s.coriumSpent,s.spawns,s.captains]));
+  e.step(30);
+  assert.equal(s.phase,'command');
+  assert.equal(e.act(side,op),true);
+  assert.equal(e.act(side,{type:'trooper'}),true);
+});
