@@ -107,6 +107,21 @@ def serve(files):
 # Observe a context acquired by Unity. Calling getContext on a blank canvas
 # from the test itself would create a new WebGL context and mask boot failures.
 OBSERVE = """() => {
+  // Observe actual buffers scheduled by the Unity player, including region
+  // ambience and short impacts. A muted dummy clip cannot satisfy this test.
+  window.cueStats = {loops:0,short:0};
+  const startAudio = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function(...args) {
+    const out=startAudio.apply(this,args);
+    if (this.buffer && this.buffer.duration>0) {
+      const data=this.buffer.getChannelData(0);
+      if (data.some(v=>Math.abs(v)>.002)) {
+        if (this.loop) window.cueStats.loops++;
+        else if (this.buffer.duration<3) window.cueStats.short++;
+      }
+    }
+    return out;
+  };
   const contexts = new WeakMap(), original = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function(...args) {
     const ctx = original.apply(this, args);
@@ -209,6 +224,19 @@ def inspect_player(page, url, files, evidence, report):
     check(battle["context"] and battle["fieldDeviation"] > 4, "Missing or blank battlefield")
     check(any(path.endswith(".glb") for path in fetched), "No GLB requests during deployment")
     check(not errors, "Browser errors during battle entry")
+    s=page.evaluate("JSON.parse(CoriumGame.Snapshot())")
+    check(len(s["mines"])==3 and len(s["workFaces"])==4, "Wrong mine layout")
+    # Trigger actual taps on the dock, then capture all four layouts.
+    page.mouse.click(90,661,delay=200)
+    page.wait_for_timeout(450)
+    for i,tab in enumerate(["mining","production","upgrade","move"]):
+        if i:
+            page.mouse.click(round((236+146*i)*1280/1080),445,delay=210)
+            page.wait_for_timeout(420)
+        page.screenshot(path=evidence / f"carrier-{tab}.png")
+    report["audio"]=page.evaluate("window.cueStats")
+    check(report["audio"]["short"]>=1 and report["audio"]["loops"]>=1, "No audible field PCM scheduled")
+    check(not errors, "Browser errors during carrier operation")
 
 
 def verify(root, evidence, report):

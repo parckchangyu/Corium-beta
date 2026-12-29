@@ -2,6 +2,15 @@
 // Unity Contracts.cs types. The game state and live target references stay here.
 const factions=Object.freeze(Object.keys(SQUAD_STARTERS));
 const emptyTime=-100;
+const fieldSignals=[],aidStrokes=new WeakSet();
+let seq=0;
+function emitField(kind,a,target,side=a.side){
+  if(!state||!a||!Number.isFinite(a.x)||!Number.isFinite(a.y))return;
+  if(fieldSignals.length>=96)fieldSignals.shift();
+  fieldSignals.push({seq:++seq,at:state.elapsed,kind,side,x:a.x,y:a.y,
+    tx:target?.x??a.x,ty:target?.y??a.y,role:a.role||'carrier',tier:a.tier||1,
+    elite:!!a.id,serial:a.id?a.deployment:a.serial??-1});
+}
 let shuffleRandom;
 const cells=values=>values.map(p=>Array.isArray(p)?{x:p[0],y:p[1]}:{x:p.x,y:p.y});
 const roleRuntime=TrooperCorps.roles;
@@ -89,10 +98,10 @@ function Order(commandJson){
       if(!planning||op.drawCount!=null&&op.drawCount!==state.handExchanges[side])return false;
       return swapFullHand(side,shuffleRandom);
     case 'corps':
-      if(!planning||!roleRuntime.includes(op.role)||!['buy','cap','tier','target','recall'].includes(op.action))return false;
+      if(!roleRuntime.includes(op.role)||!['buy','cap','tier','target','recall'].includes(op.action))return false;
       return TrooperCorps.apply(side,op.role,op.action,op.index,op.on);
     case 'deploy':{
-      if(!planning||!state.hand.includes(op.id))return false;
+      if(!state.hand.includes(op.id))return false;
       const berth=x===-1&&y===-1?boardingCell(side):point;
       return !!berth&&deployElite(side,op.id,berth);
     }
@@ -100,7 +109,7 @@ function Order(commandJson){
     case 'cancel':if(op.key==='sail')return sail(side,null);break;
   }
   const u=state.captains.find(t=>t.side===side&&t.live&&t.id===op.id);
-  if(!u||op.deployment!=null&&u.deployment!==op.deployment)return false;
+  if(!u||waitingForCommand(u)||op.deployment!=null&&u.deployment!==op.deployment)return false;
   if(op.type==='skill'&&!['evade','C09','pursue','ultimate'].includes(op.skill))return false;
   const command=op.type==='skill'?(op.skill==='C09'?'evade':op.skill):op.type;
   switch(command){
@@ -123,7 +132,7 @@ function Order(commandJson){
 
 function abilities(u){
   const options=[];
-  if(!u.live||u.side!==0||state.winner!==null)return options;
+  if(!u.live||u.side!==0||state.winner!==null||waitingForCommand(u))return options;
   if(state.phase==='action'){
     const status=FieldAbilities.status(u,'C09');
     // Preview legality only. Choosing an actual evasion tile can consume
@@ -164,6 +173,7 @@ function report(role){
 }
 function actor(u,time,death=null){
   const elite=!!u.id;
+  const waiting=elite&&!!u.live&&!death&&waitingForCommand(u);
   const p=death||CombatArt.position(u,time);
   const impact=u.impact?.at??emptyTime;
   const soldiers=u.members||[];
@@ -202,16 +212,16 @@ function actor(u,time,death=null){
   play('retreat',u.boardAt,1.04);
   play('death',death?.at,1.2);
   return {side:u.side,serial:elite?u.deployment:u.serial,tier:elite?1:u.tier,
-    id:u.id||'',role:u.role,faction:state.teams[u.side],mode,motion,motionAt,hp:death?0:elite?u.curhp:u.hp,
+    id:u.id||'',waiting,role:u.role,faction:state.teams[u.side],mode,motion,motionAt,hp:death?0:elite?u.curhp:u.hp,
     maxhp:elite?u.hp:u.maxhp,x:p.x,y:p.y,cx:u.x,cy:u.y,heading,carry:u.carry||0,
     moving:!!p.moving,step:p.travel??0,attackAt:at,hitAt:impact,deathAt:death?.at??emptyTime,tx,ty,
-    commands:elite&&u.live?[...(u.commands||[]),...(u.ultimatePlan?['ultimate']:[])]:[],
+    commands:elite&&u.live&&!waiting?[...(u.commands||[]),...(u.ultimatePlan?['ultimate']:[])]:[],
     atk:elite?Math.round(FieldAbilities.stat(u,'atk')):0,defense:elite?Math.round(FieldAbilities.stat(u,'defense')*100):0,
     mov:elite?Math.floor(FieldAbilities.stat(u,'mov')):0,rng:elite?Math.floor(FieldAbilities.stat(u,'rng')):0,
     energy:elite?Math.round(u.energy||0):0,
     skills:elite?abilities(u):[],
     members:soldiers.map(m=>({index:m.index,hp:m.hp,maxhp:m.maxhp,progress:m.progress,
-      attackAt:m.strike?.at??emptyTime,hitAt:m.impact?.at??emptyTime,deathAt:m.fellAt??emptyTime,
+      healing:!!m.strike&&aidStrokes.has(m.strike),melee:!!m.strike?.melee,attackAt:m.strike?.at??emptyTime,hitAt:m.impact?.at??emptyTime,deathAt:m.fellAt??emptyTime,
       chipAt:m.chippedAt??emptyTime,tx:mine?tx:m.strike?.tx??tx,ty:mine?ty:m.strike?.ty??ty}))};
 }
 function Snapshot(){
@@ -226,9 +236,9 @@ function Snapshot(){
     if(u&&time-body.at<1.2)actors.push(actor(u,time,body));
   }
   return JSON.stringify({stage:state.stageId,round:state.round,goal:CFG.goal,winner:state.winner??-1,
-    time,left:Math.max(0,state.left),phase:state.phase,reason:state.endReason||'',
+    time,clock:state.elapsed,signals:fieldSignals.filter(e=>e.at>=state.elapsed-.36),left:Math.max(0,state.left),phase:state.phase,reason:state.endReason||'',
     mines:cells(state.mines),obstacles:cells(state.obstacles),workFaces:cells(state.mineFaces.flat()),
-    houses:[home(0,time),home(1,time)],corps:roleRuntime.map(report),actors,hand:state.hand});
+    houses:[home(0,time),home(1,time)],corps:roleRuntime.map(report),actors,hand:state.hand,exchangeCost:handPrice(0),canExchange:handEligible(0)});
 }
 // Ask the actual command planner, without applying an order or advancing its RNG.
 function Preview(id){

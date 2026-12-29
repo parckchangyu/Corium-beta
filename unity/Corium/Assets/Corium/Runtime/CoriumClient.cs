@@ -23,7 +23,7 @@ namespace Corium.V2
         static readonly string[] Zones={"해안 부두","채석장","수맥림","행성핵"};
         static readonly string[] Plates={"quay","quarry","grove","core"};
         static readonly string[] Tiers={"","소형","중형","대형"};
-        static readonly string[] Tabs={"배치 · 귀환","업그레이드","생산"};
+        static readonly string[] Tabs={"채굴","생산","업그레이드","이동"};
         static readonly Color[] Keys={C(0x59cce9),C(0xe97e70),C(0xa4e69d),C(0xe3cea0)};
         static Color C(int rgb,float a=1)=>new Color((rgb>>16)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,a);
         static readonly Color Ink=C(0x091622),Panel=C(0x0f2234,.96f),Edge=C(0x395164),Light=C(0xeaf4ff),
@@ -38,6 +38,7 @@ namespace Corium.V2
         Actors actors;
         Battlefield field;
         FieldAudio sounds;
+        BattleEffects effects;
         GameObject arena;
         Camera menu;
         bool stats,editing,paused,dock,enemyDock,finished,confirmExit,dragging,press;
@@ -120,17 +121,22 @@ namespace Corium.V2
                 pending=selected=message="";tab=role=0;
                 previousPlan=null;arena=new GameObject("테리토스 "+stage);
                 field=arena.AddComponent<Battlefield>();actors=arena.AddComponent<Actors>();
-                field.Show(frame);Preview();actors.Show(frame,field,selected);sounds.ResetEvents();
+                field.Show(frame);Preview();actors.Show(frame,field,selected);
+                field.Camera.gameObject.AddComponent<BattlePixels>();
+                effects=arena.AddComponent<BattleEffects>();
+                effects.Init(field,actors,sounds);
+                sounds.Begin(Zone);
+                effects.Present(frame);
             }catch(Exception e){Fail(e);}
         }
         void Cleanup(){
             if(sounds)sounds.ResetEvents();if(arena){arena.SetActive(false);Destroy(arena);}
-            Models.Clear();frame=null;arena=null;field=null;actors=null;
+            Models.Clear();frame=null;arena=null;field=null;actors=null;effects=null;
             if(menu)menu.enabled=true;
         }
         void OnDestroy(){Cleanup();game?.Dispose();}
-        void OnApplicationPause(bool value){if(value&&frame!=null)paused=true;press=false;if(value)PlayerPrefs.Save();}
-        void OnApplicationFocus(bool value){if(!value)press=false;}
+        void OnApplicationPause(bool value){if(value&&frame!=null)paused=true;press=false;if(value){sounds?.Suspend();PlayerPrefs.Save();}}
+        void OnApplicationFocus(bool value){if(!value){press=false;if(frame!=null){paused=true;sounds?.Suspend();}}}
         bool Issue(string type,int x=-1,int y=-1,string id=null,string action=null,int index=-1,bool on=false,string key=null){
             if(!Active)return false;
             if(!IsExercise(type,action,frame.corps[role].role,index,on)){
@@ -142,6 +148,7 @@ namespace Corium.V2
                 round=frame.round,role=frame.corps[role].role};
             try{
                 if(!game.Order(JsonUtility.ToJson(op))){
+                    if(!muted)sounds.Denied();
                     Alert(type=="attack"||type=="guard"?"정박지와 사거리, 남은 행동을 확인하세요":"지금은 이 명령을 내릴 수 없습니다");return false;
                 }
                 if(WaitForPractice)lesson++;
@@ -171,7 +178,7 @@ namespace Corium.V2
             var group=Array.Find(frame.actors,a=>a.cx==x&&a.cy==y&&a.hp>0);
             if(group!=null&&string.IsNullOrEmpty(group.id)){
                 role=Math.Max(0,Array.FindIndex(frame.corps,r=>r.role==group.role));
-                if(group.side==0){dock=true;tab=0;}
+                if(group.side==0){dock=true;tab=group.role=="mining"?0:1;}
                 else Alert("적 "+frame.corps[role].label+" · "+Tiers[group.tier]+" "+group.members.Count(m=>m.hp>0)+"기");
             }else if(group!=null&&roster.TryGetValue(group.id,out var e))Alert(e.name+" · "+e.role+" · "+Mathf.CeilToInt(group.hp));
         }
@@ -202,7 +209,7 @@ namespace Corium.V2
             if(Input.GetMouseButton(0)&&dragging){
                 field.Orbit((pos.x-last.x)*180f/area.width);last=pos;
             }
-            if(Input.GetMouseButtonUp(0)){press=false;if(!dragging)Tap(pos);}
+            if(Input.GetMouseButtonUp(0)){press=false;if(!dragging&&UI(pos).y>65&&UI(pos).y<h-97)Tap(pos);}
         }
         void Update(){
             Layout();
@@ -213,7 +220,7 @@ namespace Corium.V2
                 if(pending!=""){pending="";return;}
                 paused=!paused;confirmExit=false;
             }
-            if(!Active){press=false;return;}
+            if(!Active){press=false;if(paused||Portrait)sounds.Suspend();return;}
             try{
                 Gesture();
                 if(CanPlan&&Selected!=null&&!stats){
@@ -227,7 +234,7 @@ namespace Corium.V2
                 if(frame.phase!=previous){pending="";dock=enemyDock=false;}
                 if(Selected==null){stats=false;if(selected!="")field.Select(-1,-1);selected="";pending="";}
                 field.Show(frame);Preview();actors.Show(frame,field,selected);
-                if(!muted)sounds.Sample(frame);
+                effects.Present(frame);
                 if(frame.winner>=0&&!finished){
                     finished=true;
                     if(!practice&&frame.winner==0){PlayerPrefs.SetInt(Prefix+Team+".win."+stage,1);Save();}

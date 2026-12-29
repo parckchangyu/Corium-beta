@@ -44,7 +44,9 @@ namespace Corium.V2
                 {
                     int bytes=r.ReadInt32();
                     if(bytes<1||bytes>4096)throw new InvalidDataException("Coastal material");
-                    r.ReadBytes(bytes);
+                    string label=Encoding.UTF8.GetString(r.ReadBytes(bytes));
+                    bool blades=label.Contains("grass") || label.Contains("leaf") || label.Contains("straw");
+                    bool crown=label.StartsWith("V010 pine",StringComparison.Ordinal);
                     var color=new Color(r.ReadSingle(),r.ReadSingle(),r.ReadSingle()).gamma;
                     bool floor=r.ReadByte()==1;
                     var target=floor?sand:shore;
@@ -63,7 +65,11 @@ namespace Corium.V2
                             int row=Mathf.RoundToInt((z+4)*12);
                             bed[row*Samples+col]=h;
                         }
-                        target.Add(pos,normal,floor?Color.white:color,floor?uv:Vector2.zero);
+                        // World-space weights keep shared edges of the authored
+                        // grass and pine geometry connected throughout a gust.
+                        float sway=crown?.31f*Mathf.SmoothStep(0,1,(h-.19f)/.83f)
+                            :blades?.14f*Mathf.SmoothStep(0,1,(h+.59f)/.8f):0;
+                        target.Add(pos,normal,floor?Color.white:color,floor?uv:new Vector2(0,sway));
                     }
                     // The native source uses +Z south. Reflect Z and reverse
                     // the winding once for Unity's +Z north world.

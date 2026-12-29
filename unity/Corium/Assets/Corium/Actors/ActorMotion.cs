@@ -7,6 +7,7 @@ namespace Corium.V2
         static readonly int StepId=Shader.PropertyToID("_Step");
         static readonly int ActionId=Shader.PropertyToID("_Action");
         static readonly int DutyId=Shader.PropertyToID("_Duty");
+        static readonly int GaitId=Shader.PropertyToID("_Travel");
         static readonly int DimId=Shader.PropertyToID("_Dim");
 
         void PoseElite(View v,Combatant u,float t)
@@ -16,8 +17,8 @@ namespace Corium.V2
             if (u.hp<=0) { clip="death"; age=t-u.deathAt; }
             else if (string.IsNullOrEmpty(clip) || clip=="idle")
             {
-                if (u.hitAt>=0 && t-u.hitAt<.22f) { clip="hit"; age=t-u.hitAt; }
-                else if (u.attackAt>=0 && t-u.attackAt<.38f) { clip="attack"; age=t-u.attackAt; }
+                if (Recent(t,u.hitAt,.22f)) { clip="hit"; age=t-u.hitAt; }
+                else if (Recent(t,u.attackAt,.38f)) { clip="attack"; age=t-u.attackAt; }
                 else clip=u.moving?"walk":"idle";
             }
             bool gone=clip=="retreat" || clip=="death";
@@ -41,111 +42,222 @@ namespace Corium.V2
             v.contact.gameObject.SetActive(!gone && rise<.1f);
             float shrink=clip=="death"?Smooth((age-.87f)/.33f):clip=="retreat"?Smooth((age-.52f)/.48f):0;
             v.pose.localScale=Vector3.one*Mathf.Max(.001f,1-shrink);
-            if (!v.ready || !v.clipRoot) return;
-            if (!v.clips.TryGetValue(clip,out var motion) && !v.clips.TryGetValue("idle",out motion)) return;
-            float len=Mathf.Max(.001f,motion.length),sample;
-            switch (clip)
+            float jolt=Recent(t,u.hitAt,.22f)?1-Smooth((t-u.hitAt)/.22f):0;
+            if (v.ready && v.clipRoot)
             {
-                case "walk": sample=len*Mathf.Clamp01(u.step); break;
-                case "idle":
-                case "guard": sample=Mathf.Repeat((t+v.delay)*v.rate,len); break;
-                case "attack":
-                case "critical": sample=len*Mathf.Clamp01(.26f+age/.48f); break;
-                case "hit": sample=len*Mathf.Clamp01(age/.22f); break;
-                case "death": sample=len*Mathf.Clamp01(age/1.12f); break;
-                case "deploy": sample=len*Mathf.Clamp01(age/.65f); break;
-                case "retreat": sample=len*Mathf.Clamp01(age/.94f); break;
-                default: sample=Mathf.Max(0,age); break;
+                v.rig.Play(v,u,clip,age,t);
+                v.props.SetVector(ActionId,new Vector4(0,jolt,0,0));
+                foreach (var r in v.renderers) r.SetPropertyBlock(v.props);
             }
-            motion.SampleAnimation(v.clipRoot,Mathf.Min(sample,len-.0001f));
-            bool shoot=clip=="attack" || clip=="critical" || clip=="skill";
-            Flash(v,shoot && age>=0 && age<.105f,0,v.height*.57f,v.depth*.46f,.056f);
+            bool shot=!gone&&Recent(t,u.attackAt,.096f);
+            bool close=u.rng==1;
+            v.muzzle=new Vector3(v.width*.11f,v.height*(close?.54f:.65f),v.depth*.49f);
+            Flash(v,shot&&!close,v.muzzle,.06f*(1-.55f*Smooth((t-u.attackAt)/.096f)),fireInk);
         }
 
-        static void Flash(View v,bool on,float x,float y,float z,float size)
+        static void Flash(View v,bool on,Vector3 local,float size,Material ink)
         {
-            v.burst.gameObject.SetActive(on);
+            if (v.burst.gameObject.activeSelf!=on) v.burst.gameObject.SetActive(on);
             if (!on) return;
-            v.burst.localPosition=new Vector3(x,y,z);
-            v.burst.localScale=new Vector3(size,size*.77f,size*1.86f);
+            if (v.burstRenderer.sharedMaterial!=ink) v.burstRenderer.sharedMaterial=ink;
+            v.burst.localPosition=local;
+            v.burst.localScale=new Vector3(size,size*.81f,size*1.82f);
         }
 
-        static void PoseMember(View v,Combatant u,Soldier m,float t,float dim)
+        // Three independent beats: survey, check equipment, shift weight.
+        // Each gesture begins and ends at neutral so switching has no pop.
+        static float IdleSignal(View v,float local,out float weight)
         {
-            bool dead=m.hp<=0 || u.hp<=0;
-            float fall=(t-(m.deathAt>=0 ? m.deathAt : u.deathAt))*v.rate;
-            float tip=dead?Smooth(fall/.62f):0, sink=dead?Smooth((fall-.78f)/.37f):0;
-            bool pirate=u.faction=="black_comet", precise=u.faction=="monarch";
-            bool wheel=v.gait=="wheel", hull=wheel || v.gait=="track";
-            bool beast=v.gait=="beast", hover=v.gait=="hover", walk=!dead && u.moving;
-            bool mine=!dead && u.mode=="mining", repair=!dead && u.mode=="repair";
-            bool combat=!dead && u.mode=="combat", guard=combat && u.role=="guard";
-            bool loaded=!dead && u.carry>0;
-            float drift=pirate?1.28f:precise?.32f:beast?1.12f:.58f;
-            float local=(t+v.delay)*v.rate;
-            float cycle=local/3.2f+v.seed*.217f;
+            float cycle=local/3.6f+Noise(v.seed,12)*3;
             int variant=Mathf.FloorToInt(cycle)%3;
-            float beat=Mathf.Repeat(cycle,1)*Mathf.PI*2f;
-            float air=dead ? 0 : Mathf.Sin(beat), scan=Mathf.Sin(beat*.5f);
-            scan*=scan;
-            float step=Mathf.Clamp01(u.step);
-            float shift=(v.delay+(v.rate-1)*Mathf.Cos(6.283185f*step))*Mathf.Sin(Mathf.PI*step);
-            float stride=walk?Mathf.Sin(Mathf.PI*(3*step+u.cx+u.cy+m.index+shift)):0;
-            float work=mine?Mathf.Cos((m.progress+.19f*m.index)*6.283185f/.86f):0;
-            float weld=repair?.68f+.32f*Mathf.Sin(local*9):0;
-            float aim=combat && !guard ? 1 : 0;
-            float impact=(t-m.hitAt)*v.rate, elapsed=(t-m.attackAt)*v.rate;
-            float hit=!dead && impact>=0 && impact<.29f ? Mathf.Sin(impact/.29f*Mathf.PI) : 0;
-            float fire=!dead && elapsed>=0 && elapsed<.43f ? Mathf.Sin(Mathf.PI*(.21f+elapsed*1.83f)) : 0;
-            int alternate=((Mathf.FloorToInt(m.attackAt*2.3f)+v.seed)&1)==0 ? -1 : 1;
-            if (alternate<0) fire*=.68f+.32f*Mathf.Cos(26*elapsed);
-            float recoil=fire>0?Mathf.Exp(-elapsed*12):0;
-            bool melee=u.role=="guard" || u.role=="rush";
-            bool rest=!dead && !walk && !mine && !repair && !combat;
-            float look=rest ? drift*(variant==1?.32f*scan:variant==2?-.206f*air:0) : 0;
-            float sway=rest ? drift*(variant==0?.008f*air:variant==1?.024f*scan:-.015f*air) : 0;
-            float lean=walk ? (pirate?6.6f:precise?1.6f:2.7f) : 0;
-            float pitch=lean+work*5.3f-hit*6.1f+weld*9.1f+(loaded?2.2f:0);
-            float roll=stride*2.6f*drift+sway*56f+hit*alternate*5f;
-            float yaw=look*31f+alternate*fire*(melee?12f:2.8f);
-            float lift=walk && !hull ? (beast?.049f:.021f)*Mathf.Abs(stride) : 0;
-            if (hover)
+            float k=Mathf.Repeat(cycle,1);
+            float hold=Smooth((k-.07f)/.23f)*(1-Smooth((k-.58f)/.30f));
+            float side=(v.seed&1)==0?1:-1;
+            weight=variant==0?.26f*hold:variant==1?hold:Mathf.Sin(2*Mathf.PI*k)*hold;
+            if (variant==0) return hold*side;
+            if (variant==1) return -.25f*hold*side;
+            return -.58f*weight*side;
+        }
+
+        // A ratchet closes against the stop, holds, then reverses.
+        static float Latch(float x) => Mathf.Sign(x)*Smooth((Mathf.Abs(x)-.12f)/.73f);
+
+        readonly struct Handling
+        {
+            public readonly float mass, kick, height, reach;
+            public Handling(float weight,float recoil,float muzzleHeight,float length)
+            { mass=weight; kick=recoil; height=muzzleHeight; reach=length; }
+        }
+
+        static Handling Weapon(string role)
+        {
+            switch(role)
             {
-                lift=.094f+.025f*Mathf.Sin(local*3.1f);
-                roll+=3*Mathf.Sin(local*2.28f);
-                yaw+=tip*77;
+                case "guard": return new Handling(1.21f,.057f,.52f,.46f);
+                case "rush": return new Handling(.84f,.107f,.50f,.50f);
+                case "fire": return new Handling(1.24f,.093f,.64f,.54f);
+                case "sniper": return new Handling(1.08f,.081f,.69f,.55f);
+                case "control": return new Handling(.94f,.045f,.72f,.45f);
+                case "support": return new Handling(.98f,.031f,.67f,.43f);
+                default: return new Handling(1.05f,.028f,.22f,.49f);
             }
-            else if (beast)
+        }
+
+        void PoseMember(View v,Combatant u,Soldier m,float t,float dim)
+        {
+            bool dead=m.hp<=0||u.hp<=0;
+            bool pirate=u.faction=="black_comet", precise=u.faction=="monarch", wild=u.faction=="astra";
+            bool wheel=v.gait=="wheel", hull=wheel||v.gait=="track";
+            bool beast=v.gait=="beast", hover=v.gait=="hover";
+            bool mine=!dead&&u.mode=="mining", repair=!dead&&u.mode=="repair";
+            bool combat=!dead&&u.mode=="combat", loaded=!dead&&u.carry>0;
+            bool rush=u.role=="rush", shield=u.role=="guard", close=rush||shield;
+            bool cannon=u.role=="fire", healer=u.role=="support", rifle=u.role=="sniper";
+            var weapon=Weapon(u.role);
+            float mass=weapon.mass*(.87f+.13f*v.tier)*(loaded?1.10f:1);
+            float local=(t+v.delay)*v.rate;
+            float fall=t-(m.deathAt>=0?m.deathAt:u.deathAt);
+            float tip=dead?Smooth(fall/(.45f+.13f*mass)):0;
+            float sink=dead?Smooth((fall-.77f)/.37f):0;
+
+            // An event sets the exact impact frame. The member's period and
+            // handling affect follow-through only, never the shot timestamp.
+            float elapsed=t-m.attackAt;
+            float hold=.024f+.084f*v.delay;
+            float release=(.18f+v.delay*.45f)*mass/v.rate;
+            float fire=!dead&&Recent(t,m.attackAt,hold+release)?1-Smooth((elapsed-hold)/release):0;
+            float recovery=fire*Mathf.Sin(Mathf.PI*Mathf.Clamp01(elapsed/release));
+            float kick=fire>0?Mathf.Exp(-elapsed*(pirate?7.8f:13f)/mass)*fire:0;
+            float hand=((v.strikes+v.seed)&1)==0?1:-1;
+            float response=(t-m.hitAt)*v.rate/(.21f+.32f*v.delay);
+            float hit=!dead&&Recent(t,m.hitAt,.44f)?1-Smooth(response):0;
+            float flinch=hit>0?hit*(.42f+.73f*Mathf.Sin(Mathf.PI*response)):0;
+            float side=Noise(v.seed,4)>.5f?1:-1;
+            float brace=shield&&!dead?Smooth(v.aimBlend):0;
+            float aim=!dead&&!shield?Mathf.Max(Smooth(v.aimBlend),fire):0;
+
+            // Distance drives the supporting foot. The paired lift changes sign
+            // when the foot reverses, not halfway through its contact phase.
+            float walking=dead?0:Smooth(v.walkBlend);
+            float cadence=(beast?1.84f:hull?2.87f:2.34f)/Mathf.Sqrt(mass);
+            float phase=Mathf.Repeat(v.travelled*cadence*v.rate+v.delay*(pirate?2.6f:1.72f),1);
+            float stride=(1-4*Mathf.Abs(phase-.5f))*walking;
+            float sweep=Mathf.Sin(phase*Mathf.PI*2)*walking;
+            float plant=Mathf.Abs(sweep);
+            float lag=Mathf.Sin((phase-.11f)*Mathf.PI*2)*walking;
+            if (precise && !hull) stride=LerpToStop(stride,walking);
+
+            float drift=pirate?1.29f:precise?.36f:wild?1.12f:.54f;
+            float rest=dead||mine||repair||combat?0:(1-walking)*(1-fire);
+            float scan=IdleSignal(v,local,out float shift);
+            float breathe=dead?0:Mathf.Sin(local*(wild?3.86f:pirate?3.11f:2.46f)+v.id.member);
+            float air=breathe*(rifle?1-.92f*aim:1);
+            if (precise) { scan=Latch(scan); air=Latch(air)*.47f; }
+            float look=rest*scan*drift;
+            if (!dead && !mine && !repair && u.role=="control")
+                look+=.40f*Mathf.Sin(local*2.84f)*(1-aim);
+            float sway=shift*.012f*drift*rest;
+
+            // This is the exact crossing used by dig(): independent work
+            // progress, .19 per tool, one contact every .86 extraction units.
+            float cycle=Mathf.Repeat((m.progress+m.index*.19f)/.86f,1);
+            float windup=Smooth((cycle-.20f)/(.39f+.22f*v.delay));
+            float strike=Smooth((cycle-.73f)/.27f);
+            float follow=m.progress+m.index*.19f>=.86f?1-Smooth(cycle/.24f):0;
+            float work=mine?follow-.74f*windup+1.74f*strike:0;
+            bool chip=mine&&Recent(t,m.chipAt,.112f);
+            if (chip) work=Mathf.Max(work,1-Smooth((t-m.chipAt)/.11f));
+            if (mine && m.progress>=5-(u.members.Length-1-m.index)*.18f-.0001f) work=0;
+            float service=Mathf.Repeat(local/(.79f+v.delay),1);
+            float weld=repair?Smooth(service/.20f)*(1-Smooth((service-.57f)/.39f)):0;
+            float lean=walking*(pirate?6.1f:precise?1.15f:rush?6.2f:2.6f);
+            float pitch=lean+work*6.4f-flinch*7.2f+weld*7.4f+(loaded?3.5f:0);
+            float roll=stride*drift*2.24f+sway*72f+flinch*5*side;
+            float yaw=look*7.2f+hand*fire*(close?13.2f:2.8f);
+            float lift=hover?.105f+.025f*air:0;
+            float drive=close?fire:-kick;
+
+            if (rush) pitch+=7.7f*fire-3*recovery;
+            else if (shield) { pitch+=brace*5; roll-=brace*2.8f; }
+            else if (cannon) pitch-=kick*6.6f;
+            else if (rifle) { pitch+=aim*4.5f-kick*3.5f; roll-=aim*1.65f; }
+            else if (healer) { lift+=.016f*recovery; yaw+=hand*7.2f*recovery; }
+            if (hand<0) { yaw+=recovery*(close?12:4); roll-=recovery*4; }
+
+            if (wild)
             {
-                pitch+=4.4f*Mathf.Abs(stride)+2.6f*air+5.3f*fire;
-                roll+=3.4f*stride;
+                // Shoulder and haunch rise out of phase. Airborne animals
+                // bank into the wing stroke rather than riding a ground bounce.
+                pitch+=beast?2.1f*air+3.1f*plant+5.7f*fire:1.35f*air;
+                roll+=hover?4.8f*air:2.6f*lag;
+                yaw+=lag*(beast?3.6f:1.1f);
+                if (hover) lift+=.024f*Mathf.Sin(local*6.41f);
             }
-            if (pirate && !dead) roll+=3.8f*Mathf.Sin(local*7.114f+stride);
-            if (hull) { pitch=pitch*.38f+stride*(wheel?3.6f:1.4f);roll*=.29f;yaw*=.44f; }
-            float dz=melee?.072f*fire:-(pirate?.109f:.065f)*recoil;
-            float dy=(lift+(rest?.007f*air:0)-.018f*hit-(guard?.021f:0))*v.height;
-            v.pose.localPosition=new Vector3(sway,dy*(1-tip),dz);
-            v.pose.localRotation=Quaternion.Euler(pitch+(hull?23:77)*tip,yaw,roll+alternate*tip*15);
+            else if (pirate)
+            {
+                roll+=side*(1.8f+kick*9.1f)+2.6f*lag+air*1.9f;
+                yaw-=side*(kick*6.1f+walking*1.2f);
+                if (v.vent)
+                {
+                    float valve=Mathf.Repeat(local/1.94f+Noise(v.seed,9),1)*5.4f;
+                    bool puff=!dead&&valve<1;
+                    if (v.vent.gameObject.activeSelf!=puff) v.vent.gameObject.SetActive(puff);
+                    if (puff)
+                    {
+                        v.vent.localPosition=new Vector3(-v.width*.22f,v.height*(.81f+.29f*valve),-v.depth*(.29f+.14f*valve));
+                        v.vent.localScale=new Vector3(.047f,.081f,.047f)*Mathf.Sin(valve*Mathf.PI);
+                    }
+                }
+            }
+            else if (precise)
+            {
+                yaw+=hand*Latch(recovery)*3.9f;
+                pitch-=1.8f*Latch(kick);
+                roll*=.72f;
+            }
+            else if (beast) roll+=lag*1.65f; // Union quadruped suspension.
+            if (hull)
+            {
+                pitch=pitch*.30f+(wheel?1.86f:.69f)*sweep;
+                roll*=.24f;
+                yaw*=.51f;
+                drive*=.64f;
+            }
+
+            float dz=drive*weapon.kick*(pirate?1.21f:precise?.77f:1f);
+            float dy=(lift-.016f*flinch-.023f*brace+(hover?0:.005f*rest*air))*v.height;
+            v.pose.localPosition=new Vector3(sway,dy,dz)*(1-tip);
+            v.pose.localRotation=Quaternion.Euler(pitch*(1-tip)+(hull?21f:76f)*tip,
+                yaw*(1-tip)+(hover?69f:9f)*side*tip,roll*(1-tip)+side*tip*17);
             v.pose.localScale=Vector3.one*Mathf.Max(.001f,1-sink);
-            v.contact.gameObject.SetActive(!dead || tip<.87f);
+            v.contact.gameObject.SetActive(!dead||tip<.87f);
+
             if (v.cargo)
             {
-                v.cargo.gameObject.SetActive(loaded || mine && m.progress>.4f);
-                float sz=loaded?.09f:.073f*Mathf.Clamp01(m.progress/4.5f);
+                bool carrying=loaded||mine&&m.progress>.4f;
+                if (v.cargo.gameObject.activeSelf!=carrying) v.cargo.gameObject.SetActive(carrying);
+                float sz=loaded?.092f:.079f*Mathf.Clamp01(m.progress/4.5f);
                 v.cargo.localPosition=new Vector3(0,v.height*.884f,-v.depth*.30f);
                 v.cargo.localRotation=Quaternion.Euler(6,local*53,0);
                 v.cargo.localScale=new Vector3(sz,sz*1.48f,sz);
             }
-            bool spark=repair || (mine && t-m.chipAt<.118f) || (fire>0 && elapsed<.106f) || hit>.72f;
-            Flash(v,!dead && spark,repair?.105f*Mathf.Sin(local*7):0,
-                mine?.132f:v.height*(hull?.69f:.59f),v.depth*.51f,
-                repair?.028f+.015f*Mathf.Abs(air):.036f+.029f*fire);
+            v.muzzle=new Vector3(hull||beast?0:v.width*(hand<0?.06f:.14f),v.height*weapon.height,v.depth*weapon.reach);
+            bool spark=repair&&weld>.75f&&Mathf.Sin(service*37f)>.2f;
+            bool shot=!dead&&!close&&Recent(t,m.attackAt,.094f);
+            var origin=spark?new Vector3(side*v.width*.29f,weld*v.height*.54f,v.depth*.31f):v.muzzle;
+            Flash(v,shot||chip||spark,origin,shot?(cannon?.074f:.056f)*(.42f+.58f*kick):.035f,
+                repair||healer?greenInk:mine?oreInk:fireInk);
+
             if (!v.ready) return;
             v.props.SetVector(StepId,new Vector4(stride,air,look,loaded?1:0));
-            v.props.SetVector(ActionId,new Vector4(fire,hit,work,guard?1:0));
-            v.props.SetVector(DutyId,new Vector4(aim,weld,alternate,tip));
+            v.props.SetVector(ActionId,new Vector4(fire,hit,work,brace));
+            v.props.SetVector(DutyId,new Vector4(aim,weld,hand,tip));
+            v.props.SetVector(GaitId,new Vector4(sweep,lag,close?fire:-kick,recovery));
             v.props.SetFloat(DimId,dim);
             foreach (var r in v.renderers) r.SetPropertyBlock(v.props);
         }
+
+        static float LerpToStop(float stride,float walking) =>
+            Mathf.Lerp(stride,Latch(stride)*walking,.38f);
     }
 }

@@ -7,6 +7,8 @@ Shader "CORIUM/V2/Territos"
         _ViewB ("Adjacent baked view", 2D) = "white" {}
         _Cells ("Mining and cover", 2D) = "black" {}
         _Region ("Region", Float) = 0
+        _FieldClock ("Battle seconds", Float) = 0
+        _TerrainTint ("Operation light", Vector) = (1,1,1,0)
         _Selection ("Selected cell", Vector) = (-1,-1,0,0)
         _Bearing ("Camera basis", Vector) = (1,0,0,1)
         _AxisA ("View axis", Vector) = (1,0,0,0)
@@ -29,7 +31,8 @@ Shader "CORIUM/V2/Territos"
             #include "AutoLight.cginc"
             sampler2D _MainTex, _ViewA, _ViewB, _Cells;
             float4 _AxisA, _AxisB, _Bearing, _Selection;
-            float _Region, _Blend;
+            float _Region, _Blend, _FieldClock;
+            float4 _TerrainTint;
             struct v2f
             {
                 float4 pos : SV_POSITION;
@@ -57,7 +60,7 @@ Shader "CORIUM/V2/Territos"
                 return o;
             }
             // Segmented mine numerals are painted on the actual ground. Basis
-            // vectors rotate with the camera to keep all six labels upright.
+            // vectors rotate with the camera to keep all four labels upright.
             float glyph(float2 p,float digit)
             {
                 if(digit<1.5)
@@ -81,7 +84,7 @@ Shader "CORIUM/V2/Territos"
             {
                 float r=max(abs(p.x),abs(p.y));
                 float margin=smoothstep(4.8,7.9,r);
-                float t=_Time.y;
+                float t=_FieldClock;
                 if(_Region<.5) return c*float3(1.04,1,.96);
                 if(_Region<1.5)
                 {
@@ -140,7 +143,7 @@ Shader "CORIUM/V2/Territos"
                 }
                 if(all(cell==_Selection.xy))
                 {
-                    float pulse=.5+.5*sin(_Time.y*5);
+                    float pulse=.5+.5*sin(_FieldClock*5);
                     float rim=abs(min(edge.x,edge.y)-.045);
                     float corners=1-smoothstep(.19,.25,max(edge.x,edge.y));
                     float stripe=1-smoothstep(.018+corners*.02,.024+px+corners*.022,rim);
@@ -156,7 +159,7 @@ Shader "CORIUM/V2/Territos"
                 #ifndef UNITY_COLORSPACE_GAMMA
                 c=LinearToGammaSpace(c);
                 #endif
-                c=zoneColor(c,i.tile)*i.shade;
+                c=zoneColor(c,i.tile)*i.shade*_TerrainTint.rgb;
                 c*=lerp(.46,1.0,SHADOW_ATTENUATION(i));
                 float pixelScale=clamp(length(ddx(i.tile)),.005,.066);
                 if(max(abs(i.tile.x),abs(i.tile.y))<5)c=markings(c,i.tile,pixelScale);

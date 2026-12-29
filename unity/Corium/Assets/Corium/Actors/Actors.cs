@@ -46,10 +46,16 @@ namespace Corium.V2
         sealed class View
         {
             public Id id;
-            public int seen, tier, seed;
+            public int seen, tier, seed, strikes;
             public string key, faction, role, gait;
             public bool retired, ready, selected, loaded, hasFacing;
-            public float delay, rate, height, width, depth, lastTime, yaw, fromYaw, targetYaw, turnAt;
+            public float delay, rate, height, width, depth, lastTime, yaw, slotYaw;
+            public Vector2 lastCell;
+            public float travelled, walkBlend, aimBlend, lastAttack=-100;
+            public EliteRig rig;
+            public Vector3 muzzle;
+            public Transform vent;
+            public Renderer burstRenderer;
             public float deathAt = -100, hitAt = -100, lastHP = -1;
             public Transform root, pose, fit, center, flag, ring, cargo, burst, contact;
             public Renderer[] renderers;
@@ -69,6 +75,19 @@ namespace Corium.V2
         bool stopped, initialized;
         public int VisibleCount => live.Count;
         public int LoadedCount { get { int n=0; foreach (var v in live.Values) if (v.ready) n++; return n; } }
+
+        // Called after Show by combat effects. The exact same pose supplies
+        // the local flash and the world-space point used for the trail.
+        public bool TryAnchor(Combatant unit,int memberIndex,bool muzzle,out Vector3 point)
+        {
+            point=default;
+            if (unit==null) return false;
+            bool elite=!string.IsNullOrEmpty(unit.id);
+            var id=new Id(elite?Kind.Elite:Kind.Member,unit.side,unit.serial,elite?0:memberIndex,elite?unit.id:null);
+            if (!live.TryGetValue(id,out var v) || v.retired || !v.pose || v.seen!=generation) return false;
+            point=v.pose.TransformPoint(muzzle?v.muzzle:Vector3.up*(v.height*.56f));
+            return true;
+        }
 
         void Initialize()
         {
@@ -103,7 +122,12 @@ namespace Corium.V2
                 v.selected = u.hp>0 && u.side==0 && selectedEliteId==u.id;
                 var point = field.Point(u.x,u.y);
                 if (v.selected) { focus = true; focusPoint = point; }
-                Face(v,point,u.heading,t);
+                Advance(v,u,t);
+                float heading=u.heading;
+                if (!u.moving && u.mode=="attack" && u.attackAt<0 &&
+                    Mathf.Abs(u.tx-u.x)+Mathf.Abs(u.ty-u.y)>.01f)
+                    heading=Mathf.Atan2(u.tx-u.x,u.ty-u.y)*Mathf.Rad2Deg;
+                Face(v,point,heading,t,u.attackAt);
                 PoseElite(v,u,t);
             }
             foreach (var u in units)
@@ -111,25 +135,26 @@ namespace Corium.V2
                 if (u == null || !string.IsNullOrEmpty(u.id) || u.members == null) continue;
                 int tier = Mathf.Clamp(u.tier,1,3);
                 var spots = Slots[tier];
-                float a = u.heading * Mathf.Deg2Rad;
-                float cs = Mathf.Cos(a), sn = Mathf.Sin(a);
                 foreach (var m in u.members)
                 {
                     if (m == null || m.index<0 || m.index>=spots.Length) continue;
                     if (m.hp<=0 && (m.deathAt<0 || t-m.deathAt>=1.16f)) continue;
                     var id = new Id(Kind.Member,u.side,u.serial,m.index,null);
                     var v = Require(id,u.faction,u.role,tier);
+                    Advance(v,u,t);
+                    float a=v.slotYaw*Mathf.Deg2Rad;
+                    float cs=Mathf.Cos(a), sn=Mathf.Sin(a);
                     var p = spots[m.index];
                     float irregular = u.faction=="black_comet" ? .028f : u.faction=="astra" ? .014f : .004f;
                     p.x += (Noise(v.seed,6)-.5f)*irregular;
                     p.y += (Noise(v.seed,7)-.5f)*irregular;
                     float x = u.x+cs*p.x+sn*p.y, y = u.y+cs*p.y-sn*p.x;
                     float heading = u.heading;
-                    if ((m.attackAt>=0 && t-m.attackAt<1.22f) || u.mode=="mining")
+                    if (Recent(t,m.attackAt,u.moving?.23f:1.22f) || u.mode=="mining")
                         if (Mathf.Abs(m.tx-x)+Mathf.Abs(m.ty-y)>.01f)
                             heading = Mathf.Atan2(m.tx-x,m.ty-y)*Mathf.Rad2Deg;
                     var point = field.Point(x,y);
-                    Face(v,point,heading,t);
+                    Face(v,point,heading,t,m.attackAt);
                     float dim = focus ? 1f-Smooth((point-focusPoint).magnitude/1.68f) : 0f;
                     PoseMember(v,u,m,t,dim);
                 }
@@ -162,7 +187,7 @@ namespace Corium.V2
             specs.TryGetValue((faction,role,tier),out var spec);
             var v = new View {
                 id=id, faction=faction, role=role, key=key, tier=tier, seed=seed, seen=generation,
-                rate=.90f+.20f*Noise(seed,2), delay=.10f+.25f*Noise(seed,1),
+                rate=.90f+.20f*Noise(seed,2), delay=.10f+.25f*((id.member+Noise(seed,1))/(tier>0?4-tier:1)),
                 gait=spec?.locomotion ?? (spec?.tank==true ? "track" : "foot"),
                 height = tier>0 ? Height[tier] : Human*EliteScale(faction)
             };
@@ -226,21 +251,51 @@ namespace Corium.V2
             p.SetParent(parent,false);
             return p;
         }
-        static void Face(View v,Vector3 point,float boardHeading,float t)
+        static bool Recent(float time,float at,float window) => at>=0 && time>=at && time-at<window;
+
+        // Integrate only the simulated centre of the squad. Turning in place,
+        // a member changing lanes and a repeated paused frame are not strides.
+        static void Advance(View v,Combatant u,float t)
         {
-            // Simulation +Y runs towards Unity -Z.
+            var cell=new Vector2(u.x,u.y);
+            float dt=t-v.lastTime;
+            bool start=!v.hasFacing||dt<0;
+            bool aim=u.mode=="combat"||u.mode=="attack"||u.motion=="guard";
+            if (start)
+            {
+                v.hasFacing=false;
+                v.slotYaw=u.heading;
+                v.travelled=u.moving?Mathf.Clamp01(u.step):0;
+                v.walkBlend=u.moving?1:0;
+                v.aimBlend=aim?1:0;
+                v.lastAttack=-100;
+                v.strikes=0;
+            }
+            else if (dt>0)
+            {
+                float distance=Vector2.Distance(v.lastCell,cell);
+                if (distance<1.48f && (u.moving||v.walkBlend>.55f)) v.travelled+=distance;
+                v.walkBlend=Mathf.MoveTowards(v.walkBlend,u.moving?1:0,dt*8.2f);
+                float ready=u.role=="sniper"?3.6f:u.role=="rush"?8.4f:5.1f;
+                v.aimBlend=Mathf.MoveTowards(v.aimBlend,aim?1:0,dt*ready/v.delay*.215f);
+                v.slotYaw=Mathf.LerpAngle(v.slotYaw,u.heading,1-Mathf.Exp(-dt*16));
+            }
+            v.lastCell=cell;
+        }
+
+        static void Face(View v,Vector3 point,float boardHeading,float t,float attackAt)
+        {
+            // Simulation +Y runs towards Unity -Z. A confirmed strike must
+            // already be facing its target, even on the first rendered frame.
             float target=180f-boardHeading;
-            if (!v.hasFacing || t<v.lastTime)
+            if (!v.hasFacing || (attackAt!=v.lastAttack && Recent(t,attackAt,.32f))) v.yaw=target;
+            else
             {
-                v.yaw=v.targetYaw=v.fromYaw=target;
-                v.turnAt=t; v.hasFacing=true;
+                float turn=v.gait=="wheel"||v.gait=="track"?12:v.faction=="union"?26:20;
+                v.yaw=Mathf.LerpAngle(v.yaw,target,1-Mathf.Exp(-(t-v.lastTime)*turn));
             }
-            if (Mathf.Abs(Mathf.DeltaAngle(v.targetYaw,target))>.25f)
-            {
-                v.fromYaw=v.yaw; v.targetYaw=target; v.turnAt=v.lastTime;
-            }
-            v.yaw=Mathf.LerpAngle(v.fromYaw,v.targetYaw,Smooth((t-v.turnAt)/.14f));
-            v.lastTime=t;
+            if (attackAt>=0 && attackAt!=v.lastAttack) v.strikes++;
+            v.hasFacing=true; v.lastAttack=attackAt; v.lastTime=t;
             v.root.SetPositionAndRotation(point,Quaternion.Euler(0,v.yaw,0));
         }
 

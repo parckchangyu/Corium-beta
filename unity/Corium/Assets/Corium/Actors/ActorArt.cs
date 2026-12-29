@@ -12,7 +12,7 @@ namespace Corium.V2
         readonly List<UnityEngine.Object> graphics = new List<UnityEngine.Object>();
         readonly Material[] rings = new Material[3], rims = new Material[3];
         Mesh circle, disc, gem, plaque;
-        Material contactInk, fireInk, greenInk, oreInk;
+        Material contactInk, fireInk, greenInk, oreInk, steamInk;
         Shader troopShader, inkShader;
 
         T Keep<T>(T asset) where T : UnityEngine.Object { graphics.Add(asset); return asset; }
@@ -58,6 +58,7 @@ namespace Corium.V2
             fireInk=Ink(new Color(1f,.77f,.27f,1));
             greenInk=Ink(new Color(.44f,1f,.72f,1));
             oreInk=Ink(new Color(.78f,.46f,1f,1));
+            steamInk=Ink(new Color(.80f,.77f,.68f,.48f));
         }
         void ReleaseGraphics()
         {
@@ -99,7 +100,13 @@ namespace Corium.V2
                 v.cargo.gameObject.SetActive(false);
             }
             v.burst=Marker(v.pose,"Action",gem,v.role=="support"?greenInk:fireInk);
+            v.burstRenderer=v.burst.GetComponent<Renderer>();
             v.burst.gameObject.SetActive(false);
+            if (v.id.kind==Kind.Member && v.faction=="black_comet" && v.tier>=2)
+            {
+                v.vent=Marker(v.pose,"Exhaust",gem,steamInk);
+                v.vent.gameObject.SetActive(false);
+            }
         }
 
         static Mesh SourceMesh(Renderer renderer)
@@ -173,6 +180,7 @@ namespace Corium.V2
                         if (state.clip!=null) v.clips[state.clip.name]=state.clip;
                     v.clipRoot=player.gameObject;
                     player.enabled=false;
+                    v.rig=new EliteRig(player.transform);
                 }
                 if (!v.clips.ContainsKey("idle")) Debug.LogWarning("No legacy animation clips on "+v.key);
             }
@@ -183,14 +191,14 @@ namespace Corium.V2
                 r.shadowCastingMode=ShadowCastingMode.On;
                 r.receiveShadows=true;
                 if (v.id.kind==Kind.Elite) AddRim(v,r,mesh);
-                else if (!hull) DressMember(v,r,mesh);
+                DressActor(v,r,mesh);
             }
             v.imported.SetActive(true);
         }
 
         static readonly string[] AlbedoNames={"_BaseColorTexture","baseColorTexture","_BaseMap","_MainTex"};
         static readonly string[] FactorNames={"_BaseColor","_Color","baseColorFactor","_BaseColorFactor"};
-        void DressMember(View v,Renderer r,Mesh mesh)
+        void DressActor(View v,Renderer r,Mesh mesh)
         {
             var mats=r.sharedMaterials;
             for (int n=0;n<mats.Length;n++)
@@ -212,11 +220,22 @@ namespace Corium.V2
                     }
                 foreach (string property in FactorNames)
                     if (source.HasProperty(property)) { mat.SetColor("_Color",source.GetColor(property)); break; }
+                if (v.id.kind!=Kind.Member)
+                {
+                    // Draw authored elite skins and carriers without procedural
+                    // deformation or a projected insignia, before the stencil.
+                    mat.SetFloat("_Gait",-1);
+                    mat.renderQueue=(int)RenderQueue.Geometry;
+                    mats[n]=mat;
+                    continue;
+                }
                 mat.SetTexture("_Sign",signs[v.faction]);
                 mat.SetVector("_Size",mesh.bounds.size);
                 mat.SetVector("_Center",mesh.bounds.center);
                 int gait=v.gait=="hover"?2:v.gait=="beast"?1:v.gait=="wheel"||v.gait=="track"?3:0;
                 mat.SetFloat("_Gait",gait);
+                mat.SetVector("_Style",new Vector4(v.faction=="astra"?1:0,v.faction=="monarch"?1:0,
+                    v.faction=="black_comet"?1:0,v.faction=="union"?1:0));
                 float seal=Mathf.Min(v.height*.21f,v.width*.32f);
                 mat.SetVector("_Badge",new Vector4(v.width/seal,v.height/seal,gait==3?.46f:gait==1?.48f:.606f,0));
                 mats[n]=mat;

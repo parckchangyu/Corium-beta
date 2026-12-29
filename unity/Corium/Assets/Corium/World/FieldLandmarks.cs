@@ -82,6 +82,51 @@ namespace Corium.V2
                 }
             }
 
+            // Broad, layered silhouettes bring the edge of the painted plate
+            // into relief. All rings stay outside the playable square.
+            public void Terrace(Vector3 p,float width,float h,bool volcanic)
+            {
+                int count=volcanic?6:8;
+                float azimuth=Range(0,6.28f);
+                Vector3 axis=Wheel(azimuth,width*.13f);
+                var body=Ink(volcanic?0x342d44:0x783d32);
+                var cap=Ink(volcanic?0x574a63:0xb06041);
+                var seam=Ink(volcanic?0xe95626:0xce8051);
+                float cut=Range(.29f,.62f);
+                var top=p+axis+Vector3.up*h;
+                for(int i=0;i<count;++i)
+                {
+                    var a=Wheel(azimuth+i*6.2831853f/count,width);
+                    var b=Wheel(azimuth+(i+1)*6.2831853f/count,width);
+                    var x=p+a*.95f-Vector3.up*.38f;
+                    var y=p+b*.95f-Vector3.up*.38f;
+                    var u=top+a*(volcanic?.94f:.77f);
+                    var v=top+b*(volcanic?.94f:.77f);
+                    var ridgeA=Vector3.Lerp(x,u,cut);
+                    var ridgeB=Vector3.Lerp(y,v,cut);
+                    var lip=Vector3.up*(volcanic?.047f:.087f);
+                    float shade=Range(.82f,1.11f);
+                    Plain(x,y,ridgeB,ridgeA,Value(body,shade*.66f),0);
+                    Plain(ridgeA,ridgeB,ridgeB+lip,ridgeA+lip,Value(seam,shade),volcanic?.38f:0);
+                    Plain(ridgeA+lip,ridgeB+lip,v,u,Value(body,shade),0);
+                    mesh.Face(u,v,top+Vector3.up*.057f,Value(cap,shade));
+                }
+            }
+
+            public void Canopy(Vector3 p,float size)
+            {
+                Column(p,.21f*size,1.21f*size,0x392c40,7);
+                for(int branch=0;branch<5;branch++)
+                {
+                    var at=p+Wheel(branch*2.4f,(branch==0?0:.48f)*size)
+                        +Vector3.up*(branch==0?1.15f:Range(.55f,.91f))*size;
+                    float radius=Range(.44f,.64f)*size;
+                    int tone=branch==0?0x286960:branch%2==0?0x214e55:0x28455c;
+                    Column(at,radius,radius*.83f,tone,7);
+                    Tuft(at+Vector3.up*radius*.61f,radius*.53f,branch==0?0x45866f:0x34726a,6);
+                }
+            }
+
             public void Ore(bool rich)
             {
                 var h=rich?.78f:.48f;
@@ -149,7 +194,20 @@ namespace Corium.V2
                     var site=outward*5.89f+lateral*(sign*3.94f);
                     if(region!=0)
                     {
-                        for(int k=0;k<12;k++)
+                        // Fixed depth layers give parallax when the camera orbits.
+                        // Keep the near layer low enough to clear the corner cells.
+                        for(int k=0;k<3;++k)
+                        {
+                            var p=site+outward*(1.58f+k*.99f)+lateral*scenery.Range(-.68f,.68f);
+                            if(region==2)scenery.Canopy(p,scenery.Range(.66f,.79f)+.18f*k);
+                            else
+                            {
+                                p.y=region==1?-.25f-.23f*k:0;
+                                scenery.Terrace(p,scenery.Range(.53f,.86f),
+                                    scenery.Range(.61f,1.17f)+k*.27f,region==3);
+                            }
+                        }
+                        for(int k=0;k<9;k++)
                         {
                             var p=site+outward*scenery.Range(-.34f,.66f)+lateral*scenery.Range(-.98f,.98f);
                             if(region==2)
@@ -162,6 +220,7 @@ namespace Corium.V2
                     }
                     // Outlying crystals are beyond the shore, deliberately
                     // smaller and a different colour from the five deposits.
+                    if((s+stage+(sign>0?1:0))%2==0)continue;
                     if(region==0)site+=outward*1.69f;
                     if(region==0 || region==1)site.y=-.95f;
                     for(int k=0;k<5;k++)
@@ -174,9 +233,12 @@ namespace Corium.V2
                         scenery.Column(site+Wheel(k*2.4f,.22f),.126f,scenery.Range(.26f,.67f),Ember[region],5,true);
                 }
             }
-            for(int j=0;j<(region==2?310:115);j++)
+            for(int j=0;j<(region==2?215:93);j++)
             {
                 float x=scenery.Range(.055f,8.94f),y=scenery.Range(.055f,8.94f);
+                // Keep the ground under unit bases clear of grass and stones.
+                float dx=x-Mathf.RoundToInt(x),dy=y-Mathf.RoundToInt(y);
+                if(dx*dx+dy*dy<.082f)continue;
                 int i=Mathf.RoundToInt(x)+Size*Mathf.RoundToInt(y);
                 if(marks[i].r>0 || marks[i].g>0 || marks[i].b>0)continue;
                 float t=scenery.Range(.04f,region==2?.183f:.113f);

@@ -59,6 +59,30 @@ function rejectAction(){}
   // Keep the exact participant that fell, even when its lane is reused.
   swap("  vfx('death',pos.x,pos.y,unit.side);", "  fallenActors.set(state.fallen[state.fallen.length-1],unit);");
   swap("    if(s.id==='C09'){\n      state.castQueue=", "    if(s.id==='C09'){\n      u.evadedAt=state.elapsed;\n      state.castQueue=");
+  // Mirror confirmed events into a local, bounded presentation queue. Do not
+  // read or write the simulation's random streams, orders or damage here.
+  const after=(anchor,action)=>swap(anchor,anchor+'\n'+action);
+  after('    metric(type,u,amount);', `
+    if(type==='aid'&&from.members){
+      for(const m of from.members)if(m.strike?.at===state.elapsed)aidStrokes.add(m.strike);
+    }`);
+  after('  target.impact={at:now,sx:a.x,sy:a.y};', `
+    if(!spread&&(source.id||source.role==='carrier'))
+      emitField(kind==='근접'?'slash':'shot',source,b);`);
+  after('    const lost=hpBefore-(target.id?target.curhp:target.hp);', `
+    if(lost>0){
+      const hit=group.reduce((a,b)=>b.damage>a.damage?b:a);
+      const how=hit.result==='predicted'&&!target.id?'hit':hit.result;
+      emitField(how==='graze'||how==='predicted'||how==='intercept'?how:'hit',target,hit.source);
+    }`);
+  after('  state.hullHits[side]=hit;', `
+    emitField('hull',home(side,state.elapsed),source,side);`);
+  after('  cp.order.result=result;', `
+    if(result==='miss'||result==='blocked'||result==='evade')emitField(result,cp,to);`);
+  after("    audio('ultimate/'+u.faction,u);", "    emitField('ultimate',u,tiles[0]||u);");
+  after("    u.energyPulse=['trap','snare'].includes(s.effect)?{at:state.elapsed,id:s.id}:{at:state.elapsed,id:s.id,x:t.x,y:t.y};",
+    "    emitField('skill',u,u.energyPulse.x==null?u:t);");
+  after('  unit.fell=true;', "  emitField('fall',unit,source);");
   // These optional presentation hooks do not exist in the command authority.
   if(/\b(?:document|requestAnimationFrame|performance|setTimeout|clearTimeout|require|eval|importScripts|Worker|fetch)\s*[.(]|\bnew\s+Function\b|\$\(['"]/.test(code))
     throw Error('Campaign has a new browser dependency');

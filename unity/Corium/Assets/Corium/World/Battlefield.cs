@@ -41,22 +41,17 @@ namespace Corium.V2
             Camera.nearClipPlane = .1f;
             Camera.farClipPlane = 95;
             Camera.allowHDR = false;
-            var sun = Child("Sunlight", transform).gameObject.AddComponent<Light>();
+            sun = Child("Sunlight", transform).gameObject.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1, .951f, .87f);
-            sun.intensity = 1.07f;
-            sun.transform.rotation = Quaternion.Euler(53, 145, 0);
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = .52f;
             sun.shadowBias = .035f;
             sun.shadowNormalBias = .23f;
             RenderSettings.sun = sun;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(.66f,.75f,.88f);
-            RenderSettings.ambientEquatorColor = new Color(.51f,.55f,.62f);
-            RenderSettings.ambientGroundColor = new Color(.36f,.31f,.29f);
             ground = Surface("Ground");
             detail = Surface("Facets");
+            weather = Surface("Weather");
             cells = new Texture2D(Size,Size,TextureFormat.RGBA32,false,true) {
                 filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "Mining pads and cover"
             };
@@ -206,6 +201,7 @@ namespace Corium.V2
                 ground.SetFloat("_Region",region);
                 Array.Clear(views,0,views.Length);
                 if (region == 0) Coast(); else Plateau();
+                SetClimate();
             }
             // Read the animated carrier position, not the target berth. This
             // follows its departure clock through a turn, pause or replay.
@@ -217,6 +213,7 @@ namespace Corium.V2
                 props = Child("Deposits and cover",transform);
                 Populate();
             }
+            UpdateClimate(frame.time);
             Reveal(frame);
         }
 

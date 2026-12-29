@@ -133,7 +133,7 @@ test('Only miners accept mine targets. All seven roles retain upgrades and reinf
     const p=launch(config).corps.find(r=>r.role===role);
     const cmd=(action,more={})=>send({type:'corps',action,role,...more});
     const before=snap();
-    assert.equal(cmd('target',{index:5,on:true}),false);
+    for(const index of [3,4,5])assert.equal(cmd('target',{index,on:true}),false);
     assert.equal(cmd('target',{index:0,on:true}),role==='mining');
     if(role!=='mining')assert.deepEqual(snap(),before);
     assert.ok(cmd('cap'));
@@ -207,7 +207,8 @@ test('Carrier stays off-board throughout the 1.2-second transit to its next site
 });
 
 test('An elite death is visible for 1.2 seconds and cannot be redeployed even next round',()=>{
-  const f=launch({...config,stage:5}),id='U10';
+  // Use a three-deposit operation where cash still covers the 200 ore redeploy.
+  const f=launch({...config,stage:4}),id='U10';
   assert.ok(f.hand.includes(id)&&send({type:'deploy',id}));
   const own=u=>!u.side&&u.id===id;
   // The opposing patrol now decides when this encounter happens. Follow the
@@ -261,8 +262,8 @@ test('All 20 regional campaigns reach an actual result with an active enemy',()=
   for(let stage=1;stage<=20;stage++){
     const f=launch({faction:lobby.factions[(stage-1)%4],seed:60500+stage,stage});
     assert.equal(f.stage,stage);
-    assert.equal(f.workFaces.length,6);
-    assert.equal(f.mines.length,5);assert.equal(f.corps.length,7);
+    assert.equal(f.workFaces.length,4);
+    assert.equal(f.mines.length,3);assert.equal(f.corps.length,7);
     assert.ok(f.houses.every(h=>[h.x,h.y].some(v=>v===-1||v===10)));
     assert.ok(f.workFaces.every(p=>p.x>=0&&p.x<10&&p.y>=0&&p.y<10));
     assert.ok(send({type:'corps',role:'guard',action:'buy'}));
@@ -311,7 +312,7 @@ test('The opening lesson is affordable and playable for every faction on all 20 
     const order=(role,action,more={})=>send({type:'corps',role,action,...more});
     assert.ok(order('mining','cap')&&order('mining','buy'));
     const t=snap().corps[0].targets;
-    const index=t.slice(0,5).findIndex(x=>!x);assert.ok(index>=0);
+    const index=t.slice(0,3).findIndex(x=>!x);assert.ok(index>=0);
     assert.ok(order('mining','target',{index,on:true}));
     assert.ok(order('guard','buy'));
     // Real enemies can kill a mining squad before the first command phase ends.

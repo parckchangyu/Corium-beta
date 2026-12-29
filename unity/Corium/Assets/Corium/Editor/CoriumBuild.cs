@@ -57,7 +57,7 @@ namespace Corium.V2.Editor
             if(!Resources.Load<Font>("Corium/NanumGothic-Bold"))throw new InvalidDataException("Campaign font not imported");
             foreach(string name in new[]{"Elites","Troops","quay","quarry","grove","core"})
                 if(!Resources.Load<Texture2D>("Corium/Atlas/"+name))throw new InvalidDataException("Missing campaign atlas "+name);
-            foreach(string name in new[]{"ActorTroop","ActorRim","ActorMarker","V2Field/Ground","V2Field/Surf","V2Field/Facets"}){
+            foreach(string name in new[]{"ActorTroop","ActorRim","ActorMarker","V2Field/Ground","V2Field/Surf","V2Field/Facets","V2Field/Weather","BattlePixels","BattleInk"}){
                 var shader=Resources.Load<Shader>("Corium/"+name);
                 if(!shader)throw new InvalidDataException("Missing shader resource "+name);
                 if(ShaderUtil.ShaderHasError(shader)){
@@ -71,7 +71,7 @@ namespace Corium.V2.Editor
                 if(lobby.units.Length!=80||lobby.starters.Length!=4)throw new InvalidDataException("Roster");
                 for(int i=1;i<=20;i++){
                     var b=rules.Start(new BattleConfig{stage=i,faction=lobby.factions[(i-1)%4],seed=2000+i});
-                    if(b.stage!=i||b.mines.Length!=5||b.corps.Length!=7||b.actors.Length<2||b.actors[0].members.Length!=3)
+                    if(b.stage!=i||b.mines.Length!=3||b.workFaces.Length!=4||b.corps.Length!=7||b.actors.Length<2||b.actors[0].members.Length!=3)
                         throw new InvalidDataException("Stage "+i);
                     rules.Tick(.1);
                     if(rules.Snapshot().time<=0)throw new InvalidDataException("Clock "+i);

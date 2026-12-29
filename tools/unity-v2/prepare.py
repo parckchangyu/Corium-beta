@@ -1,6 +1,7 @@
 """Assemble an import-ready Unity source project. Third-party archives are verified before extraction."""
 from pathlib import Path
 import os, sys, json, shutil, subprocess, hashlib, urllib.request, zipfile
+from field_audio import prepare_audio
 root=Path(__file__).resolve().parents[2]
 here=Path(__file__).resolve().parent
 project=root/'unity/Corium'
@@ -40,6 +41,7 @@ for p in list(here.glob('*LICENSE.txt'))+list(here.glob('*NOTICES.txt'))+[source
     put(p,stream.parent/'Notices'/p.name)
 for name in ('coastal.bytes','painted-floor.png','stage1.json'):
     put(source/name,res/'Generated'/name)
+prepare_audio()
 catalog=source/'squads/manifest.json'
 put(catalog,res/'Models/manifest.json')
 models=json.loads(catalog.read_text())['models']

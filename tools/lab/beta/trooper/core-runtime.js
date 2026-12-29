@@ -86,7 +86,10 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     const t={side,role,faction:state.teams[side],serial,lane,foreman:false,variant:(serial+1)%7,
       x:p.x,y:p.y,ix:p.x,iy:p.y,carry:0,progress:0,mode:'to',mine:null,move:0,hit:0,repairing:false};
     if(!opening)t.crewSpawnAt=state.elapsed;
-    members(t,stat);state.troops.push(t);allocate(side,role);
+    members(t,stat);
+    // Launch from the berth on the next simulation step, keeping normal travel time.
+    if(!opening&&state.phase==='action')t.move=speed(t);
+    state.troops.push(t);allocate(side,role);
     return true;
   }
   const carrier=()=>state.mines.length;
@@ -139,9 +142,12 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
       t.mine=index;resetWork(t);
     }
   }
+  function canOrder(side,action){
+    return state.phase==='command'?!state.ready[side]:state.phase==='action'&&action==='buy';
+  }
   function apply(side,role,action,index,on){
     if(!state?.corps||!(side===0||side===1)||!roles.includes(role)||state.winner!=null||
-       state.phase!=='command'||state.ready[side]||state.pause||state.settlingCommand||state.carrierHP[side]<=0)return false;
+       !canOrder(side,action)||state.pause||state.settlingCommand||state.carrierHP[side]<=0)return false;
     const record=state.corps[side][role],data=info(side,role);
     if(action==='target'){
       if(role!=='mining'||!Number.isInteger(index)||index<0||index>=carrier()||
@@ -176,7 +182,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     return true;
   }
   function order(side,role,action,index,on){
-    if(!canManageField()||state.phase!=='command'||state.ready[side])return false;
+    if(!canManageField()||!canOrder(side,action))return false;
     if(action==='target'&&role!=='mining')return false;
     if(state.matchMode==='friend'&&typeof FriendField!=='undefined')
       return !side&&FriendField.send({type:'corps',role,action,...(action==='target'?{index,on}:{})});

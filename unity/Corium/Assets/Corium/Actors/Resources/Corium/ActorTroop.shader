@@ -9,6 +9,8 @@ Shader "Corium/ActorTroop"
         _Size ("Mesh dimensions", Vector) = (1,1,1,1)
         _Badge ("Insignia projection", Vector) = (3,5,0.58,0)
         _Gait ("Locomotion", Float) = 0
+        _Style ("Organic, geared, improvised, military", Vector) = (0,0,0,0)
+        _Travel ("Foot lift, lag, drive, recovery", Vector) = (0,0,0,0)
         _Step ("Stride, breath, look, load", Vector) = (0,0,0,0)
         _Action ("Attack, hit, mining, guard", Vector) = (0,0,0,0)
         _Duty ("Aim, service, hand, fall", Vector) = (0,0,0,0)
@@ -21,7 +23,7 @@ Shader "Corium/ActorTroop"
         #include "UnityCG.cginc"
         sampler2D _MainTex, _Sign;
         float4 _MainTex_ST, _Center, _Size, _Badge;
-        half4 _Color, _Step, _Action, _Duty;
+        half4 _Color, _Step, _Action, _Duty, _Style, _Travel;
         half _Dim, _Gait;
 
         float3 normalizedPoint(float3 p)
@@ -33,51 +35,66 @@ Shader "Corium/ActorTroop"
         // the caster always use the same gait and exactly the same clock.
         float3 poseVertex(float3 p)
         {
+            if (_Gait<-.5) return p; // GLB skeleton or carrier
             float3 q=normalizedPoint(p);
             float x=abs(q.x),s=sign(q.x),y=q.y,z=q.z;
             float stride=s*_Step.x, air=_Step.y, look=_Step.z;
             float fire=_Action.x, hit=_Action.y, work=_Action.z, brace=_Action.w;
             float aim=_Duty.x, weld=_Duty.y, hand=_Duty.z;
+            float lift=s*_Travel.x,lag=_Travel.y,drive=_Travel.z,returning=_Travel.w;
+            float organic=_Style.x,geared=_Style.y,scrap=_Style.z;
             float3 d=0;
-            float high=smoothstep(.4,.66,y);
+            float high=smoothstep(.40,.66,y);
             if (_Gait>2.5)
             {
-                // Only the upper assembly moves. Treads, wheels and the
-                // rigid artillery chassis stay on a common suspension.
-                float tower=smoothstep(.54,.861,y);
-                d.x=tower*z*(look*.49+fire*hand*.085);
-                d.y=tower*z*(.053*fire-.08*hit-.134*work+.055*aim-.071*weld);
-                d.z=-.039*tower*fire;
+                // The axle and lower chassis remain rigid. Recoil travels
+                // down the slide, and the upper boom pivots around its pin.
+                float tower=smoothstep(.39,.68,y);
+                float boom=smoothstep(.48,.74,y)*smoothstep(-.12,.24,z);
+                float slew=look*.33+hand*(.063*fire+.066*scrap*returning);
+                float pivot=geared*(.212*fire-.15*returning)+.054*aim-.21*work-.11*weld;
+                d.x=tower*z*slew;
+                d.y=tower*(z*pivot-.036*hit-.024*brace+.008*air)+boom*geared*returning*.046;
+                d.z=tower*(drive*.083-q.x*slew)-boom*pivot*(y-.55);
             }
             else if (_Gait>1.5)
             {
-                float arm=smoothstep(.24,.45,x);
-                float open=.165*air-.18*fire+.28*_Duty.w+.09*weld+.11*aim+.08*work;
-                d.x=-s*arm*(y-.695)*open;
-                d.y=arm*((x-.289)*open+.022*air-.036*hit);
-                d.z=arm*stride*.066+(1-arm)*high*work*.057;
+                float wing=smoothstep(.19,.44,x);
+                float angle=air*(.19+.18*organic)+lag*.23-.21*fire+.24*_Duty.w+.10*weld+.12*aim;
+                d.x=-s*wing*(y-.68)*angle;
+                d.y=wing*((x-.25)*angle+.039*air-.04*hit);
+                d.z=wing*stride*.074+(1-wing)*high*(work*.10+.063*drive);
             }
             else if (_Gait>.5)
             {
-                float paw=(1-smoothstep(.198,.425,y))*smoothstep(.025,.159,x);
-                float lead=lerp(stride,-stride,smoothstep(-.108,.108,z));
-                float head=(1-paw)*smoothstep(.081,.331,z)*smoothstep(.36,.71,y);
-                d.z=paw*lead*.099;
-                d.y=paw*max(0,lead)*.061+head*(work*-.09+.031*air-.04*fire);
-                d.x=head*.14*look;
+                // Paired diagonals plant together. Beasts also flex their
+                // spine and tail; the military walker keeps a rigid deck.
+                float paw=(1-smoothstep(.16,.47,y))*smoothstep(.018,.13,x);
+                float pair=1-2*smoothstep(-.109,.109,z);
+                float neck=(1-paw)*smoothstep(.061,.31,z)*smoothstep(.30,.68,y);
+                float tail=smoothstep(.16,.45,-z)*(1-paw);
+                float spine=organic*(1-paw);
+                d.z=paw*stride*pair*.196+neck*(.068*drive+.059*work);
+                d.y=paw*max(0,lift*pair)*.107+neck*(work*-.124+.028*air-.054*fire)
+                    +spine*(.019*abs(lag)+.029*z*_Travel.x)-high*.029*hit;
+                d.x=neck*.104*look+spine*(.021*lag+tail*(.085*lag+.061*air));
             }
             else
             {
-                float arm=smoothstep(.12,.31,x)*smoothstep(.17,.442,y)*(1-smoothstep(.765,.941,y));
-                float leg=(1-arm)*(1-smoothstep(.23,.493,y))*smoothstep(.004,.117,x);
+                float arm=smoothstep(.12,.32,x)*smoothstep(.15,.42,y)*(1-smoothstep(.73,.94,y));
+                float leg=(1-arm)*(1-smoothstep(.22,.49,y))*smoothstep(.004,.116,x);
                 float head=(1-arm-leg)*smoothstep(.739,.886,y);
                 float torso=(1-arm-leg-head)*high;
-                float swing=.144*stride+.19*fire+.212*work+.117*brace+.166*aim-.204*weld+.131*_Step.w;
-                d.z=(.443-y)*leg*.31*stride+arm*((.695-y)*swing+.065*fire)
-                    +torso*(y-.49)*(.181*work-.185*hit+.18*weld);
-                d.y=leg*.055*max(0,stride)+arm*z*swing
-                    +torso*(.011*air-.029*hit-.038*brace)+head*z*(.08*air+.12*weld);
-                d.x=head*(z-.03)*look+arm*s*(.025*air+fire*hand*.053);
+                float flank=.5+.5*s*hand;
+                float swing=-.21*stride+.21*fire+.31*work+.14*brace+.176*aim-.284*weld+.151*_Step.w;
+                swing+=flank*(.18*drive-.14*returning)+scrap*.115*lag;
+                d.z=(.47-y)*leg*.49*stride+arm*((.695-y)*swing+.093*drive)
+                    +torso*(y-.49)*(.233*work-.19*hit+.20*weld);
+                d.y=leg*.105*max(0,lift)+arm*z*swing
+                    +torso*(.013*air-.029*hit-.046*brace+.022*abs(lag))
+                    +head*z*(.09*air+.15*weld)+arm*flank*returning*.042;
+                d.x=head*(z-.03)*look+arm*s*(.025*air+fire*hand*.048)
+                    +organic*high*(.027*lag+.016*air);
             }
             return p+_Size.xyz*d;
         }
@@ -96,16 +113,39 @@ Shader "Corium/ActorTroop"
 
         half3 paint(Input i)
         {
-            half3 albedo=tex2D(_MainTex,i.uv).rgb*_Color.rgb;
-            half3 normal=normalize(i.normal);
-            half diffuse=saturate(dot(normal,normalize(half3(-.49,.76,-.43))));
-            half sky=saturate(.48+.52*normal.y);
-            half3 lit=albedo*(half3(.49,.53,.60)+sky*.26+diffuse*half3(.61,.57,.52));
-            half4 crest=tex2D(_Sign,i.badge.xy);
-            float2 bounds=abs(i.badge.xy-.5);
-            half edge=1-smoothstep(.43,.50,max(bounds.x,bounds.y));
-            lit=lerp(lit,crest.rgb,edge*crest.a*smoothstep(.25,.7,i.badge.z));
-            lit+=_Action.y*half3(.36,.12,.035);
+            // GLB albedo may have no mip chain. Filter within a bounded
+            // fraction of the screen pixel; avoid cross-island UV bleeding.
+            float2 dx=clamp(ddx(i.uv)*.22,-.0038,.0038);
+            float2 dy=clamp(ddy(i.uv)*.22,-.0038,.0038);
+            half3 albedo=(tex2D(_MainTex,i.uv+dx).rgb+tex2D(_MainTex,i.uv-dx).rgb+
+                          tex2D(_MainTex,i.uv+dy).rgb+tex2D(_MainTex,i.uv-dy).rgb)*(.25*_Color.rgb);
+            #ifndef UNITY_COLORSPACE_GAMMA
+            albedo=LinearToGammaSpace(albedo);
+            #endif
+            half3 n=normalize(i.normal);
+            half light=dot(n,half3(-.428,.806,-.407))*.76+n.y*.24;
+            half band=.166*smoothstep(-.38,-.26,light)+.21*smoothstep(.012,.142,light)
+                +.19*smoothstep(.43,.57,light)+.103*smoothstep(.80,.91,light);
+            half lum=dot(albedo,half3(.25,.62,.13));
+            half tone=lerp(lum,floor(lum*13+.5)/13,.45);
+            half3 lit=(albedo+(tone-lum))*(half3(.54,.58,.68)+band*half3(1.12,1.02,.84));
+            half facing=abs(dot(n,UNITY_MATRIX_V[2].xyz));
+            // A cool ink edge on the dark side; the top-facing rim catches
+            // a narrow warm highlight. No camera-facing specular pinpricks.
+            half edge=1-smoothstep(.08,.37,facing);
+            lit*=1-.32*edge;
+            lit+=half3(.17,.151,.106)*edge*smoothstep(.09,.64,light);
+            #ifndef UNITY_COLORSPACE_GAMMA
+            lit=GammaToLinearSpace(saturate(lit));
+            #endif
+            if (_Gait>-.5)
+            {
+                half4 crest=tex2D(_Sign,i.badge.xy);
+                float2 bounds=abs(i.badge.xy-.5);
+                half seal=1-smoothstep(.43,.50,max(bounds.x,bounds.y));
+                lit=lerp(lit,crest.rgb,seal*crest.a*smoothstep(.25,.7,i.badge.z));
+            }
+            lit+=_Action.y*half3(.34,.128,.036);
             return lit*(1-.32*_Dim);
         }
         half4 regular(Input i) : SV_Target { return half4(paint(i),1); }
