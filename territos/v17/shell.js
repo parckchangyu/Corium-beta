@@ -2733,7 +2733,7 @@ const CampaignMissions=(()=>{
     ['수송로 차단','적 수송 2회 차단','코리움을 운반 중인 적 트루퍼 2기를 처치하세요','6라운드부터 중앙을 호위하며 적의 수송로를 끊으세요. 9라운드부터 기습에 대비하세요',2,(_,m)=>m.convoy],
     ['숲의 눈','중앙 입고 240','중앙 대형 광산에서 코리움 240을 운반하세요','적 저격수는 장애물 너머를 노립니다. 중앙 두 채굴 칸 중 사선 밖에 있는 쪽을 엄호하세요',240,s=>s.richDeposits[0]],
     ['빈틈을 찾아','적 엘리트 2기 처치','적 엘리트 2기를 처치하세요','공명 광산에 적이 몰리기 전에 뒤처진 적 하나에 공격을 집중하세요',2,s=>kills(s)],
-    ['세 갈래 광맥','광산 3곳 입고','세 광산에서 각각 한 번 이상 코리움을 운반하세요','10라운드부터 기습에 대비하세요. 공명 순서를 따라 수송로를 번갈아 여세요',3,(_,m)=>m.origins.size],
+    ['세 갈래 광맥','광산 3곳 입고','서로 다른 광산 3곳에서 각각 한 번 이상 코리움을 운반하세요','10라운드부터 기습에 대비하세요. 공명 순서를 따라 수송로를 번갈아 여세요',3,(_,m)=>m.origins.size],
 
     ['맥동의 경계','맥동 대응 3회','전방에 아군을 두고 아군 엘리트 전원이 맥동을 피하는 라운드를 3회 만드세요','기지 밖에 엘리트가 한 기 이상 있어야 합니다. 경보가 울리면 액션 종료 전에 위험 칸을 벗어나세요',3,(_,m)=>m.safe],
     ['이동 기지','캐리어 이동 1회','캐리어를 다른 정박지로 한 번 이동하세요','6라운드부터 중앙을 엄호하세요. 9라운드부터 기습이 예상되면 빈 정박지로 이동하세요',1,(_,m)=>m.sails],
@@ -2861,15 +2861,15 @@ function missionStrip(foe){
 function missionSurvey(n){
   const {mines,obstacles}=seasonMap(n),zone=sectorFor(n);
   const danger={none:'중앙 광산 2배',rockfall:'낙석 · 암석 차단',vein:'공명 · 채굴 가속',pulse:'맥동 · 구역 피해'};
-  const grid=Array.from({length:9},(_,i)=>'M0 '+i+'h8M'+i+' 0v8').join('');
+  const grid=Array.from({length:11},(_,i)=>'M0 '+i+'h10M'+i+' 0v10').join('');
   const reward=CampaignRewards.reward(n,prefFaction);
   const prize=profileData.master?'출격한 캡틴 조각 +1':(completedStage(n)?
     '반복 승리 · '+reward.repeatXP+' XP　◇'+reward.repeat:
     '첫 승리 · '+reward.xp+' XP　◇'+reward.first+(reward.units.length?'　'+unitById(reward.units[0]).name+
       (profileData.owned[prefFaction].includes(reward.units[0])?' 보유 중':' 합류'):''));
-  return `<section class="missionSurvey"><svg viewBox="-6 -3.5 12 7" role="img" aria-label="금색 대형 광산 1곳, 보라색 소형 광산 2곳, 고정 장애물 ${obstacles.length}개">
-      <g transform="matrix(.71 .40 -.71 .40 0 -3.2)">
-        <rect width="8" height="8" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width=".1"/>
+  return `<section class="missionSurvey"><svg viewBox="-6 -3.5 12 7" role="img" aria-label="금색 대형 광산 1곳, 보라색 소형 광산 4곳, 고정 장애물 ${obstacles.length}개">
+      <g transform="matrix(.568 .32 -.568 .32 0 -3.2)">
+        <rect width="10" height="10" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width=".1"/>
         <path d="${grid}" stroke="currentColor" stroke-opacity=".33" stroke-width=".055"/>
         ${obstacles.map(([x,y])=>`<rect x="${x+.07}" y="${y+.07}" width=".86" height=".86" fill="currentColor"/>`).join('')}
         ${mines.map(([x,y],i)=>`<rect x="${x}" y="${y}" width="1" height="1" fill="${i?'#d6a9ff':'#fff1b7'}" stroke="#441e6d" stroke-width=".12"/>`).join('')}
@@ -3373,7 +3373,7 @@ function costDifference250(s){
   const ledger=s.spending250;
   if(!Array.isArray(ledger)||ledger.length!==2||!ledger.every((row,i)=>
     row?.length===4&&row.every(n=>Number.isFinite(n)&&n>=0)&&row.reduce((a,b)=>a+b,0)===s.coriumSpent?.[i]))return null;
-  const names=['트루퍼 생산','엘리트 출격','손패 교체','트루퍼 강화'];
+  const names=['분대 생산','엘리트 출격','손패 교체','분대 강화'];
   const advice=['생산 전에 귀환로에 경계를 세워 보세요','후반에는 추가 출격 비용을 아껴 보세요',
     '조합이 맞지 않으면 먼저 무료 교체를 활용하세요','승리 목표가 가까우면 강화를 한 턴 늦춰 보세요'];
   const gaps=ledger[0].map((n,i)=>n-ledger[1][i]);
@@ -3542,7 +3542,7 @@ function showBattleReport(pane){
     <div class="reportBody"><section><h3>전투 요약</h3><div class="reportScroll" role="region" aria-label="전투 요약 통계" tabindex="0">${state.receipt?reportReward(state.receipt):state.rewardFailed?'<button id="retryReward">보상 저장 재시도</button>':state.settling?'보상 저장 중':''}
     <p class="reportNote">${descriptionLines(note)}</p>${CampaignMissions.result(state)}<table class="matchTotals"><thead><tr><th>아군 · ${home.faction}</th><td></td><th>적군 · ${away.faction}</th></tr></thead><tbody>${rows.map(metric).join('')}</tbody></table></div></section>
     <section class="squadReport"><div class="reportSwitch"><h3>스쿼드 기록</h3><div>${['아군','적군'].map((label,i)=>`<button type="button" data-report-side="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div></div><div class="reportRoster reportScroll" role="region" aria-label="엘리트별 전투 기록" tabindex="0"></div></section></div></article>`;
-  const statuses={active:'생존',fallen:'전투 불능 · 귀환',recalled:'철수',reserve:'미출격'};
+  const statuses={active:'생존',fallen:'전사',recalled:'철수',reserve:'미출격'};
   function roster(side){
     const entries=report.sides[side].roster;
     for(const b of pane.querySelectorAll('[data-report-side]'))b.setAttribute('aria-pressed',String(+b.dataset.reportSide===side));

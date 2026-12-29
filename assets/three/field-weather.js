@@ -1,13 +1,13 @@
 // Render-side history only. Coordinates are grid x/y until vertices are emitted.
-import {firstBoot,bootBeats,retreatPrint} from './walk-cycle.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {breeze} from './battle-life.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {firstBoot,bootBeats,retreatPrint} from './walk-cycle.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {breeze} from './battle-life.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
 const {sin,cos,PI,abs}=Math;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const fract=x=>x-Math.floor(x);
 const noise=n=>fract(sin(n*127.1+41.81)*43758.5453);
 // Grid centers stop at 0 and 7. The outside boot still lands inside its tile.
 const valid=(p,margin=0)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&
-  p.x>=-margin&&p.x<=7+margin&&p.y>=-margin&&p.y<=7+margin;
+  p.x>=-margin&&p.x<=9+margin&&p.y>=-margin&&p.y<=9+margin;
 // Linear-light gains on the lower part of the sculpt. Neutral on display stands.
 // The hemi affects lit materials. The hem tint also reaches baked, unlit GLBs.
 const reflected=[
@@ -84,9 +84,9 @@ function activityWeather(i,s,t,region,stain,lift,wind){
     const p=ship.g.position;
     for(let j=0;j<5;j++){
       const q=(t*1.69+.41*j)%1,d=.48+q*.45,a=2.4*j+side;
-      const x=p.x+3.5+cos(a)*d,y=p.z+3.5+sin(a)*d;
+      const x=p.x+((i.boardSize??8)-1)/2+cos(a)*d,y=p.z+((i.boardSize??8)-1)/2+sin(a)*d;
       // The coastal sea plane is lower than a cell. Skip off-field samples.
-      if(x<-.46||y<-.46||x>7.46||y>7.46)continue;
+      if(x<-.46||y<-.46||x>(i.boardSize??8)-.54||y>(i.boardSize??8)-.54)continue;
       lift(x,y,.07+.19*q,.084,.043,color,power*.65*sin(q*PI),a+.25);
     }
   }
@@ -317,7 +317,7 @@ export function bendTufts(material,uniforms){
 
 // Two reusable batches. Each quad follows the ground at all four corners or
 // lies in the camera plane. No new canvas, scene pass, texture or per-mark draw.
-function batch(T,group,capacity,name,air){
+function batch(T,group,capacity,name,air,mid=3.5){
   const geo=new T.BufferGeometry(),indices=[];
   const xyz=new T.BufferAttribute(new Float32Array(capacity*12),3).setUsage(T.DynamicDrawUsage);
   const rgba=new T.BufferAttribute(new Float32Array(capacity*16),4).setUsage(T.DynamicDrawUsage);
@@ -327,6 +327,7 @@ function batch(T,group,capacity,name,air){
   mat.forceSinglePass=true;
   const mesh=new T.Mesh(geo,mat);mesh.name=name;mesh.frustumCulled=false;mesh.renderOrder=air?4:1;
   mesh.userData.ownGeometry=mesh.userData.ownMaterial=true;group.add(mesh);
+  if(!air&&group.scale)mesh.scale.set(1/group.scale.x,1,1/group.scale.z);
   let count=0;const col=new T.Color();
   function quad(x,y,z,ax,ay,az,bx,by,bz,color,opacity,ground){
     if(count>=capacity||opacity<.018)return;
@@ -334,7 +335,7 @@ function batch(T,group,capacity,name,air){
     for(let j=0;j<4;j++){
       const u=j===0||j===3?-1:1,v=j<2?-1:1;
       const px=x+ax*u+bx*v,pz=z+az*u+bz*v;
-      xyz.setXYZ(k+j,px,y+ay*u+by*v+(ground?ground(px+3.5,pz+3.5):0),pz);
+      xyz.setXYZ(k+j,px,y+ay*u+by*v+(ground?ground(px+mid,pz+mid):0),pz);
       rgba.setXYZW(k+j,col.r,col.g,col.b,clamp(opacity));
     }
   }
@@ -350,15 +351,16 @@ function batch(T,group,capacity,name,air){
 }
 
 export function createWeather(T,i,ground){
+  const mid=((i.boardSize??8)-1)/2;
   // Air shares miniature depth so a vent above the hull stays visible. The
   // ground color pass is composited underneath every opaque actor pixel.
   const record=groundHistory(),haze=batch(T,i.actors,LIMITS.air,'Drift and exhaust',true);
-  const ink=batch(T,i.ground,1450,'Battle wear',false),r=new T.Vector3(),up=new T.Vector3(),point=new T.Vector3();
+  const ink=batch(T,i.ground,1450,'Battle wear',false,mid),r=new T.Vector3(),up=new T.Vector3(),point=new T.Vector3();
   const wind=i.wind;
   let report={},used=0,cap;
   const stain=(x,y,w,h,a,c,o)=>{
     const u=cos(a),v=sin(a);
-    ink.quad(x-3.5,.014,y-3.5,w*u,0,w*v,-h*v,0,h*u,c,o,ground);
+    ink.quad(x-mid,.014,y-mid,w*u,0,w*v,-h*v,0,h*u,c,o,ground);
   };
   function fleck(x,y,z,w,h,c,alpha,a=0){
     if(used>=cap||alpha<.025)return;
@@ -368,7 +370,7 @@ export function createWeather(T,i,ground){
     used++;
   }
   function lift(x,y,altitude,w,h,c,alpha,a){
-    if(used<cap)fleck(x-3.5,ground(x,y)+altitude,y-3.5,w,h,c,alpha,a);
+    if(used<cap)fleck(x-mid,ground(x,y)+altitude,y-mid,w,h,c,alpha,a);
   }
   function drawTrace(m,round,t,region){
     const {x,y,at,seed,kind}=m,age=t-at;
@@ -436,7 +438,7 @@ export function createWeather(T,i,ground){
     const audible=!s.pause&&s.winner==null&&['command','action'].includes(s.phase);
     const emit=(kind,p,faction)=>{
       if(!audible||typeof globalThis.audio!=='function')return;
-      globalThis.audio('field/'+kind,{x:p.x+3.5,y:p.z+3.5,faction});
+      globalThis.audio('field/'+kind,{x:p.x+mid,y:p.z+mid,faction});
     };
     if(audible)globalThis.CoriumAudio?.weather?.(t,w.power,r.x*w.x+r.z*w.z);
     for(const [u,row] of i.actorsByUnit){
@@ -496,13 +498,13 @@ export function createWeather(T,i,ground){
       if(visible){
         const count=low?6:16;
         for(let j=0;j<count;j++){
-          const q=fract(j*.618+t/(3.2+noise(j)*2.5)),x=noise(j+1)*7+q*1.15-.55,z=noise(j+82)*7+q*.53;
+          const q=fract(j*.618+t/(3.2+noise(j)*2.5)),x=noise(j+1)*2*mid+q*1.15-.55,z=noise(j+82)*2*mid+q*.53;
           const a=region===2?.026:.019;
-          fleck(x-3.5,ground(x,z)+.076+sin(PI*q)*(.11+.22*noise(j)),z-3.5,a*(1+w.power),a*.61,dust[region],
+          fleck(x-mid,ground(x,z)+.076+sin(PI*q)*(.11+.22*noise(j)),z-mid,a*(1+w.power),a*.61,dust[region],
             (.29+.58*w.power)*sin(PI*q),region===2?7*q:sin(q*4+j)*.46);
         }
       }
-      if(visible&&!low&&!(i.pacing?.step>0))marginWeather(region,e.stage,t,w,fleck);
+      if(visible&&!low&&!(i.pacing?.step>0))marginWeather(region,e.stage,t,w,(x,y,z,...args)=>fleck(x*i.boardSize/8,y,z*i.boardSize/8,...args));
       report={history:traces.length,footfalls:steps.length,gust:w.power};
     }else{record.reset();report={}}
     report.ground=ink.flush();report.air=haze.flush();

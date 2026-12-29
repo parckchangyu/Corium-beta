@@ -141,7 +141,7 @@ const vertexShader=`
   }`;
 const fragmentShader=`
   #if REGION == 2
-    uniform vec3 deposits[3];
+    uniform vec3 deposits[5];
     varying float violet;
   #endif
   uniform sampler2D viewA,viewB;
@@ -182,7 +182,7 @@ const fragmentShader=`
       // Short reflected light on the moss under the actual ore. No fixed
       // mine locations in the diffuse plates, including during an ebb.
       float spill=0.;
-      for(int j=0;j<3;j++){
+      for(int j=0;j<5;j++){
         vec2 delta=land-deposits[j].xy;
         float falloff=max(0.,1.-dot(delta,delta)*(j==0?1.06:1.86));
         spill+=deposits[j].z*falloff*falloff;
@@ -297,7 +297,7 @@ export function grovePlants(surface){
   return {positions,colors,bend,indices,shadows};
 }
 
-import {grassGLSL} from './field-weather.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {grassGLSL} from './field-weather.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
 function mountUnderstory(T,ground,surface,t,ownMesh,wind){
   const p=grovePlants(surface),g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(p.positions,3));
@@ -355,7 +355,7 @@ export function mount(T,root,i,e,style,ownMesh,markMineFloor){
   },undefined,()=>{});
   const u={atlasA:{value:new T.Vector4()},atlasB:{value:new T.Vector4()},viewA:{value:null},viewB:{value:null},axisA:{value:new T.Vector2()},axisB:{value:new T.Vector2()},
     blend:{value:0},t:{value:0},base:{value:new T.Color(style.soil)},loaded:{value:0}};
-  if(id===2)u.deposits={value:Array.from({length:3},()=>new T.Vector3())};
+  if(id===2)u.deposits={value:Array.from({length:5},()=>new T.Vector3())};
   const m=new T.ShaderMaterial({uniforms:u,defines:{REGION:id},vertexShader,fragmentShader,toneMapped:false});
   const geo=terrainGeometry(T,e.stage);
   const mesh=ownMesh(i.ground,geo,markMineFloor(i,m));mesh.name='S1 '+key+' / ground';
@@ -403,10 +403,10 @@ export function mount(T,root,i,e,style,ownMesh,markMineFloor){
     u.loaded.value=shown>=0?1:0;u.blend.value=mixViews?w:0;
     u.t.value=e.reduced?0:time;
     if(id===2){
-      for(let j=0;j<3;j++){
+      for(let j=0;j<5;j++){
         const ore=e.state?.mines?.[j],active=e.state?.environment?.current===j;
         const power=(j===0?.86:.57)+(active?.31:0);
-        u.deposits.value[j].set((ore?.[0]??0)-3.5,(ore?.[1]??0)-3.5,ore?power:0);
+        u.deposits.value[j].set(((ore?.[0]??0)-(i.boardSize-1)/2)*8/i.boardSize,((ore?.[1]??0)-(i.boardSize-1)/2)*8/i.boardSize,ore?power:0);
       }
     }
     haze.visible=!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false;

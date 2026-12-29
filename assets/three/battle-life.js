@@ -365,8 +365,8 @@ export function idleTransition(memory,plan,deployment,now,channel){
 // Motion of fabric on a single-piece scanned rig. Use smooth zones on the
 // original rear silhouette, never the face, boots or front equipment.
 // Values are rig-local offsets, sampled directly, including after a seek.
-export function secondary(id,p,now,yaw){
-  const w=breeze(now,p.x-3.5,p.y-3.5);
+export function secondary(id,p,now,yaw,mid=3.5){
+  const w=breeze(now,p.x-mid,p.y-mid);
   const strength=id[0]==='A'?1:id[0]==='B'?.65:id[0]==='M'?.18:.45;
   const gust=sin(now*5.3+Number(id.slice(1)))*.006+.041;
   const stride=p.moving?sin(PI*clamp(p.progress??.5)):0;
@@ -385,9 +385,9 @@ export function shadeCloth(shader,drift){
   `);
 }
 
-export {forcedFrame} from './forced-motion.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-export {recordStatusStart,recordShieldBreak} from './status-motion.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-export {recordVolley} from './volley-motion.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-export {recordCombatBeat} from './combat-rest.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-export {commandTurn,fieldPivot,fieldPositions,faceNearest} from './field-direction.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-export {retreatStep} from './walk-cycle.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+export {forcedFrame} from './forced-motion.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+export {recordStatusStart,recordShieldBreak} from './status-motion.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+export {recordVolley} from './volley-motion.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+export {recordCombatBeat} from './combat-rest.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+export {commandTurn,fieldPivot,fieldPositions,faceNearest} from './field-direction.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+export {retreatStep} from './walk-cycle.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';

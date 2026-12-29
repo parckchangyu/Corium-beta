@@ -1,13 +1,13 @@
-export {crewTraffic,crewAwareness} from './crew-motion.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-export {makeSquire,poseSquire} from './monarch-squire.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {finishField} from './field-finish.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-export {returnPath} from './field-finish.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {drawImpacts} from './impact-art.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {fitting} from './armament.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {stageArrivals} from './deployment.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-export {flight} from './deployment.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {sculpture,surface} from './skill-sculptures.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+export {crewTraffic,crewAwareness} from './crew-motion.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+export {makeSquire,poseSquire} from './monarch-squire.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {finishField} from './field-finish.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+export {returnPath} from './field-finish.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {drawImpacts} from './impact-art.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {fitting} from './armament.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {stageArrivals} from './deployment.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+export {flight} from './deployment.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {sculpture,surface} from './skill-sculptures.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.
@@ -60,9 +60,9 @@ function royalCells(scene,walker){
   const priority=m=>m.kind==='standard'?3:m.follow||m.kind&&m.kind!=='move'?2:1;
   for(const m of scene.royalMarks||[]){
     if(!(m.round<=scene.round)||!Number.isInteger(m.x)||!Number.isInteger(m.y)||
-        m.x<0||m.x>7||m.y<0||m.y>7)continue;
+        m.x<0||m.x>=(scene.boardSize??8)||m.y<0||m.y>=(scene.boardSize??8))continue;
     if(walker&&(m.side!==walker.side||m.owner===walker.id))continue;
-    const k=m.side*64+m.y*8+m.x,old=tiles.get(k);
+    const k=m.side*128+m.y*10+m.x,old=tiles.get(k);
     if(!old||priority(m)>priority(old))tiles.set(k,m);
   }
   return tiles;
@@ -533,7 +533,7 @@ export function stageSkills(state,time,paint,actors,put,seen){
       break;
     }
     case 'wall':
-      if(!state.wallCells||state.wallCells.has(z.y*8+z.x))wall(p,age);
+      if(!state.wallCells||state.wallCells.has(z.y*(state.boardSize??8)+z.x))wall(p,age);
       break;
     case 'bomb':{
       const cue=cues.findLast(c=>c.phase==='release'&&c.id==='FB02'&&c.side===side&&c.x===z.x&&c.y===z.y&&c.at<=time);
@@ -598,7 +598,7 @@ export function stageSkills(state,time,paint,actors,put,seen){
   if(state.royalMarks?.length){
     const marks=royalCells(state);
     for(const [key,m] of marks){
-      const shared=marks.has(key^64),tint=m.tint??0;
+      const shared=marks.has(key^128),tint=m.tint??0;
       const p=point(m.x,m.y,.08);
       if(shared)p.x+=m.side?.205:-.205;
       put(m.side?'royalRival':'royalTrail',p,shared?.65:1,0,0,0,tint);

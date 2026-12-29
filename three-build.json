@@ -1,7 +1,7 @@
 {
-  "source": "c15bb6f8af85ca20d164b447cac0a09b89de2984",
+  "source": "0bfef9b171f2fb9004995345729f8ab3af666382",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.786",
+  "version": "1.796",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -249,5 +249,17 @@
   "dotPixels": {
     "portraits": 64,
     "tokens": 224
+  },
+  "corps": {
+    "models": 84,
+    "board": 10,
+    "mines": 5,
+    "roles": 7,
+    "groupSizes": [
+      3,
+      2,
+      1
+    ],
+    "eliteRevival": false
   }
 }

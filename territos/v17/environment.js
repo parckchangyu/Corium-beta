@@ -5,7 +5,7 @@ const RegionEnvironment=(()=>{
     const durability=1;
     if(kind==='rockfall')rules.hits=durability;
     const rocks=obstacles.map(([x,y])=>({x,y,hp:durability,maxHP:durability}));
-    return {kind,rules,seed:seed>>>0,roundSeen:0,resolved:0,rocks,durability,order:[0,1,2],
+    return {kind,rules,seed:seed>>>0,roundSeen:0,resolved:0,rocks,durability,order:Array.from({length:state?.mines?.length||5},(_,i)=>i),
       current:null,next:null,warning:null,revision:0,cues:[]};
   }
   function pick(env,length){
@@ -19,18 +19,19 @@ const RegionEnvironment=(()=>{
     if(sound)audio(sound,position);
   }
   function connected(mines,obstacles){
-    const blocked=new Set([...mines,...obstacles].map(([x,y])=>y*8+x));
-    let first=0;while(first<64&&blocked.has(first))first++;
-    if(first===64)return false;
+    const n=mines.length===3?8:10;
+    const blocked=new Set([...mines,...obstacles].map(([x,y])=>y*n+x));
+    let first=0;while(first<n*n&&blocked.has(first))first++;
+    if(first===n*n)return false;
     const open=[first],seen=new Set(open);
     for(let i=0;i<open.length;i++){
-      for(const {x,y} of neighbors(open[i]%8,open[i]>>3)){
-        const key=y*8+x;
-        if(x<0||x>7||y<0||y>7||blocked.has(key)||seen.has(key))continue;
+      for(const {x,y} of neighbors(open[i]%n,Math.floor(open[i]/n))){
+        const key=y*n+x;
+        if(x<0||x>=n||y<0||y>=n||blocked.has(key)||seen.has(key))continue;
         open.push(key);seen.add(key);
       }
     }
-    return seen.size===64-blocked.size&&mines.every(([a,b])=>neighbors(a,b).some(({x,y})=>x>=0&&x<8&&y>=0&&y<8&&seen.has(y*8+x)));
+    return seen.size===n*n-blocked.size&&mines.every(([a,b])=>neighbors(a,b).some(({x,y})=>x>=0&&x<n&&y>=0&&y<n&&seen.has(y*n+x)));
   }
   function drop(env){
     if(env.rocks.filter(r=>r.at!=null).length>=env.rules.max)return false;
@@ -38,10 +39,10 @@ const RegionEnvironment=(()=>{
     for(const cells of state.mineFaces||[])for(const p of cells)reserved.add(cellKey(p));
     for(const u of [...state.troops,...state.captains])if(targetAlive(u))reserved.add(cellKey(u));
     for(const k of state.wallCells)reserved.add(k);
-    const walls=Array.from(state.wallCells,k=>[k%8,k>>3]);
+    const n=fieldSize(),walls=Array.from(state.wallCells,k=>[k%n,Math.floor(k/n)]);
     const choices=[];
-    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-      if(valid(x,y)&&!reserved.has(y*8+x))choices.push([x,y]);
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      if(valid(x,y)&&!reserved.has(y*n+x))choices.push([x,y]);
     }
     while(choices.length){
       const [tile]=choices.splice(pick(env,choices.length),1);
@@ -60,16 +61,16 @@ const RegionEnvironment=(()=>{
     if(env.kind==='rockfall'&&r%rule.period===0){
       for(let i=0;i<rule.count;i++)if(!drop(env))break;
     }else if(env.kind==='vein'){
-      if(r===1)for(let i=2;i>0;i--){const j=pick(env,i+1);[env.order[i],env.order[j]]=[env.order[j],env.order[i]]}
-      const i=Math.floor((r-1)/rule.period)%3;
+      if(r===1)for(let i=env.order.length-1;i>0;i--){const j=pick(env,i+1);[env.order[i],env.order[j]]=[env.order[j],env.order[i]]}
+      const i=Math.floor((r-1)/rule.period)%env.order.length;
       if(env.current!==env.order[i]){
         if(env.current!=null){const [x,y]=state.mines[env.current];cue(env,'ebb',{x,y})}
-        env.current=env.order[i];env.next=env.order[(i+1)%3];
+        env.current=env.order[i];env.next=env.order[(i+1)%env.order.length];
         const [x,y]=state.mines[env.current];cue(env,'bloom',{x,y});
       }
     }else if(env.kind==='pulse'&&r%rule.period===0){
       const size=rule.size;
-      env.warning={x:pick(env,9-size),y:pick(env,9-size),size};
+      env.warning={x:pick(env,fieldSize()+1-size),y:pick(env,fieldSize()+1-size),size};
     }
   }
   function inside(p,area=state.environment.warning){
@@ -83,7 +84,7 @@ const RegionEnvironment=(()=>{
     for(const u of [...state.captains,...state.troops]){
       if(!targetAlive(u)||!inside(u,area))continue;
       const key=u.id?'curhp':'hp',before=u[key];
-      u[key]=Math.max(0,before-env.rules.damage);
+      if(u.members)TrooperCorps.hurt(u,env.rules.damage,center);else u[key]=Math.max(0,before-env.rules.damage);
       if(before===u[key])continue;
       u.impact={at:state.elapsed,sx:center.x,sy:center.y};
       damageReceipt(u).amount+=before-u[key];globalThis.CoriumVitals?.add(state,u,u[key]-before);

@@ -1,5 +1,5 @@
-import {breeze} from './battle-life.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {characterFor} from './elite-character.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {breeze} from './battle-life.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {characterFor} from './elite-character.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
 
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 const beat=(t,a,b,c)=>smooth((t-a)/(b-a))*(1-smooth((t-b)/(c-b)));
@@ -18,7 +18,7 @@ function nearby(env,u,x,y,now){
    const half=c.type==='pulse'?((c.size??1)-1)/2:0;
    const dx=c.x+half-x,dz=c.y+half-y,d=Math.hypot(dx,dz);
    if(!(d<3))continue;
-   const cell=c.y*8+c.x;
+   const cell=c.y*10+c.x;
    if(best&&(age>best.age||age===best.age&&(d>best.d||d===best.d&&cell>=best.cell)))continue;
    best={kind:c.type,age,life,dx,dz,d,cell};
  }
@@ -33,7 +33,7 @@ export function fieldAlert(id,u,p,now,battle,add,tracking=false){
     u.live===false||u.hidden||u.curhp<=0||u.entryAt>now||u.deployedAt>now||
     p.moving||p.lookAhead||p.miss||p.field===false)return;
  const x=p.x??u.x,y=p.y??u.y,yaw=p.yaw??0;
- if(!Number.isFinite(now)||!Number.isFinite(yaw)||!(x>=0&&x<=7&&y>=0&&y<=7))return;
+ if(!Number.isFinite(now)||!Number.isFinite(yaw)||!(x>=0&&x<=(battle.boardSize??8)-1&&y>=0&&y<=(battle.boardSize??8)-1))return;
  const cos=Math.cos(yaw),sin=Math.sin(yaw),house=id[0];
  const lag=.014*part.period,force=1.18-.07*part.period;
  const cue=nearby(env,u,x,y,now);
@@ -63,7 +63,7 @@ export function fieldAlert(id,u,p,now,battle,add,tracking=false){
  // The same front that bends the grass and hem reaches each miniature at
  // its own world position. Let a nearby flash smoothly take over the gaze.
  if(tracking&&!weight)return;
- const wind=breeze(Math.max(0,now-lag),x-3.5,y-3.5);
+ const mid=((battle.boardSize??8)-1)/2,wind=breeze(Math.max(0,now-lag),x-mid,y-mid);
  const gust=force*smooth((wind.power-.73)/.22)*(1-smooth(2*weight));
  if(!weight&&!gust)return;
  const cross=(wind.z*sin-wind.x*cos)/wind.power;

@@ -118,7 +118,7 @@ function createFieldSignals(landing){
     while(field[cellKey(at)]>0&&!seen.has(cellKey(at))){
       if(rivals.some(u=>trooperCanReach(at,u)))break;
       seen.add(cellKey(at));
-      const step=d=>neighbors(at.x,at.y).find(p=>p.x>=0&&p.y>=0&&p.x<8&&p.y<8&&d[cellKey(p)]===d[cellKey(at)]-1);
+      const step=d=>neighbors(at.x,at.y).find(p=>p.x>=0&&p.y>=0&&p.x<fieldSize(s)&&p.y<fieldSize(s)&&d[cellKey(p)]===d[cellKey(at)]-1);
       let next=step(field);
       if(next&&blocked.has(cellKey(next))){
         detour??=buildOreDistances(goals,blocked);
@@ -246,7 +246,7 @@ function createFieldSignals(landing){
         }
         ink(crossed?'#ffe291':'#ffa475',crossed?2.6:late?1.75+shade:1.3);
         if(!crossed)continue;
-        danger.push(x+y*8);
+        danger.push(x+y*fieldSize(s));
         const stop=route.at(-1);
         if(x===stop.x&&y===stop.y){
           info.exposedEnd=cellKey(stop);
@@ -287,7 +287,7 @@ function createFieldSignals(landing){
   const teamColors=['#6ce1e8','#ff8f70'];
   let displayKey, displayScene;
   function anglePoint(x,y,turn) {
-    const angle=turn*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle),u=x-3.5,v=y-3.5;
+    const angle=turn*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle),u=x-(fieldSize()-1)/2,v=y-(fieldSize()-1)/2;
     return {x:(u*(c+s)+v*(s-c))*42,y:(u*(c-s)+v*(c+s))*23};
   }
   const clamp=t=>Math.max(0,Math.min(1,t));
@@ -301,7 +301,14 @@ function createFieldSignals(landing){
     const progress=ease((t-.09)/.82),pulse=Math.sin(Math.PI*t);
     return {site:leg.from+leg.delta*progress,power:pulse,lift:9*pulse*pulse,roll:.035*Math.sin(2*Math.PI*t)*leg.delta};
   }
-  function camera(w,h,showcase=false) {
+  function camera(w,h,showcase=false,n=fieldSize()) {
+    if(n===10&&!showcase){
+      const compact=h<535,top=compact?30:47,bottom=compact?15:26;
+      const left=Math.min(w*.105,compact?63:96),right=compact?13:25;
+      const fit=Math.max(.10,Math.min((w-left-right)/870,(h-top-bottom)/492));
+      const x=(left+w-right)*.5,y=(top+h-bottom)*.5+fit*12;
+      return {x,y,wideX:x,wideY:y,scale:fit/1.10,defaultZoom:1.10,introZoom:1};
+    }
     if(showcase){
       const compact=h<530, left=w*(compact ? .33 : .35);
       const scale=Math.max(.15,Math.min((w-left)*.96/960,h*.91/520));
@@ -331,7 +338,7 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
   if(scene?.phase!=='action'||scene.winner!=null||scene.matchMode==='tutorial'||
      !scene.ultimateCues?.length||globalThis.CORIUM_SKILL_PREVIEW)return;
   const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
-  const inside=p=>p?.x>=0&&p.x<=7&&p.y>=0&&p.y<=7;
+  const inside=p=>p?.x>=0&&p.x<fieldSize(scene)&&p.y>=0&&p.y<fieldSize(scene);
   let x=0,y=0,total=0;
   for(const cue of scene.ultimateCues){
     const age=time-cue.at,wing=cue.faction==='union',gate=cue.faction==='astra';
@@ -356,7 +363,7 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
         a=cue.bank.x+(a-cue.bank.x)*r;b=cue.bank.y+(b-cue.bank.y)*r;
       }
     }else if(cue.faction!=='monarch')continue;
-    x+=(a-3.5)*beat;y+=(b-3.5)*beat;total+=beat;
+    x+=(a-(fieldSize(scene)-1)/2)*beat;y+=(b-(fieldSize(scene)-1)/2)*beat;total+=beat;
   }
   if(!total)return;
   const angle=rotation*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle);
@@ -368,7 +375,8 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
   center.x+=dx*gain;center.y+=dy*gain;
 }
   function envFor(w,h,scene,number,showcase,cam,time=scene.elapsed||0) {
-    const fit=camera(w,h,showcase),leg=scene.voyages?.[0],age=leg?time-leg.at:Infinity;
+    const boardSize=fieldSize(scene),mid=(boardSize-1)/2;
+    const fit=camera(w,h,showcase,boardSize),leg=scene.voyages?.[0],age=leg?time-leg.at:Infinity;
     let rotation=(4-scene.site[0])%4;
     const reduced=!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion;
     if(!showcase&&leg&&age>=0&&age<1.2&&!reduced)rotation=-leg.from-leg.delta*ease((age-.07)/1.08);
@@ -394,9 +402,9 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
     const ox=snap(center.x+(showcase?0:cam.dx)),oy=snap(center.y+(showcase?0:cam.dy));
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const master=!!masterAPI?.modeFor(number,rotation,scene,time,reduced,showcase);
-    const surface=master?masterAPI.surface(number):TerrainRelief.visualSurface?.(number)||null;
+    const surface=master?masterAPI.surface(number,boardSize):TerrainRelief.visualSurface?.(number)||null;
     function plane(x,y){
-      const u=x-3.5,v=y-3.5;
+      const u=x-mid,v=y-mid;
       return {x:ox+42*scale*(u*(c+s)+v*(s-c)),y:oy+23*scale*(u*(c-s)+v*(c+s))};
     }
     function atHeight(x,y,z){const p=plane(x,y);p.y-=z*scale;return p}
@@ -405,7 +413,7 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
     function gridPoint(x,y){return master?plane(x,y):atHeight(x,y,surface?surface.tileHeight(x,y):gridLift/scale)}
     function gridPath(x1,y1,x2,y2){return [gridPoint(x1,y1),gridPoint(x2,y2)]}
     function tileOutline(x,y){
-      if(master)return masterAPI.regularGrid(plane,unproject).tileOutline(x,y);
+      if(master)return masterAPI.regularGrid(plane,unproject,boardSize).tileOutline(x,y);
       const z=surface?surface.tileHeight(x,y):gridLift/scale;
       return [[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]].map(([u,v])=>atHeight(u,v,z));
     }
@@ -413,13 +421,13 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
     // can cover a lower corner in screen space; they must not receive the
     // lower tile's grid lines. Clip in world XY using the inverse view ray.
     function gridSegments(x,y){
-      if(master)return masterAPI.regularGrid(plane,unproject).segments(x,y);
+      if(master)return masterAPI.regularGrid(plane,unproject,boardSize).segments(x,y);
       const corners=[[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]],z=surface?surface.tileHeight(x,y):gridLift/scale;
       const result=[];
       for(let i=0;i<4;i++){
         const A=corners[i],B=corners[(i+1)%4],dx=B[0]-A[0],dy=B[1]-A[1];
         let intervals=[[0,1]];
-        if(surface)for(let ny=Math.max(0,y-1);ny<=Math.min(7,y+1);ny++)for(let nx=Math.max(0,x-1);nx<=Math.min(7,x+1);nx++){
+        if(surface)for(let ny=Math.max(0,y-1);ny<=Math.min(boardSize-1,y+1);ny++)for(let nx=Math.max(0,x-1);nx<=Math.min(boardSize-1,x+1);nx++){
           const dz=surface.tileHeight(nx,ny)-z;if(dz<=0)continue;
           const sx=A[0]+(c-s)*dz/46,sy=A[1]+(c+s)*dz/46;
           let lo=0,hi=1;
@@ -439,17 +447,17 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
     }
     function unproject(x,y){
       const vx=(x-ox)/(42*scale),vy=(y-oy)/(23*scale);
-      return {x:3.5+((c+s)*vx+(c-s)*vy)/2,y:3.5+((s-c)*vx+(c+s)*vy)/2};
+      return {x:mid+((c+s)*vx+(c-s)*vy)/2,y:mid+((s-c)*vx+(c+s)*vy)/2};
     }
     function pickGrid(x,y){
-      if(master)return masterAPI.regularGrid(plane,unproject).pick(x,y);
+      if(master)return masterAPI.regularGrid(plane,unproject,boardSize).pick(x,y);
       if(surface){
         // Frontmost actual top along the orthographic ray wins. Each candidate
         // is a translated rigid square; visible lower edges never steal taps.
         let hit=null;
         for(const z of surface.levels){
           const p=unproject(x,y+z*scale),i=Math.floor(p.x+.5),j=Math.floor(p.y+.5);
-          if(i>=0&&i<8&&j>=0&&j<8&&surface.tileHeight(i,j)===z){hit={x:i,y:j,z};break}
+          if(i>=0&&i<boardSize&&j>=0&&j<boardSize&&surface.tileHeight(i,j)===z){hit={x:i,y:j,z};break}
         }
         // A visible riser belongs to its upper tile, never an exterior cell.
         const inside=(p,a,b)=>p>=Math.min(a,b)-1e-8&&p<=Math.max(a,b)+1e-8;
@@ -463,7 +471,7 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
         const p=unproject(x,y+surface.base*scale);
         const i=Math.round(p.x),j=Math.round(p.y);
         // No top or riser at this pixel: do not select a hidden logical cell.
-        return i>=0&&i<8&&j>=0&&j<8?{x:-1,y:-1}:{x:i,y:j};
+        return i>=0&&i<boardSize&&j>=0&&j<boardSize?{x:-1,y:-1}:{x:i,y:j};
       }
       const tile=unproject(x,y+gridLift);
       return {x:Math.round(tile.x)||0,y:Math.round(tile.y)||0};
@@ -484,7 +492,7 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
       }
       return hit;
     }
-    return {scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};
+    return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};
   }
   // Logical pieces, their hitboxes and their overlays need one projection even on a tall terrace.
   function tacticalView(terrain){return {...terrain,point:terrain.surface?terrain.point:terrain.gridPoint,pick:terrain.pickGrid}}
@@ -494,8 +502,8 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
     const outer=TerrainRelief.perimeter?.(env.stage),sn=Math.sin(a),cs=Math.cos(a);
     // The settled XY berth is unchanged. In transit, clear the decorative
     // corner ridges vertically, without changing the logical route or time.
-    const radius=5.15/(Math.abs(sn)**5+Math.abs(cs)**5)**.2;
-    const wx=3.5+radius*sn,wy=3.5+radius*cs,at=env.plane(wx,wy);
+    const mid=(fieldSize(env.state)-1)/2,radius=(mid+1.65)/(Math.abs(sn)**5+Math.abs(cs)**5)**.2;
+    const wx=mid+radius*sn,wy=mid+radius*cs,at=env.plane(wx,wy);
     const yaw=Math.PI/4-(travel.site+env.rotation)*Math.PI/2;
     const entering=env.sequence?.kind==='launch'?1-ease((env.sequence.age-.15)/1.3):0;
     at.x+=(side?1:-1)*89*entering*env.scale;
@@ -542,10 +550,10 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
     displayKey=key;
     const pick=(f,i)=>{const ids=FactionRegistry.get(f).elites;return ids[i%ids.length]};
     const line=makeStage(number), used=new Set([...line.mines,...line.obstacles].map(p=>p.join('/')));
-    const reserve=(x,y)=>{for(let radius=0;radius<8;radius++)for(let i=0;i<8;i++)for(let j=0;j<8;j++)
+    const reserve=(x,y)=>{for(let radius=0;radius<line.boardSize;radius++)for(let i=0;i<line.boardSize;i++)for(let j=0;j<line.boardSize;j++)
       if(Math.abs(x-i)+Math.abs(y-j)===radius&&!used.has(i+'/'+j)){used.add(i+'/'+j);return {x:i,y:j}}};
-    const captains=[[pick(own,0),0,3,5],[pick(own,9),0,2,6],[pick(enemy,8),1,5,2],[pick(enemy,2),1,6,2]].map(([id,side,x,y])=>({...unitById(id),...reserve(x,y),side,live:true,curhp:unitById(id).hp}));
-    const troops=[[1,5,0],[2,5,0],[4,5,0],[4,1,1],[5,1,1],[5,3,1]].map(([x,y,side],i)=>({...reserve(x,y),side,foreman:i===0||i===3,variant:i,hp:100,carry:i===2,move:0,mode:'to'}));
+    const captains=[[pick(own,0),0,3,5],[pick(own,9),0,2,6],[pick(enemy,8),1,5,2],[pick(enemy,2),1,6,2]].map(([id,side,x,y])=>({...unitById(id),...reserve(x+1,y+1),side,live:true,curhp:unitById(id).hp}));
+    const troops=[[1,5,0],[2,5,0],[4,5,0],[4,1,1],[5,1,1],[5,3,1]].map(([x,y,side],i)=>({...reserve(x+1,y+1),side,foreman:i===0||i===3,variant:i,hp:100,carry:i===2,move:0,mode:'to'}));
     displayScene={...line,teams:[own,enemy],site:[0,2],captains,troops,events:[]};
     return displayScene;
   }
@@ -1122,9 +1130,9 @@ function royalCells(scene,walker){
   const priority=m=>m.kind==='standard'?3:m.follow||m.kind&&m.kind!=='move'?2:1;
   for(const m of scene.royalMarks||[]){
     if(!(m.round<=scene.round)||!Number.isInteger(m.x)||!Number.isInteger(m.y)||
-        m.x<0||m.x>7||m.y<0||m.y>7)continue;
+        m.x<0||m.x>=fieldSize(scene)||m.y<0||m.y>=fieldSize(scene))continue;
     if(walker&&(m.side!==walker.side||m.owner===walker.id))continue;
-    const k=m.side*64+m.y*8+m.x,old=tiles.get(k);
+    const k=m.side*fieldSize(scene)**2+m.y*fieldSize(scene)+m.x,old=tiles.get(k);
     if(!old||priority(m)>priority(old))tiles.set(k,m);
   }
   return tiles;

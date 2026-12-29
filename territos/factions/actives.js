@@ -192,7 +192,7 @@ const SeasonActives=(()=>{
     }
     return cue;
   }
-  function heal(u,t,amount,s,origin=u){if(!targetAlive(t))return;const n=FieldAbilities.recoveryAmount(t,amount);if(t.id)t.curhp+=n;else t.hp+=n;globalThis.CoriumVitals?.add(state,t,n);row(s).healing+=n;if(u!==t&&u.side===t.side)globalThis.CoriumFieldUX?.credit(state,u,'healed',n);if(n){t.healedAt=state.elapsed;if(typeof DeploymentHUD!=='undefined')DeploymentHUD.heal(t,n);if(typeof SignatureFX!=='undefined')SignatureFX.heal(state,s.id,origin,t,n)}}
+  function heal(u,t,amount,s,origin=u){if(!targetAlive(t))return;const n=FieldAbilities.recoveryAmount(t,amount);if(t.id)t.curhp+=n;else if(t.members)TrooperCorps.heal(t,n);else t.hp+=n;globalThis.CoriumVitals?.add(state,t,n);row(s).healing+=n;if(u!==t&&u.side===t.side)globalThis.CoriumFieldUX?.credit(state,u,'healed',n);if(n){t.healedAt=state.elapsed;if(typeof DeploymentHUD!=='undefined')DeploymentHUD.heal(t,n);if(typeof SignatureFX!=='undefined')SignatureFX.heal(state,s.id,origin,t,n)}}
   function relocate(t,p){const from=CombatArt.position(t,state.elapsed);if(t.id){
       t.sx=from.x;t.sy=from.y;t.locomotion=null;if(t.motion&&currentCommand(t)==='move')stopMotion(t);
       if(!t.commands?.slice(t.actionIndex||0).includes('move'))t.route=[];t.passing=false;t.walkSlots=[];
@@ -690,7 +690,7 @@ function followUp(u,t,s,chain,cue,hits){
   }
   function evasionCells(u){
     // Preserve cardinal ordering when risks tie; diagonal destinations are also legal candidates.
-    return [...neighbors(u.x,u.y),...[-1,1].flatMap(dx=>[-1,1].map(dy=>({x:u.x+dx,y:u.y+dy})))].filter(p=>p.x>=0&&p.x<8&&p.y>=0&&p.y<8);
+    return [...neighbors(u.x,u.y),...[-1,1].flatMap(dx=>[-1,1].map(dy=>({x:u.x+dx,y:u.y+dy})))].filter(p=>p.x>=0&&p.x<fieldSize()&&p.y>=0&&p.y<fieldSize());
   }
   function react(u,enemies,roundStage=stage){const stage=state.matchMode==='training-mock'?state.stageId:roundStage;
     if(state.phase!=='action'||state.elapsed<(u.nextEvasionThink||0)||FieldAbilities.status(u,'C09').name!=='READY')return;

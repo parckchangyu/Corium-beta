@@ -697,8 +697,8 @@ const sandProgram=`
 `;
 const floorProgram=sandProgram+`
   uniform float coastTime,quietCore,ridgeDetail,rimPulse;
-  uniform vec4 mineral[3];
-  uniform vec4 coverRock[7];
+  uniform vec4 mineral[5];
+  uniform vec4 coverRock[16];
   uniform int liveRocks;
   #if BIO_REGION > 0
   float ridgeHash(vec2 p){
@@ -835,14 +835,14 @@ const floorProgram=sandProgram+`
     if(edge>4.24)return paint;
     float castAmount=0.;
     vec3 glow=vec3(0.);
-    for(int j=0;j<3;++j){
+    for(int j=0;j<5;++j){
       vec2 d=p-mineral[j].xy;
       float big=j==0?1.:0.;
       castAmount=max(castAmount,propShadow(d,.42+.44*big,.19+.13*big)*mineral[j].z);
       float light=max(0.,1.-dot(d,d)*mix(3.2,1.64,big));
       glow+=light*light*mineral[j].z*mineral[j].w*vec3(.32,.075,.54);
     }
-    for(int j=0;j<7;++j){
+    for(int j=0;j<16;++j){
       if(j>=liveRocks)break;
       vec2 d=p-coverRock[j].xy;
       castAmount=max(castAmount,propShadow(d,.60,.33)*coverRock[j].z);
@@ -972,15 +972,15 @@ export function finishPrism(material){
 export function mountScenery(T,i,e,ownMesh){
   const stage=e.stage,art=makeScenery(stage),grade=grades[art.variant];
   const shared={coastTime:{value:0},quietCore:{value:1},currentWind:{value:grade.wind},sapWave:{value:-1},rimPulse:{value:0}};
-  const minerals=Array.from({length:3},()=>new T.Vector4(0,0,0,0));
-  const cover=Array.from({length:7},()=>new T.Vector4(0,0,0,0));
+  const minerals=Array.from({length:5},()=>new T.Vector4(0,0,0,0));
+  const cover=Array.from({length:16},()=>new T.Vector4(0,0,0,0));
   const floor={...shared,ridgeDetail:{value:1},operationTint:{value:new T.Vector3().fromArray(grade.sun).lerp(new T.Vector3(1,1,1),.47)},
     mineral:{value:minerals},coverRock:{value:cover},liveRocks:{value:0}};
   for(const o of i.ground.children){
     const m=o.material;
     if(!o.isMesh||!m||Array.isArray(m))continue;
     const key=m.customProgramCacheKey();
-    if(key==='corium-mine-floor-v2'){
+    if(key.startsWith('corium-mine-floor-v2')){
       finishSurface(m,'field-'+art.zone,floor,'#define BIO_REGION '+art.zone+'\n'+floorProgram,
         'gl_FragColor.rgb=lightDistrict(gl_FragColor.rgb,biotopePos.xz);');
     }else if(key.startsWith('coast-pixel-v1306-')){
@@ -1028,10 +1028,11 @@ export function mountScenery(T,i,e,ownMesh){
     const bloom=zone===2&&moving&&env?.cues?.find(c=>c.type==='bloom'&&time>=c.at&&time-c.at<.87);
     shared.sapWave.value=bloom?1.18-1.4*(time-bloom.at)/.87:-1;
     const deposits=scene.mines||[];
-    for(let j=0;j<3;j++){
+    const local=q=>(q-(i.boardSize-1)/2)*8/i.boardSize;
+    for(let j=0;j<5;j++){
       const pos=deposits[j],active=env?.kind==='vein'&&env.current===j;
       const level=(j===0?.96:.68)+(active?.52:0)+(moving?.07*sin(time*1.7+j):0);
-      minerals[j].set((pos?.[0]??0)-3.5,(pos?.[1]??0)-3.5,pos?1:0,level);
+      minerals[j].set(local(pos?.[0]??0),local(pos?.[1]??0),pos?1:0,level);
     }
     const obstacles=scene.obstacles||[];
     let count=0;
@@ -1040,7 +1041,7 @@ export function mountScenery(T,i,e,ownMesh){
       const rock=env?.kind==='rockfall'?env.rocks?.find(r=>r.x===pos[0]&&r.y===pos[1]):null;
       const landed=rock?.at!=null&&!view.reduced?clamp((time-rock.at-0.42)/0.32):1;
       const strength=rock?.maxHP ? .78+.22*clamp(rock.hp/rock.maxHP):1;
-      cover[count++].set(pos[0]-3.5,pos[1]-3.5,landed*strength,landed<1?1:0);
+      cover[count++].set(local(pos[0]),local(pos[1]),landed*strength,landed<1?1:0);
     }
     floor.liveRocks.value=count;
   }

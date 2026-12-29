@@ -10,7 +10,7 @@ export function fieldStrain(id,u,p,now,battle,add,tracking=false){
  const start=entered(u),age=now-start;
  if(!Number.isFinite(age)||age<=.8)return;
  const x=p.x??u.x,y=p.y??u.y,yaw=p.yaw??0;
- if(!Number.isFinite(yaw)||!(x>=0&&x<=7&&y>=0&&y<=7))return;
+ if(!Number.isFinite(yaw)||!(x>=0&&x<=(battle.boardSize??8)-1&&y>=0&&y<=(battle.boardSize??8)-1))return;
  let ally=false,leftAt=start,nearby,flanks=0,left=0,right=0;
  for(const v of battle.captains||[]){
    if(v===u||v.hidden||entered(v)>now)continue;

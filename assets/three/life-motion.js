@@ -1,15 +1,15 @@
-import {stridePose} from './walk-cycle.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {habit,idleGesture,personalHabit,idleTransition} from './battle-life.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {collapse,outcomePose} from './final-pose.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {stridePose} from './walk-cycle.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {habit,idleGesture,personalHabit,idleTransition} from './battle-life.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {collapse,outcomePose} from './final-pose.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
 // The match owns the path and the hit frames. The rig may only move inside
 // its own footprint. All accents are sampled, never integrated per frame.
-import {characterFor,characterPose} from './elite-character.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {captainSignal,readiness,companyPose,maintenance} from './field-company.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {fieldAlert} from './field-alert.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {fieldStrain} from './field-strain.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {fieldCulture} from './field-culture.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {turnWeight,duelBeat,nearStride} from './equipment-motion.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {fitting,joinedArms} from './armament.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {characterFor,characterPose} from './elite-character.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {captainSignal,readiness,companyPose,maintenance} from './field-company.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {fieldAlert} from './field-alert.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {fieldStrain} from './field-strain.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {fieldCulture} from './field-culture.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {turnWeight,duelBeat,nearStride} from './equipment-motion.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {fitting,joinedArms} from './armament.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
 const {sin,cos,abs}=Math;
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const ease=x=>limit(x)**2*(3-2*limit(x));
@@ -56,7 +56,7 @@ function closeContact(u,battle,now){
    if(v===u||v.side!==u.side||!present(v,now)||!v.impact)continue;
    const h=v.impact,age=now-h.at;
    if(!(age>.07&&age<.69&&Number.isFinite(h.at)&&Number.isFinite(h.loss)&&h.loss>0))continue;
-   if(!(Number.isFinite(h.x)&&Number.isFinite(h.y)&&h.x>=0&&h.x<=7&&h.y>=0&&h.y<=7))continue;
+   if(!(Number.isFinite(h.x)&&Number.isFinite(h.y)&&h.x>=0&&h.x<=(battle.boardSize??8)-1&&h.y>=0&&h.y<=(battle.boardSize??8)-1))continue;
    if(h.result!=='graze'&&h.result!=='intercept'&&!(h.result==='hit'&&h.loss<v.hp*.16))continue;
    if(!present(v,h.at)||!present(u,h.at))continue;
    const d=distance2(u,h);

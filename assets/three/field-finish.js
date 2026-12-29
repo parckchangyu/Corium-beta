@@ -1,5 +1,5 @@
-import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
-import {heavyLoad} from './crew-motion.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
+import {heavyLoad} from './crew-motion.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
 // World-space follow-through. No timers, hits, RNG, audio or mutations of
 // simulation objects. Both the skill theatre and the board use this pass.
 const {sin,cos,PI}=Math;
@@ -86,7 +86,7 @@ function breach(c,t,paint,put,detail){
  const enemy=paint.hull?.(1-c.side);
  // Berths are at the outer edge, sometimes directly behind the score.
  // Mount the clamp on the inboard face and tether it to the rival hull.
- const q=enemy?span(up(enemy,.39),paint.point(3.5,3.5,.54),.38):paint.point(c.bank?.x??c.x,c.bank?.y??c.y,.89);
+ const q=enemy?span(up(enemy,.39),paint.point(paint.mid??3.5,paint.mid??3.5,.54),.38):paint.point(c.bank?.x??c.x,c.bank?.y??c.y,.89);
  if(enemy&&!paint.reduced&&t<.71){
    const home=up(enemy,.31),strength=beat(t,-.07,.16,.71);
    paint.ribbon?.(k=>span(home,q,k,.11*sin(PI*k)),.027,0xff9b53,.85*strength);

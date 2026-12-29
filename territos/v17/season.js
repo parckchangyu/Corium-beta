@@ -35,7 +35,7 @@ function seasonOpponent(faction,stage){
 const SECTORS = [
   {name:'해안 부두',terrain:'quay',mechanic:'none',music:'violet-tide',latin:'COASTAL DOCKS',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'소형 광산으로 보급을 확보하고 중앙 대형 광산의 두 배 채굴량을 노리세요'},
   {name:'적철 채석장',terrain:'quarry',mechanic:'rockfall',music:'oxide-freight',latin:'FERRIC QUARRY',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'불안정한 암반에서 낙석이 발생합니다 엘리트로 암석을 부수거나 우회하세요'},
-  {name:'수액림',terrain:'grove',mechanic:'vein',music:'sapwood-echo',latin:'SAPWOOD GROVE',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'수액을 따라 공명이 세 광산을 순환합니다 다음 광맥으로 수송대를 보내세요'},
+  {name:'수액림',terrain:'grove',mechanic:'vein',music:'sapwood-echo',latin:'SAPWOOD GROVE',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'수액을 따라 공명이 다섯 광산을 순환합니다 다음 광맥으로 수송대를 보내세요'},
   {name:'행성핵 분지',terrain:'core',mechanic:'pulse',music:'core-watcher',latin:'CORE BASIN',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'액션이 끝나기 전에 맥동 위험 구역을 벗어나세요'}
 ];
 const DECK_SIZE=5;
@@ -48,7 +48,7 @@ const missionTitle=n=>sectorFor(n).name+' · '+missionName(n);
 const padded=n=>String(n).padStart(2,'0');
 const legacyMissions=[1,2,3,6,8,9,11,13,15,20];
 const regionRules={rockfall:{period:3,count:1,hits:1,max:7},vein:{period:3,multiplier:2},pulse:{period:3,size:2,damage:30}};
-// Fixed per-stage deposits: #1 central high-yield, #2 C-side, #3 A-side.
+// Scripted lessons only. Fixed per-stage deposits: #1 central high-yield, #2 C-side, #3 A-side.
  // No rotation or relocation when a carrier changes berth or the start is randomized.
 const stageMines=[
   [[3,3],[5,2],[2,5]],
@@ -91,7 +91,29 @@ const stageObstacles=[
   [[2,3],[5,5]]
 ];
 const coverPairs={"2":[[6,1],[1,6]],"3":[[6,1],[1,6]],"4":[[6,1],[1,6]],"5":[[2,3],[5,4]],"6":[[5,1],[2,6]],"7":[[2,1],[5,6]],"8":[[6,1],[1,6]],"9":[[1,1],[6,6]],"10":[[5,1],[2,6]],"11":[[6,1],[1,6]],"16":[[6,2],[1,5]],"20":[[6,1],[1,6]]};
-function seasonMap(n){
+function seasonMap(n,training=false){
+  if(training)return {...lessonLayout(n),boardSize:8};
+  // Clockwise NW, NE, SE, SW. A half-turn exchanges the small mines in
+  // pairs. The four middle cells alternate ownership of the rich deposit.
+  // Each pair of cover positions is mirrored around the board centre.
+  const plans=[
+    [44,32,73, [14,35]], [54,23,62,[41,15,36]], [45,32,73,[42,14,51]],
+    [45,22,63,[14,24,52]], [55,23,72,[41,15,36,24]],
+    [54,22,72,[15]], [55,32,73,[41,14]], [45,23,62,[14,52]],
+    [44,22,63,[14,35]], [54,23,72,[14,24,52]],
+    [45,22,72,[15,33,52]], [44,23,62,[41,15,36]],
+    [44,32,73,[15,42,36,24]], [54,22,63,[14,52,24]],
+    [55,23,72,[41,15,52,35]],
+    [45,22,72,[15,33,52,24]], [45,23,62,[14,24,52,33]],
+    [54,32,73,[41,15,36,24]], [55,22,63,[42,14,35,24]],
+    [45,23,72,[14,24,52,33,41]]
+  ];
+  const [rich,nw,ne,cover]=plans[n-1];
+  const cell=k=>[Math.floor(k/10),k%10];
+  return {boardSize:10,mines:[rich,nw,ne,99-nw,99-ne].map(cell),
+    obstacles:cover.flatMap(k=>[cell(k),cell(99-k)])};
+}
+function lessonLayout(n){
   const mines=stageMines[n-1];
   return {mines:mines.map(p=>p.slice()),obstacles:[...stageObstacles[n-1],...(coverPairs[n]||[])].map(p=>p.slice())};
 }

@@ -1,4 +1,4 @@
-import {contactPose,hitSpan} from './impact-art.js?rev=c15bb6f8af85ca20d164b447cac0a09b89de2984';
+import {contactPose,hitSpan} from './impact-art.js?rev=0bfef9b171f2fb9004995345729f8ab3af666382';
 // Season one Tripo crews. The backpack is part of the source mesh.
 // Their worker simulation, board position and cargo count stay authoritative.
 const crewIds=['T-union','T-black_comet','T-astra'];
@@ -479,8 +479,8 @@ export function crewTraffic(units,time){
    if(!(progress>0&&progress<1))continue;
    const dx=u.x-u.ix,dy=u.y-u.iy,length=Math.hypot(dx,dy);
    if(!(length>0))continue;
-   const from=u.ix+8*u.iy,to=u.x+8*u.y;
-   const key=Math.min(from,to)*64+Math.max(from,to);
+   const from=u.ix+10*u.iy,to=u.x+10*u.y;
+   const key=Math.min(from,to)*100+Math.max(from,to);
    const row={u,dx:dx/length,dy:dy/length,progress,from,to,key};
    if(!tiles.has(to))tiles.set(to,[]);
    tiles.get(to).push(row);
@@ -681,7 +681,7 @@ export function crewAwareness(battle,time,actors,reduced=false,ships,low=false){
        for(const u of crew){
          if(!u.carry||u===target||hit.at<u.loadedAt)continue;
          const g=actors.get(u).g,p=g.position,yaw=g.rotation.y;
-         const dx=hit.x-3.5-p.x,dz=hit.y-3.5-p.z,d=Math.hypot(dx,dz);
+         const mid=((battle.boardSize??8)-1)/2,dx=hit.x-mid-p.x,dz=hit.y-mid-p.z,d=Math.hypot(dx,dz);
          if(!(d<1.85)||nearest&&(d>nearest.d||d===nearest.d&&u.serial>=nearest.serial))continue;
          const facing=Math.sign(dx*Math.cos(yaw)-dz*Math.sin(yaw));
          nearest={serial:u.serial,d,facing};

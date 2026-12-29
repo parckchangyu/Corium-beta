@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.786',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.796',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -1234,11 +1234,11 @@ globalThis.TrainingProfile=(()=>{
     {checkpoint:true,wide:true,title:'테리토스 착륙',enter:start,
       text:'코리움을 차지하려고 네 세력이 모였어요\n해안에 있는 우리 기지부터 찾아볼게요',next:'전장 둘러보기'},
     carrier(0,'아군 캐리어 찾기','해안의 파란 함선을 누르세요'),
-    {title:'이곳이 아군의 기지예요',text:'캐리어에서 병력을 내보내고\n광산에서 가져온 코리움을 보관해요',focus:'#modal .commandName',next:'상대 확인하기'},
+    {title:'이곳이 아군의 기지예요',text:'캐리어에서 병력을 내보내고\n광산에서 가져온 코리움을 보관해요',focus:'#modal .squadTitle',next:'상대 확인하기'},
     carrier(1,'적 캐리어 정찰','건너편 적 함선을 누르세요'),
-    {title:'적의 강화 현황이에요',text:'적이 전투와 채굴에 얼마나 투자했는지\n언제든 이렇게 확인할 수 있어요',left:true,focus:'#modal .enemyLevel',next:'광산 찾기'},
+    {title:'적의 강화 현황이에요',text:'적이 각 병과를 얼마나 강화했는지\n언제든 이렇게 확인할 수 있어요',left:true,focus:'#modal .squadStrip',next:'광산 찾기'},
     findMine([0],'가운데 1번 광산을 누르세요','보랏빛 결정이 코리움이에요\n전장 가운데에 가장 큰 광산이 있어요'),
-    findMine([1,2],'작은 광산도 찾아보세요','2번과 3번은 소형 광산이에요\n둘 중 한 곳을 눌러 보세요'),
+    findMine([1,2,3,4],'작은 광산도 찾아보세요','2~5번은 소형 광산이에요. 한 곳을 눌러 보세요.'),
     {title:'바닥의 선을 보세요',text:'병력은 이 선으로 나뉜 칸을 따라 움직여요\n공격할 때도 한 칸을 콕 집어 노려요',next:'시점 돌리기'},
     {checkpoint:true,restore:start,title:'전장을 돌려 보세요',focus:'#stage',
       text:'전장에 두 손가락을 대고 비튼 뒤 떼세요\n아래 회전 버튼을 눌러도 돼요',
@@ -1252,40 +1252,26 @@ globalThis.TrainingProfile=(()=>{
   ];
 
   function sendTeam(){
-    start();leader=activeTroops(0).find(t=>t.foreman);balance=state.corium[0];
+    start();leader=activeTroops(0)[0];balance=state.corium[0];
   }
   const mining=[
-    {checkpoint:true,title:'트루퍼가 출발을 기다려요',
-      text:'처음에는 대장 1기와 일반 트루퍼 2기가 있어요\n이들이 알아서 코리움을 캐고 운반해요',
-      enter:sendTeam,
-      tiles:()=>[{x:leader.x,y:leader.y,label:'대장'}],next:'채굴 칸 보기'},
-    {title:'1번 광산에는 채굴 칸이 2개예요',tiles:faces([0]),
-      text:'바닥에 광산 번호가 적힌 곳이 채굴 칸이에요\n대형 광산에서는 한 기가 한 번에 코리움 20을 실어요',next:'소형 광산 보기'},
-    {title:'2번과 3번은 한 칸씩이에요',tiles:faces([1,2]),
-      text:'소형 광산에서는 한 기가 한 번에 10을 실어요\n지금은 아군 기지에서 3번 광산이 가장 가까워요',next:'대장 따라가기'},
-    {checkpoint:true,restore:sendTeam,title:'3번 광산으로 이동 중이에요',text:'가까운 소형 광산으로 가는 경로가 이미 켜져 있어요\n트루퍼가 채굴 칸에 도착하는 걸 지켜보세요',
-      play:true,done:()=>leader.mode==='mining'},
-    {title:'대장이 채굴을 시작했어요',text:'조금만 기다려 보세요\n코리움을 다 캐면 짐을 싣고 스스로 돌아와요',
-      play:true,done:()=>leader.mode==='back'&&leader.carry>0},
-    {title:'대장이 짐을 실었어요',text:'운반 중인 코리움은 아직 쓸 수 없어요',
-      tiles:()=>[{x:leader.x,y:leader.y,label:'운반 중'}],next:'귀환 지켜보기'},
-    {title:'캐리어로 돌아가는 중',text:'대장이 짐을 내릴 때 아군 코리움 표시를 보세요',
-      focus:ore,play:true,done:()=>leader.unloadedAt!=null&&state.corium[0]>balance},
-    {title:'첫 입고 완료',text:'보유량이 늘었어요\n이제 이 코리움으로 병력을 출격시키거나 강화할 수 있어요',focus:ore,next:'채굴 경로 바꾸기'},
-    {...carrier(0,'아군 캐리어를 누르세요','이제 가운데 대형 광산에도 트루퍼를 보내 볼게요'),
-      checkpoint:true,restore(){
-        sendTeam();
-        // Recreate the first delivery with the same fixed-step mining clock.
-        for(let i=0;i<1200&&leader.unloadedAt==null;i++)tick(BATTLE_STEP);
+    {checkpoint:true,title:'채굴 분대가 출발을 기다려요',text:'소형 채굴병 3기가 한 분대로 움직여요.',
+      enter:sendTeam,tiles:()=>[{x:leader.x,y:leader.y,label:'채굴'}]},
+    {title:'1번 광산에는 채굴 칸이 2개예요',tiles:faces([0]),text:'대형 광산에서 소형 채굴병 한 기는 코리움 20을 옮겨요.'},
+    {title:'2~5번 광산에는 한 칸씩 있어요',tiles:faces([1,2,3,4]),text:'소형 광산에서는 한 기가 코리움 10을 옮겨요.'},
+    {checkpoint:true,restore:sendTeam,title:'가까운 광산으로 출발',text:'분대가 채굴 칸에 도착하는 걸 지켜보세요.',play:true,done:()=>leader.mode==='mining'},
+    {title:'채굴 시작',text:'채굴이 끝나면 스스로 돌아와요.',play:true,done:()=>leader.mode==='back'&&leader.carry>0},
+    {title:'짐을 실었어요',text:'운반 중인 코리움은 아직 쓸 수 없어요.',tiles:()=>[{x:leader.x,y:leader.y,label:'운반 중'}]},
+    {title:'캐리어로 돌아가는 중',text:'도착하면 코리움이 얼마나 늘어나는지 보세요.',focus:ore,play:true,done:()=>leader.unloadedAt!=null&&state.corium[0]>balance},
+    {title:'첫 입고 완료',text:'3기가 코리움을 10씩 가져와 총 30이 늘었어요.',focus:ore},
+    {...carrier(0,'아군 캐리어를 누르세요','연습용 채굴 분대를 한 분대 더 준비했어요.'),checkpoint:true,restore:sendTeam,
+      enter(){
+        hidePanels();
+        if(activeTroops(0).length===1){TrooperCorps.apply(0,'mining','cap');TrooperCorps.apply(0,'mining','buy')}
       }},
-    {title:'1번 경로를 켜세요',text:'운용 탭에서 광산 번호 1을 누르세요\n기존 3번 경로도 함께 유지돼요',
-      focus:'[data-mine="0"]',done:()=>state.mineSelection[0][0]},
-    {title:'두 광산으로 나뉘었어요',text:'번호 아래를 보세요\n1번에 1기, 3번에 2기가 배정됐어요\n이제 1번을 한 번 더 눌러 경로를 끄세요',
-      focus:'[data-mine="0"]',done:()=>!state.mineSelection[0][0]},
-    {title:'3번에 다시 3기를 배정했어요',text:'경로를 바꾸면 채굴 중인 아군 모두 처음부터 다시 캐요\n이미 실은 짐은 그대로 가져와요',
-      focus:'#mineRouteHint',next:'채굴 칸 살펴보기'},
-    {title:'붐비면 나눠 보내세요',enter:()=>hidePanels(),tiles:faces([2]),
-      text:'같은 칸에서 아군 4기 이상이 함께 캐면 느려져요\n그땐 다른 광산으로 가는 길도 열어 주세요'}
+    {title:'1번 광산을 켜세요',text:'배치 탭에서 1번 광산을 눌러 보세요.',focus:'[data-mine="0"]',done:()=>state.mineSelection[0][0]},
+    {title:'두 광산에 한 분대씩 배치됐어요',text:'1번을 한 번 더 눌러 경로를 끄세요.',focus:'[data-mine="0"]',done:()=>!state.mineSelection[0][0]},
+    {title:'한 광산에 두 분대가 모였어요',text:'같은 채굴 칸에서 네 분대 이상이 일하면 속도가 느려집니다.',focus:'.squadNote'}
   ];
   return {'01':landing,'02':mining};
 };
@@ -1644,64 +1630,68 @@ globalThis.AdvancedTraining=function(h){
     showCaptain(hero);
   }
   function returnCargo(t,x,y,move=0){
-    return place(t,{x,y},{mode:'back',carry:coriumMineYield(0),cargoOrigin:0,move});
+    return place(t,{x,y},{mode:'back',carry:3*coriumMineYield(0),cargoOrigin:0,move});
   }
 
-  const operations=[
-    {checkpoint:true,title:'아군 캐리어를 눌러 보세요',text:'캐리어에서 트루퍼를 생산하고 광산별로 이동 경로를 정할 수 있어요',
-      enter(){h.start()},focus:'#stage',tiles:[ship(0,'캐리어')],done:()=>popup==='carrier'},
-    {title:'트루퍼 3/3',text:'앞 숫자는 현재 인원, 뒤 숫자는 수용량이에요\n처음에는 대장 1기와 일반 트루퍼 2기가 함께 출발해요',focus:crew},
-    {title:'트루퍼가 일하는 곳',text:'광산 번호 아래 숫자가 배정 인원이에요\n경로를 정해 주면 스스로 채굴하고 캐리어로 돌아와요',
-      focus:'[data-mine] [data-assigned]',next:'교전 보기'},
-    {...run('인접하면 자동 교전','광산 근처에서 두 트루퍼가 만났어요\n별도 명령 없이 서로 공격하는 모습을 보세요',()=>worker.hp<worker.maxhp&&rival.hp<rival.maxhp),
-      speed:.4,follow:.4,enter(){
-        hidePanels();
-        worker=place(activeTroops(0).find(t=>!t.foreman),{x:4,y:4});
-        rival=place(activeTroops(1).find(t=>!t.foreman),wing);
-      }},
-    {title:'트루퍼도 반격해요',text:'트루퍼끼리는 맞서 싸워요\n피해를 받으면 바로 옆의 적 엘리트에게 한 번 반격해요',
-      html:()=>stats(['아군 체력',Math.ceil(worker.hp)+' / '+worker.maxhp],['적군 체력',Math.ceil(rival.hp)+' / '+rival.maxhp]),next:'대장 전사 상황'},
-    {title:'대장은 자동으로 충원돼요',text:'대장도 피해를 받아요\n전사하면 캐리어에서 무료로 새 대장이 나와 3/3을 유지해요',
-      enter(){activeTroops(0).find(t=>t.foreman).hp=0;replenishCrew(new Set([0]));showCarrier()},
-      focus:crew+',#score0',next:'일반 트루퍼 전사 상황'},
-    {title:'빈자리 1개를 채우세요',text:()=>`트루퍼 2/3\n코리움 ${state.economy.recruitCost}으로 한 기를 보충하세요`,
-      enter(){worker.hp=0;replenishCrew(new Set([0]));updateHUD()},
-      focus:'[data-recruit]',done:()=>count()===3},
-    {title:'다시 3/3이 됐어요',text:'수용량이 가득 차면 더 생산할 수 없어요\n인원을 더 늘리려면 캐리어를 강화하세요',focus:crew+',#score0'}
-  ];
-
-  const upgrades=[
-    {checkpoint:true,...tab('up','강화 탭을 누르세요','트루퍼 3기와 코리움 500이 있어요\n먼저 수송대를 5기로 늘려 봐요'),
-      enter(){h.start({funds:500});showCarrier()}},
-    {title:'수용량을 늘리세요',text:()=>`코리움 ${troopUpgradePrice(0,2)}으로 두 자리를 여세요`,focus:capacity,done:()=>troopCapacity(0)===5},
-    tab('ops','현재 인원은 3/5예요','새로 생긴 두 자리는 아직 비어 있어요\n운용 탭으로 돌아가세요'),
-    {title:'트루퍼 두 기를 생산하세요',text:'트루퍼 생산을 두 번 눌러 빈자리를 채우세요',focus:'[data-recruit]',done:()=>count()===5},
-    tab('up','5/5 · 수송대 완성','강화 탭에서 채굴 속도를 높여 봐요'),
-    {title:'채굴을 한 단계 올리세요',text:'채굴을 누르면 광산에서 짐을 더 빨리 실어요\n이동 속도는 그대로예요',focus:mine,done:()=>state.upgrades[0][1]===1},
-    {title:'전투를 한 단계 올리세요',text:'트루퍼가 더 오래 버티고 적 트루퍼에게 더 큰 피해를 줘요',focus:combat,done:()=>state.upgrades[0][0]===1},
-    {title:'수송대 준비 완료',text:`전투·채굴은 Lv.1부터 Lv.${CFG.carrierMaxLevel}까지 올릴 수 있어요\n강화 비용은 보유량에서 빠져요`,focus:crew+',#score0'}
-  ];
-
+  const {operations,upgrades}=(function lessons(h){
+  const active=r=>document.querySelector('[data-corps-role="'+r+'"]')?.getAttribute('aria-pressed')==='true';
+  const info=r=>TrooperCorps.info(0,r);
+  const tab=(page,title,text)=>({title,text,focus:'[data-carrier-page="'+page+'"]',done:()=>carrierPage===page});
+  return {
+    operations:[
+      {checkpoint:true,title:'아군 캐리어를 누르세요',text:'채굴 분대는 광산에서 일하고 전투 분대는 주변을 지켜요.',
+        enter(){h.start()},focus:'#stage',tiles:[h.ship(0,'캐리어')],done:()=>popup==='carrier'},
+      {title:'채굴 1 / 1',text:'지금은 소형 3기가 한 분대예요.\n앞은 현재 분대 수, 뒤는 최대 분대 수예요.',focus:'[data-corps-role="mining"]'},
+      {title:'화력을 선택하세요',text:'채굴 분대를 지킬 화력 분대를 만들어 볼게요.',focus:'[data-corps-role="fire"]',done:()=>active('fire')},
+      tab('buy','생산을 누르세요','선택한 병과의 체력과 사거리를 확인할 수 있어요.'),
+      {title:'화력 1분대를 생산하세요',text:'코리움을 써서 소형 병사 3기를 출격시켜요.',focus:'[data-recruit]',done:()=>info('fire').count===1},
+      tab('ops','배치로 돌아가세요','광산을 지키거나 적 기지를 공격할 수 있어요.'),
+      {title:'적 기지를 선택하세요',text:'화력 분대가 적 캐리어로 향해요.\n상대가 선체를 공격하면 캐리어는 반격해요.',
+        focus:'[data-corps-action="target"][data-target="5"]',done:()=>info('fire').assigned[5]===1},
+      {title:'귀환을 누르세요',text:'화력 분대가 다쳤어요. 체력이 절반 이하인 분대만 기지로 돌아와요.',
+        enter(){
+          const t=activeTroops(0).find(u=>u.role==='fire');
+          Object.assign(t,{x:5,y:8,ix:5,iy:8});TrooperCorps.hurt(t,60);
+        },focus:'[data-corps-action="recall"]',done:()=>info('fire').repairing===1},
+      {title:'정비를 지켜보세요',text:'기지에서만 잃은 병사를 보충해요.\n정비가 끝나면 배치한 곳으로 돌아가요.',
+        enter(){hidePanels()},play:true,done:()=>info('fire').repairing===0},
+      {title:'다시 3기가 모였어요',text:'전멸한 분대는 새로 생산해야 해요.\n전사한 엘리트는 다음 경기부터 출격할 수 있어요.'}
+    ],
+    upgrades:[
+      {checkpoint:true,...tab('up','업그레이드를 누르세요','채굴 분대의 정원과 규모를 바꿔 볼게요.'),enter(){h.start({funds:500});showCarrier()}},
+      {title:'분대 증원을 누르세요',text:'채굴 분대의 정원만 1에서 3으로 늘어납니다.',focus:'[data-corps-action="cap"]',done:()=>info('mining').cap===3},
+      tab('buy','생산을 누르세요','늘어난 정원에 채굴 분대를 더할 수 있어요.'),
+      {title:'채굴 1분대를 생산하세요',text:'새 분대는 다른 분대와 따로 움직여요.',focus:'[data-recruit]',done:()=>info('mining').count===2},
+      tab('up','업그레이드로 돌아가세요','두 분대를 함께 강화할게요.'),
+      {title:'규모 강화를 누르세요',text:'소형 3기에서 중형 2기로 바뀌어요.\n한 분대가 더 많은 코리움을 옮깁니다.',focus:'[data-corps-action="tier"]',done:()=>info('mining').tier===2},
+      tab('ops','배치를 누르세요','채굴 분대가 두 곳으로 나뉘는 걸 확인할게요.'),
+      {title:'1번 광산을 선택하세요',text:'분대 수를 입력할 필요 없이 선택한 곳에 고르게 나뉘어요.',
+        focus:'[data-target="0"]',done:()=>info('mining').assigned[0]===1},
+      {title:'광산 두 곳에 한 분대씩 배치됐어요',text:'후속 분대도 선택한 경로에 자동으로 배정됩니다.',focus:'[data-mine]'}
+    ]
+  };
+})(h);
+  const crewHome={x:4,y:9},crewFront={x:4,y:7};
   const reserve=[
-    {checkpoint:true,title:'손패를 여세요',text:'캐리어의 운용 탭에서 손패를 누르세요\n출격 가능한 엘리트를 볼 수 있어요',focus:'[data-hand]',
+    {checkpoint:true,title:'손패를 여세요',text:'캐리어에서 손패를 누르세요\n출격 가능한 엘리트를 볼 수 있어요',focus:'[data-hand]',
       enter(){h.start();showCarrier()},done:()=>drawer},
     {title:'첫 교환은 무료예요',text:'손패 교환을 눌러 2장을 함께 바꿔 보세요\n전투마다 처음 한 번은 무료예요',
       focus:'#shuffleBtn',done:()=>state.handExchanges[0]>0},
     {title:'출격 비용도 남겨 두세요',text:()=>`코리움 ${state.corium[0]}이 그대로예요\n두 번째부터는 손패 전체를 바꿀 때마다 코리움 ${CFG.tokenSwapCost}이 들어요`,focus:'#score0',next:'철수 연습'},
     {checkpoint:true,title:'체력이 낮은 마테오를 철수시키세요',text:'이미 아군 기지에 있어요\n마테오를 누른 채 아군 캐리어 위로 끌어 놓으세요',
-      enter(){injured(home);hidePanels()},focus:'#stage',tiles:[here(home,'철수')],
+      enter(){injured(crewHome);hidePanels()},focus:'#stage',tiles:[here(crewHome,'철수')],
       done:()=>!hero.live,choices:[['철수 시범',()=>withdrawElite(0,hero)]]},
     {title:'마테오가 손패에 돌아왔어요',text:'커맨드에서 바로 철수했으니 다음 라운드부터 재출격할 수 있어요\n다시 철수하려면 3라운드를 기다려요',
       enter(){showDrawer()},focus:'[data-deploy="U10"] .redeployWait',next:'이동 후 철수'},
-    {checkpoint:true,...mode('move','이번엔 기지 밖에 있어요','이동을 눌러 먼저 아군 기지로 돌아갈 경로를 정하세요'),enter(){injured(front)}},
-    moveTo(home,'기지로 복귀하세요','표시한 아군 정박지 칸을 누르세요\n도착할 칸에 마테오의 잔상이 생겨요'),
+    {checkpoint:true,...mode('move','이번엔 기지 밖에 있어요','이동을 눌러 먼저 아군 기지로 돌아갈 경로를 정하세요'),enter(){injured(crewFront)}},
+    moveTo(crewHome,'기지로 복귀하세요','표시한 아군 정박지 칸을 누르세요\n도착할 칸에 마테오의 잔상이 생겨요'),
     {title:'잔상을 캐리어로 끌어 놓으세요',text:'기지에 있는 잔상을 끌면 도착 후 철수를 예약해요\n다시 끌면 예약이 취소돼요',
-      enter(){hidePanels()},focus:'#stage',tiles:[here(home,'잔상')],done:()=>hero.commands.includes('withdraw'),
+      enter(){hidePanels()},focus:'#stage',tiles:[here(crewHome,'잔상')],done:()=>hero.commands.includes('withdraw'),
       choices:[['철수 예약 시범',()=>hero.commands.includes('withdraw')||planWithdraw(hero)]]},
     ready('기지로 이동한 뒤 철수할 거예요\n밀려나거나 길이 막혀 예약한 칸에 도착하지 못하면 탑승할 수 없어요'),
     run('도착 후 철수','마테오가 기지에 도착해 탑승하는 모습을 지켜보세요',()=>!hero.live&&state.round>1),
     {title:'마테오를 재출격시키세요',text:()=>`마테오를 아군 기지로 끌어 놓으세요\n재출격 비용은 코리움 ${deployCost(0,'U10')}이에요`,
-      enter(){showDrawer()},focus:'[data-deploy="U10"]',tiles:[here(home,'재출격')],done:()=>!!atBase()},
+      enter(){showDrawer()},focus:'[data-deploy="U10"]',tiles:[here(crewHome,'재출격')],done:()=>!!atBase()},
     {title:'재출격하면 체력이 가득 차요',text:'자진 철수한 마테오의 체력이 회복됐어요\n아스트라의 강제 귀환은 예외로, 귀환 당시 체력을 유지해요',
       enter(){showCaptain(atBase())},focus:'[data-health]',html:()=>stats(['철수 전',52],['재출격 후',atBase().curhp+' / '+atBase().hp])}
   ];
@@ -1712,72 +1702,74 @@ globalThis.AdvancedTraining=function(h){
   }
   const carrier=[
     {checkpoint:true,title:'기지 네 칸을 확인하세요',text:'캐리어가 정박해 있는 동안 아군 기지에서 엘리트는 공격 피해를 절반만 받고 트루퍼는 피해를 받지 않아요',
-      enter(){h.start();hero=spawn('U10',home)},tiles:()=>border(0).map(p=>here(p,'기지'))},
+      enter(){h.start();hero=spawn('U10',crewHome);
+        state.ready[1]=false;TrooperCorps.apply(1,'mining','tier');state.ready[1]=true},tiles:()=>border(0).map(p=>here(p,'기지'))},
     {title:'기지 안의 제약',text:'아군 기지 안에서는 기본 공격과 경계를 할 수 없어요\n스틸윙은 기지 보호와 보호막을 무시해요',next:'정박지 이동'},
     {title:'아군 캐리어를 선택하세요',text:'커맨드 중에 캐리어를 눌러 빈 부두로 이동을 예약할 수 있어요',
       focus:'#stage',tiles:[ship(0,'캐리어')],done:()=>popup==='carrier'},
     {title:'비어 있는 B 부두를 누르세요',text:'정박지를 옮기면 출격 위치와 트루퍼의 복귀 경로가 바뀌어요',
-      tiles:[here({x:7,y:3.5},'B 부두',sail)],done:()=>state.events.some(e=>e.type==='carrier'&&!e.side&&e.site===1)},
+      tiles:[here({x:9,y:4.5},'B 부두',sail)],done:()=>state.events.some(e=>e.type==='carrier'&&!e.side&&e.site===1)},
     ready('액션이 시작되면 B 부두로 출항해요\n기존 기지에 남은 마테오의 보호도 사라져요'),
     run('캐리어 이동 중','새 정박지 네 칸이 아군 기지가 돼요',()=>dockedSite(state,0)===1),
     {left:true,title:'적 캐리어를 눌러 보세요',text:'공격 대상을 고르기 전에 적 캐리어를 누르면 강화 단계를 볼 수 있어요',
-      enter(){state.upgrades[1]=[1,2,1];hidePanels()},focus:'#stage',tiles:[ship(1,'적 캐리어')],done:()=>popup==='enemyCarrier'},
-    {title:'적의 강화 현황',text:'적은 전투와 수용량보다 채굴을 한 단계 더 올렸어요\n수송로와 기지 중 어디를 노릴지 판단할 때 참고하세요',focus:'.enemyLevel',next:'선체 공격'},
+      enter(){hidePanels()},focus:'#stage',tiles:[ship(1,'적 캐리어')],done:()=>popup==='enemyCarrier'},
+    {title:'적의 강화 현황',text:'적은 중형 채굴 분대를 운용하고 있어요\n수송로와 기지 중 어디를 노릴지 판단할 때 참고하세요',focus:'.squadStrip',next:'선체 공격'},
     {checkpoint:true,...mode('attack','적 캐리어의 체력이 5 남았어요','지금 위치에서 선체까지 두 칸이에요\n공격을 누르세요'),
       enter(){h.start();state.carrierHP[1]=5;hero=spawn('U10',firingLane);showCaptain(hero)}},
     {left:true,title:'적 캐리어를 누르세요',text:'바닥을 누르면 그 칸을 공격해요\n적이 출항하면 선체 공격은 끝나요',
       tiles:[ship(1,'선체 공격')],done:()=>hero.order?.structure==='carrier'},
-    ready('선체가 피해를 받아도 상대의 보유 코리움은 줄지 않아요'),
+    ready('캐리어는 공격을 받으면 반격해요. 이번에는 한 번에 격침해 볼게요.'),
     run('선체 공격 중','적 캐리어의 체력을 확인하세요',()=>state.winner!==null),
     {title:'적 캐리어 격침',text:`적 캐리어 체력을 0으로 만들면 코리움을 ${money(CFG.goal)}까지 모으기 전에도 승리해요`}
   ];
 
   function central(){
-    state.mineSelection[0]=state.mines.map((v,i)=>!i);
+    state.corps[0].mining.targets=state.mines.map((v,i)=>!i).concat(false);
     distributeTroopers(0);
   }
   function escort(){
-    if(!deployElite(0,'U10',home))return false;
+    if(!deployElite(0,'U10',crewHome))return false;
     hero=atBase();
-    planMove(hero,{x:4,y:6});planAttack(hero,enemy,enemy);
+    planMove(hero,{x:4,y:8});planAttack(hero,enemy,enemy);
   }
   const investment=[
-    {checkpoint:true,title:'중앙 광산이 비었어요',text:'적이 오기 전에 수송대를 늘리세요\n트루퍼 생산을 두 번 누르세요',
+    {checkpoint:true,title:'중앙 광산이 비었어요',text:'적이 오기 전에 수송대를 늘리세요\n1분대 생산을 두 번 누르세요',
       enter(){
-        h.start();state.troops=activeTroops(0);state.upgrades[0][2]=1;central();showCarrier();
+        h.start({funds:250});state.troops=activeTroops(0);TrooperCorps.apply(0,'mining','cap');
+        central();showCarrier();carrierPage='buy';syncCarrier();
       },
-      focus:'[data-recruit]',done:()=>count()===5},
-    {...run('중앙 광산으로 출발','새로 합류한 트루퍼도 같은 경로로 움직여요\n선두가 광산에 도착하는 걸 지켜보세요',
+      focus:'[data-recruit]',done:()=>count()===3},
+    {...run('중앙 광산으로 출발','새로 합류한 채굴 분대도 같은 경로로 움직여요\n선두가 광산에 도착하는 걸 지켜보세요',
       ()=>activeTroops(0).some(t=>t.mode==='mining')),hold:true},
     {checkpoint:true,title:'수송대가 매복에 걸렸어요',
-      text:'짐을 실은 트루퍼가 한 대만 더 맞으면 쓰러져요\n호위를 보내거나 그대로 돌파하세요',
+      text:'짐을 실은 채굴 분대가 한 대만 더 맞으면 쓰러져요\n호위를 보내거나 그대로 돌파하세요',
       enter(){
         h.start({funds:200,deck:ordered('U10')});
-        state.upgrades[0][2]=1;spawnTrooper(0);spawnTrooper(0);central();
-        worker=returnCargo(activeTroops(0).find(t=>!t.foreman),4,6);
-        worker.hp=6;
-        enemy=spawn('B01',{x:4,y:4},1);
+        central();
+        worker=returnCargo(activeTroops(0)[0],4,8);
+        TrooperCorps.hurt(worker,worker.hp-6);
+        enemy=spawn('B01',{x:4,y:6},1);
         state.ready[1]=false;
-        planMove(enemy,front);planAttack(enemy,worker,worker);state.ready[1]=true;
+        planMove(enemy,crewFront);planAttack(enemy,worker,worker);state.ready[1]=true;
       },
-      tiles:[here({x:4,y:6},'수송'),here({x:4,y:4},'적')],
+      tiles:[here({x:4,y:8},'수송'),here({x:4,y:6},'적')],
       choices:[['마테오 호위',escort],['단독 돌파',()=>{}]]},
-    {title:'수송로 교전',text:'트루퍼가 캐리어까지 무사히 돌아오는지 지켜보세요',
+    {title:'수송로 교전',text:'채굴 분대가 캐리어까지 무사히 돌아오는지 지켜보세요',
       enter(){phaseAction();hidePanels()},play:true,done:()=>worker.hp<=0||state.deposits[0]>0},
     {title:()=>worker.hp>0?'호위 성공':'짐을 잃었어요',
-      text:()=>worker.hp>0?'마테오가 공격을 막아 주는 사이 트루퍼가 짐을 내렸어요':'트루퍼가 쓰러지면 실은 짐도 사라져요\n다시 지휘해서 마테오를 보내 보세요',
+      text:()=>worker.hp>0?'마테오가 공격을 막아 주는 사이 채굴 분대가 짐을 내렸어요':'채굴 분대가 쓰러지면 실은 짐도 사라져요\n다시 지휘해서 마테오를 보내 보세요',
       focus:'#score0',choices:[['다시 지휘',again(2)],['마지막 수송',()=>{}]]},
     {checkpoint:true,title:'마지막 수송대가 돌아와요',
       text:'우리 짐이 먼저 도착하면 이겨요\n지금 마테오를 출격시키면 그만큼 보유량이 줄어요',
       enter(){
-        const cargo=coriumMineYield(0);
-        h.start({funds:[CFG.goal-2*cargo,CFG.goal-cargo],deck:ordered('U10')});
-        state.upgrades[0][2]=1;
-        const [a,b]=activeTroops(0),[e]=activeTroops(1);
-        returnCargo(a,3,5,1.32);returnCargo(b,4,5,1.32);returnCargo(e,4,3,.76);
+        const cargo=3*coriumMineYield(0);
+        h.start({funds:[CFG.goal-cargo,CFG.goal-cargo],deck:ordered('U10')});
+        
+        const [a]=activeTroops(0),[e]=activeTroops(1);
+        returnCargo(a,4,7,1.32);returnCargo(e,4,2,.76);
         updateHUD();
       },
-      focus:score,choices:[['출격 보류',()=>{}],['마테오 출격',()=>deployElite(0,'U10',home)]]},
+      focus:score,choices:[['출격 보류',()=>{}],['마테오 출격',()=>deployElite(0,'U10',crewHome)]]},
     run('입고 경쟁','두 캐리어의 코리움 표시를 지켜보세요',()=>state.winner!==null),
     {title:()=>state.winner===0?'채굴 승리':'적이 먼저 목표를 달성했어요',
       text:()=>state.winner===0?'출격을 미룬 덕에 마지막 짐이 도착하자마자 승리했어요':'아군이 먼저 도착했지만 출격 비용 때문에 목표에 못 미쳤어요\n이번에는 출격을 미뤄 보세요',
@@ -2264,7 +2256,7 @@ globalThis.Training=(()=>{
     ['공격 판정','적이 들어올 칸을 읽고 예측 적중에 도전해요'],
     ['경계','경계 전후의 피해를 비교해요'],
     ['병과와 스킬','패시브와 고유 스킬을 익히고 위험에서 벗어나요',['병과별 전투와 패시브','에너지와 고유 스킬','긴급 회피']],
-    ['캐리어와 자원','캐리어를 지키고 수송을 지휘해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
+    ['캐리어와 자원','캐리어를 지키고 수송을 지휘해요',['분대 배치와 귀환','분대 증원과 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
     ['캡틴과 필살기','캡틴을 정하고 필살기를 써 봐요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
     ['실전 모의전','엘리트 5기를 편성해 초급 AI를 이기세요']
   ].map(([name,desc,lessons],i)=>{
@@ -2388,7 +2380,7 @@ globalThis.Training=(()=>{
   function field({faction='union',enemy='black_comet',deck=TrainingStarters[faction],enemyDeck=TrainingStarters[enemy],
     funds=CFG.openingCorium,round=1,sites=[0,2],mapId=1,environmentSeed=7}={}){
     cleanField();
-    startBase({mode:'tutorial',test:true,convoyTrial:session.id==='00',sites,environmentSeed,skillSides:[],campaignDifficulty:false,
+    startBase({mode:'tutorial',squadTraining:['01','02','09A','09B','09C','09D','09E'].includes(session.id),test:true,convoyTrial:session.id==='00',sites,environmentSeed,skillSides:[],campaignDifficulty:false,
       openingFunds:Array.isArray(funds)?funds:[funds,funds],enemyDeck:enemyDeck.slice(),
       deckRandom:[fixed,fixed]},mapId,{deck:deck.slice(),prefFaction:faction});
     if(!state)throw Error('Invalid training squad');
@@ -3024,9 +3016,9 @@ globalThis.FirstConvoy=function(h){
 // public terrain, and movement allowance. Enemy orders are never read.
 globalThis.DockWatch=(()=>{
   const lens=new WeakMap();
-  const key=(x,y)=>x+8*y;
+  const key=(x,y)=>x+fieldSize()*y;
   function predict(s,zone,units){
-    const solid=new Uint8Array(64),closed=new Set();
+    const solid=new Uint8Array(fieldSize()**2),closed=new Set();
     for(const [x,y] of [...s.obstacles,...s.mines])solid[key(x,y)]=1;
     for(const id of s.wallCells||[])solid[id]=1;
     for(const u of s.captains)if(u.live)closed.add(key(u.x,u.y));
@@ -3042,9 +3034,9 @@ globalThis.DockWatch=(()=>{
       for(let i=0;i<todo.length;i++){
         const k=todo[i],path=reached.get(k);
         if(path.length>=speed)continue;
-        const x=k%8,y=k>>3;
+        const x=k%fieldSize(),y=Math.floor(k/fieldSize());
         for(const [a,b] of [[x,y+1],[x-1,y],[x+1,y],[x,y-1]]){
-          if(a<0||a>7||b<0||b>7)continue;
+          if(a<0||a>=fieldSize()||b<0||b>=fieldSize())continue;
           const next=key(a,b);
           if(solid[next]||closed.has(next)||reached.has(next))continue;
           const route=[...path,{x:a,y:b}];
@@ -3078,7 +3070,7 @@ globalThis.DockWatch=(()=>{
   // load. Only the settlement event can turn a pending load into a check.
   function cargo(s){
     if(!s?.missionStats?.origins||s.matchMode!=='campaign'||s.rival||![7,15].includes(s.stageId))return null;
-    const states=[0,1,2].map(i=>s.missionStats.origins.has(i)?2:0);
+    const states=s.mines.map((_,i)=>s.missionStats.origins.has(i)?2:0);
     for(const t of s.troops)if(t.side===0&&t.hp>0&&t.carry>0&&states[t.cargoOrigin]===0){
       states[t.cargoOrigin]=1;
     }
@@ -3356,7 +3348,7 @@ function replayController({panel,q,board,range,pause,draw,resetView,format}){
   const {recordClip,roll}=createFilm(frame);
   const fmt=n=>Math.round(n).toLocaleString('ko-KR');
   const tag=n=>'R'+String(n).padStart(2,'0');
-  const cell=p=>Math.round(p.y)*8+Math.round(p.x);
+  const cell=p=>Math.round(p.y)*fieldSize()+Math.round(p.x);
   function frame(s){
     const vector=a=>[0,1].map(i=>Math.round(a?.[i]||0));
     return {
@@ -3364,7 +3356,7 @@ function replayController({panel,q,board,range,pause,draw,resetView,format}){
       goal:s.missionStats?CampaignMissions.counter(s)?.text:null,
       ore:vector(s.corium),hull:vector(s.carrierHP),rich:vector(s.richDeposits),
       deposit:vector(s.deposits),cost:vector(s.coriumSpent),loot:vector(s.plundered),
-      docks:s.site.slice(),rocks:s.obstacles.map(([x,y])=>y*8+x),
+      docks:s.site.slice(),rocks:s.obstacles.map(([x,y])=>y*fieldSize(s)+x),
       people:s.captains.filter(u=>u.live).map(u=>[u.id,u.side,cell(u),Math.ceil(u.curhp),Math.ceil(u.hp),u.deployment]),
       crew:s.troops.filter(t=>t.hp>0).map(t=>[t.side,cell(t),+!!t.carry]),
       lost:[0,1].map(i=>s.captains.filter(u=>!u.live&&u.side===i&&u.curhp<=0).length)
@@ -3544,25 +3536,26 @@ function replayController({panel,q,board,range,pause,draw,resetView,format}){
     };
     panel.addEventListener('click',e=>{if(!auto.contains(e.target)&&!chart.contains(e.target))pause()},true);
     function board(show,from){
-      const cells=Array.from({length:64},()=>make(grid,'div','rrTile'));
+      const n=fieldSize(s),cells=Array.from({length:n*n},()=>make(grid,'div','rrTile'));
+      grid.style.gridTemplate='repeat('+n+',minmax(0,1fr)) / repeat('+n+',minmax(0,1fr))';
       const square=k=>cells[k];
       for(const i of [0,1])for(const p of border(show.docks[i]))square(cell(p)).dataset.port=i;
       for(const rock of show.rocks)if(square(rock))square(rock).classList.add('rrRock');
-      for(const [i,[x,y]] of s.mines.entries())make(square(y*8+x),'i','rrMine',i+1);
+      for(const [i,[x,y]] of s.mines.entries())make(square(y*n+x),'i','rrMine',i+1);
       for(const [side,where,loaded] of show.crew){
         if(!square(where))continue;
         const worker=make(square(where),'span','rrWorker');worker.dataset.side=side;
         if(loaded)worker.classList.add('loaded');
       }
       const lineLayer=document.createElementNS(graph.namespaceURI,'svg');
-      lineLayer.setAttribute('viewBox','0 0 80 80');grid.append(lineLayer);
+      lineLayer.setAttribute('viewBox','0 0 '+(10*n)+' '+(10*n));grid.append(lineLayer);
       for(const [id,side,at,hp,total,token] of show.people){
         if(!square(at))continue;
         const before=!opening&&from.people.find(u=>u[5]===token&&u[0]===id&&u[1]===side);
         if(before&&before[2]!==at){
           const line=document.createElementNS(graph.namespaceURI,'line');
-          for(const [k,n] of [[before[2],1],[at,2]]){
-            line.setAttribute('x'+n,k%8*10+5);line.setAttribute('y'+n,Math.floor(k/8)*10+5);
+          for(const [k,point] of [[before[2],1],[at,2]]){
+            line.setAttribute('x'+point,k%n*10+5);line.setAttribute('y'+point,Math.floor(k/n)*10+5);
           }
           line.setAttribute('stroke',side?'#ffad8e':'#9ffff2');line.setAttribute('stroke-width','.72');
           if(side)line.setAttribute('stroke-dasharray','1.5 1');
@@ -3621,8 +3614,8 @@ function replayController({panel,q,board,range,pause,draw,resetView,format}){
         if(r.loot.some(Boolean))metric('약탈',r.loot.map(fmt));
         metric('선체 / 피해',r.after.hull.map((v,i)=>fmt(v)+' / '+fmt(r.hit[i])),true);
         metric('전사',r.lost.map(v=>v+'기'));
-        if(r.crewLoss)metric('트루퍼 / 화물 손실',r.crewLoss.map(([n,t])=>n+'기 / '+fmt(t)));
-        if(r.costs)for(const [k,title] of ['트루퍼 생산','엘리트 출격','손패 교체','트루퍼 강화'].entries()){
+        if(r.crewLoss)metric('분대 / 화물 손실',r.crewLoss.map(([n,t])=>n+'기 / '+fmt(t)));
+        if(r.costs)for(const [k,title] of ['분대 생산','엘리트 출격','손패 교체','분대 강화'].entries()){
           if(r.costs.some(row=>row[k]))metric(title,r.costs.map(row=>fmt(row[k])));
         }
       }

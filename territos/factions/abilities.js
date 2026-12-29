@@ -8,7 +8,7 @@ const FieldAbilities = (() => {
   }
   function settings(u){return state?.factionBalance?.[u.faction]||globalThis.CORIUM_RELEASE?.economy?.factions?.[u.faction]||FactionRegistry.get(u.faction).balance}
   function recoveryAmount(target,amount){
-    const missing=target.id?target.hp-target.curhp:target.maxhp-target.hp;
+    const missing=target.id?target.hp-target.curhp:target.members?TrooperCorps.missing(target):target.maxhp-target.hp;
     return Math.max(0,Math.min(missing,amount*(target.skillId==='PA17'?1.25:1)*(target.healingReceived??1)*(1+CoriumLead.bonus(target,"heal"))));
   }
   function emit(event,u,detail){
@@ -141,7 +141,7 @@ const FieldAbilities = (() => {
     if(s.target==='ally'||s.target==='enemy'){
       if(!target||!state.captains.includes(target)&&!state.troops.includes(target)||
         !(target.id?target.live:target.hp>0)||(target.side===side)!==(s.target==='ally'))return false;
-    }else if(!target||!Number.isInteger(target.x)||!Number.isInteger(target.y)||target.x<0||target.y<0||target.x>7||target.y>7)return false;
+    }else if(!target||!Number.isInteger(target.x)||!Number.isInteger(target.y)||target.x<0||target.y<0||target.x>=fieldSize()||target.y>=fieldSize())return false;
     return attackDistance(caster,at)<=(s.range??Infinity)&&(!s.condition||s.condition(caster,at));
   }
   function canAim(side,u,target,id,planning=false){
@@ -300,7 +300,7 @@ const EliteTraits=(()=>{
       pool.sort((a,b)=>fraction(a)-fraction(b)||FieldAbilities.key(a).localeCompare(FieldAbilities.key(b)));
       const t=pool[0];if(!t)return;
       const actual=FieldAbilities.recoveryAmount(t,amount);
-      if(t.id)t.curhp+=actual;else t.hp+=actual;globalThis.CoriumVitals?.add(state,t,actual);if(u!==t&&u.side===t.side)globalThis.CoriumFieldUX?.credit(state,u,'healed',actual);if(actual>0)t.healedAt=state.elapsed;
+      if(t.id)t.curhp+=actual;else if(t.members)TrooperCorps.heal(t,actual);else t.hp+=actual;globalThis.CoriumVitals?.add(state,t,actual);if(u!==t&&u.side===t.side)globalThis.CoriumFieldUX?.credit(state,u,'healed',actual);if(actual>0)t.healedAt=state.elapsed;
       FieldAbilities.cue(id,u,actual,t);
     }}});
   }
