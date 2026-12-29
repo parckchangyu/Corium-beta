@@ -85,9 +85,11 @@ function targets784(u,t,s){
 function resolve784(u,t,s,hits){
   const group=targets784(u,t,s),cue=feedback(u,t,s,'release'),metric=row(s);
   metric.casts++;
+  // Tier snapshots travel with the cue, even when the impact earns a level.
+  const tier=cue.tier785??0,powerScale=1+tier*.15,controlScale=1+tier*.1;
   const ops=s.actions,atk=FieldAbilities.stat(u,'atk');
   const around=(p,side)=>living().filter(v=>v!==p&&v.side===side&&inArea(p,v,1));
-  const affect=(v,effect,power,duration=4)=>status(v,{...s,effect,source:u,power,duration});
+  const affect=(v,effect,power,duration=4)=>status(v,{...s,effect,source:u,power:power*powerScale,duration});
   const shield=(v,n)=>affect(v,'shield',n/100);
   const step=(v,p)=>{
     if(v.id&&RolePassives.suppressed(v)||!vacancy(p,v)||!lineOfSight(v,p)||inHomeBerth(v,p)||inHomeBerth({side:1-v.side},p))return false;
@@ -111,7 +113,7 @@ function resolve784(u,t,s,hits){
   for(const [i,v] of group.entries()){
     const start=tilePosition(v),origin=s.shape==='chain'&&i?path[i-1]:s.shape==='blast'&&i?path[0]:u;
     let mult=s.shape==='chain'?.8**i:1,blocked=false,overflow=0,last=0;
-    const hit=n=>{last=n;deal(u,v,{...s,power:n*mult/100},hits,origin)};
+    const hit=n=>{last=n;deal(u,v,{...s,power:n*mult*powerScale/100},hits,origin)};
     const tagged=current(v,'mark');
     if(ops.includes('burn'))mult+=.35*moved;
     if(ops.includes('alone')&&!around(u,u.side).length)mult*=1.8;
@@ -121,9 +123,9 @@ function resolve784(u,t,s,hits){
       const [,kind,value]=/^([a-z]+)(\d*)$/.exec(op),n=Number(value);
       switch(kind){
         case 'h':hit(n);break;
-        case 'e':if(v!==u&&v.id)CoriumEnergy.gain(v,n);break;
-        case 'drain':if(v.id)v.energy=Math.max(0,(v.energy||0)-n);break;
-        case 'r':overflow=Math.max(0,n*mult-(maxHP(v)-hp(v))*100/atk);heal(u,v,atk*n*mult/100,s);break;
+        case 'e':if(v!==u&&v.id)CoriumEnergy.gain(v,n*powerScale);break;
+        case 'drain':if(v.id)v.energy=Math.max(0,(v.energy||0)-n*powerScale);break;
+        case 'r':overflow=Math.max(0,n*mult-(maxHP(v)-hp(v))*100/(atk*powerScale));heal(u,v,atk*n*mult*powerScale/100,s);break;
         case 'stealguard':if(overflow)shield(v,overflow);break;
         case 'critical':if(health(v)<.5)mult*=2;break;
         case 's':shield(v,n+(ops.includes('count')?count*23:0));break;
@@ -131,13 +133,13 @@ function resolve784(u,t,s,hits){
         case 'm':affect(v,'mark',n/100);break;
         case 'w':affect(v,'weaken',n/100);break;
         case 'b':affect(v,'boost',n/100);break;
-        case 'k':CoriumEnergy.stun(v,s);break;
-        case 'bind':affect(v,'bind',0,2);break;
+        case 'k':CoriumEnergy.stun(v,{...s,stunSeconds:s.stunSeconds*controlScale});break;
+        case 'bind':affect(v,'bind',0,2*controlScale);break;
         case 'clean':if(v.activeEffects)for(const key of ['mark','weaken','bind'])delete v.activeEffects[key];break;
         case 'team':if(!i)for(const a of around(u,u.side))shield(a,n);break;
         case 'self':if(!i)shield(u,n);break;
-        case 'leech':heal(u,u,atk*.35,s);break;
-        case 'nurse':heal(u,[u,...around(u,u.side)].sort(weakFirst)[0],atk*n/100,s);break;
+        case 'leech':heal(u,u,atk*.35*powerScale,s);break;
+        case 'nurse':heal(u,[u,...around(u,u.side)].sort(weakFirst)[0],atk*n*powerScale/100,s);break;
         case 'pull':case 'push':blocked=!step(v,shiftCell(u,v,kind==='pull'));break;
         case 'wall':if(blocked)mult*=2;break;
         case 'strip':case 'shatter':case 'steal':{
@@ -155,7 +157,7 @@ function resolve784(u,t,s,hits){
         case 'finish':if(health(v)<=.35)mult*=2;break;
         case 'echo':if(!around(v,v.side).length)hit(last);break;
         case 'spin':for(const a of around(u,1-u.side))if(a!==t&&!baseImmune(a)){
-          deal(u,a,{...s,power:.62},hits);path.push(tilePosition(a));
+          deal(u,a,{...s,power:.62*powerScale},hits);path.push(tilePosition(a));
         }break;
         case 'retreat':if(!i)travel(-1,1);break;
       }

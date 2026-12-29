@@ -33,16 +33,17 @@ function round(){
     state.captains.push(u);u.route=[{x:3,y:side?1:6}];u.commands=['move'];
   }
   if(win)state.corium[0]=CFG.goal-1;
-  if(!sliced)tick(BATTLE_STEP);
+  if(!sliced){for(let i=0;i<600&&state.phase==="command";i++)tick(BATTLE_STEP)}
   else{
     last=0;BattleFrameClock.advance(state,0);frame(50);
-    assert.equal(state.settlingCommand,true);
-    assert.equal(canManageField(),false);
+    assert.equal(state.settlingCommand,false);assert.equal(state.phase,'command');
+    assert.equal(canManageField(),true);
     const at=state.elapsed;
     document.hidden=true;frame(2000);document.hidden=false;
     state.pause=true;frame(3000);state.pause=false;
     assert.equal(state.elapsed,at);
-    for(let i=1;i<=CFG.command/BATTLE_STEP&&state.settlingCommand;i++)frame(3000+16*i);
+    for(let i=1;i<=610&&state.phase==='command';i++)frame(3000+50*i);
+    assert.equal(state.compressedSeconds,0);
     assert.equal(state.settlingCommand,false);
   }
   assert.equal(state.phase,win?'ended':'action');
@@ -52,11 +53,11 @@ function round(){
     mineWorkers,upgrades,captains,troops,environment},(key,value)=>value instanceof Set?[...value]:value);
 }
 for(const stage of [1,6,11,16])for(const win of [false,true]){
-  test('stage '+stage+' · sliced command settlement preserves '+(win?'early resource victory':'all deliveries and action boundary'),()=>{
+  test('stage '+stage+' · real-time command clock preserves '+(win?'early resource victory':'all deliveries and action boundary'),()=>{
     const direct=run(stage,win,false),split=run(stage,win,true);
     assert.equal(split.result,direct.result);
-    assert.equal(split.syncs,1);
-    assert.equal(split.draws,1);
+    assert.ok(split.syncs>1);
+    assert.ok(split.draws>1);
   });
 }
 

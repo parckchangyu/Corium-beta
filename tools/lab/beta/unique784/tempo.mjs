@@ -1,3 +1,4 @@
+import {installRank} from './rank.mjs';
 import {installClock} from './clock.mjs';
 import {installSiege} from './siege.mjs';
 import {readFile} from 'node:fs/promises';
@@ -43,6 +44,7 @@ function troopTime785(){return TROOP_STEP_SECONDS/walkRate785()}`);
   for(const path of ['campaign-study.js','territos/battle-v15.js'])await patch(path,cadence);
   await installSiege(patch,one);
   await installClock(patch,one);
+  await installRank(patch,one);
   const recover=await readFile(new URL('recover.js',import.meta.url),'utf8');
   await patch('assets/three/union-action-polish.js',s=>{
     s=one(s,'export function applyPolishedPose(',recover+'\nexport function applyPolishedPose(');

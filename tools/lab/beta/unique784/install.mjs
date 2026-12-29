@@ -15,7 +15,7 @@ export async function install784(patch,one){
     // The energy engine rejects direct skill orders and keeps C09 manual.
     return s;
   };
-  const actives=s=>one(s,'return {entries,chainHint',rules+'\n  return {archivedOrders,innate,candidates,entries,chainHint');
+  const actives=s=>one(one(s,'caster:u.deployment,id:s.id,effect:s.effect,phase,at:', 'caster:u.deployment,tier785:Math.floor(((u.battleLevel||1)-1)/3),id:s.id,effect:s.effect,phase,at:'),'return {entries,chainHint',rules+'\n  return {archivedOrders,innate,candidates,entries,chainHint');
   const battle=s=>{
 
     s=one(s,'const seconds=controls[s.id]?.[1];','const seconds=s.stunSeconds||controls[s.id]?.[1];');

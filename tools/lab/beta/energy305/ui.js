@@ -18,7 +18,7 @@ const EnergyHUD=(()=>{
     // Using the existing info route keeps the auto skill out of the drag,
     // reservation, tap-to-cast and controller focus paths.
     return '<button type="button" data-energy-skill="'+id+'" data-info-elite="active/'+id+'" aria-label="'+s.name+' · 스킬 정보">'+
-      '<i class="commandDial" aria-hidden="true">'+icon(s.icon||'spark')+'</i>'+'<span>'+s.name+'</span></button>';
+      '<i class="commandDial" aria-hidden="true">'+icon(s.icon||'spark')+(SeasonActives.entries.get(id)?.rule.hasIntrinsic?'':'<em class="energyRemaining" hidden></em>')+'</i>'+'<span>'+s.name+'</span></button>';
   }
   function ring(button,left,total,label,suffix=''){
     const dial=button.querySelector('.commandDial em');
@@ -30,6 +30,13 @@ const EnergyHUD=(()=>{
     if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
   }
   function sync(u,m){
+    const skill=m.querySelector('[data-energy-skill]');
+    if(skill?.querySelector('em')){
+      const n=amount(u),left=100-n;
+      skill.dataset.energy=String(n);
+      skill.dataset.conditionState=condition(u);
+      ring(skill,left,100,skill.querySelector('span').textContent+' · 충전까지 '+left+'%','%');
+    }
     const move=m.querySelector('[data-mode=move]');
     if(move){
       const max=Math.max(0,Math.floor(FieldAbilities.stat(u,'mov')));
@@ -81,21 +88,14 @@ const EnergyHUD=(()=>{
     return replacing+(move?'이동할 칸 선택':'공격할 칸 고정 · 빈칸은 진입 대기')+'　×';
   }
   function plate(g,u,b){
-    const n=amount(u),r=n/100,h=Math.max(1.9,Math.min(3,b.height*.62));
-    const y=b.y+b.height+1.5;
+    const xp=Math.min(9,Math.max(0,(u.battleLevel||1)-1));
+    const h=Math.max(2,Math.min(3,b.height*.62)),y=b.y+b.height+1.5;
     g.fillStyle='#071327';g.fillRect(b.x-1.5,y,b.width+3,h+1);
-    // This stripe indicates an innate effect, independent of actual charge.
-    if(SeasonActives.entries.get(u.skillId)?.rule.hasIntrinsic){
-      g.fillStyle='#ff4352';g.fillRect(b.x,y,b.width,h);return;
-    }
-    if(n){
-      g.fillStyle=n===100?'#ffe976':'#60b6ff';
-      g.fillRect(b.x,y,b.width*r,h);
-      if(n<100){g.fillStyle='#c8f4ff';g.fillRect(b.x+Math.max(0,b.width*r-1),y,Math.min(1,b.width*r),h)}
-    }
-    if(pulse(u)||CoriumEnergy.casting(u)){
-      g.fillStyle='#c6f2ff';
-      g.fillRect(b.x-1.5,y-1,1.5,h+2);g.fillRect(b.x+b.width,y-1,1.5,h+2);
+    if(!xp)return;
+    g.fillStyle=xp===9?'#ffda70':'#9b8bff';
+    for(let i=0;i<xp;i++){
+      const x=b.x+b.width*i/9;
+      g.fillRect(x,y,b.width/9-Math.min(.65,b.width/36),h);
     }
   }
   function signs(g,u,b,t,e){

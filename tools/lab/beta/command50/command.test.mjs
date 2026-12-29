@@ -18,7 +18,7 @@ function probe(worker){
   const scope={window:{},self:{},performance:{now:()=>0},setTimeout(){},document:{getElementById:()=>el},assert,seeded};
   return vm.runInNewContext('(function(){\n'+code+'\nreturn ('+play.toString()+')})()',scope);
 }
-function play(early){
+function play(early,study=false){
   mute=true;stage=1;Math.random=seeded(1650);prefFaction='union';deck=SQUAD_STARTERS.union.slice();
   // Use normal offline field ticks. The online client reads the server clock.
   AIplan=()=>{};
@@ -31,14 +31,14 @@ function play(early){
   const unit=makeCaptain('U03',0,3,7);
   state.captains.push(unit);unit.route=[{x:3,y:6}];unit.commands=['move'];
   if(early)state.ready=[true,true];
-  else{
+  if(!early||!study){
     for(let n=0;n<599;n++)tick(BATTLE_STEP);
     assert.equal(state.phase,'command');assert.ok(Math.abs(state.left-.05)<1e-8);
   }
   tick(BATTLE_STEP);
   assert.equal(state.phase,'action');assert.ok(Math.abs(state.elapsed-30)<1e-8);
   assert.equal(state.time,0);assert.equal(state.responseWindow,3);
-  assert.ok(Math.abs(state.compressedSeconds-(early?29.95:0))<1e-8);
+  assert.ok(Math.abs(state.compressedSeconds-(early&&study?29.95:0))<1e-8);
   const metrics=JSON.stringify([state.corium,state.spawns,state.deposits,state.mineWorkers,state.troops]);
   for(let n=0;n<600&&state.phase==='action';n++)tick(BATTLE_STEP);
   assert.equal(state.round,2);assert.equal(state.left,30);
@@ -48,7 +48,7 @@ test('30s on every round, identical 600-step gathering when both ready or time e
   const main=probe(false),study=probe(true),expected=main(false);
   assert.equal(main(true),expected);
   assert.equal(study(false),expected);
-  assert.equal(study(true),expected);
+  assert.equal(study(true,true),expected);
 });
 
 test('worker requests the full window by default, with the same duration cap',()=>{

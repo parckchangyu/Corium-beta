@@ -454,7 +454,8 @@ try:
           const e=document.querySelector('[data-mode=attack] em');
           e.textContent='4';e.style.setProperty('--arc','300deg');
         }
-        if(document.querySelector('[data-energy-skill] em,[data-energy-skill][data-ring]'))throw Error('Unexpected skill overlay');
+        const skill=document.querySelector('[data-energy-skill]'),timer=skill.querySelector('em');
+        timer.hidden=false;timer.textContent='9%';timer.style.setProperty('--arc','32deg');skill.dataset.ring='';
         const rect=e=>e.getBoundingClientRect(),mid=r=>r.left+r.width/2;
         for(const b of document.querySelectorAll('.commandActions>button')){
           const svg=rect(b.querySelector('svg')),title=rect(b.querySelector('span')),r=rect(b);
@@ -525,9 +526,9 @@ try:
           EnergyHUD.chip(unit)+'<div class="orderStrip"></div>';
         CaptainHUD.sync(unit,panel);EnergyHUD.sync(unit,panel);EnergyHUD.orderLine(panel,unit,state);
         const counters=[...panel.querySelectorAll('em')].map(el=>el.textContent);
-        if(panel.querySelector('.orderStrip')||counters.join()!=='1,4')throw Error('Action counters '+counters);
+        if(panel.querySelector('.orderStrip')||counters.join()!=='1,4,9%')throw Error('Action counters '+counters);
         unit.energy=100;EnergyHUD.sync(unit,panel);
-        if(panel.querySelector('[data-energy-skill] em'))throw Error('Charge complete');
+        if(panel.querySelector('[data-energy-skill] em').textContent!=='0%')throw Error('Charge complete');
         return [active,end];
       }finally{state=saved;updateHUD()}
     }""")

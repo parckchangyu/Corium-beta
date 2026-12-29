@@ -35,7 +35,7 @@ function planHullAttack(cp){`);
     else if(key==='guard')label='경계 · 인접 8칸 방어';`);
     s=one(s,"attack.querySelector('span').textContent='공격';",`attack.querySelector('span').textContent=cp.order?.siegeRound!=null||!cp.side&&siegeOrigin785(cp)?'포격':'공격';`);
     s=one(s,"attack.setAttribute('aria-description','지정 칸만 공격 · 빈칸은 적 진입 대기');",`attack.setAttribute('aria-description',attack.querySelector('span').textContent==='포격'?'도착 후 적 캐리어 포격':'지정 칸만 공격 · 빈칸은 적 진입 대기');`);
-    s=one(s,"'공격 · 남은 타격 '+count+'회'", "button.querySelector('span').textContent+' · 남은 타격 '+count+'회'");
+    s=one(s,"'공격 · 남은 타격 '+count+'회'", "(button.querySelector('span')?.textContent||'공격')+' · 남은 타격 '+count+'회'");
     return one(s,"if(guard){planGuard(cp);",`if(!move&&!guard&&EnergyHUD.active()&&siegeOrigin785(cp)){
         if(planHullAttack(cp))finishTargeting(cp);
         return;
