@@ -22,7 +22,13 @@ Shader "CORIUM/V2/Facets"
             #include "UnityCG.cginc"
             float4 _LightAxis, _Daylight, _Skylight, _Bounce, _Wind;
             float _FieldClock;
-            struct v2f { float4 pos:SV_POSITION; half3 col:COLOR0; };
+            struct v2f
+            {
+                float4 pos:SV_POSITION;
+                half3 col:COLOR0;
+                float3 world:TEXCOORD0;
+                half2 stone:TEXCOORD1;
+            };
             v2f vert(appdata_full v)
             {
                 v2f o;
@@ -58,13 +64,49 @@ Shader "CORIUM/V2/Facets"
                 // Keep distant outcrops in the sky palette, clear of cell contrast.
                 float depth=smoothstep(6.75,10.7,max(abs(p.x),abs(p.z)));
                 c=lerp(c,_Skylight.rgb*.37,depth*.30);
-                #ifndef UNITY_COLORSPACE_GAMMA
-                c=GammaToLinearSpace(saturate(c));
-                #endif
+                // Static ochre, sandstone and basalt. Keep the wind and
+                // luminous mineral meshes clear of the sediment pattern.
+                float rock=1-saturate(13*(v.color.g-v.color.r-.022));
+                rock*=1-saturate(12*max(flux,sway));
+                o.stone=half2(rock,1-saturate(n.y));
+                o.world=p;
                 o.col=c;
                 return o;
             }
-            fixed4 frag(v2f i):SV_Target { return fixed4(i.col,1); }
+            // World-locked grains, continuous across the triangular faces.
+            float grit(float3 q)
+            {
+                q=frac(q*float3(.1031,.11369,.13787));
+                q+=dot(q,q.yzx+19.19);
+                return frac((q.x+q.y)*q.z);
+            }
+            fixed4 frag(v2f i):SV_Target
+            {
+                half3 c=i.col;
+                if(i.stone.x>.001)
+                {
+                    float3 p=i.world;
+                    float3 cell=floor(p*18);
+                    float grain=grit(cell);
+                    float chip=grit(floor((cell+float3(0,1,2))*float3(.2,.333,.2)));
+                    // Tilt the beds through the headlands. Each broken lip
+                    // catches light immediately above its darker undercut.
+                    float bed=frac(dot(cell,float3(.023,.184,-.014))+.14*chip+.054*grain);
+                    float layers=step(.81,bed)*.116-step(bed,.17)*.178;
+                    float slope=i.stone.y;
+                    float foot=1-saturate(abs(p.y-.025)*4.3);
+                    float seam=foot*(.04+.14*slope);
+                    float fleck=(grain-.5)*.147+(chip-.5)*.169;
+                    float shale=layers*(.21+.79*slope)+fleck;
+                    // Scattered pale chips and cool recesses at the foot.
+                    shale+=step(.89,grain)*step(.48,chip)*(.087+.084*foot);
+                    c*=1+i.stone.x*(shale*half3(1.08,1,.87)-seam*half3(1.13,1,.76));
+                }
+                #ifndef UNITY_COLORSPACE_GAMMA
+                c=GammaToLinearSpace(saturate(c));
+                #endif
+                return fixed4(c,1);
+            }
             ENDCG
         }
         UsePass "Legacy Shaders/VertexLit/SHADOWCASTER"

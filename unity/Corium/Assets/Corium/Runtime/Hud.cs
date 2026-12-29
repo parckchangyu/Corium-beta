@@ -26,7 +26,7 @@ namespace Corium.V2
     static Rect R(float x,float y,float width,float height)=>new Rect(x,y,width,height);
     static Rect Inset(Rect r,float p)=>R(r.x+p,r.y+p,r.width-2*p,r.height-2*p);
     static Color Fade(Color c,float a){c.a=a;return c;}
-    static readonly Color Enemy=C(0xff927a),Slate=C(0x102639),Glass=C(0x081622,.94f);
+    static readonly Color Enemy=C(0xff927a),Slate=C(0x102639);
     static readonly string[] Commands={"move","attack","guard","withdraw","hull"};
     static readonly string[] Orders={"이동","공격","경계","철수","기지 공격"};
     readonly Dictionary<int,GUIStyle> fonts=new Dictionary<int,GUIStyle>();
@@ -297,8 +297,8 @@ namespace Corium.V2
                 float top=side+cy+1;
                 Text(R(r.x+5,r.y+top,r.width-10,r.height-top-4),s,size,tone);
             }else{
-                Insignia(R(r.x+12,r.center.y-12,24,24),symbol.Value,icon);
-                Text(R(r.x+36,r.y,r.width-44,r.height),s,size,tone);
+                Insignia(R(r.x+11,r.center.y-11,22,22),symbol.Value,icon);
+                Text(R(r.x+39,r.y,r.width-47,r.height),s,size,tone);
             }
         }else Text(R(r.x+5,r.y,r.width-10,r.height),s,size,tone);
         return Hit(r,available,active);
@@ -349,8 +349,8 @@ namespace Corium.V2
         Rail(screen.y,68-screen.y);
         Fill(R(0,66,w,2),Edge);
         Insignia(R(20,13,41,41),Mark.Core,Key);
-        Left(R(65,0,182,66),"C O R I U M",29,Light);
-        Left(R(251,3,119,64),"2.000",16,Key);
+        Left(R(73,0,176,66),"C O R I U M",29,Light);
+        Left(R(257,3,119,64),"2.000",16,Key);
         if(editing){
             Right(R(w-530,0,505,66),Names[house]+"    /    엘리트 편성",21,Key);
             Roster();return;
@@ -727,7 +727,7 @@ namespace Corium.V2
                 }
             }
             troopers.Draw(R(x+3,card.y+4,58,58),s.houses[enemyDock?1:0].faction+"-"+item.role+"-"+tier);
-            if(count==0&&!chosen)Fill(R(x+3,card.y+4,58,58),C(0x0a1421,.48f));
+            if(count==0&&!chosen)Fill(R(x+3,card.y+4,58,58),C(0x0a1421,.12f));
             var ink=chosen?Ink:Light;
             var accent=chosen?Ink:count>0?color:Muted;
             Text(R(x+63,card.y+4,span-76,30),item.label+(count>0||!enemyDock?" "+Tiers[tier][0]:""),17,ink);

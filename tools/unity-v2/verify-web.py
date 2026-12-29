@@ -5,6 +5,8 @@ or point CORIUM_CHROMIUM at an existing Chromium executable. Run as a normal
 user: python tools/unity-v2/verify-web.py unity/Corium/Build-Web evidence
 """
 import argparse
+import hashlib
+from collections import Counter
 import json
 import os
 import shutil
@@ -107,6 +109,41 @@ def serve(files):
 # Observe a context acquired by Unity. Calling getContext on a blank canvas
 # from the test itself would create a new WebGL context and mask boot failures.
 OBSERVE = """() => {
+  // Chromium can report ERR_ABORTED after Unity has drained a stream.
+  // Observe the exact chunks read by the loader, without an extra fetch,
+  // cloned body or a retry that might hide a broken transfer.
+  window.modelReads = [];
+  const body = Object.getOwnPropertyDescriptor(Response.prototype, "body");
+  const modelStreams = new WeakMap();
+  Object.defineProperty(Response.prototype, "body", {...body, get() {
+    const stream = body.get.call(this);
+    if (stream && this.ok && this.url && new URL(this.url).pathname.endsWith(".glb"))
+      modelStreams.set(stream,decodeURIComponent(new URL(this.url).pathname));
+    return stream;
+  }});
+  const getReader = ReadableStream.prototype.getReader;
+  ReadableStream.prototype.getReader = function(...args) {
+    const reader = getReader.apply(this,args), path = modelStreams.get(this);
+    if (!path) return reader;
+    const row = {path,bytes:0,sha256:null}, chunks = [], read = reader.read;
+    window.modelReads.push(row);
+    reader.read = async function(...input) {
+      const result = await read.apply(this,input);
+      if (!result.done) {
+        chunks.push(result.value.slice()); row.bytes += result.value.byteLength;
+      } else if (chunks.length) {
+        const data = new Uint8Array(row.bytes);
+        let pos = 0;
+        for (const chunk of chunks) { data.set(chunk,pos); pos += chunk.byteLength; }
+        chunks.length = 0;
+        crypto.subtle.digest("SHA-256",data).then(hash => {
+          row.sha256 = Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
+        });
+      }
+      return result;
+    };
+    return reader;
+  };
   // Observe actual buffers scheduled by the Unity player, including region
   // ambience and short impacts. A muted dummy clip cannot satisfy this test.
   window.cueStats = {loops:0,short:0};
@@ -159,6 +196,20 @@ def menu_stats(png):
 def inspect_player(page, url, files, evidence, report):
     errors = report["errors"]
     fetched = set()
+    model_requests = Counter()
+    late_aborts = []
+
+    def requested(r):
+        path = unquote(urlsplit(r.url).path)
+        if path.endswith(".glb"):
+            model_requests[path] += 1
+
+    def failed(r):
+        path = unquote(urlsplit(r.url).path)
+        if r.failure == "net::ERR_ABORTED" and path.endswith(".glb") and path in fetched:
+            late_aborts.append(path)
+        else:
+            errors.append(f"{r.failure}: {path}")
 
     def response(r):
         name = unquote(urlsplit(r.url).path)
@@ -174,7 +225,8 @@ def inspect_player(page, url, files, evidence, report):
             report["warnings"].append(msg.text[:500])
 
     page.on("response", response)
-    page.on("requestfailed", lambda r: errors.append(f"{r.failure}: {urlsplit(r.url).path}"))
+    page.on("request", requested)
+    page.on("requestfailed", failed)
     page.on("pageerror", lambda exc: errors.append(str(exc)[:1000]))
     page.on("console", console)
     page.on("crash", lambda _: errors.append("Chromium renderer crashed"))
@@ -233,9 +285,27 @@ def inspect_player(page, url, files, evidence, report):
         if i:
             page.mouse.click(round((236+146*i)*1280/1080),445,delay=210)
             page.wait_for_timeout(420)
-        page.screenshot(path=evidence / f"carrier-{tab}.png")
+        data = page.screenshot(path=evidence / f"carrier-{tab}.png")
+        # The active tab has a light fill. Sample the clear part above its text.
+        bar = Image.open(BytesIO(data)).convert("L")
+        active = []
+        for j in range(4):
+            x = round((236+146*j)*1280/1080)
+            active.append(round(ImageStat.Stat(bar.crop((x-32,419,x+32,426))).mean[0]))
+        report.setdefault("carrierTabs", {})[tab] = active
+        check(active.index(max(active)) == i and active[i] > 125, f"Missing {tab} panel: {active}")
     report["audio"]=page.evaluate("window.cueStats")
     check(report["audio"]["short"]>=1 and report["audio"]["loops"]>=1, "No audible field PCM scheduled")
+    page.wait_for_function("()=>modelReads.length>0 && modelReads.every(r=>r.sha256)", timeout=12000)
+    reads = report["modelReads"] = page.evaluate("window.modelReads")
+    check(Counter(row["path"] for row in reads) == model_requests, "Missing GLB body")
+    for row in reads:
+        path = row["path"]
+        check(path in fetched and path in files and row["bytes"] == files[path].stat().st_size
+              and row["sha256"] == hashlib.sha256(files[path].read_bytes()).hexdigest(),
+              f"Incomplete or corrupt GLB stream: {path}")
+    if late_aborts:
+        report["warnings"].append({"abortedAfterVerifiedRead": late_aborts})
     check(not errors, "Browser errors during carrier operation")
 
 
