@@ -48,13 +48,24 @@ globalThis.captureRelief=async id=>{
 };
 
 // Decoding the encoded layers catches unsupported WebP/alpha and blank
-// results before they reach the player. All three planes share a UV grid.
+// results before they reach the player. Check every alpha value against the common face.
 globalThis.captureLayers=async id=>{
   const files=await globalThis.mintToken(id);
   const canvas=document.createElement('canvas'),side=448;
   canvas.width=canvas.height=side;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const sources=new Map();
   for(const [name,payload] of Object.entries(files)){
+    const src=name.endsWith('-back.webp')?({U:'union',B:'black_comet',A:'astra',M:'monarch'})[id[0]]+'-back':id;
+    if(!sources.has(src)){
+      const original=new Image();
+      original.src='territos/v17/tokens/'+src+'.webp';
+      await original.decode();
+      ctx.clearRect(0,0,side,side);
+      ctx.drawImage(original,0,0);
+      sources.set(src,ctx.getImageData(0,0,side,side).data);
+    }
+    const common=sources.get(src);
     const layer=new Image();
     layer.src='data:image/webp;base64,'+payload;
     await layer.decode();
@@ -63,7 +74,8 @@ globalThis.captureLayers=async id=>{
     ctx.drawImage(layer,0,0);
     const bytes=ctx.getImageData(0,0,side,side).data;
     let empty=false,paint=false;
-    for(let i=3;i<bytes.length&&!(empty&&paint);i+=4){
+    for(let i=3;i<bytes.length;i+=4){
+      if(bytes[i]!==common[i])throw Error('Silhouette changed '+name+' at '+i);
       if(!bytes[i])empty=true;
       else if(bytes[i]>=128)paint=true;
     }

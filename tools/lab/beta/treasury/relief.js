@@ -1,5 +1,4 @@
-// Keep the original token visible until every plane of the same rank has
-// decoded. The small hand view shares the assets, but never runs a tilt loop.
+// Decode one foil face before covering the common image.
 ;(()=>{
   if(typeof document==='undefined'||!document.addEventListener)return;
   const reduced=()=>document.documentElement.classList.contains('reduceFx')||
@@ -45,15 +44,10 @@
     if(!Number.isInteger(r)||r<1||r>6||token.hasAttribute('data-minted'))return;
     const src=img.src,id=token.dataset.reverse||new URL(src).pathname.match(/\/([UBAM]\d{2})\.webp$/)?.[1];
     if(!id)return;
-    const url=file=>new URL('regalia/'+file+'.webp?v=1781',src).href;
-    const die=id[0]+r;
-    const planes=[['--die',die+'-die'],['--trim',die+'-trim']];
-    if(!token.dataset.reverse)planes.push(['--bust',id+'-'+r]);
-    const layers=await Promise.all(planes.map(([,name])=>ready(url(name))));
+    const name=token.dataset.reverse?id[0]+r+'-back':id+'-'+r;
+    const image=await ready(new URL('regalia/'+name+'.webp?v=1783',src).href);
     if(!img.isConnected||img.parentElement!==token||img.src!==src||Number(token.dataset.coat)!==r)return;
-    for(const [index,[prop]] of planes.entries())
-      token.style.setProperty(prop,'url("'+layers[index].src+'")');
-    if(r>=2)token.dataset.relief='';
+    token.style.setProperty('--foil','url("'+image.src+'")');
     token.dataset.minted='';
   }
   document.addEventListener('load',e=>{

@@ -64,7 +64,7 @@ function tokenFront(u,personal=false,preview){
     s=one(s,'function tokenBack(u,selected=null){',`function tokenBack(u,selected=null,personal=false,preview){
   const {coat}=tokenFinish(u,personal,preview);
   const plate=coat?'data-coat="'+coat+'" data-reverse="'+u.id+'"':'';
-  const reverseLayers=coat?'<i class="tokenSlab" aria-hidden="true"></i><i class="tokenInlay" aria-hidden="true"></i>':'';
+  const reverseLayers=coat?vaultEtch(coat):'';
   const caption=coat?u.id+' · '+TreasuryBook.finishes[coat]:u.id;`);
     s=one(s,'<div class="tokenReverse" ','<div class="tokenReverse" ${plate} ');
     s=one(s,'<div class="engraving"><b class="etchedID">${u.id}</b>',

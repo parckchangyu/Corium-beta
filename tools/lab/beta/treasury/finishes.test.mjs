@@ -13,9 +13,10 @@ const sheet=read('treasury.css');
 test('every die uses six material grades, with no draw-time pixel extraction or GLB download',()=>{
   const mint=read('mint.js');
   for(const team of Object.values(teams))assert.ok(mint.includes("'"+team+"'"));
-  assert.match(mint,/cast\(hero,img,t\)/);
-  assert.match(mint,/wing\(base,t\)/);
-  assert.match(mint,/insignia\(trim,t\)/);
+  assert.match(mint,/foil\(front,f,r\)/);
+  assert.match(mint,/foil\(back,f,r\)/);
+  assert.match(mint,/d\[i\+3\]=src\[i\+3\]/);
+  assert.doesNotMatch(mint,/Path2D|strokeStyle|drawImage\(image,0,0,/);
   assert.doesNotMatch(read('relief.js'),/getImageData|WebGL|\.glb/);
   assert.ok(sheet.includes('transform-style:preserve-3d'));
   assert.ok(sheet.includes('prefers-reduced-motion:no-preference'));
@@ -26,7 +27,7 @@ test('every die uses six material grades, with no draw-time pixel extraction or 
     // The early compatibility pass runs before the approved GLBs are rendered.
     if(existsSync(dir)){
       for(const f of Object.keys(teams))for(let rank=1;rank<=6;rank++){
-        const files=[f+rank+'-die',f+rank+'-trim'];
+        const files=[f+rank+'-back'];
         for(let i=1;i<=20;i++)files.push(f+String(i).padStart(2,'0')+'-'+rank);
         for(const name of files){
           const data=readFileSync(join(dir,name+'.webp'));
@@ -37,7 +38,7 @@ test('every die uses six material grades, with no draw-time pixel extraction or 
   }
 });
 
-test('a missing trim keeps the original. Static, tilted, cached and detached tokens stay independent',async()=>{
+test('a missing foil keeps the original. Static, tilted, cached and detached tokens stay independent',async()=>{
   let listener;
   const urls=[],handlers={},reduced={value:true};
   const art={style:{setProperty(){},removeProperty(){}},dataset:{},
@@ -48,7 +49,7 @@ test('a missing trim keeps the original. Static, tilted, cached and detached tok
   runInNewContext(read('relief.js'),{document,window:{matchMedia:()=>({matches:reduced.value})},
     URL,Image:class{
       naturalWidth=448;naturalHeight=448;
-      async decode(){urls.push(this.src);if(this.src.includes('U3-trim'))throw Error('No trim')}
+      async decode(){urls.push(this.src);if(this.src.includes('U03-3'))throw Error('No foil')}
     }});
   function load(coat,connected=true,reverse=false){
     const record={};
@@ -61,13 +62,12 @@ test('a missing trim keeps the original. Static, tilted, cached and detached tok
   load(0);assert.equal(urls.length,0);
   const back=load(6,true,true),a=load(6),b=load(6),missing=load(3),detached=load(2,false),silver=load(1);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(urls.length,12);
+  assert.equal(urls.length,5);
   assert.equal(back.data.minted,'');
-  for(const key of ['--die','--trim'])assert.equal(back.record[key],a.record[key]);
-  assert.ok(!('--bust' in back.record));
-  assert.equal(a.data.minted,'');assert.equal(b.data.relief,'');
-  assert.equal(a.record['--bust'],'url("https://local.test/play/tokens/regalia/U03-6.webp?v=1781")');
-  assert.equal(silver.data.minted,'');assert.equal(silver.data.relief,undefined);
+  assert.equal(back.record['--foil'],'url("https://local.test/play/tokens/regalia/U6-back.webp?v=1783")');
+  assert.equal(a.data.minted,'');assert.equal(b.data.minted,'');
+  assert.equal(a.record['--foil'],'url("https://local.test/play/tokens/regalia/U03-6.webp?v=1783")');
+  assert.equal(silver.data.minted,'');
   for(const t of [missing,detached]){assert.equal(t.data.minted,undefined);assert.deepEqual(t.record,{})}
   handlers.pointermove({clientX:100,clientY:0});
   assert.equal(art.dataset.inspect,undefined);
@@ -131,7 +131,7 @@ test('the 80 heroes use manual promotions and preserve pins; equal rooms, oppone
       assert.ok(front.includes('data-material="'+faction+'"'));
       assert.ok(front.includes('data-coat="'+coat+'"'));
       assert.ok(front.includes('--cut:url(tokens/'+id+'.webp)'));
-      assert.match(front,/<img [^>]+><i class="tokenSlab"[^>]*><\/i><i class="tokenBust"[^>]*><\/i><i class="tokenInlay[^"]*" aria-hidden="true"><\/i><i class="rankClasp"/);
+      assert.match(front,/<img [^>]+><i class="tokenInlay[^"]*" aria-hidden="true"><\/i><i class="rankClasp"/);
       assert.equal(front.includes('vaultEtch'),coat>=4);
     }
     assert.ok(g.change(profileData,u,g.status(profileData,id).rarity,'reset'));

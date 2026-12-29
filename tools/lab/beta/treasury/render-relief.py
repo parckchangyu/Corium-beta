@@ -74,19 +74,19 @@ def render(player, evidence):
             assert frame['source'] == model['sha256'], uid
             frame.update(write_webp(output / (uid + '.webp'), frame.pop('webp')))
             report[uid] = frame
-            # Six distinct reliefs per unit plus two shared plates per
+            # Six original-size foils per unit plus a shared reverse per
             # non-common rank on the first encounter with each faction.
             files = page.evaluate('id => captureLayers(id)', uid)
             names = {f'{uid}-{r}.webp' for r in range(1, 7)}
             if uid[0] not in factions:
-                names.update(f'{uid[0]}{r}-{part}.webp' for r in range(1, 7) for part in ('die', 'trim'))
+                names.update(f'{uid[0]}{r}-back.webp' for r in range(1, 7))
                 factions.add(uid[0])
             assert set(files) == names, (uid, names.symmetric_difference(files))
             for name, payload in files.items():
                 regalia[name] = write_webp(layers / name, payload)
             if len(report) % 20 == 0:
                 print(f'{len(report)} / 80 reliefs, {len(regalia)} layers', flush=True)
-        assert len(regalia) == 528
+        assert len(regalia) == 504
         assert set(regalia) == {path.name for path in layers.glob('*.webp')}
         assert not errors, errors
         # Sample the production DOM for all 28 die/grade combinations.
@@ -110,9 +110,12 @@ def render(player, evidence):
         review.evaluate("""()=>{
           for(const pair of document.querySelector('#reviewFaces').children){
             const [front,back]=pair.children;
-            for(const prop of ['--die','--trim']){
-              if(front.style.getPropertyValue(prop)!==back.style.getPropertyValue(prop))
-                throw Error('Mismatched '+prop);
+            if(front.dataset.coat!==back.dataset.coat)throw Error('Mismatched grades');
+            if(front.dataset.coat){
+              const id=back.dataset.reverse,r=front.dataset.coat;
+              if(!front.style.getPropertyValue('--foil').includes(id+'-'+r+'.webp')||
+                 !back.style.getPropertyValue('--foil').includes(id[0]+r+'-back.webp'))
+                throw Error('Wrong foil face '+id);
             }
             back.style.display='none';
           }
@@ -132,7 +135,7 @@ def render(player, evidence):
     assert len({r['sha256'] for r in report.values()}) == len(report)
     (evidence / 'relief-report.json').write_text(json.dumps(report, indent=2) + '\n')
     (evidence / 'regalia-report.json').write_text(json.dumps(regalia, indent=2) + '\n')
-    print('80 distinct approved models, 528 layers,',
+    print('80 distinct approved models, 504 layers,',
           sum(r['size'] for r in (*report.values(), *regalia.values())), 'bytes')
 
 

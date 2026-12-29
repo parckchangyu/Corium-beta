@@ -1,5 +1,4 @@
-// Real DOM layers also survive a drag clone, including the gilded pin.
+// The original image stays in place as a fallback and preserves hit geometry.
 function vaultEtch(coat){
-  return '<i class="tokenSlab" aria-hidden="true"></i><i class="tokenBust" aria-hidden="true"></i>'+
-    '<i class="tokenInlay'+(coat>=4?' vaultEtch':'')+'" aria-hidden="true"></i>';
+  return '<i class="tokenInlay'+(coat>=4?' vaultEtch':'')+'" aria-hidden="true"></i>';
 }
