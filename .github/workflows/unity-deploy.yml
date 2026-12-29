@@ -38,6 +38,10 @@ jobs:
         with:
           persist-credentials: false
       - run: |
+          python3 -B tools/unity-delivery/friend-gate-test.py
+          for script in tools/unity-delivery/*.sh; do bash -n "$script"; done
+          node --check tools/unity-delivery/assemble.mjs
+          node --check tools/unity-delivery/host.js
           bash -n tools/unity-delivery/receive.sh
           bash -n tools/unity-delivery/publish.sh
           python3 -B -m unittest discover -s tools/unity-delivery -v
@@ -109,10 +113,15 @@ jobs:
           path: ${{ runner.temp }}/evidence/
           retention-days: 7
   publish:
-    needs: [receive, render]
-    if: inputs.kind == 'deploy'
+    # Repackage already-approved artifacts after delivery changes, without rebuilding Unity.
+    needs: [tests, receive, render]
+    if: >-
+      always() && !cancelled() && github.repository == 'parckchangyu/Corium-beta' &&
+      github.ref == 'refs/heads/main' &&
+      ((inputs.kind == 'deploy' && needs.receive.result == 'success' && needs.render.result == 'success') ||
+      (github.event_name == 'push' && needs.tests.result == 'success' && github.actor == github.repository_owner))
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 35
     concurrency:
       group: beta-github-pages
       cancel-in-progress: false
@@ -124,16 +133,43 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          sparse-checkout: tools/unity-delivery
+          sparse-checkout: |
+            tools/unity-delivery
+            tools/lab/beta/friends
+            tools/lab/beta/command
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: gh-pages
           path: pages
-      - name: Publish only the approved Unity subtree and compare served bytes
+      - name: Publish verified Unity, account lobby and matching friendly battle engine
+        if: inputs.kind == 'deploy'
         env:
           GH_TOKEN: ${{ github.token }}
           PAGES: ${{ github.workspace }}/pages
+          CORIUM_FRIENDS_DEPLOY_HOOK: ${{ secrets.CORIUM_FRIENDS_DEPLOY_HOOK }}
           SITE: ${{ runner.temp }}/verified
         run: |
           gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n unity-candidate -D "$SITE"
           bash tools/unity-delivery/publish.sh
+
+      - name: Integrate the last verified player with the live BETA and friendly server
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES: ${{ github.workspace }}/pages
+          CORIUM_FRIENDS_DEPLOY_HOOK: ${{ secrets.CORIUM_FRIENDS_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
+          bash tools/unity-delivery/pack.sh
+          git -C pages add -A
+          if ! git -C pages diff --cached --quiet; then
+            git -C pages -c user.name='CORIUM BETA' -c user.email='corium-dev@users.noreply.github.com' commit -m "CORIUM 2.000 · Unity and friends at canonical URL ($GITHUB_SHA)"
+            git -C pages push origin HEAD:gh-pages
+            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+          fi
+          bash tools/unity-delivery/confirm.sh

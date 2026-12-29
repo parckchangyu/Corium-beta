@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${PAGES:?}"
+cd "$PAGES"
+site=https://parckchangyu.github.io/Corium-beta
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+stamp=$(jq -er .release release.json)
+[[ $stamp =~ ^[0-9a-f]{18}$ ]]
+matches() {
+    curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$site/$1?release=$stamp&check=$pass" -o "$scratch/live" &&
+      cmp -s "$2" "$scratch/live"
+}
+for pass in {1..80}; do
+    if matches release.json release.json && matches '' index.html; then
+        ready=true
+        for f in command.html online.js beta-portal.js campaign-study.js beta-build.json three-build.json assets/identity/beta/manifest.webmanifest unity-beta/index.html unity-beta/battle.js unity-beta/revision.json; do
+            if ! matches "$f" "$f"; then ready=false; break; fi
+        done
+        if [[ "$ready" == true ]] &&
+           curl -fsS --max-time 18 -H 'Cache-Control: no-cache' -D "$scratch/headers" -o "$scratch/health" https://corium-friends.onrender.com/healthz &&
+           jq -e '.ok and .game=="corium" and .protocol==1' "$scratch/health" >/dev/null &&
+           [[ "$(awk 'tolower($1)=="x-corium-engine:" {gsub("\r","",$2);print $2}' "$scratch/headers")" == "$(jq -er .engine release.json)" ]]; then
+            echo "Verified $site/ · $(jq -r .version release.json) · $stamp · Unity and friends" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            exit 0
+        fi
+    fi
+    sleep 5
+done
+echo "Published release or friend engine did not match $stamp" >&2
+exit 1

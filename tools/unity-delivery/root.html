@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko" data-corium-release="__BUILD__">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CORIUM · 테리토스 원정 | v__VERSION__</title>
+<meta name="theme-color" content="#091725">
+<meta name="apple-mobile-web-app-title" content="CORIUM BETA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./assets/identity/beta/manifest.webmanifest">
+<link rel="apple-touch-icon" href="./assets/identity/beta/icon-180.png">
+<link rel="icon" href="./assets/identity/beta/icon-192.png">
+<style>
+*{box-sizing:border-box}html,body,iframe{width:100%;height:100%;margin:0;border:none;overflow:hidden}
+body{background:#08111a;color:#deefff;font:16px system-ui;display:grid;place-items:center}
+iframe{position:absolute;inset:0;display:block}
+main{padding:20px;text-align:center}strong{letter-spacing:.25em;font-size:5vw}
+a{display:inline-block;background:#94e4f9;padding:12px 24px;text-decoration:none;color:#0b1b27;font-weight:800}
+</style>
+</head>
+<body><main><strong>CORIUM</strong><p id="status">테리토스　 /　__VERSION__</p><a href="?mode=hq">본부로 이동</a></main>
+<script>
+(()=>{
+  'use strict';
+  const root=new URL('./',location.href);
+  const query=new URLSearchParams(location.search);
+  function openMode(mode){
+    if(mode!=='friends'&&mode!=='hq')return;
+    location.assign(root.href+'?mode='+mode);
+  }
+  const portal=()=>location.replace('./command.html'+location.search+location.hash);
+  const legacy=()=>location.hash.length>1||['friends','hq'].includes(query.get('mode'))||query.has('portal');
+  if(legacy()){portal();return}
+  addEventListener('hashchange',()=>{if(legacy())portal()});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
+  const canvas=document.createElement('canvas');
+  if(!canvas.getContext('webgl2')){
+    document.getElementById('status').textContent='Unity 실행에 WebGL 2가 필요합니다. 본부에서 친선전을 이용할 수 있습니다.';
+    return;
+  }
+  canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  window.CoriumOpen=openMode;
+  const player=document.createElement('iframe');
+  player.id='corium-player';player.title='CORIUM __VERSION__';player.allow='autoplay; fullscreen; gamepad';
+  // Do not change the Unity persistentDataPath of installed preview players.
+  player.src='./unity-beta/?release=__BUILD__';
+  document.body.append(player);
+})();
+</script></body></html>

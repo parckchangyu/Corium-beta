@@ -3,6 +3,7 @@
 set -euo pipefail
 
 die() { printf 'Unity publication stopped: %s\n' "$*" >&2; exit 1; }
+here=$(cd "$(dirname "$0")" && pwd)
 repo=parckchangyu/Corium-beta
 base=https://parckchangyu.github.io/Corium-beta/unity-beta
 : "${GH_TOKEN:?}" "${PAGES:?}" "${SITE:?}" "${RUN:?}" "${SOURCE_SHA:?}" "${EDITOR:?}"
@@ -55,10 +56,11 @@ PY
 jq -n --arg source "$SOURCE_SHA" --argjson run "$RUN" --arg editor "$EDITOR" \
     '{version:"2.000", $source, $run, $editor}' > unity-beta/revision.json
 
-git add -A -f -- unity-beta/
+bash "$here/pack.sh"
+git add -A
 if ! git diff --cached --quiet; then
     git -c user.name='CORIUM BETA' -c user.email='corium-dev@users.noreply.github.com' \
-        commit -q -m "Unity 2.000 from $SOURCE_SHA (run $RUN)" -- unity-beta/
+        commit -q -m "CORIUM 2.000 · Unity and friends from $SOURCE_SHA (run $RUN)"
 fi
 
 # Never push an obsolete build. A concurrent gh-pages update must reject
@@ -68,6 +70,7 @@ head_sha=$(gh api "repos/$repo/git/ref/heads/unity-v2000" --jq '.object.sha')
 git push origin HEAD:gh-pages
 gh api --method POST "repos/$repo/pages/builds" --silent
 
+bash "$here/confirm.sh"
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 cd unity-beta
