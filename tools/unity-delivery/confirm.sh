@@ -7,6 +7,8 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 stamp=$(jq -er .release release.json)
 [[ $stamp =~ ^[0-9a-f]{18}$ ]]
+art=$(jq -er .art release.json)
+[[ $art =~ ^art-[0-9a-f]{12}$ ]]
 matches() {
     curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$site/$1?release=$stamp&check=$pass" -o "$scratch/live" &&
       cmp -s "$2" "$scratch/live"
@@ -14,7 +16,7 @@ matches() {
 for pass in {1..80}; do
     if matches release.json release.json && matches '' index.html; then
         ready=true
-        for f in command.html online.js territos/battle-v15.js territos/v17/stage-renderer.js territos/v16/stage-view.js territos/v17/tactics.js territos/v17/skill-book.js territos/factions/actives.js territos/v17/expedition.js assets/three/stage-action.js assets/three/stage-loader.js assets/three/stage-weather.js beta-portal.js campaign-study.js beta-build.json three-build.json assets/identity/beta/manifest.webmanifest unity-beta/index.html unity-beta/battle.js unity-beta/revision.json; do
+        for f in command.html online.js territos/battle-v15.js territos/v17/stage-renderer.js territos/v16/stage-view.js territos/v17/tactics.js territos/v17/skill-book.js territos/factions/actives.js territos/v17/expedition.js assets/three/stage-action.js assets/three/stage-objects.js assets/three/stage-deployment.js assets/three/stage-loader.js assets/three/stage-weather.js beta-portal.js campaign-study.js beta-build.json three-build.json assets/identity/beta/manifest.webmanifest unity-beta/index.html unity-beta/battle.js unity-beta/revision.json unity-beta/"$art"/Corium/{U01,B01,A01,M01,union-mining-1,black_comet-fire-2,astra-rush-3,monarch-support-1}.glb; do
             if ! matches "$f" "$f"; then ready=false; break; fi
         done
         if [[ "$ready" == true ]] &&

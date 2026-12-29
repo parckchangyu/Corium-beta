@@ -66,6 +66,37 @@
     if(!capable||!frame||w!==frame.contentWindow||!sample)return false;
     try{return push(w)}catch{return fallback()}
   };
+  // An elite can be deployed after the field opened. The first frame
+  // still reports the PREVIOUS population until the player consumes our
+  // packet. Use the warm, already animated rig for that gap as well.
+  function launchModels(i,child,poses,time){
+    const loans=i.launchModels??=new Set();
+    loans.clear();
+    if(!i.actorsByUnit)return;
+    const synced=ready(child);
+    for(const [u,row] of i.actorsByUnit){
+      if(!u.id||u.live===false||!row.g.visible||!Number.isFinite(u.entryAt))continue;
+      const age=time-u.entryAt;
+      if(row.launchAt!==u.entryAt){
+        row.launchAt=u.entryAt;
+        row.pendingLaunch=active&&age>=0&&age<1.32;
+        row.popBefore=child.coriumExpected;
+        row.observedAt=time;
+      }
+      if(!row.pendingLaunch)continue;
+      if(age<0||age>10||synced&&(child.coriumExpected!==row.popBefore||time-row.observedAt>.12)){
+        row.pendingLaunch=false;
+        continue;
+      }
+      if(!row.external?.scene)continue;
+      const pose=poses.find(v=>v.id===u.id&&v.side===u.side&&v.serial===u.deployment);
+      if(!pose?.joints)continue;
+      loans.add(row.g);
+      // The player still receives and imports this actor, with its complete
+      // pose. Both renderers must not display an opaque body on the same frame.
+      pose.scale=.001;
+    }
+  }
   window.CoriumPaintStage=(i,e,view,time,w,h)=>{
     if(!capable||!view||failed.has(view)||view!==state||e.preview||i.input.id!=='stage'||!w||!h)return false;
     try{
@@ -81,6 +112,7 @@
       const child=frame.contentWindow;
       if(child.coriumStageFailed)return fallback();
       if(!child.CoriumStage||!child.CoriumGame)return false;
+      launchModels(i,child,camera.poses,time);
       if(!push(child))return fallback();
       // Never replace a responsive running board with loading placeholders.
       if(!active&&ready(child)){
@@ -91,18 +123,20 @@
   };
   // Preserve the familiar planned silhouettes and authored skill overlays. Skip
   // the old terrain, model and post-processing passes once Unity is presenting.
-  window.CoriumTacticalLayer=(i,e)=>{
+  // The launch rig lives in i.fx. It is independent of skill cues. The
+  // detached comet vehicle still needs frames if its pilot dies or moves.
+  window.CoriumTacticalLayer=(i,e,view)=>{
     const r=i.renderer,s=i.scene,hidden=[],bg=s.background,alpha=r.getClearAlpha();
     try{
       s.background=null;r.setClearAlpha(0);
       for(const obj of s.children)if(obj.visible&&!obj.isLight&&obj!==i.actors&&obj!==i.fx){
         obj.visible=false;hidden.push(obj);
       }
-      for(const obj of i.actors.children)if(obj.visible&&!obj.userData.plannedGhost){
+      for(const obj of i.actors.children)if(obj.visible&&!obj.userData.plannedGhost&&!i.launchModels?.has(obj)){
         obj.visible=false;hidden.push(obj);
       }
       r.setRenderTarget(null);
-      if(i.planGhosts.size||e.state?.skillCues?.length||e.state?.ultimateCues?.length||e.sequence)
+      if(i.stageArrival||i.launchModels?.size||i.planGhosts.size||view?.skillCues?.length||view?.ultimateCues?.length||e.sequence)
         r.render(s,i.camera);
       else r.clear();
     }finally{
@@ -115,6 +149,7 @@
   window.CoriumStraightGrid=(ctx,e,style)=>{
     const size=e.boardSize||10;
     ctx.save();
+    globalThis.CoriumTileArt?.draw(ctx,e,style);
     ctx.lineWidth=Math.max(.65,Math.min(1.12,e.scale*.82));
     const ink=e.stage>=16?'242,214,183':e.stage>=6?'27,22,35':'21,39,34';
     for(const rim of [false,true]){

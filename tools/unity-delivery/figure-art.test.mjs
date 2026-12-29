@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync,mkdtempSync,rmdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {buildFigureArt} from './figure-art.mjs';
+
+const root=join(process.env.CORIUM_PLAYER||'.','unity-beta');
+const {source,run}=JSON.parse(readFileSync(join(root,'revision.json')));
+const originals=join(root,'r-'+source+'-'+run,'StreamingAssets','Corium');
+const boot=readFileSync(join(root,'index.html'),'utf8');
+const path=boot.match(/streamingAssetsUrl:\s*['"](art-[a-f0-9]{12})['"]/);
+assert.ok(path,'Unity must request the versioned model directory');
+const figures=join(root,path[1],'Corium');
+
+function parse(dir,name){
+  const b=readFileSync(join(dir,name)),s=b.readUInt32LE(12);
+  assert.equal(b.readUInt32LE(0),0x46546c67);
+  assert.equal(b.readUInt32LE(8),b.length);
+  assert.equal(s%4,0);
+  assert.equal(b.readUInt32LE(24+s),0x004e4942);
+  assert.equal(b.readUInt32LE(20+s)+28+s,b.length);
+  const doc=JSON.parse(b.subarray(20,20+s));
+  const parts=doc.bufferViews.map(v=>{
+    const i=28+s+(v.byteOffset||0);
+    assert.ok(i+v.byteLength<=b.length,name);
+    return b.subarray(i,i+v.byteLength);
+  });
+  const prim=doc.meshes[0].primitives[0],attrs=prim.attributes;
+  const view=i=>doc.accessors[i].bufferView;
+  function typed(i){
+    const a=doc.accessors[i],part=parts[view(i)];
+    const T=({5126:Float32Array,5123:Uint16Array,5125:Uint32Array})[a.componentType];
+    return new T(part.buffer,part.byteOffset+(a.byteOffset||0),a.count*({VEC3:3,MAT4:16,SCALAR:1})[a.type]);
+  }
+  return {doc,parts,attrs,p:typed(attrs.POSITION),n:typed(attrs.NORMAL),idx:typed(prim.indices),
+    bind:doc.skins?typed(doc.skins[0].inverseBindMatrices):null,
+    editable:[view(attrs.POSITION),view(attrs.NORMAL),doc.images[0].bufferView]};
+}
+
+function face(p,a,b,c,out){
+  const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+  const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
+  out[0]=y*w-z*v;out[1]=z*u-x*w;out[2]=x*v-y*u;
+}
+
+test('source exports and rendered files cannot be finished in place',()=>{
+  const same=mkdtempSync(join(tmpdir(),'corium-art-'));
+  try {
+    assert.throws(()=>buildFigureArt(same,same),/Separate art output/);
+    assert.throws(()=>buildFigureArt(figures,same),/Expected original Corium body/);
+  } finally {rmdirSync(same)}
+});
+
+test('all 164 equipped figures retain rigs, grips, contact, winding, UVs and albedo colour tables',()=>{
+  let elites=0,troopers=0;
+  const oldFace=[0,0,0],newFace=[0,0,0];
+  for(const name of readdirSync(originals)){
+    if(!name.endsWith('.glb')||name.startsWith('carrier-'))continue;
+    const a=parse(originals,name),b=parse(figures,name);
+    assert.equal(b.doc.asset.extras.coriumFinish,1);
+    if(a.bind)elites++;else troopers++;
+    for(const key of ['nodes','skins','meshes','animations','materials','bufferViews','textures','images'])
+      assert.deepEqual(b.doc[key],a.doc[key],name+' '+key);
+    for(let i=0;i<a.parts.length;i++){
+      const same=a.parts[i].equals(b.parts[i]);
+      assert.equal(same,!a.editable.includes(i),name+' buffer '+i);
+    }
+    // The two exports have the same luminance DC, chroma, and JPEG stream.
+    const image=a.editable[2],jpg=a.parts[image],other=b.parts[image];
+    const q=jpg.indexOf(Buffer.from([255,219,0,67,0]));
+    assert.ok(q>=0,name);
+    assert.ok(jpg.subarray(0,q+6).equals(other.subarray(0,q+6)),name);
+    assert.ok(jpg.subarray(q+69).equals(other.subarray(q+69)),name);
+    const acc=b.doc.accessors[b.attrs.POSITION],before=a.doc.accessors[a.attrs.POSITION];
+    assert.equal(acc.min[1],before.min[1],name);
+    assert.equal(acc.max[1],before.max[1],name);
+    const h=acc.max[1]-acc.min[1],{idx,bind}=a;
+    for(let i=0;i<a.p.length;i+=3){
+      const x=a.p[i],y=a.p[i+1],z=a.p[i+2];
+      const move=Math.hypot(b.p[i]-x,b.p[i+1]-y,b.p[i+2]-z);
+      const norm=Math.hypot(b.n[i],b.n[i+1],b.n[i+2]);
+      if(!(move<.09*h&&Math.abs(norm-1)<1e-5))assert.fail(name+' invalid vertex '+i);
+      if(y-acc.min[1]<=.12*h&&move!==0)assert.fail(name+' changed foot contact');
+      if(bind&&move!==0){
+        for(const k of [5*16+12,8*16+12]){
+          if(Math.hypot(x+bind[k],y+bind[k+1],z+bind[k+2])<.035)assert.fail(name+' displaced grip');
+        }
+      }
+    }
+    for(let i=0;i<idx.length;i+=3){
+      const x=idx[i]*3,y=idx[i+1]*3,z=idx[i+2]*3;
+      face(a.p,x,y,z,oldFace);face(b.p,x,y,z,newFace);
+      const dot=oldFace[0]*newFace[0]+oldFace[1]*newFace[1]+oldFace[2]*newFace[2];
+      if(dot<0||!Number.isFinite(dot))assert.fail(name+' reversed triangle '+i/3);
+    }
+  }
+  assert.deepEqual({elites,troopers},{elites:80,troopers:84});
+});

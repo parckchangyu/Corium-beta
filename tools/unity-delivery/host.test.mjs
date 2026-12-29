@@ -77,3 +77,59 @@ test('a new map cannot reveal the previous battlefield or spend the launch clock
   taps[0]({cancelable:true,preventDefault(){cancelled++}});
   assert.equal(cancelled,1);
 });
+
+test('a launch by itself is painted over Unity and terrain and bodies are restored after the pass',()=>{
+  const source=readFileSync(new URL('host.js',import.meta.url),'utf8')
+    .replaceAll('__CAPABLE__','yes').replaceAll('__PREFETCH__','[]');
+  const app={document:{documentElement:{dataset:{}}},location:{search:''},URLSearchParams,
+    addEventListener(){},setInterval(){}};
+  app.window=app;
+  runInNewContext(source,app);
+  const obj=()=>({visible:true,userData:{}});
+  const body=obj(),ground=obj(),ghost=obj(),fx=obj(),actors={...obj(),children:[body,ghost]};
+  ghost.userData.plannedGhost=true;
+  let draws=0,clears=0,opacity=.7;
+  const scene={children:[ground,fx,actors],background:123};
+  const i={scene,actors,fx,planGhosts:new Set(),renderer:{
+    getClearAlpha:()=>opacity,setClearAlpha:a=>opacity=a,setRenderTarget(){},
+    render(){draws++;assert.equal(opacity,0);assert.equal(scene.background,null);
+      assert.ok(fx.visible&&ghost.visible&&!body.visible&&!ground.visible);},
+    clear(){clears++}
+  }};
+  const draw=(arrive,v={})=>{i.stageArrival=arrive;app.CoriumTacticalLayer(i,{},v)};
+  draw(false);draw(true);draw(true);draw(false);draw(false,{skillCues:[{}]});
+  assert.equal(draws,3);assert.equal(clears,2);
+  assert.equal(opacity,.7);assert.equal(scene.background,123);assert.ok(body.visible&&ground.visible);
+});
+
+test('a late deployment keeps its warm rig visible from the first packet up to Unity import',()=>{
+  const source=readFileSync(new URL('host.js',import.meta.url),'utf8')
+    .replaceAll('__CAPABLE__','yes').replaceAll('__PREFETCH__','[]');
+  const child={coriumView:'battle',coriumExpected:8,coriumLoaded:8,
+    CoriumStage:true,CoriumGame:{BindField:()=>true}};
+  const app={document:{documentElement:{dataset:{}},createElement:()=>({
+    contentWindow:child,setAttribute(){},style:{},remove(){}})},location:{search:''},state:{},
+    URLSearchParams,performance,addEventListener(){},setInterval(){},setTimeout(){},clearTimeout(){},
+    CoriumStageCamera:()=>({}),CoriumStagePoses:()=>[{id:'U17',side:0,serial:1,joints:[1],scale:1}]};
+  let size=0;
+  child.CoriumGame.BindField=(v,t,c)=>{size=c.poses[0].scale;return true};
+  app.window=app;
+  runInNewContext(source,app);
+  const u={id:'U17',deployment:1,side:0,live:true,entryAt:4};
+  const row={g:{visible:true,userData:{}},external:{scene:{}}};
+  const i={input:{id:'stage'},canvas:{style:{},parentNode:{insertBefore(){}}},actorsByUnit:new Map()};
+  const frame=(t,held)=>{
+    assert.ok(app.CoriumPaintStage(i,{},app.state,t,844,390));
+    assert.equal(i.launchModels.has(row.g),held);
+    assert.equal(size,held?.001:1);
+  };
+  frame(3,false);
+  i.actorsByUnit.set(u,row);
+  frame(4,true);frame(4,true);
+  child.coriumExpected=9;
+  frame(4.3,true);frame(6.1,true);
+  child.coriumLoaded=9;
+  frame(6.1,false);
+  child.coriumExpected=10;
+  frame(6.2,false);
+});

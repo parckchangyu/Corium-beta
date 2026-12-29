@@ -180,3 +180,81 @@ test('a hit from the left or right pushes just the struck member away from the s
   assert.deepEqual(a[0],b[0]);assert.deepEqual(a[2],b[2]);
   assert.ok(a[1].dx>0&&b[1].dx<0);
 });
+
+test('a reversal transfers weight, rotates through the short arc and brakes on the same clock after a dropped frame',()=>{
+  const end=[];
+  for(const fps of [24,30,60,120]){
+    const {u,at}=fixture();
+    u.mode='combat';
+    const begin=at(.9)[0];
+    u.members[0].strike={at:1,tx:1,ty:0};
+    const arc=[],angles=[];
+    for(let j=0;j<=fps/2;j++){
+      const t=1+j/fps;
+      const p=at(t)[0];
+      arc.push(p);angles.push(Math.abs(p.yaw-begin.yaw));
+      assert.deepEqual(p,at(t)[0]);
+    }
+    const delta=angles.map((a,index)=>a-(angles[index-1]||0));
+    assert.ok(angles.at(-1)>170&&angles.at(-1)<=180);
+    assert.ok(delta.every(q=>q>-.001&&q<Math.min(82,2100/fps)));
+    assert.ok(delta[0]<3&&delta.at(-1)===0);
+    assert.ok(Math.min(...arc.map(v=>v.dy))<-.012);
+    end.push(angles.at(-1));
+  }
+  const {u,at}=fixture();
+  u.mode='combat';
+  at(.9);u.members[0].strike={at:1,tx:1,ty:0};
+  const delayed=Math.abs(at(1.093)[0].yaw);
+  assert.ok(delayed>50&&delayed<174);
+  assert.equal(Math.abs(at(1.5)[0].yaw),end[0]);
+  assert.ok(end.every(a=>a===end[0]));
+});
+
+test('successive hits, attacks and extraction strokes have distinct shapes on the same member',()=>{
+  const key=v=>[v.dx,v.dy,v.dz,v.pitch,v.twist,v.roll].map(q=>q.toFixed(3)).join('/');
+  // Measured at the same relative time from each contact. dz isolates the
+  // weapon and incoming deflection from continuous breathing and glances.
+  for(const role of ['guard','rush','support','control','fire','sniper']){
+    const {u,at}=fixture({role});
+    u.mode='combat';u.cadence=2.35;
+    const recover=new Set(),impulse=new Set();
+    for(let j=0;j<8;j++){
+      const stamp=1+j*u.cadence;
+      const m=u.members[0];
+      m.strike={at:stamp,tx:1,ty:3,melee:u.rng===1};
+      m.nextAt=stamp+u.cadence;
+      at(stamp);
+      recover.add(at(stamp+.117)[0].dz.toFixed(5));
+      m.impact={at:stamp+.84,sx:1,sy:3};
+      impulse.add(at(stamp+.935)[0].dz.toFixed(5));
+    }
+    assert.ok(recover.size>=6&&impulse.size>=6,role);
+  }
+  const {u,at}=fixture({role:'mining'});
+  u.mode='mining';u.mine=0;
+  const dig=new Set();
+  for(let j=0;j<5;j++){
+    u.members[0].progress=(j+.52)*.86;
+    dig.add(at((j+.52)*.86)[0].dz.toFixed(5));
+  }
+  assert.equal(dig.size,5);
+  const before=key(at(4.221)[0]);
+  u.mode='back';u.carry=25;
+  assert.equal(key(at(4.222)[0]),before);
+  assert.notEqual(key(at(4.462)[0]),before);
+});
+
+test('an interrupted wind-up releases through a short blend without inventing a hit',()=>{
+  const {u,at,platoon}=fixture({role:'rush'});
+  u.mode='combat';u.members[0].nextAt=3;
+  const ready=at(2.96)[0];
+  u.mode='to';u.members[0].nextAt=8;
+  const cancel=at(2.97)[0];
+  assert.equal(cancel.dz,ready.dz);
+  assert.equal(cancel.twist,ready.twist);
+  const recovering=at(3.04)[0];
+  assert.ok(ready.dz<recovering.dz&&recovering.dz<0);
+  assert.equal(Math.abs(at(3.2)[0].dz),0);
+  assert.ok(platoon.every(n=>!n.flash.visible&&n.activity.startsWith('idle-')));
+});

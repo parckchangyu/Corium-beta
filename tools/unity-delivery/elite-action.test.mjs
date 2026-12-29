@@ -78,6 +78,79 @@ test('individual idle checks are clock-based, effects cannot alter orders or res
   assert.equal(looks.size,80);
 });
 
+function contact(spec,options={}){
+  const {u,battle}=fixture(spec,0);
+  delete u.strike;
+  u.impact={at:2,result:'hit',sx:3,sy:4,x:3,y:3,loss:14,take:0,
+    serial:5,stroke:1,weaponId:'U07',...options.hit};
+  if(options.brace){u.commands=['guard'];u.actionIndex=0}
+  const now=2+(options.age??.057);
+  battle.elapsed=now;
+  const before=structuredClone(u);
+  const plan=planMotion(spec.id,u,{...pose,yaw:options.yaw||0},now,battle,
+    {name:'hit',time:now-2},{...durations,hit:.23},motionMemory());
+  assert.deepEqual(u,before);
+  return plan;
+}
+test('resolved flanks, hit strength, contact categories and raised shields select different load paths',()=>{
+  const spec=CoriumChoreography.U06;
+  const power=n=>contact(spec,{hit:{loss:n}}).balance.depth;
+  assert.ok(power(25)>power(2));
+  const front=contact(spec),rear=contact(spec,{yaw:Math.PI});
+  assert.ok(front.shift[1]<0&&rear.shift[1]>0);
+  assert.deepEqual(front,contact(spec));
+  const shield=contact(CoriumChoreography.U01,{hit:{result:'intercept'},brace:true});
+  assert.ok(shield.delivery.brace.flinch>0);
+  assert.equal(shield.balance,undefined);
+  const motions=new Set();
+  for(const result of ['graze','intercept','hit','predicted']){
+    for(let take=0;take<4;take++){
+      const plan=contact(spec,{hit:{result,take,stroke:take}});
+      assert.ok(plan.balance.support>.99);
+      motions.add(JSON.stringify(plan.offsets.chest));
+    }
+  }
+  assert.equal(motions.size,16);
+  for(const hit of [{loss:0},{result:'evade'},{result:'miss'},{at:2.15},{at:-1}]){
+    assert.equal(contact(spec,{hit}).balance,undefined);
+  }
+  const a=sample(spec,.135,0);
+  const b=Array.from({length:6},(_,n)=>sample(spec,.135,n+6)).find(p=>p.delivery.i===a.delivery.i);
+  assert.equal(a.delivery.i,b.delivery.i);
+  assert.notEqual(a.delivery.drive,b.delivery.drive);
+  const {u,battle}=fixture(spec,.07);
+  delete u.strike;
+  u.impact={result:'hit',sx:4,sy:3,x:3,y:3,loss:22,take:0,at:2};
+  const hit=()=>planMotion(u.id,u,pose,2.07,battle,{name:'hit',time:.07},{hit:.23},motionMemory());
+  const first=hit(),history=new WeakMap();
+  const saved=globalThis.CoriumContact400;
+  try{
+    globalThis.CoriumContact400=history;
+    history.set(u,[{loss:8,at:2},{loss:9,at:2.1}]);
+    assert.deepEqual(first,hit());
+    history.get(u).push({loss:11,at:1.91});
+    const next=hit();
+    assert.notDeepEqual(first.offsets.chest,next.offsets.chest);
+    assert.deepEqual(next,hit());
+  }finally{if(saved)globalThis.CoriumContact400=saved;else delete globalThis.CoriumContact400}
+});
+test('a live strike never overwrites a concurrent skill, forced motion or terminal pose',()=>{
+  const {u,battle}=fixture(CoriumChoreography.U06,.055);
+  u.impact={result:'hit',sx:4,sy:3,x:3,y:3,loss:19,at:2};
+  const plan={name:'hit',reaction:'hit',offsets:{},shift:[0,0]};
+  for(const opts of [{forced:true},{relock:{}},{backStep:true},{pivot:{}}]){
+    const sample=structuredClone(plan);
+    CoriumEliteAction.apply(u.id,sample,u,{...pose,...opts},battle.elapsed,battle,{name:'hit'});
+    assert.deepEqual(sample,plan);
+  }
+  for(const name of ['death','retreat','cast','skill','dodge']){
+    const base={...plan,name},sample=structuredClone(base);
+    CoriumEliteAction.apply(u.id,sample,u,pose,battle.elapsed,battle,
+      {name,skillId:name==='cast'||name==='skill'?'PU06':null});
+    assert.deepEqual(sample,base);
+  }
+});
+
 // Use the shipped armature, skin and clips, skipping only texture decoding
 // because there is no DOM in this CPU-side pose and Unity bridge check.
 test('authored windup and contact reach the Unity palette through the real GLB and IK',async()=>{
@@ -95,6 +168,8 @@ test('authored windup and contact reach the Unity palette through the real GLB a
     const row={g,body:g,external:{polish:rig,scene,durations:Object.fromEntries(animations.map(c=>[c.name,c.duration]))}};
     const spec=CoriumChoreography[id],{u,battle}=fixture(spec,-.16);
     const view={actorsByUnit:new Map([[u,row]]),ships:[]};
+    const feet=['left_foot','right_foot'].map(name=>scene.getObjectByName(name));
+    const origin=feet.map(b=>b.getWorldPosition(new T.Vector3()));
     const frames=[];
     for(const t of [-.16,-.085,-.022,0,.048,.112,.164,.225,.318,.402]){
       const next=fixture(spec,t);
@@ -110,5 +185,23 @@ test('authored windup and contact reach the Unity palette through the real GLB a
     }
     assert.ok(frames[1].angleTo(frames[4])>.085,id+' gather to contact');
     assert.ok(frames[4].angleTo(frames.at(-1))>.085,id+' recovery');
+    u.strike=null;
+    const at=3;
+    u.impact={at,x:3,y:3,sx:4,sy:3,loss:26,weaponId:'U07',result:'predicted',take:1,stroke:2,serial:7};
+    const reaction=[];
+    for(const t of [0,.055,.086,.183,.254,.301,.37,.421,.454]){
+      battle.elapsed=at+t;
+      const motion={name:'hit',time:row.external.durations.hit*t/.46};
+      assert.ok(applyPolishedPose(T,row,u,pose,battle.elapsed,battle,motion,{}));
+      const [sent]=CoriumStagePoses(view,{boardSize:10});
+      assert.ok(sent.joints.every(Number.isFinite));
+      reaction.push(new T.Quaternion().fromArray(sent.joints,4));
+      for(const [i,bone] of feet.entries()){
+        const delta=bone.getWorldPosition(new T.Vector3()).sub(origin[i]);
+        assert.ok(Math.hypot(delta.x,delta.z)<.001,id+' catching foot at '+t);
+      }
+    }
+    assert.ok(reaction[1].angleTo(reaction[4])>.09,id+' directional brace');
+    assert.ok(reaction[4].angleTo(reaction.at(-1))>.09,id+' catch and release');
   }
 });

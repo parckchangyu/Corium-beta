@@ -25,7 +25,7 @@ globalThis.CoriumStagePoses=(()=>{
       const g=row.g,x=g.position.x+mid,y=g.position.z+mid,yaw=g.rotation.y;
       if(u.id){
         rows.push({id:u.id,side:u.side,serial:u.deployment,member:-1,x,y,yaw:yaw*deg,
-          lift:row.appearance?.lift||0,scale:row.appearance?.size||0,
+          lift:row.appearance?.lift||0,scale:row.appearance?Math.max(.001,row.appearance.size):0,
           roll:-(row.appearance?.bank||0)*deg,joints:palette(row.external?.scene)});
       }else if(row.platoon){
         const cs=Math.cos(yaw),sn=Math.sin(yaw);

@@ -1,6 +1,6 @@
 // One release for the existing PWA, authenticated lobby, Unity and both friendly seats.
 // Always start with the verified game packages. Repeated assembly must be byte stable.
-import {readFileSync as read,writeFileSync as write,rmSync,copyFileSync} from 'node:fs';
+import {readFileSync as read,writeFileSync as write,rmSync,copyFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -11,6 +11,7 @@ import {updateTraining} from './squad-training.mjs';
 import {guardWeapons} from './weapon-guards.mjs';
 import {enablePhaseOrders} from './phase-orders.mjs';
 import {polishSquadGait} from './squad-gait.mjs';
+import {buildFigureArt} from './figure-art.mjs';
 import {squadDock} from './squad-dock.mjs';
 import assert from 'node:assert/strict';
 const root=resolve(process.argv[2]),generator=resolve(process.argv[3]);
@@ -61,7 +62,7 @@ for(let stage=1;stage<=20;stage++){
   assert.equal(s.goal,5000);assert.equal(s.mines.length,3);assert.equal(s.houses.length,2);assert.equal(s.actors.length,2);
   assert.equal(s.stage,stage);
 }
-const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','return-pose.js','glass.css','entry.js','entry.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','camera.js','poses.js','pinch.js','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','camera.js','poses.js','pinch.js','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
 const prefetch=[...rawUnity.matchAll(/(?:codeUrl|dataUrl):'([^']+)'/g)].map(m=>'./unity-beta/'+m[1]);
 assert.equal(prefetch.length,2);
@@ -78,6 +79,22 @@ boot=change(boot,'if(!window.CoriumGame||', 'if(!window.CoriumStage){}else if(!w
 boot=change(boot,".catch(e=>statusLine.textContent='실행 오류 · '+e);",
   ".catch(()=>{window.coriumStageFailed=1});");
 boot=change(boot,"{statusLine.textContent='게임 파일을 읽을 수 없습니다.", "{window.coriumStageFailed=1;statusLine.textContent='게임 파일을 읽을 수 없습니다.");
+// Never mutate the verified Unity package or compound the geometry pass.
+// Only ship a new model URL when the source or art recipe actually changes.
+const art='art-'+hash(rel+'|'+src('figure-art.mjs')).slice(0,12);
+const original=join(root,'unity-beta',rel,'StreamingAssets/Corium');
+const figures=join(root,'unity-beta',art,'Corium');
+assert.deepEqual(buildFigureArt(original,figures),{elites:80,troopers:84});
+for(const faction of ['union','black_comet','astra','monarch']){
+  const file='carrier-'+faction+'.glb';
+  copyFileSync(join(original,file),join(figures,file));
+}
+assert.equal(readdirSync(figures).filter(f=>f.endsWith('.glb')).length,168);
+boot=change(boot,"streamingAssetsUrl:'"+rel+"/StreamingAssets'","streamingAssetsUrl:'"+art+"'");
+for(const name of readdirSync(join(root,'unity-beta'))){
+  if(/^art-[a-f0-9]{12}$/.test(name)&&name!==art)
+    rmSync(join(root,'unity-beta',name),{recursive:true,force:true});
+}
 put('unity-beta/battle.js',adapted);
 put('unity-beta/index.html',boot);
 const init='<script>history.replaceState(history.state,"","./"+location.search+location.hash)</script>';
@@ -123,7 +140,7 @@ let renderer=change(polishSquadGait(get('territos/v17/three-renderer.js')),'new 
 renderer=change(renderer,'actorPixelPass(i,w,h);i.lastSubmitMs=',`
           i.stagePresented=!showcase&&!e.preview&&input.id==='stage'&&
              !!globalThis.CoriumPaintStage?.(i,e,current,time,w,h);
-          if(i.stagePresented)globalThis.CoriumTacticalLayer(i,e);
+          if(i.stagePresented)globalThis.CoriumTacticalLayer(i,e,current);
           else actorPixelPass(i,w,h);
           i.lastSubmitMs=`);
 renderer=change(renderer,'if(i.gridLine)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;',`
@@ -135,6 +152,46 @@ renderer=change(renderer,'i.reliefGridLine.material.opacity=i.gridAppearance.inn
 // the legacy skill fallback. Preserve its joint locks, foot IK and blend timing.
 const module=(text,old,name)=>change(text,old+'.js?rev='+web.source,name+'.js?rev='+id);
 renderer=module(renderer,'elite-glb-loader-v1','stage-loader');
+renderer=module(renderer,'skill-objects','stage-objects');
+const deploymentRef='./deployment.js?rev='+web.source;
+const objects=get('assets/three/skill-objects.js');
+assert.equal(objects.split(deploymentRef).length,3);
+put('assets/three/stage-objects.js',objects.replaceAll(deploymentRef,'./stage-deployment.js?rev='+id));
+// Mark the exact pass that drew the arrival. This also covers a detached
+// pack when its pilot has left the field. No extra scan or per-actor timers.
+let deployment=change(get('assets/three/deployment.js'),'    const a=h.yaw,p=h.ground,t=clamp(age/LAND)',
+ '    paint.arriving=true;\n    const a=h.yaw,p=h.ground,t=clamp(age/LAND)');
+deployment=change(deployment,'    const ship=paint.hull?.(h.side);',
+  '    paint.arriving=true;\n    const ship=paint.hull?.(h.side);');
+// A wider twin engine silhouette and a pair of curved cooling trails keep
+// the detached vehicle legible even when it crosses the same squad twice.
+deployment=change(deployment,'const size=k*(1-smooth((t-.87)/.13));',
+ 'const size=k*(1.18+.29*peel)*(1-smooth((t-.87)/.13));');
+deployment=change(deployment,'    const power=(.71+',`    if(paint.particles&&paint.ribbon&&age>.018){
+      const tail=Math.min(age,age>LAND?.124:.083);
+      const tip=packFlight(h,age-tail,dock);
+      const mid=packFlight(h,age-tail*.5,dock);
+      const port=v=>local(v.p,v.yaw,.167*s*v.size,-.204*v.size*Math.cos(v.pitch),-.204*v.size*Math.sin(v.pitch));
+      const q=port(mid),end=port(tip);
+      paint.ribbon(t=>{
+        const a=1-t;
+        return off(nozzle,(q.x-nozzle.x)*2*t*a+(end.x-nozzle.x)*t*t,
+          (q.y-nozzle.y)*2*t*a+(end.y-nozzle.y)*t*t,
+          (q.z-nozzle.z)*2*t*a+(end.z-nozzle.z)*t*t);
+      },.033*size,0xff963c,.72*clamp(age/.12));
+    }
+    const power=(.71+`);
+deployment=change(deployment,'side*(.16+.151*deploy)','side*(.16+.205*deploy)');
+deployment=change(deployment,'const scale=smooth(t/.31)*(1-.18*f)*fade;',
+ 'const scale=1.16*smooth(t/.31)*(1-.18*f)*fade;');
+put('assets/three/stage-deployment.js',deployment);
+renderer=change(renderer,'i.skillObjects.draw(current,time,paint,i.actorsByUnit);',
+ 'i.skillObjects.draw(current,time,paint,i.actorsByUnit);i.stageArrival=!!paint.arriving;');
+renderer=change(renderer,'const progress=(time-w.at)/span;',`const progress=(time-w.at)/span;
+        if(progress>=0&&progress<1){
+          const a=row.g.rotation.y-row.pivotFrom;
+          p.sightTurn={arc:Math.atan2(Math.sin(a),Math.cos(a)),t:progress};
+        }`);
 renderer=change(renderer,'row.g.rotation.y=row.turnFrom+p.turn*f;',`
         const regroup=fieldElite?globalThis.CoriumFieldPolish?.turn(u,p):null;
         row.g.rotation.y=row.turnFrom+p.turn*(regroup??f);`);
@@ -165,7 +222,11 @@ poses=change(poses,'   carryWound302(id,plan,u,p,now,battle);',`   carryWound302
  if(p.field&&!options.terminal&&!options.showcase&&!options.reduced&&!motion.skillId)
    globalThis.CoriumFieldPolish?.body(plan,u,p,now);
  if(p.field&&!options.terminal&&!options.showcase&&!options.reduced)
-   globalThis.CoriumEliteAction?.apply(id,plan,u,p,now,battle,motion);`);
+   {
+     globalThis.CoriumEliteAction?.apply(id,plan,u,p,now,battle,motion);
+     globalThis.CoriumSkillStrokes?.apply(id,plan,u,p,now,battle,motion,progress);
+     globalThis.CoriumBearing?.apply(id,plan,u,p,now,battle,motion);
+   }`);
 put('assets/three/stage-action.js',poses);
 squadDock(root);
 guardWeapons(root);
@@ -186,14 +247,29 @@ const world=change(get('territos/v16/world.js'),'    return {boardSize,scale,zoo
         gridSegments:(x,y)=>{const p=outline(x,y);return p.map((a,k)=>[a,p[(k+1)%4]])}};
     }
     return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};`);
-put('territos/v16/stage-view.js',world);
+put('territos/v16/stage-view.js',change(world,'  function drawNativeUnitHud(g,u,h,time,trooper,e){',`  function drawNativeUnitHud(g,u,h,time,trooper,e){
+    // Keep the pack's climb and summoning circle clear for a fraction
+    // of a second. Real damage, targeting and selection stay readable.
+    if(!trooper&&!e.reduced&&!e.preview&&u.live!==false&&u.curhp>=u.hp&&
+       !u.impact&&!u.strike&&u.stepAt==null&&!(typeof selection!=='undefined'&&selection===u)){
+      const age=time-u.entryAt,land=u.faction==='monarch'?.38:u.faction==='black_comet'?.88:.58;
+      if(age>=0&&age<land+.14){
+        if(age<land)return;
+        g.save();g.globalAlpha*=Math.min(1,(age-land)/.14);
+        try{paintDeployedHud(g,u,h,time,trooper,e)}finally{g.restore()}
+        return;
+      }
+    }
+    paintDeployedHud(g,u,h,time,trooper,e);
+  }
+  function paintDeployedHud(g,u,h,time,trooper,e){`));
 assert(get('beta-portal.js').includes("const build='"+version+"',endpoint="));
 const host=build(src('host.js')).replaceAll('__CAPABLE__',stage?'yes':'no').replace('__PREFETCH__',JSON.stringify(prefetch));
-put('online.js',['choreography.js','elite-action.js','combat-motion.js','return-pose.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
+put('online.js',['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','tile-art.js','return-pose.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
 put('command.html',shell.replace('<head>','<head>'+init));
 put('index.html',shell);
 put('sw.js',get('sw.js').replace('fetch(event.request).catch','fetch(event.request,{cache:"no-cache"}).catch'));
-const record={version,release:id,goal:5000,stepSeconds:.5,interface:'account',renderer:stage?'unity':'three',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:stage&&capable?'unity':'three'},corps:web.corps};
+const record={version,release:id,art,goal:5000,stepSeconds:.5,interface:'account',renderer:stage?'unity':'three',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:stage&&capable?'unity':'three'},corps:web.corps};
 put('three-build.json',JSON.stringify({...web,webVersion:web.webVersion??web.version,version,release:id,engine,unity:u.source},null,2)+'\n');
 put('beta-build.json',JSON.stringify({...beta,version,release:id,engine,unity:u.source})+'\n');
 put('release.json',JSON.stringify(record,null,2)+'\n');
