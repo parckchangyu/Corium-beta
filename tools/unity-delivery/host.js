@@ -30,6 +30,10 @@
     doc.dataset.coriumStage='compatibility';
     return false;
   }
+  function ready(child){
+    return !!child?.CoriumStage&&!!child.CoriumGame&&child.coriumView==='battle'&&
+      child.coriumExpected>0&&child.coriumLoaded===child.coriumExpected;
+  }
   function open(i){
     frame=document.createElement('iframe');
     frame.title='코리움 전장';frame.id='corium-match';frame.tabIndex=-1;
@@ -39,11 +43,25 @@
     board=i.canvas;
     board.parentNode.insertBefore(frame,board);
     doc.dataset.coriumStage='warming';
-    stopTimer=setTimeout(()=>{if(!active)fallback()},120000);
+    // A slow or failed player cannot leave a player trapped under the cover.
+    // The server's clock continues in online rooms.
+    const online=['friend','duel'].includes(sample.view.matchMode);
+    const timeout=()=>{
+      if(active||!frame)return;
+      if(document.hidden){stopTimer=setTimeout(timeout,1000);return}
+      if(!ready(frame.contentWindow))fallback();
+    };
+    stopTimer=setTimeout(timeout,online?12000:45000);
   }
   function push(w){
     return w.CoriumGame.BindField(sample.view,sample.time,sample.camera);
   }
+  window.CoriumStageWait=view=>{
+    if(!frame||active||sample?.view!==view)return null;
+    const child=frame.contentWindow;
+    if(child?.coriumStageFailed||ready(child))return 'paint';
+    return 'pending';
+  };
   window.CoriumAttachStage=w=>{
     if(!capable||!frame||w!==frame.contentWindow||!sample)return false;
     try{return push(w)}catch{return fallback()}
@@ -51,21 +69,21 @@
   window.CoriumPaintStage=(i,e,view,time,w,h)=>{
     if(!capable||!view||failed.has(view)||view!==state||e.preview||i.input.id!=='stage'||!w||!h)return false;
     try{
-      if(board&&board!==i.canvas)stop();
+      if(board&&(board!==i.canvas||sample?.view!==view))stop();
       lastPaint=performance.now();
       const camera=CoriumStageCamera(e,w,h);
+      camera.reduced=!!e.reduced;
       camera.authored=!!window.CoriumSkillFX?.active;
       camera.selected=typeof selection!=='undefined'&&selection?.id||'';
+      camera.poses=CoriumStagePoses(i,e);
       sample={view,time,camera};
       if(!frame)open(i);
       const child=frame.contentWindow;
       if(child.coriumStageFailed)return fallback();
       if(!child.CoriumStage||!child.CoriumGame)return false;
-      camera.poses=CoriumStagePoses(i,e);
       if(!push(child))return fallback();
       // Never replace a responsive running board with loading placeholders.
-      const ready=child.coriumView==='battle'&&child.coriumExpected>0&&child.coriumLoaded===child.coriumExpected;
-      if(!active&&ready){
+      if(!active&&ready(child)){
         clearTimeout(stopTimer);active=true;frame.style.opacity='1';doc.dataset.coriumStage='unity';
       }
       return active;

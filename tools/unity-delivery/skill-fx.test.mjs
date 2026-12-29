@@ -5,7 +5,7 @@ import './skill-fx.js';
 
 // A recording canvas is sufficient to check the same public packet with
 // different cameras and graphics settings. No DOM or GPU is used by the suite.
-const render=(scene,t,shots=[],reduced=false)=>{
+const render=(scene,t,shots=[],reduced=false,renderer)=>{
   const ops=[];
   const g={globalAlpha:1,createRadialGradient:()=>({addColorStop(){}})};
   for(const op of ['fillRect','stroke','lineTo','moveTo','closePath','fill','beginPath','save','restore','scale']){
@@ -16,7 +16,7 @@ const render=(scene,t,shots=[],reduced=false)=>{
     };
   }
   const view={scale:1,reduced,point:(x,y)=>({x:90+44*x,y:100+22*y})};
-  CoriumSkillFX.draw(g,view,scene,t,shots);
+  CoriumSkillFX.draw(g,view,scene,t,shots,renderer);
   return ops;
 };
 const shot={side:0,lane:4,x:1,y:1,tx:3,ty:1,life:.14,duration:.19,kind:'사격'};
@@ -87,4 +87,19 @@ test('a same-tick casualty prevents a false PA05 isolation echo and an explicit 
   scene.damageCues.clear();
   assert.deepEqual(draw(cue),draw({...cue,echo:false}));
   assert.deepEqual(draw({...cue}),draw({...cue,echo:true}));
+});
+
+test('independent member shots begin at distinct projected positions, using one native muzzle flash',()=>{
+  const u={...unit,role:'sniper',members:[{index:0,strike}]},s={troops:[u],elapsed:1};
+  const platoon=[0,1].map(index=>({
+    index,h:.6,pivot:{visible:true},deck:{matrixWorld:{},position:{clone:()=>({
+      set(){return this},applyMatrix4(){return this},project(){return {x:-.4+.19*index,y:.15}}
+    })}}
+  }));
+  const renderer={stagePresented:true,actorsByUnit:new Map([[u,{platoon}]]),w:400,h:200};
+  const shot=()=>render(s,1.01,[],false,renderer);
+  const a=shot();u.members[0].index=1;const b=shot();
+  assert.notDeepEqual(a,b);
+  renderer.stagePresented=false;
+  assert.ok(shot().length>b.length);
 });

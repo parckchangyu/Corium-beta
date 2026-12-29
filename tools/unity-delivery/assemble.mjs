@@ -61,7 +61,7 @@ for(let stage=1;stage<=20;stage++){
   assert.equal(s.goal,5000);assert.equal(s.mines.length,3);assert.equal(s.houses.length,2);assert.equal(s.actors.length,2);
   assert.equal(s.stage,stage);
 }
-const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','combat-motion.js','return-pose.js','glass.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','camera.js','poses.js','pinch.js','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','return-pose.js','glass.css','entry.js','entry.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','camera.js','poses.js','pinch.js','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
 const prefetch=[...rawUnity.matchAll(/(?:codeUrl|dataUrl):'([^']+)'/g)].map(m=>'./unity-beta/'+m[1]);
 assert.equal(prefetch.length,2);
@@ -75,9 +75,15 @@ assert.notEqual(clean,rawUnity);
 let boot=change(clean,'<script>\nconst statusLine=', '<script data-unified-boot>\n'+build(src('boot.js'))+'\n</script>\n<script>\nconst statusLine=');
 boot=change(boot,".then(()=>document.querySelector('main').remove())",".then(instance=>{window.CoriumQuit=()=>instance.Quit();document.querySelector('main').remove()})");
 boot=change(boot,'if(!window.CoriumGame||', 'if(!window.CoriumStage){}else if(!window.CoriumGame||');
+boot=change(boot,".catch(e=>statusLine.textContent='실행 오류 · '+e);",
+  ".catch(()=>{window.coriumStageFailed=1});");
+boot=change(boot,"{statusLine.textContent='게임 파일을 읽을 수 없습니다.", "{window.coriumStageFailed=1;statusLine.textContent='게임 파일을 읽을 수 없습니다.");
 put('unity-beta/battle.js',adapted);
 put('unity-beta/index.html',boot);
 const init='<script>history.replaceState(history.state,"","./"+location.search+location.hash)</script>';
+const entry='<div id="coriumEntry" role="status" aria-label="전장 준비 중" hidden>'+
+  '<div class="entryMark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1 6 12 1 16l10 7-4-9 6-9 7 9-5 3 2 4 7-6L15 1z"/></svg>CORIUM</div>'+
+  '<i class="entryTrack"></i></div>';
 const shell=base.replace('data-beta-pages','data-beta-pages data-corium-release="'+id+'"')
   .replace(/v[12]\.\d{3} · BETA/,'v'+version+' · BETA')
   .replace(/\| v[12]\.\d{3}<\/title>/,'| v'+version+'</title>')
@@ -86,8 +92,8 @@ const shell=base.replace('data-beta-pages','data-beta-pages data-corium-release=
   .replace(/three-renderer.js\?[^"]+/, 'stage-renderer.js?rev='+id)
   .replace(/v16\/world.js\?[^"]+/, 'v16/stage-view.js?rev='+id)
   .replace(/(tactics|skill-book|actives|expedition)\.js\?[^"]+/g,(_,script)=>script+'.js?rev='+id)
-  .replace('</head>',()=>'<style id="corium-glass">'+src('glass.css')+'</style></head>')
-  .replace(/<\/body>/,'<script src="./online.js?rev='+id+'"></script></body>');
+  .replace('</head>',()=>'<style id="corium-glass">'+src('glass.css')+src('entry.css')+'</style></head>')
+  .replace(/<\/body>/,entry+'<script src="./online.js?rev='+id+'"></script></body>');
 assert(shell.includes('stage-renderer.js?rev=')&&shell.includes('stage-view.js?rev='));
 assert(shell.includes('id="drawer"')&&shell.includes('id="tags"')&&shell.includes('id="menuDeck"'));
 if(renew){
@@ -100,6 +106,12 @@ if(!input.includes('CoriumSquadInspector?.tap')){
   input=change(input,'function hidePanels(){pointer.preview=', 'function hidePanels(){globalThis.CoriumSquadInspector?.close();pointer.preview=');
   input=change(input,'  if (cp) {showCaptain(cp);return}',`  if (cp) {showCaptain(cp);return}
   if(!selection?.mode&&globalThis.CoriumSquadInspector?.tap(x,y,tile))return;`);
+}
+if(!input.includes('globalThis.CoriumEntry?.hold')){
+  const before="  const reel=typeof BattleCinema!=='undefined'?BattleCinema.frame(now):null;";
+  input=change(input,before+'\n  if(document.hidden||LandscapeGate.blocked()||globalThis.CoriumRecovery?.hold(now)){',
+    "  if(globalThis.CoriumEntry?.hold && !document.hidden&&!LandscapeGate.blocked()&&globalThis.CoriumEntry.hold(now)){BattleFrameClock.reset();frameRemainder=0;return}\n"+before+
+    "\n  if(document.hidden||LandscapeGate.blocked()||(!globalThis.CoriumEntry&&globalThis.CoriumRecovery?.hold(now))){");
 }
 const loop=input.replace('  if(document.documentElement.dataset.onlineUnity){last=now;return}\n','');
 const begin=loop.indexOf('  const [a,b]=fingers.values()'),end=loop.indexOf("\n}\nc.addEventListener('lostpointercapture'",begin);
@@ -137,7 +149,7 @@ renderer=module(renderer,'field-weather','stage-weather');
 renderer=change(renderer,'if(!e.preview&&!showcase)sightHints(g,e,current);',`
       if(i.stagePresented&&!showcase&&!e.preview&&!e.reduced&&!e.sequence&&i.stageSteps?.length)
         globalThis.CoriumFieldPolish?.tracks(g,e,i,time,climate.surfaceContact,low);
-      globalThis.CoriumSkillFX?.draw(g,e,current,time,shots);
+      globalThis.CoriumSkillFX?.draw(g,e,current,time,shots,i);
       if(!e.preview&&!showcase){
         globalThis.CoriumSquadInspector?.frame(i,e,current,g);
         sightHints(g,e,current);
@@ -151,7 +163,9 @@ poses=change(poses,' finishMotion(id,plan,motion,bodyTime,now);',` finishMotion(
  if(motion.skillId)globalThis.CoriumCombatMotion?.grip(plan,motion.skillId,name==='cast',progress);`);
 poses=change(poses,'   carryWound302(id,plan,u,p,now,battle);',`   carryWound302(id,plan,u,p,now,battle);
  if(p.field&&!options.terminal&&!options.showcase&&!options.reduced&&!motion.skillId)
-   globalThis.CoriumFieldPolish?.body(plan,u,p,now);`);
+   globalThis.CoriumFieldPolish?.body(plan,u,p,now);
+ if(p.field&&!options.terminal&&!options.showcase&&!options.reduced)
+   globalThis.CoriumEliteAction?.apply(id,plan,u,p,now,battle,motion);`);
 put('assets/three/stage-action.js',poses);
 squadDock(root);
 guardWeapons(root);
@@ -175,7 +189,7 @@ const world=change(get('territos/v16/world.js'),'    return {boardSize,scale,zoo
 put('territos/v16/stage-view.js',world);
 assert(get('beta-portal.js').includes("const build='"+version+"',endpoint="));
 const host=build(src('host.js')).replaceAll('__CAPABLE__',stage?'yes':'no').replace('__PREFETCH__',JSON.stringify(prefetch));
-put('online.js',['choreography.js','combat-motion.js','return-pose.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host);
+put('online.js',['choreography.js','elite-action.js','combat-motion.js','return-pose.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
 put('command.html',shell.replace('<head>','<head>'+init));
 put('index.html',shell);
 put('sw.js',get('sw.js').replace('fetch(event.request).catch','fetch(event.request,{cache:"no-cache"}).catch'));

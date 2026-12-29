@@ -47,6 +47,8 @@ export function updateTraining(root){
       assert(b>a,'missing end of drill '+begin);
       code=code.slice(0,a)+replace+code.slice(b);
     }
+    // The prior 2.000 handbook still called this a tab.
+    code=code.replace('이동 탭에서 이웃한 빈 정박지를 누르세요.','이동에서 이웃한 빈 정박지를 누르세요.');
     apply(once,section);
     if(code!==before)files.push([path,code]);
   }
@@ -65,8 +67,9 @@ export function updateTraining(root){
     {title:'이제 자동으로 채굴해요',text:'같은 칸에 네 분대 이상이 모이면 채굴이 느려져요. 혼잡할 때는 한 분대씩 다른 광산으로 보내세요.',
       enter:()=>globalThis.CoriumSquadInspector.close()}`);
     section("    operations:[\n      {checkpoint:true,title:'아군 캐리어를 누르세요'",'    upgrades:[',String.raw`    operations:[
-      {checkpoint:true,title:'아군 캐리어를 누르세요',text:'생산 탭에서 전투 분대를 준비해 보세요.',
+      {checkpoint:true,title:'아군 캐리어를 누르세요',text:'전투 분대를 준비해 보세요.',
         enter(){h.start()},focus:'#stage',tiles:[h.ship(0,'캐리어')],done:()=>popup==='carrier'},
+      tab('buy','생산을 선택하세요','병과를 고르고 분대를 생산합니다.'),
       {title:'화력을 선택하세요',text:'화력 분대는 목표 주변의 적도 함께 공격해요.',focus:'[data-corps-role="fire"]',done:()=>active('fire')},
       {title:'화력 1분대를 생산하세요',text:'★ 병사 3기가 함께 출격해요. 액션 중에도 생산할 수 있어요.',focus:'[data-recruit]',done:()=>info('fire').count===1},
       practiceSquad(()=>activeTroops(0).find(u=>u.role==='fire'),'화력','화력 분대를 누르세요',
@@ -82,6 +85,11 @@ export function updateTraining(root){
       {title:'다시 3기가 모였어요',text:'전멸한 전투 분대는 새로 생산하세요. 채굴 분대가 전멸하면 한 분대를 무료로 받아요.'}
     ],
 `);
+    for(const [page,label] of [['buy','생산을 누르세요'],['up','업그레이드로 돌아가세요']]){
+      const start="      tab('"+page+"','"+label+"',";
+      once(start,`      {title:'뒤로 가기를 누르세요',text:'캐리어 명령으로 돌아갑니다.',focus:'[data-carrier-back]',done:()=>carrierPage==='home'},
+`+start);
+    }
     once('채굴 분대의 정원과 규모를 바꿔 볼게요.','채굴 분대의 정원과 등급을 올려 볼게요.');
     once('채굴 분대의 정원만 1에서 3으로 늘어납니다.','채굴 분대의 정원이 3에서 5로 늘어나요. 증원할 때마다 2분대씩 늘어 최대 9분대까지 운용할 수 있어요.');
     once("done:()=>info('mining').cap===3","done:()=>info('mining').cap===5");
@@ -103,6 +111,10 @@ export function updateTraining(root){
     once(`state.troops=activeTroops(0);TrooperCorps.apply(0,'mining','cap');
         central();showCarrier();carrierPage='buy';syncCarrier();`,`state.troops=activeTroops(0);
         showCarrier();`);
+    // The convoy drill is already focused on production. Restore that page
+    // directly, keeping all subsequent checkpoint indexes unchanged.
+    once("        showCarrier();\n      },\n      focus:'[data-recruit]'",
+         "        showCarrier();\n        carrierPage='buy';syncCarrier();\n      },\n      focus:'[data-recruit]'");
     once('새로 합류한 채굴 분대도 같은 경로로 움직여요','이번 훈련에서는 세 분대 모두 광산 1을 지정했어요');
     once("()=>activeTroops(0).some(t=>t.mode==='mining')),hold:true",
          "()=>activeTroops(0).some(t=>t.mode==='mining')),enter(){hidePanels();central();started=state.elapsed},hold:true");
@@ -113,7 +125,7 @@ export function updateTraining(root){
     once('캐리어에서 채굴, 생산, 업그레이드, 이동과 손패를 엽니다. 이동 탭에서 빈 이웃 정박지를 고르고 다시 누르면 취소합니다.',
          '캐리어에서 생산, 업그레이드, 이동과 손패를 엽니다. 분대의 임무는 전장에서 직접 지정합니다.');
     once('커맨드 중에 캐리어를 선택하고 이웃한 빈 정박지를 누르세요. 액션이 시작되면 출항합니다.',
-         '이동 탭에서 이웃한 빈 정박지를 누르세요. 커맨드 중에는 출항을 예약하고 다시 누르면 취소합니다. 액션 중에는 즉시 출항합니다.');
+         '이동에서 이웃한 빈 정박지를 누르세요. 커맨드 중에는 출항을 예약하고 다시 누르면 취소합니다. 액션 중에는 즉시 출항합니다.');
     once('병과별 규모와 분대 수','병과별 등급과 분대 수');
     once('캐리어의 채굴 탭에서 광산을 고르세요. 선택한 광산에 분대가 고르게 나뉩니다. 채굴 분대는 공격하지 않습니다.',
          '전장에서 아군 채굴 분대를 누른 뒤 광산 1~3 중 한 곳을 고르세요. 목적지를 지정하지 않으면 가까운 광산으로 갑니다. 채굴 분대는 공격하지 않습니다.');

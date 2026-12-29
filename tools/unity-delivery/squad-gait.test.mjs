@@ -93,3 +93,90 @@ test('melee has a single forward contact, while reduced motion keeps the formati
   const moving={x:1,y:1.5,moving:true,travel:.5};
   assert.deepEqual(at(2,moving),at(2.5,moving));
 });
+
+test('different legs and root velocities stay in formation across frame rates and fresh network packets',()=>{
+  const snapshots=[];
+  for(const fps of [24,30,60,120]){
+    const {u,i,at}=fixture();
+    const members=structuredClone(u.members);
+    const begin=at(0,{x:1,y:1,moving:true,travel:0});
+    for(let step=1;step<=fps/2;step++){
+      const travel=step/(fps/2);
+      // Match the per-snapshot replacement of soldiers in a network room.
+      u.members=structuredClone(members);
+      const frame=at(step/fps,{x:1,y:1+travel,moving:true,travel});
+      const relative=frame.map((v,j)=>v.y-begin[j].y);
+      if(travel===.5){
+        assert.ok(Math.max(...relative)-Math.min(...relative)>.18);
+        assert.equal(new Set(frame.map(v=>v.roll.toFixed(1))).size,3);
+        snapshots.push(frame);
+      }
+      if(travel===1)assert.ok(relative.every(q=>Math.abs(q-1)<1e-7));
+    }
+    assert.deepEqual(u.members,members);
+    assert.equal(i.actorsByUnit.size,1);
+  }
+  for(const frame of snapshots)assert.deepEqual(frame,snapshots[0]);
+});
+
+test('troopers shift their weight independently at rest, during repairs and while carrying ore',()=>{
+  for(const role of ['mining','guard','support','sniper']){
+    const {u,at}=fixture({role});
+    for(const mode of ['to','repair','back']){
+      u.mode=mode;u.carry=mode==='back'?30:0;
+      const series=Array.from({length:48},(_,k)=>at(2+k/24));
+      const traces=u.members.map((_,j)=>series.map(s=>s[j].pitch.toFixed(2)));
+      assert.equal(new Set(traces.map(t=>t.join(','))).size,3);
+      assert.ok(traces.every(t=>new Set(t).size>10));
+      assert.deepEqual(at(2+47/24),series.at(-1));
+    }
+  }
+});
+
+test('readiness can cancel, individual recovery follows confirmed fire and distinct weapon jobs',()=>{
+  const shapes=new Set();
+  for(const role of ['guard','rush','fire','control','sniper','support']){
+    const {u,at,platoon}=fixture({role});
+    const melee=role==='guard'||role==='rush';
+    u.mode='combat';
+    for(const m of u.members)m.nextAt=1;
+    const waiting=at(.94);
+    assert.ok(platoon.every(n=>!n.flash.visible&&n.activity!=='strike'&&n.activity!=='volley'));
+    for(const m of u.members)m.nextAt=3;
+    u.mode='to';at(.96);
+    assert.ok(platoon.every(n=>n.activity.startsWith('idle-')));
+    u.mode='combat';
+    for(const m of u.members)m.strike={at:1,tx:1,ty:3,melee};
+    const contact=at(1),recover=at(1.19);
+    assert.ok(contact.every(v=>melee?v.dz>0:v.dz<0));
+    assert.ok(waiting.some((v,j)=>Math.abs(v.pitch-contact[j].pitch)>1));
+    assert.equal(new Set(recover.map(v=>v.pitch.toFixed(2))).size,3);
+    shapes.add([contact[0].pitch,recover[0].twist].map(n=>n.toFixed(1)).join(','));
+    assert.ok(at(1.84).every(v=>Math.abs(v.dz)<1e-6));
+    assert.ok(platoon.every(n=>!n.flash.visible));
+  }
+  assert.equal(shapes.size,6);
+});
+
+test('worker contact and recoil follow the public extraction beat and finish at the cap',()=>{
+  const {u,at}=fixture({role:'mining'});u.mode='mining';u.mine=0;u.workRate=1;
+  for(const m of u.members)m.progress=.86;
+  u.members[0].chippedAt=1;
+  const chip=at(1);
+  assert.ok(chip[0].pitch>8);
+  assert.equal(new Set(chip.map(a=>a.pitch.toFixed(1))).size,3);
+  assert.deepEqual(chip,at(1));
+  for(const m of u.members)m.progress=5-(u.members.length-1-m.index)*.18;
+  for(const t of [2,2.4,3.3,4])assert.ok(at(t).every(v=>Math.abs(v.dz)<1e-6));
+});
+
+test('a hit from the left or right pushes just the struck member away from the source',()=>{
+  const sample=sx=>{
+    const {u,at}=fixture();
+    u.mode='combat';u.members[1].impact={at:1,sx,sy:2};
+    return at(1.065);
+  };
+  const a=sample(0),b=sample(2);
+  assert.deepEqual(a[0],b[0]);assert.deepEqual(a[2],b[2]);
+  assert.ok(a[1].dx>0&&b[1].dx<0);
+});

@@ -41,8 +41,15 @@ globalThis.CoriumStagePoses=(()=>{
     for(const [side,row] of i.ships.entries()){
       if(!row?.g)continue;
       const g=row.g,p=g.position,r=g.rotation;
-      rows.push({side,member:-2,serial:0,x:p.x+mid,y:p.z+mid,yaw:r.y*deg+90,
-        pitch:r.x*deg,roll:r.z*deg,lift:p.y});
+      // Both loaders normalize every carrier's bow to local +Z. The board
+      // transform already points down the berth, including turns in transit.
+      // StageMotion mirrors board Z with 180 - yaw, as it does for units.
+      // Three centers the hull, Unity roots it at the keel. Retain hover,
+      // banking and sinking by correcting a constant amount per model.
+      // The coast has reefs up to .363 above its berth datum.
+      const inset=Math.min((row.size?.y||0)*.5,e.stage>5?.45:.18);
+      rows.push({side,member:-2,serial:0,x:p.x+mid,y:p.z+mid,yaw:r.y*deg,
+        pitch:r.x*deg,roll:r.z*deg,lift:p.y-inset});
     }
     return rows;
   };

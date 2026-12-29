@@ -1,0 +1,39 @@
+/* Keep the same regional art on screen until the battlefield has been painted. */
+#coriumEntry{
+  position:fixed;inset:0;z-index:2147483600;isolation:isolate;overflow:hidden;
+  display:grid;place-content:center;justify-items:center;
+  background:#091724;color:#f5fbff;touch-action:none;user-select:none;
+  --panorama:url('./territos/v17/regions-v1350/quay.webp');
+  --signal:#97edee;
+}
+#coriumEntry[data-region="1"]{--panorama:url('./territos/v17/regions-v1350/quarry.webp');--signal:#ffc398}
+#coriumEntry[data-region="2"]{--panorama:url('./territos/v17/regions-v1350/grove.webp');--signal:#b2ffb0}
+#coriumEntry[data-region="3"]{--panorama:url('./territos/v17/regions-v1350/core.webp');--signal:#ff9c88}
+#coriumEntry::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(ellipse at 50% 46%,#03132094,#02111dce 93%),
+    linear-gradient(0deg,#040e18c4,transparent 62%),var(--panorama) center/cover no-repeat;
+}
+#coriumEntry .entryMark{
+  display:flex;align-items:center;gap:.51em;font:600 clamp(21px,7vmin,46px)/1 system-ui,sans-serif;
+  letter-spacing:.28em;text-shadow:0 3px 9px #02111d;
+}
+#coriumEntry svg{width:1.18em;height:1.18em;fill:var(--signal)}
+#coriumEntry .entryTrack{
+  position:relative;display:block;width:clamp(142px,41vmin,282px);height:2px;
+  margin-top:clamp(15px,4.9vmin,28px);background:#c2e4fa38;overflow:hidden;
+}
+#coriumEntry .entryTrack::after{
+  content:"";position:absolute;inset:0;background:var(--signal);
+  animation:coriumScan 1.42s ease-in-out infinite;
+}
+@keyframes coriumScan{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){#coriumEntry .entryTrack::after{animation:none;opacity:.8}}
+/* The built-in recovery dialog keeps its retry and exit actions on failure. */
+html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading){
+  background:transparent!important;border:none;box-shadow:none;pointer-events:none;
+  position:fixed;inset:auto 0 3vh;text-align:center;color:transparent;
+}
+html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading)::backdrop{background:transparent}
+html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading) :is(h2,p,.fieldLoading){display:none}
+html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading) button{pointer-events:auto;max-width:10em;margin:auto}

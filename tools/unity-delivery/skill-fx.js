@@ -397,7 +397,15 @@
 
   // Physical strikes use the same attackFitting hand and six-take stance as
   // the rig. No centre-to-target gun line is ever used by a melee family.
-  function attack(event,age,id,role,team,env,heal=false){
+  // Project the member's actual firing shoulder. The group tile may be
+  // half a cell away from the gun, especially while turning or in traffic.
+  function shoulder(i,u,m,scale){
+    const n=i?.actorsByUnit?.get(u)?.platoon?.find(v=>v.index===m.index);
+    if(!n?.pivot.visible||!n.deck?.matrixWorld||!n.h)return;
+    const p=n.deck.position.clone().set(0,n.h*.62,0).applyMatrix4(n.deck.matrixWorld).project(i.camera);
+    return {x:(1+p.x)*i.w/(2*scale),y:(1-p.y)*i.h/(2*scale)};
+  }
+  function attack(event,age,id,role,team,env,heal=false,member){
     const {art,project,reduced,compact}=env;
     const {pixel,line,cut,halo,sparks,crescent,glow}=art;
     const spec=globalThis.CoriumChoreography?.[id],take=event.take||0;
@@ -407,7 +415,7 @@
     const kind=spec?.kinds?.[n]||spec?.kind||(melee?role==='guard'?'shield':'close':role==='fire'?'lob':role==='sniper'?'aim':'shot');
     const from={x:event.sx??event.x,y:event.sy??event.y},to={x:event.tx,y:event.ty};
     if(!valid(from)||!valid(to))return;
-    const origin=project(from,id?21:role==='carrier'?22:14),p=project(to,id?17:14);
+    const origin=member??project(from,id?21:role==='carrier'?22:14),p=project(to,id?17:14);
     const d=heading(origin,p),r=hypot(p.x-origin.x,p.y-origin.y);
     const [base,shadow,light]=colors[id?.[0]]||colors[teams[team]]||colors.U;
     const col=heal?mint:base,span=event.duration||(melee?.31:.25),q=age/span,a=1-q*q;
@@ -455,7 +463,7 @@
     const tail=arc?max(0,advance-.66*(1-q)):out(q*1.34);
     const path=f=>offset(mix(src,target,f),0,kind==='lob'?-sin(PI*f)*min(27,r*.31):kind==='bow'?-sin(PI*f)*6:0);
     const tip=path(advance),basePos=path(tail);
-    if(!compact&&q<.41&&kind!=='bow'&&kind!=='spell'){
+    if(!compact&&!(member&&env.native)&&q<.41&&kind!=='bow'&&kind!=='spell'){
       glow(src,10,col,.4*a);cut(ray(src,d+PI/2,-5),ray(src,d+PI/2,5),2.2,light,a);
     }
     if(kind==='aim'){
@@ -566,13 +574,13 @@
       piercing?1.16:heavy?2.96:kind==='sweep'?2.23:4.9,crit?30:heavy?24:19);
   }
   const validSkill=/^P[UBAM](0[1-9]|1[0-9]|20)$/;
-  function draw(g,e,view,time,shots=[]){
+  function draw(g,e,view,time,shots=[],renderer){
     if(!g||!e?.point||!view||!Number.isFinite(time))return;
     const caps=view.captains||[],troops=view.troops||[],cues=view.skillCues||[];
     const scale=e.scale||1,options=globalThis.CORIUM_VIEW;
     const reduced=!!e.reduced,compact=reduced||options?.particles===false||options?.quality==='low'||shots?.length>18;
     const project=(p,h)=>{const v=e.point(p.x,p.y);return {x:v.x/scale,y:v.y/scale-h}};
-    const env={art:brush(g,e,compact),project,compact,reduced};
+    const env={art:brush(g,e,compact),project,compact,reduced,native:!!renderer?.stagePresented};
     g.save();
     try{
       g.scale(scale,scale);g.imageSmoothingEnabled=false;g.lineCap='butt';g.lineJoin='bevel';
@@ -596,7 +604,7 @@
             if(!issued.has(key))issued.set(key,[]);
             issued.get(key).push(shot);
           }
-          attack(shot,age,null,troop.role,team(troop),env,aid);
+          attack(shot,age,null,troop.role,team(troop),env,aid,shoulder(renderer,troop,m,scale));
         }
       }
       // The renderer supplies shots with remaining lifetime. The network

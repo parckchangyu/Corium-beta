@@ -253,3 +253,24 @@ test('Friend and squad tutorial frames preserve member identities and never forw
   assert.equal(seat.frame().captain,'A01');
   assert.ok(seat.issue('withdraw',{id:seat.id}));
 });
+
+test('Unity receives member contacts and separate recovery clocks without adding elite muzzle flashes',()=>{
+  const g=client(),{state:s,makeCaptain}=launch('arena');
+  const elite=makeCaptain('U01',0,4,5);
+  elite.strike={at:1.8,tx:3,ty:4,sx:4,sy:5};
+  s.captains.push(elite);s.elapsed=2;
+  const t=s.troops[0];
+  for(const role of ['guard','rush','fire','sniper','control','support']){
+    t.role=role;t.mode='combat';
+    t.members.forEach((m,i)=>m.strike={at:1.75+i*.1,sx:t.x,sy:t.y,tx:4,ty:3,melee:role==='guard'||role==='rush'});
+    const frozen=JSON.stringify(t);
+    for(const reduced of [false,true]){
+      assert.ok(g.BindField(s,2,{authored:true,reduced}));
+      const a=JSON.parse(g.Snapshot()).actors;
+      assert.equal(a[0].attackAt,-100);
+      const squad=a.find(v=>v.role===role&&!v.id);
+      assert.deepEqual(squad.members.map(m=>m.attackAt),Array.from(t.members,m=>reduced?-100:m.strike.at));
+    }
+    assert.equal(JSON.stringify(t),frozen);
+  }
+});
