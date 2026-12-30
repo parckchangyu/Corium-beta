@@ -101,7 +101,7 @@ function shape(p,accessor,faction,id,role,tier,bind){
   return treatment;
 }
 
-function finishNormals(p,n,index,mask,faction){
+function finishNormals(p,n,index,mask,faction,trooper){
   // Area-weighted facets retain the broad planes of plates and tool blades.
   // Keep the authored smooth normal dominant at UV seams and organic folds.
   const sum=new Float32Array(n.length);
@@ -115,7 +115,7 @@ function finishNormals(p,n,index,mask,faction){
       sum[k]+=nx;sum[k+1]+=ny;sum[k+2]+=nz;
     }
   }
-  const bevel={union:.43,monarch:.54,black_comet:.28,astra:.10}[faction];
+  const bevel=trooper?.065:{union:.43,monarch:.54,black_comet:.28,astra:.10}[faction];
   for(let i=0;i<n.length;i+=3){
     const k=mask[i/3];if(!k)continue;
     let x=n[i],y=n[i+1],z=n[i+2];
@@ -142,9 +142,9 @@ function finishAlbedo(jpg,trooper){
     if(marker===0xda||end<=i+3||end>jpg.length)break;
     if(marker===0xdb&&jpg[i+4]===0&&end>=i+69){
       for(let k=1;k<64;k++){
-        // The troop shader already averages four texture samples. Keep the
-        // fine bands on visors and equipment instead of blurring them twice.
-        const gain=trooper?1+.23*(1-smooth(20,44,k))-.04*smooth(44,60,k):
+        // At squad size the atlas islands can be narrower than a pixel.
+        // Do not amplify the discontinuity at each island boundary.
+        const gain=trooper?.91-.33*smooth(8,41,k):
           1+.161*(1-smooth(21,37,k))-.24*smooth(31,58,k);
         const q=i+5+k;
         jpg[q]=Math.min(255,Math.max(1,Math.round(jpg[q]*gain)));
@@ -182,7 +182,7 @@ function finish(file,faction,id,role,tier){
   const p=read(attrs.POSITION,'VEC3'),n=read(attrs.NORMAL,'VEC3'),idx=read(prim.indices,'SCALAR');
   const bind=id?read(doc.skins[0].inverseBindMatrices,'MAT4'):null;
   const mask=shape(p,doc.accessors[attrs.POSITION],faction,id,role,tier,bind);
-  finishNormals(p,n,idx,mask,faction);
+  finishNormals(p,n,idx,mask,faction,!id);
   if(doc.accessors[attrs.NORMAL].min)bounds(doc.accessors[attrs.NORMAL],n);
   const material=doc.materials[prim.material??0].pbrMetallicRoughness;
   const image=doc.images[doc.textures[material.baseColorTexture.index].source];

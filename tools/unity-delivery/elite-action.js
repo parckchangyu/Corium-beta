@@ -151,33 +151,69 @@
     const g=plan.gait;
     if(!g||!plan.shift||!Number.isFinite(g.phase)||!g.load||p.backStep||
        u.passing||plan.reaction||plan.recoveryLayer)return;
-    // Weight crosses the stance after each heel plant. Read the real
-    // distance phase shared with foot IK, including a shortened last step.
+    // Transfer over a narrow base. The boot IK already translates the
+    // knee over the planted sole, so a second hip swing reads as waddling.
+    // All four clocks here are continuous when two tiles share a contact.
     const phase=Math.PI*2*g.phase;
     const mass=g.heavy?1.17:spec.faction==='astra'?.84:1;
     const machine=spec.faction==='monarch',loose=spec.faction==='black_comet';
-    const a=phase-(machine?.12:g.heavy?.46:.30);
-    const load=g.load*(g.bend?.54:1);
-    const side=-g.lead*Math.sin(a)*load;
-    const step=Math.sin(2*a)*load;
-    const lag=-g.lead*Math.sin(a-.46)*load;
-    const settle=load*(1-Math.cos(2*(a-.12)))*.5;
-    const swing=(machine?.74:loose?1.21:1)*mass;
-    plan.shift[0]+=side*.018*mass;
-    g.compression=(g.compression||0)+settle*(machine?.011:.008)*mass;
+    const lag=machine?.12:g.heavy?.38:loose?.30:.22;
+    const bend=g.bend?1-span(g.f,.38,.68):0;
+    const load=g.load*(1-.35*bend);
+    const pace=limit((1/(u.stepDuration||1)-.65)/2.65,0,1);
+    const drive=(.7+.30*pace)*load;
+    const side=-g.lead*Math.sin(phase-.22)*drive;
+    const follow=-g.lead*Math.sin(phase-lag)*drive;
+    const settle=(1-Math.cos(2*(phase-.34)))*.5*drive;
+    const bank=limit((p.turn||0)/1.57,-1,1)*wave(g.f,0,.19,.61);
+    const swing=machine?.69:loose?1.15:1;
+    plan.shift[0]=plan.shift[0]*(1-.58*g.load)+side*.0036*mass-.009*bank;
+    g.compression=(g.compression||0)+settle*(.004+.002*pace)*mass;
+    // Use a small pelvis lead. Counter the combined bank at the neck
+    // while keeping gaze changes from actual targets and corners.
     const o=plan.offsets;
-    add(o,'pelvis',.86*step,1.9*lag,2.6*side);
-    add(o,'chest',1.9*step*mass,-4.7*lag*swing,-4.3*side);
-    add(o,'head',-2.1*step,2.7*lag*swing,1.8*side);
+    const hip=o.pelvis??=[0,0,0],chest=o.chest??=[0,0,0],head=o.head??=[0,0,0];
+    const horizon=hip[2]+chest[2]+head[2];
+    hip[2]*=1-.65*g.load;
+    chest[2]*=1-.70*g.load;
+    hip[2]+=.28*side+.68*bank;
+    chest[2]+=-.46*side+1.4*bank;
+    head[2]=horizon*(1-.75*g.load)-(1-.10*g.load)*(hip[2]+chest[2]);
+    hip[1]+=.62*follow;
+    chest[1]-=1.32*follow*swing;
+    head[1]+=(1.32*swing-.62)*follow;
+    const push=Math.sin(2*phase-.81)*drive;
+    hip[0]+=.23*push;
+    chest[0]+=.35*push*mass;
+    head[0]-=(.23+.35*mass)*push;
+    const followTarget=span(Math.abs(g.nearYaw||0),0,.15);
+    const wounded=span(plan.burden302?.level||0,0,.32);
+    const stable=g.load*(1-bend)*(1-followTarget)*(1-wounded);
+    if(stable){
+      // Several carry poses also lean into every step. Blend the sum
+      // toward the travel speed. Retain a fraction of that individual's
+      // posture and all deliberate changes of direction or injury.
+      const bodyPitch=hip[0]+chest[0],eyeLine=bodyPitch+head[0];
+      const start=g.first?wave(g.f,0,.19,.47):0;
+      const stop=g.last?wave(g.f,.59,.85,1):0;
+      const aim=(g.heavy?4.4:loose?4.1:3.1)+4.5*pace+3.9*start-3.3*stop+.45*push;
+      const adjust=stable*.63*(aim-bodyPitch);
+      chest[0]+=adjust;
+      head[0]-=adjust+stable*.56*eyeLine;
+      const turn=stable*(hip[1]+chest[1]);
+      chest[1]-=.39*turn;
+      head[1]+=.39*turn;
+    }
     if(spec.fused||spec.mounted||plan.linked||
        !['fist','claw','blade','twin','shield','dual'].includes(spec.gear))return;
+    const wrist=-g.lead*Math.sin(phase-lag-.44)*drive;
     for(const sign of [-1,1]){
       const arm=sign>0?'left_':'right_';
       const free=sign!==spec.hand||spec.alternating;
       const force=swing*(free?1:.36);
-      add(o,arm+'upper_arm',sign*4.8*lag*force,0,sign*3.4*settle*force);
-      add(o,arm+'forearm',-force*(4*settle+3.1*sign*side),0,0);
-      add(o,arm+'hand',2.6*force*sign*lag,0,sign*force*1.7*step);
+      add(o,arm+'upper_arm',sign*3.7*follow*force,0,sign*1.6*settle*force);
+      add(o,arm+'forearm',-force*(3.2*settle+4.6*sign*follow),0,0);
+      add(o,arm+'hand',3.6*force*sign*wrist,0,sign*force*1.3*push);
     }
   }
 
@@ -342,6 +378,19 @@
     lead[2]+=(.024*extension-.045*wind-.058*catchUp)*mix;
     lead[3]+=(-18*stop+8*catchUp)*mix;
     lead[4]+=cross*18*arc*mix;
+    // A close blow chambers the elbow before the hand accelerates.
+    // After a block the fist folds early, while an open cut follows
+    // through. Each correction is zero at the public contact stamp.
+    if(!caster){
+      const drawBack=prep?wave(t,.02,heavy?.39:.32,.82):0;
+      const rebound=prep?0:wave(t,.015,sink?.17:heavy?.39:.26,.66);
+      const catchForce=(sink?1.45:oppose)*rebound;
+      const chamber=(steel?.62:sweep?.84:1)*drawBack;
+      lead[2]-=(.046*chamber+.035*catchForce)*mix;
+      lead[1]+=(heavy?.055:.029)*mix*(chamber-.67*catchForce);
+      lead[0]+=cross*(steel?.008:.033)*mix*(chamber-.46*catchForce);
+      lead[3]+=mix*(heavy?10:6)*(chamber-catchForce);
+    }
     // Break the weapon line only after contact. A shaft stays parallel,
     // a shield rolls out and a blade follows the cutting shoulder.
     if(!prep&&!steel){

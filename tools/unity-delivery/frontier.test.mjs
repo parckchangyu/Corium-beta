@@ -8,6 +8,32 @@ const binary=readFileSync(new URL('terrain/landmarks.bin',import.meta.url)).toSt
 const assets=src('landmarks.js').replace('__LANDMARK_DATA__',binary);
 const {sculpt,mount}=runInNewContext(assets+'\n'+src('frontier.js')+'\n;CoriumFrontier');
 
+test('shore details keep distinct materials, compact geometry and room for wind on both quality tiers',()=>{
+  // Isolate procedural growth from the larger Blender meshes.
+  const details=runInNewContext(src('frontier.js')+'\n;CoriumFrontier.sculpt');
+  for(const low of [false,true])for(let stage=1;stage<=20;stage++){
+    const {points,tones,motion}=details(stage,low);
+    const region=Math.floor((stage-1)/5);
+    assert.ok(points.length/9<=(low?360:900));
+    assert.equal(points.length,motion.length*3);
+    assert.equal(points.length,tones.length);
+    assert.ok(tones.every(c=>c>=0&&c<=1));
+    assert.equal(motion.includes(4),region===0);
+    assert.equal(motion.includes(1),region===0||region===2);
+    assert.equal(motion.includes(2),region===1||region===3);
+    assert.equal(motion.some(k=>k>=6),region===3);
+    for(let i=0;i<points.length;i+=3){
+      const x=Math.abs(points[i]),z=Math.abs(points[i+2]);
+      const drift=motion[i/3];
+      // Bound both horizontal components of the vertex shader displacement.
+      const margin=drift>=6?.204:drift===4?.058:drift===1?.065:0;
+      assert.ok(Math.max(x,z)>5+margin&&Math.min(x,z)>2.3+margin);
+      assert.ok(points[i+1]>=-.5&&points[i+1]<=1);
+      assert.equal(drift,motion[Math.floor(i/9)*3]);
+    }
+  }
+});
+
 test('the twenty district silhouettes are finite, seeded and clear all four docking corridors',()=>{
   const keys=new Set();
   for(let stage=1;stage<=20;stage++){

@@ -91,6 +91,8 @@ export function updateTraining(root){
 `+start);
     }
     once('채굴 분대의 정원과 규모를 바꿔 볼게요.','채굴 분대의 정원과 등급을 올려 볼게요.');
+    // Drill 09B buys capacity, a squad and tier two in that order.
+    once('h.start({funds:500});showCarrier()', 'h.start({funds:750});showCarrier()');
     section("      {title:'분대 증원을 누르세요'", "      {title:'뒤로 가기를 누르세요'",`      {title:'분대 증원을 누르세요',text:'채굴 분대의 정원이 1에서 3으로 늘어나요. 증원할 때마다 2분대씩 늘어 최대 7분대까지 운용할 수 있어요.',focus:'[data-corps-action="cap"]',done:()=>info('mining').cap===3},
 `);
     once('규모 강화를 누르세요','등급 강화를 누르세요');
@@ -117,6 +119,8 @@ export function updateTraining(root){
          "()=>activeTroops(0).some(t=>t.mode==='mining')),enter(){hidePanels();central();started=state.elapsed},hold:true");
   });
   patch('territos/v17/expedition.js',(once,section)=>{
+    once('엘리트마다 이동, 공격, 경계 중 한 가지를 정하세요.',
+         '엘리트마다 이동, 공격, 경계 중 한 가지를 정하세요. 양쪽이 준비 완료를 누르면 즉시 액션이 시작됩니다. 상대가 준비하기 전까지는 취소할 수 있습니다.');
     once('커맨드 때만 엘리트 출격과 분대 생산이 가능합니다.',
          '두 페이즈 모두 엘리트 출격과 분대 생산이 가능합니다. 액션 중 출격한 엘리트는 다음 커맨드부터 명령을 받습니다.');
     once('캐리어에서 채굴, 생산, 업그레이드, 이동과 손패를 엽니다. 이동 탭에서 빈 이웃 정박지를 고르고 다시 누르면 취소합니다.',
@@ -136,6 +140,8 @@ export function updateTraining(root){
       "['분대 증원','병과마다 정원은 1분대로 시작합니다. 증원할 때마다 선택한 병과의 정원이 3, 5, 7분대로 늘어납니다.");
     once("['규모 강화','같은 병과의 모든 분대가 소형 3기 → 중형 2기 → 대형 1기로 바뀝니다.",
          "['등급 강화','같은 병과의 모든 분대가 ★ 3기 → ★★ 2기 → ★★★ 1기로 바뀝니다.");
+    once('★★★ 1기로 바뀝니다. 기존 체력 비율은 유지됩니다.',
+         '★★★ 1기로 바뀝니다. 2단계는 500, 3단계는 1,000 코리움이 필요합니다. 기존 체력 비율은 유지됩니다.');
   });
   for(const [path,code] of files)writeFileSync(path,code);
 }

@@ -15,7 +15,7 @@ function game(mode='campaign',board=1){
   return runInNewContext(source+`
     mute=true;stage=board;prefFaction='union';deck=SQUAD_STARTERS.union.slice();Math.random=seeded(391);
     const launchMatch=typeof startBase==='function'?startBase:start;
-    launchMatch({mode,teams:['union','astra'],squadTraining:true,openingFunds:[1400,1400],
+    launchMatch({mode,teams:['union','astra'],squadTraining:true,openingFunds:[2000,2000],
       campaignDifficulty:false,enemyDeck:SQUAD_STARTERS.astra.slice(),environmentSeed:391,
       deckRandom:[seeded(11),seeded(12)],sites:[0,2]});
     ({s:state,crew:TrooperCorps,settleHits,RegionEnvironment,tick,phaseAction,border})

@@ -110,7 +110,9 @@ function launchRoom(mapId,seed,players){
     if(side!==0&&side!==1||!op||typeof op.type!=='string'||!canManageField()||state.winner!==null||
       op.round!==undefined&&op.round!==state.round||op.phase!==undefined&&op.phase!==state.phase)return false;
     const command=state.phase==='command';
-    if(op.type==='ready')return false;
+    // A battle vote belongs to this authenticated seat. Only the current
+    // worker can commit the phase and decide whether a cancellation is legal.
+    if(op.type==='ready')return command&&typeof readySide==='function'&&readySide(side,op.cancel);
     if(command&&state.ready[side])return false;
     const point=cell(op.target??op);
     switch(op.type){

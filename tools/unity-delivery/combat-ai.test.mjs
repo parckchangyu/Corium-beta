@@ -13,7 +13,8 @@ const players=[['union','U'],['astra','A'],['black_comet','B'],['monarch','M']].
 function room(stage=1,pair=0){
   const e=createEngine({source,stage,seed:42,players:players.slice(pair,pair+2)});
   const s=e.state();
-  s.corium=[1500,1500];
+  // Three expansions, seven squads and both rank upgrades (500 + 1000).
+  s.corium=[2600,2600];
   // One command tick remains for setup. No combat fires until action.
   s.left=.05;
   function buy(side,role,x,y){

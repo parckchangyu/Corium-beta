@@ -12,7 +12,8 @@ const players=[['union','U'],['astra','A'],['black_comet','B'],['monarch','M']].
 }));
 function room(pair=0){
   const e=createEngine({source,stage:1,seed:42,players:players.slice(pair,pair+2)}),s=e.state();
-  s.corium=[1600,1600];
+  // Leave enough after both upgrades for a tier-three Astra sniper squad.
+  s.corium=[1700,1700];
   return {e,s};
 }
 test('4999 is below the target, 5000 wins for either seat, hull destruction still wins',()=>{

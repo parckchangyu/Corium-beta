@@ -1,3 +1,4 @@
+import {readyRules,readyHud} from './ready.mjs';
 import {installReturnMarch} from './return-march.mjs';
 import {lockedOrders,stopSkillTravel} from './locked-orders.mjs';
 import {tileOutcomes} from './tile-outcomes.mjs';
@@ -19,6 +20,9 @@ function edit(body,from,to){
 }
 
 function rules(body){
+  // The tier price is not subject to recruitment discounts. Set it before
+  // calculating the worker cache key, including on a first-time assembly.
+  body=edit(body,'tierCost:price([null,115,215,null][tier])','tierCost:[null,500,1000,null][tier]');
   // Accept both the source package and the preceding, already assembled beta.
   // Divide *after* faction/tier rounding. A 3-point hit becomes exactly 1.5
   // for troops, hulls, splash, support and the planner's finishing estimate.
@@ -301,7 +305,7 @@ export async function enablePhaseOrders(root){
   const revise=body=>{
     const base=improveCombatAI(recoverMiners(setBattleTempo(rules(body))));
     const fixed=base.includes('function planTick(dt){')?base:lockedOrders(installReturnMarch(base));
-    return allowSiteFire(tileOutcomes(fixed));
+    return readyRules(allowSiteFire(tileOutcomes(fixed)));
   };
   const worker=revise(original[0]);
   const rev=createHash('sha256').update(worker).digest('hex').slice(0,18);
@@ -346,6 +350,6 @@ export async function enablePhaseOrders(root){
           result==='evade'?'회피':result==='graze'?'스침 '+rate(result):
           !goal?.occupied&&bonus>1?'엘리트 적중 시 '+bonus+'배':
           goal?.to&&foeAt(u,goal.to)?'지정 칸 고정':'적 진입 대기');`);
-  const updated=[worker,revise(original[1]),hud,portal,stopSkillTravel(original[4])];
+  const updated=[worker,revise(original[1]),readyHud(hud),portal,stopSkillTravel(original[4])];
   for(let i=0;i<files.length;i++)if(original[i]!==updated[i])await writeFile(join(root,files[i]),updated[i]);
 }

@@ -6,21 +6,122 @@
   const rgb=h=>[(h>>16)/255,((h>>8)&255)/255,(h&255)/255];
   function sculpt(stage,low=false){
     const points=[],tones=[],motion=[],region=floor((stage-1)/5);
-    // A few loose petals, spindrift, mica scales or cinders caught in the
-    // lee of the big silhouettes. Each has a stationary hinge and a tip.
-    const tint=rgb([0xadf7f0,0xffb356,0xf491ba,0xff7f3b][region]);
-    const count=low?12:32;
-    for(let j=0;j<count;j++){
-      const phase=stage*1.905+j*2.399963;
-      const sign=j%2?-1:1;
-      const x=sign*(6.02+.54*cos(phase)),z=(j%4<2?-1:1)*(4.62+1.31*sin(phase));
-      const y=.23+.14*cos(phase*1.69);
-      const w=.023+.013*sin(phase*2.13);
-      points.push(x-w,y,z,x+w,y+w,z+w,x+2*w,y+w*2,z-w);
-      for(let v=0;v<3;v++){
-        tones.push(tint[0],tint[1],tint[2]);motion.push(4);
+    // Build the small growths in a local frame at each rock's waterline.
+    // No instanced nodes, separate materials or per-frame geometry uploads.
+    function face(k,a,b,c,ca,cb=ca,cc=ca){
+      points.push(...a,...b,...c);
+      tones.push(...rgb(ca),...rgb(cb),...rgb(cc));
+      motion.push(k,k,k);
+    }
+    const v=(stage-1)%5,bank=v%2?1:-1;
+    function shelf(sx,sz,swap,along,depth,scale,id){
+      const seed=stage*2.031+id*4.17;
+      const at=(u,y,w)=>{
+        const a=along+scale*u,d=depth+scale*w;
+        return [sx*(swap?a:d),scale*y,sz*(swap?d:a)];
+      };
+      const coast=region===0,fire=region===3;
+      if(coast||region===2){
+        // Fold each blade around a curved midrib. The seaward blades
+        // stream together, while the broader woodland leaves arch down.
+        const n=low?5:9,steps=low?3:5;
+        const shade=coast?0x155055:0x163e43,light=coast?0x89b87b:0x99bf5d;
+        for(let j=0;j<n;j++){
+          const a=seed+j*2.4,h=(coast?.47:.83)+.19*sin(a*1.31);
+          const reach=.31+.15*cos(a*1.82),x=reach*cos(a),z=reach*sin(a)*.78;
+          let l,m,r;
+          for(let i=0;i<=steps;i++){
+            const t=i/steps,bow=sin(PI*t);
+            const w=(coast?.045:.105)*bow*(1.2-.46*t);
+            const u=x*(.16+t*t)+(coast?((id===0?-.19:.25)*t*t+.065*sin(6*t+a)*t):0);
+            const y=-.093+h*t+(coast?.064:.29)*bow,d=z*(.13+t*t);
+            const L=at(u-w*sin(a),y-w*.41,d+w*cos(a)),M=at(u,y,d);
+            const R=at(u+w*sin(a),y-w*.62,d-w*cos(a));
+            const tint=i===1?shade:i===steps?0xc9d890:light;
+            if(i){
+              if(i>1){
+                face(1,l,m,L,shade,light,shade);
+                face(1,m,r,R,light,shade,0x38785b);
+              }
+              if(i<steps){
+                face(1,L,m,M,shade,tint,light);
+                face(1,m,R,M,tint,0x38785b,light);
+              }
+            }
+            l=L;m=M;r=R;
+          }
+          if(!coast&&j%3===0){
+            // Hanging blossom clusters share the exact tip and wind field.
+            let p=m;
+            for(let i=1;i<=4;i++){
+              const w=.054-.007*i,u=x*1.16+.023*sin(a+i),y=h-.093-i*.086;
+              const L=at(u-w,y+.01,z*1.13),R=at(u+w,y-.01,z*1.13);
+              const q=at(u,y-.066,z*1.13+.033);
+              face(1,p,L,R,0x712d74,0xce70b3,0xfab2d8);
+              face(1,L,q,R,0xce70b3,0x8d458e,0xfab2d8);
+              p=q;
+            }
+          }
+        }
+        if(coast){
+          // Broken crescents of foam wrapping around the windward foot.
+          for(let j=0;j<(low?1:3);j++){
+            let l,r;
+            for(let i=0;i<=10;i++){
+              const t=i/10,a=(t-.5)*1.87+.22*sin(seed+3*j);
+              const d=.22+j*.17+.34*cos(a)+.034*sin(5*i+seed);
+              const w=.066*sin(t*PI)**2*(1+.5*cos(3*i+seed));
+              const u=sin(a)*(id===0?.61:.85);
+              const L=at(u,.006,d),R=at(u,.019,d+w);
+              if(i>1)face(4,l,r,L,0x428f94,0x92d3ca,0x428f94);
+              if(i&&i<10)face(4,L,r,R,0x428f94,0x92d3ca,0xcbf0db);
+              l=L;r=R;
+            }
+          }
+        }
+        return;
+      }
+      // Broken tilted sandstone shelves and steep glassy obsidian spines.
+      // The cut faces expose a narrow mineral seam just below the lip.
+      const skin=fire?[0x281e37,0x422e46,0x3a304a,0x71607c]:[0x7d3840,0xad583e,0xb96547,0xebaa70];
+      for(let j=0;j<(low?3:6);j++){
+        const a=seed+j*2.4,x=.27*cos(a),z=.17*sin(a);
+        const h=(fire?.84:.4)*(1-j*.115)*(.93+.15*cos(a*1.3));
+        const w=(fire?.14:.305)*(1-.1*j),lean=(fire?.28:.15)*cos(a);
+        const crown=at(x+lean,h,z+.04);
+        let last;
+        for(const [k,t] of [-.27,.37,.45,.8].entries()){
+          const ring=[];
+          for(let i=0;i<5;i++){
+            const theta=i*1.256637+a,r=w*(.93+.17*sin(i*3+a))*(1-(fire?.6:.1)*t);
+            ring.push(at(x+t*lean+r*cos(theta),h*(t-.23*cos(theta)),z+.04*t+r*.66*sin(theta)));
+          }
+          if(k)for(let i=0;i<5;i++){
+            const next=(i+1)%5,vein=k===2;
+            const c=vein?(fire?0xe26339:0xd28a52):skin[(i+k)%3];
+            face(vein&&fire?2:0,last[i],last[next],ring[i],c);
+            face(vein&&fire?2:0,last[next],ring[next],ring[i],c);
+            if(k===3)face(0,ring[i],ring[next],crown,skin[2],skin[3],skin[3]);
+          }
+          last=ring;
+        }
+        if(fire){
+          const spark=at(x,.08,z);
+          face(6+.48*(1+sin(a)),spark,at(x+.026,.153,z+.028),at(x+.046,.11,z),0xad3b27,0xffd07a,0xf79049);
+        }else if(j%2===0){
+          const tip=at(x+lean*1.6,h+.21,z),base=at(x,h*.51,z);
+          const L=at(x+lean-.094,h,z-.047),R=at(x+lean+.065,h+.04,z+.049),M=at(x+lean,h,z-.06);
+          face(2,L,M,tip,0x26616b,0x48b7ad,0xb9e2d1);
+          face(2,M,R,tip,0x398f91,0x286473,0x82d5c9);
+          face(2,L,base,M,0x397881,0x254b58,0x48b7ad);
+          face(2,M,base,R,0x48b7ad,0x254b58,0x26616b);
+        }
       }
     }
+    shelf(bank,-bank,false,2.97+.048*v,5.53,.99,0);
+    shelf(-bank,bank,true,3.56-.086*v,5.53,.89,1);
+    shelf(bank,-bank,false,6.03+.064*v,5.47,.88,2);
+    if(!low)shelf(-bank,bank,false,3.08+.08*v,5.48,.76,3);
     globalThis.CoriumLandmarks?.(stage,low,points,tones,motion);
     return {points,tones,motion};
   }
@@ -44,12 +145,15 @@
         p.z+=.016*tip*sin(clock*1.31+p.x);
       }else if(drift==3.){
         p.y+=.066*sin(clock*1.54+sign(p.z)*1.9+sign(p.x)*.8);
-      }else if(drift>3.5){
-        float seed=dot(position.xz,vec2(.83,1.77));
-        p.y+=.14*sin(clock*1.82+seed);
-        p.xz+=.12*vec2(sin(clock+seed),cos(clock*.8+seed));
+      }else if(drift==4.){
+        float phase=clock*1.84+dot(p.xz,vec2(2.7,1.81));
+        p.xz+=sign(p.xz)*.058*sin(phase);
+        p.y+=.017*cos(phase);
+      }else if(drift>=6.){
+        float age=fract(clock*.54+drift);
+        p.y+=.89*age;
+        p.xz+=vec2(.14*age+.063*sin(7.*age+drift),.086*age);
       }
-
       float approach=dot(normalize(p.xz),parallax);
       float trim=smoothstep(.48,1.47,approach);
       float back=smoothstep(.36,1.16,-approach);
@@ -82,6 +186,7 @@
       float ships=min(clearOf(hullA),clearOf(hullB));
       if(ships<1.)discard;
       vec3 c=pigment;
+      float opacity=1.;
       float n=grain(floor(world*vec3(11.,24.,11.)))*.055-.026;
       float seam=sin(16.*world.y+world.z*1.7+sin(world.x*3.));
       if(kind<.5){
@@ -92,6 +197,13 @@
         c+=vec3(.04,.038,.039)*smoothstep(.92,1.,seam);
       }else if(kind<1.5){
         c*=1.+.06*sin(dot(world.xz,vec2(.5,1.3))+clock)+n;
+      }else if(kind>=6.){
+        float age=fract(clock*.54+kind);
+        opacity=sin(age*3.141593);
+        c*=1.32-.53*age;
+      }else if(kind>3.5){
+        opacity=.68+.26*sin(clock*1.84+dot(world.xz,vec2(2.7,1.81)));
+        c*=1.14;
       }else{
         float t=clock*(kind>2.5?3.6:1.8);
         float spark=.5+.5*sin(t+world.y*6.+dot(world.xz,vec2(1.4,2.7)));
@@ -106,7 +218,7 @@
       c+=vec3(.08,.13,.14)*(1.-foot);
       c*=.67+.33*smoothstep(-.08,.45,world.y);
       c=mix(c,vec3(.081,.123,.218),air*.52);
-      float alpha=smoothstep(.012,.116,gap)*smoothstep(1.,1.32,ships)*foot;
+      float alpha=opacity*smoothstep(.012,.116,gap)*smoothstep(1.,1.32,ships)*foot;
       if(alpha<.025)discard;
       gl_FragColor=vec4(c,alpha);
     }`;

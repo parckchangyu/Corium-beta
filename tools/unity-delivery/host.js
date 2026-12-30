@@ -44,6 +44,7 @@
   }
   function open(i){
     terrain=landscape(sample.view.stageId);
+    if(terrain)terrain.mines=sample.view.mines;
     frame=document.createElement('iframe');
     frame.title='코리움 전장';frame.id='corium-match';frame.tabIndex=-1;
     frame.setAttribute('aria-hidden','true');frame.setAttribute('inert','');

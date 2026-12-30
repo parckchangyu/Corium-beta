@@ -70,7 +70,7 @@ test('Projected seats keep their own hand, captain, ship, plans and deployment I
     assert.deepEqual(initial.hand,seat?state.enemyHand:state.hand);
     assert.equal(initial.actors.length,2);
     assert.equal(initial.corps.length,7);
-    assert.equal(issue('ready'),false);
+    assert.equal(issue('ready',{phase:'action'}),false);
     assert.equal(issue('deploy',{id,phase:'action'}),false);
     assert.equal(ops.length,0);
     assert.ok(issue('deploy',{id}));

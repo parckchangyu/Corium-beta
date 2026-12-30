@@ -192,6 +192,26 @@ def confirm(pages, ids, native):
     print('Both deployments confirmed from server projections', flush=True)
 
 
+def skip_command(pages):
+    first, second = pages
+    for p in pages:
+        wait(p, "()=>state?.phase==='command'&&!FriendLink.waiting()&&state.left>0")
+        assert p.locator('#readyBtn').is_enabled()
+    tap(first, '#readyBtn')
+    wait(first, "()=>state.phase==='command'&&state.ready[0]&&!state.ready[1]")
+    wait(second, "()=>state.phase==='command'&&!state.ready[0]&&state.ready[1]")
+    tap(first, '#readyBtn')
+    for p in pages:
+        wait(p, "()=>state.phase==='command'&&state.ready.every(v=>!v)")
+    tap(second, '#readyBtn')
+    wait(first, "()=>state.phase==='command'&&!state.ready[0]&&state.ready[1]")
+    assert first.evaluate("state.left>1")
+    tap(first, '#readyBtn')
+    for p in pages:
+        wait(p, "()=>state.phase==='action'&&state.ready.every(v=>!v)&&$('readyBtn').hidden", timeout=8500)
+    print('Two authenticated command votes, cancellation and immediate action confirmed', flush=True)
+
+
 def surrender(pages, seat):
     loser = pages[seat]
     loser.evaluate('FriendField.surrender()')
@@ -228,6 +248,7 @@ def play(browser, root, endpoint, native):
         wait(guest, "FriendLink.room().votes?.[0]&&FriendLink.room().status==='finished'")
         tap(guest, vote)
         battle(pages, 2, native)
+        skip_command(pages)
         surrender(pages, 0)
         for p in pages:
             tap(p, '#friendBattleSheet button')

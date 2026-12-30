@@ -5,6 +5,7 @@ export function squadDock(root){
   const path=join(root,'territos/v17/tactics.js');
   const original=readFileSync(path,'utf8');
   let s=original;
+  s=s.replace("const cost=n=>n==null?'최대':'◆ '+n;","const cost=n=>n==null?'최대':'◆ '+n.toLocaleString('ko-KR');");
   const edit=(from,to)=>{
     assert.equal(s.split(from).length,2,from.slice(0,80));
     s=s.replace(from,()=>to);

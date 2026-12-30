@@ -221,13 +221,16 @@ function remoteReader(){
     if(!op||!canManageField()||state.winner!=null||op.round!=null&&op.round!==state.round||
        op.phase&&op.phase!==state.phase)return false;
     const plan=state.phase==='command';
-    if(plan&&state.ready[0])return false;
+    if(plan&&state.ready[0]&&op.type!=='ready')return false;
     const pass=(type,fields={})=>!!send({type,round:state.round,phase:state.phase,...fields});
     const {x=-1,y=-1}=op.target??op;
     const cell=inBounds(x,y)?{x,y}:null;
     const {id,index,role,action,key}=op;
     switch(op.type){
-      case 'ready':return false; // online command timers are shared
+      case 'ready':{
+        const cancel=op.cancel??false;
+        return plan&&typeof cancel==='boolean'&&state.ready[0]===cancel&&pass('ready',{cancel});
+      }
       case 'corps':
         if(!roleRuntime.includes(role)||!['buy','target','cap','tier','recall'].includes(action)||
            !plan&&state.phase!=='action')return false;
