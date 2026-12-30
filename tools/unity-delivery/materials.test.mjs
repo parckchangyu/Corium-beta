@@ -25,6 +25,8 @@ test('only the approved pair of drawing and shadow programs receives the same su
   assert.ok(step(shadow).includes('flight*flight'));
   assert.ok(step(shadow).includes('length(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz)*_Size.z'));
   assert.equal(step(shadow),step(visible));
+  assert.ok(step(visible).includes('smoothstep(-span,span,rest.x)'));
+  assert.ok(step(visible).includes('head*((rest.z-.03)*bend-rest.x*yaw)'));
   for(const key of ['_Travel','_Step','in_POSITION0','_Style','_Size','hlslcc_mtx4x4unity_ObjectToWorld']){
     const other=color.replace(key,'unrelated');
     assert.equal(stride(other),other);

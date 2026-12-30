@@ -82,10 +82,19 @@ function coriumStrideSource(s){
   const code=`
         if(_Gait<.5){
           float width=abs(rest.x);
-          float side=2.*smoothstep(-.085,.085,rest.x)-1.;
+          // Blend across the upper legs more gradually than at the soles.
+          float span=.126+.076*smoothstep(.055,.15,rest.y);
+          float side=2.*smoothstep(-span,span,rest.x)-1.;
           float arm=smoothstep(.12,.32,width)*smoothstep(.15,.42,rest.y)*(1.-smoothstep(.73,.94,rest.y));
           float legs=(1.-arm)*(1.-smoothstep(.22,.49,rest.y))*smoothstep(.004,.116,width);
           float upper=1.-smoothstep(.17,.45,rest.y);
+          // Subtract the lateral head shear. Rotate a bounded angle
+          // around the neck so opposite sides of a helmet turn together.
+          float head=(1.-arm-legs)*smoothstep(.739,.886,rest.y);
+          float yaw=.36*_Step.z*inversesqrt(.63+_Step.z*_Step.z);
+          float bend=-.5*yaw*yaw;
+          u_xlat4.x+=head*((rest.z-.03)*(yaw-_Step.z)+rest.x*bend);
+          u_xlat4.z+=head*((rest.z-.03)*bend-rest.x*yaw);
           float advance=_Step.x*side;
           float flight=max(0.,_Travel.x*side);
           float lift=flight*flight*(2.-flight);
@@ -108,6 +117,9 @@ function coriumStrideSource(s){
           float rank=clamp((fittedHeight-.6696)/.3024,0.,2.);
           float mass=(1.+.13*rank)*(1.+.1*_Step.w);
           float reach=clamp(.109*sqrt(mass)/max(.001,fittedDepth),.105,.39);
+          // Keep the original limb mask for subtracting Unity's movement
+          // above. The new signed stride already eases across the midline.
+          legs=(1.-arm)*(1.-smoothstep(.22,.49,rest.y));
           u_xlat4.z+=legs*reach*((.33+.67*upper)*advance+.26*knee*lift);
           u_xlat4.y+=legs*(.055*lift*heel+.010*advance*advance*upper);
         }

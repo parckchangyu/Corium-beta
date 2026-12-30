@@ -87,7 +87,7 @@ const landscapes=['coast','quarry','grove','core'].map(name=>{
 });
 const landmarks=src('landmarks.js').replace('__LANDMARK_DATA__',
   read(new URL('./terrain/landmarks.bin',import.meta.url)).toString('base64'));
-const id=hash([hash(landmarks),...landscapes,hash(src('effect-clock.mjs')),hash(src('ready.mjs')),hash(src('gait-patch.mjs')),u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','field-intel.js','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const id=hash([hash(landmarks),...landscapes,hash(src('effect-clock.mjs')),hash(src('ready.mjs')),hash(src('gait-patch.mjs')),u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','field-intel.js','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','elite-skin.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
 const prefetch=[...rawUnity.matchAll(/(?:codeUrl|dataUrl):'([^']+)'/g)].map(m=>'./unity-beta/'+m[1]);
 assert.equal(prefetch.length,2);
@@ -107,7 +107,7 @@ boot=change(boot,".catch(e=>statusLine.textContent='실행 오류 · '+e);",
 boot=change(boot,"{statusLine.textContent='게임 파일을 읽을 수 없습니다.", "{window.coriumStageFailed=1;statusLine.textContent='게임 파일을 읽을 수 없습니다.");
 // Never mutate the verified Unity package or compound the geometry pass.
 // Only ship a new model URL when the source or art recipe actually changes.
-const art='art-'+hash(rel+'|'+src('figure-art.mjs')).slice(0,12);
+const art='art-'+hash(rel+'|'+src('figure-art.mjs')+'|'+src('elite-skin.mjs')).slice(0,12);
 const original=join(root,'unity-beta',rel,'StreamingAssets/Corium');
 const figures=join(root,'unity-beta',art,'Corium');
 assert.deepEqual(buildFigureArt(original,figures),{elites:80,troopers:84});

@@ -1,8 +1,9 @@
 // Offline finishing pass for the approved single-primitive Corium exports.
-// ActorArt supplies its own shader and insignia. Only the shape, normals and
-// albedo reach it. Keep the rest of the source BIN (including all skins) intact.
+// Preserve the approved skeleton, clips, topology, UVs and bind transforms.
+// Correct detached skin weights in the delivery copy before fitting gear.
 import {mkdirSync,readFileSync,writeFileSync,realpathSync} from 'node:fs';
 import {join} from 'node:path';
+import {repairEliteSkin} from './elite-skin.mjs';
 
 const factions={U:'union',B:'black_comet',A:'astra',M:'monarch'};
 // Width at the belt, shoulders and crown, then reach, rear volume and lift.
@@ -170,17 +171,23 @@ function finish(file,faction,id,role,tier){
     if(v.buffer||v.byteStride||offset+v.byteLength>bin.length)throw Error('Unexpected buffer view '+file);
     return bin.subarray(offset,offset+v.byteLength);
   }
-  function read(key,type){
+  function read(key,type,component){
     const a=doc.accessors[key],v=buffer(a.bufferView),off=a.byteOffset||0;
-    const T=(type==='VEC3'||type==='MAT4')&&a.componentType===5126?Float32Array:
-      type==='SCALAR'&&a.componentType===5125?Uint32Array:
-      type==='SCALAR'&&a.componentType===5123?Uint16Array:null;
-    const count=a.count*(type==='VEC3'?3:type==='MAT4'?16:1);
-    if(!T||type!==a.type||a.sparse||off+count*T.BYTES_PER_ELEMENT>v.length)throw Error('Unexpected accessor '+file);
+    const T=({5123:Uint16Array,5125:Uint32Array,5126:Float32Array})[a.componentType];
+    const count=a.count*({SCALAR:1,VEC3:3,VEC4:4,MAT4:16})[type];
+    const valid=type==='SCALAR'?T===Uint16Array||T===Uint32Array:T===(component||Float32Array);
+    if(!valid||type!==a.type||a.sparse||a.normalized||off+count*T.BYTES_PER_ELEMENT>v.length)
+      throw Error('Unexpected accessor '+file);
     return new T(v.buffer,v.byteOffset+off,count);
   }
   const p=read(attrs.POSITION,'VEC3'),n=read(attrs.NORMAL,'VEC3'),idx=read(prim.indices,'SCALAR');
   const bind=id?read(doc.skins[0].inverseBindMatrices,'MAT4'):null;
+  if(id){
+    const joints=read(attrs.JOINTS_0,'VEC4',Uint16Array),weights=read(attrs.WEIGHTS_0,'VEC4');
+    if(joints.length!==p.length/3*4||weights.length!==joints.length||bind.length!==15*16)
+      throw Error('Unexpected elite rig '+id);
+    repairEliteSkin(p,idx,bind,joints,weights);
+  }
   const mask=shape(p,doc.accessors[attrs.POSITION],faction,id,role,tier,bind);
   finishNormals(p,n,idx,mask,faction,!id);
   if(doc.accessors[attrs.NORMAL].min)bounds(doc.accessors[attrs.NORMAL],n);

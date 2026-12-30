@@ -154,7 +154,10 @@ def battle(pages, number, native):
         if native:
             wait(p, """()=>{
               const el=document.querySelector('#corium-match'), w=el?.contentWindow;
-              if(document.documentElement.dataset.coriumStage!=='unity'||!w?.CoriumStage||
+              // Model count can match while the loading cover still owns
+              // touches, particularly on a rematch with warmed assets.
+              if(!document.getElementById('coriumEntry')?.hidden||!w?.coriumBedReady||
+                 document.documentElement.dataset.coriumStage!=='unity'||!w?.CoriumStage||
                  w.CoriumOnline!==true||w.coriumView!=='battle'||!w.coriumLoaded||
                  w.coriumLoaded!==w.coriumExpected)return false;
               const frame=JSON.parse(w.CoriumGame.Snapshot());
@@ -195,7 +198,9 @@ def confirm(pages, ids, native):
 def skip_command(pages):
     first, second = pages
     for p in pages:
-        wait(p, "()=>state?.phase==='command'&&!FriendLink.waiting()&&state.left>0")
+        # Leave enough time to complete the vote, cancellation and two
+        # confirmations within a single command phase on a slow renderer.
+        wait(p, "()=>state?.phase==='command'&&!FriendLink.waiting()&&state.left>10")
         assert p.locator('#readyBtn').is_enabled()
     tap(first, '#readyBtn')
     wait(first, "()=>state.phase==='command'&&state.ready[0]&&!state.ready[1]")

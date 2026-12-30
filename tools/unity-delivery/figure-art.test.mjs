@@ -32,9 +32,11 @@ function parse(dir,name){
   function typed(i){
     const a=doc.accessors[i],part=parts[view(i)];
     const T=({5126:Float32Array,5123:Uint16Array,5125:Uint32Array})[a.componentType];
-    return new T(part.buffer,part.byteOffset+(a.byteOffset||0),a.count*({VEC3:3,MAT4:16,SCALAR:1})[a.type]);
+    return new T(part.buffer,part.byteOffset+(a.byteOffset||0),a.count*({VEC3:3,VEC4:4,MAT4:16,SCALAR:1})[a.type]);
   }
   return {doc,parts,attrs,p:typed(attrs.POSITION),n:typed(attrs.NORMAL),idx:typed(prim.indices),
+    skin:doc.skins?[view(attrs.JOINTS_0),view(attrs.WEIGHTS_0)]:[],
+    joints:doc.skins?typed(attrs.JOINTS_0):null,weights:doc.skins?typed(attrs.WEIGHTS_0):null,
     bind:doc.skins?typed(doc.skins[0].inverseBindMatrices):null,
     editable:[view(attrs.POSITION),view(attrs.NORMAL),doc.images[0].bufferView]};
 }
@@ -60,7 +62,7 @@ test('the supporting foot counter-travels with the fitted model at every infantr
     let count=0,error=0;
     for(const m of roster.filter(m=>m.tier===tier&&m.locomotion==='foot')){
       const {doc,attrs}=parse(figures,m.file),acc=doc.accessors[attrs.POSITION];
-      const height=[0,.6696,.9576,1.2744][tier];
+      const height=m.height||[0,.6696,.9576,1.2744][tier];
       const depth=Math.min([0,.432,.767,.95][tier],
         height*(acc.max[2]-acc.min[2])/(acc.max[1]-acc.min[1]));
       const weight=({guard:1.21,rush:.84,fire:1.24,sniper:1.08,control:.94,support:.98})[m.role]||1.05;
@@ -97,6 +99,7 @@ test('all 164 equipped figures retain rigs, grips, contact, winding, UVs and alb
     for(const key of ['nodes','skins','meshes','animations','materials','bufferViews','textures','images'])
       assert.deepEqual(b.doc[key],a.doc[key],name+' '+key);
     for(let i=0;i<a.parts.length;i++){
+      if(a.skin.includes(i))continue;
       const same=a.parts[i].equals(b.parts[i]);
       assert.equal(same,!a.editable.includes(i),name+' buffer '+i);
     }
@@ -110,6 +113,20 @@ test('all 164 equipped figures retain rigs, grips, contact, winding, UVs and alb
     assert.equal(acc.min[1],before.min[1],name);
     assert.equal(acc.max[1],before.max[1],name);
     const h=acc.max[1]-acc.min[1],{idx,bind}=a;
+    if(bind){
+      const {weights,joints}=b;
+      assert.equal(weights.length,b.p.length/3*4);
+      assert.equal(joints.length,weights.length);
+      for(let k=0;k<weights.length;k+=4){
+        let sum=0;
+        for(let j=k;j<k+4;j++){
+          if(joints[j]>=bind.length/16||!(weights[j]>=0&&weights[j]<=1))
+            assert.fail(name+' invalid skin data at '+j);
+          sum+=weights[j];
+        }
+        if(Math.abs(sum-1)>1e-6)assert.fail(name+' unnormalized skin at '+k/4);
+      }
+    }
     for(let i=0;i<a.p.length;i+=3){
       const x=a.p[i],y=a.p[i+1],z=a.p[i+2];
       const move=Math.hypot(b.p[i]-x,b.p[i+1]-y,b.p[i+2]-z);
