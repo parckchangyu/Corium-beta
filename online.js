@@ -3745,7 +3745,7 @@ globalThis.CoriumStagePoses=(()=>{
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='32ca8112ae37f44660';
+  const activeBuild='bcaf84b9ed647dc2d2';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have

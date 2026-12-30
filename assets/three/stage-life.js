@@ -1,4 +1,4 @@
-import {stridePose} from './stage-walk.js?rev=32ca8112ae37f44660';
+import {stridePose} from './stage-walk.js?rev=bcaf84b9ed647dc2d2';
 import {habit,idleGesture,personalHabit,idleTransition} from './battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {collapse,outcomePose} from './final-pose.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 // The match owns the path and the hit frames. The rig may only move inside

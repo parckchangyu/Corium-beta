@@ -1,4 +1,4 @@
-import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=32ca8112ae37f44660';
+import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=bcaf84b9ed647dc2d2';
 import {applyTurnStep} from './turn-step.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerPresence} from './field-presence.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerVolley} from './volley-motion.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
@@ -16,7 +16,7 @@ import {restCycle} from './crew-motion.js?rev=751dd88d307ce210188cd84eeefbde800b
 import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {guarding,preparing} from './elite-motion-events.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {lifeMotion} from './stage-life.js?rev=32ca8112ae37f44660';
+import {lifeMotion} from './stage-life.js?rev=bcaf84b9ed647dc2d2';
 import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 const rows={

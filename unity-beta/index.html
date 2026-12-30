@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#091725"><title>CORIUM · 2.000</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#08111a;color:#eee;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 90%,#153549 0%,transparent 65%),linear-gradient(140deg,#07111a,#101d2b 60%,#050e14)}strong{font-size:clamp(32px,6vw,68px);letter-spacing:.26em;padding-left:.26em;text-shadow:0 1px 1px #000,0 0 24px #75ccf522}progress{width:100%;height:5px;accent-color:#59cce9}small{color:#a1cfe4;letter-spacing:.2em;margin:1rem 0}</style></head>
 <body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.000</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
-<script src="battle.js?rev=32ca8112ae37f44660"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
+<script src="battle.js?rev=bcaf84b9ed647dc2d2"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
 <script data-unified-boot>
 // BattlePixels groups 2x2 texels at 920 lines. Stay on the sharp side of
 // that transition on phones. The camera and hit tests stay in CSS pixels.
@@ -22,7 +22,7 @@ function coriumStageRatio(w,h,dpr,low){
   let ok=false;
   try{
     ok=parent!==window&&parent.location.origin===location.origin&&
-      new URLSearchParams(location.search).get('stage')==='32ca8112ae37f44660'&&
+      new URLSearchParams(location.search).get('stage')==='bcaf84b9ed647dc2d2'&&
       parent.CoriumAttachStage?.(window)===true;
   }catch{}
   if(!ok){
@@ -143,10 +143,10 @@ vec3 enamel(vec3 base){
   vec3 q=coriumLocal;
   float x=abs(q.x),y=q.y,z=abs(q.z);
   float aa=clamp(fwidth(y)*.49,.009,.059);
-  vec3 shell=vec3(.16,.47,.33)*_Style.x+vec3(.65,.365,.12)*_Style.y
-            +vec3(.585,.133,.095)*_Style.z+vec3(.155,.345,.51)*_Style.w;
-  vec3 trim=vec3(.85,.83,.57)*_Style.x+vec3(.98,.8,.48)*_Style.y
-           +vec3(.99,.575,.19)*_Style.z+vec3(.815,.89,.93)*_Style.w;
+  vec3 shell=vec3(.082,.391,.336)*_Style.x+vec3(.58,.302,.082)*_Style.y
+            +vec3(.488,.064,.088)*_Style.z+vec3(.155,.345,.51)*_Style.w;
+  vec3 trim=vec3(.88,.91,.729)*_Style.x+vec3(.98,.8,.48)*_Style.y
+           +vec3(.999,.677,.341)*_Style.z+vec3(.815,.89,.93)*_Style.w;
   vec3 lamp=vec3(.53,1.,.71)*_Style.x+vec3(.76,.57,1.)*_Style.y
            +vec3(1.,.39,.125)*_Style.z+vec3(.18,.92,1.)*_Style.w;
   vec3 joint=vec3(.068,.088,.131)+shell*.095;
@@ -178,6 +178,17 @@ vec3 enamel(vec3 base){
     body=mix(body,trim,.68*crest+.41*ridge);
     float glove=arm*(1.-smoothstep(.39,.465,y));
     body=mix(body,joint,.76*glove);
+  }
+  // The quarry and the forest share some hues with the armies. Break
+  // those silhouette colours with dark joints and pale edge bands.
+  if(_Gait>.5){
+    float keel=y+.31*x-.25*z;
+    float vent=strip(keel,.645,.046,aa);
+    float strake=strip(keel,.72,.024,aa)*smoothstep(.045,.24,x);
+    float nacelle=smoothstep(.19,.33,z)*smoothstep(.125,.274,x);
+    float plate=strip(x-.142*z,.18,.055,aa)*smoothstep(.69,.92,y);
+    body=mix(body,joint,clamp(vent*.87+nacelle*.78,0.,1.));
+    body=mix(body,trim,max(plate*.74,strake*.91));
   }
   float darkTrim=strip(y,.603+.24*x,.024,aa)*arm;
   body=mix(body,joint,.74*darkTrim);
@@ -220,6 +231,14 @@ function coriumFigureSource(s,stage){
     vec3 coat=SV_Target0.xyz;
     vec3 light=ambient*(.048+.143*rim)*(.65+.35*keyLight);
     light+=vec3(1.,.95,.84)*.075*keyLight;
+    if(_Gait>-.5){
+      float top=smoothstep(.72,.98,normal.y);
+      float bevel=smoothstep(.76,.985,dot(normal,vec3(-.53,.81,.249)));
+      coat=mix(coat*.84,coat*1.03,keyLight);
+      coat+=u_xlat16_24*(.068*top*ambient+vec3(.108,.089,.083)*bevel);
+      coat*=1.-.28*rim;
+      light*=.76;
+    }
     SV_Target0.xyz=coat*1.06+light*(1.-coat)*u_xlat16_24;
   `);
 }
@@ -327,8 +346,8 @@ void main()`).replace(light,`
     float dist2=min(.64*oreDist(p-coriumOre[0]),min(oreDist(p-coriumOre[1]),oreDist(p-coriumOre[2])));
     float glow=1.-smoothstep(.02,.96,dist2);
     float bounce=glow*glow*(.91+.09*sin(2.17*t+.58*face.y));
-    bed=mix(bed,vec3(.39,.173,.59)+bed*.52,bounce*.86);
-    bed+=vec3(.17,.09,.29)*bounce*(.5+.5*filigree);
+    bed=mix(bed,vec3(.295,.119,.486)+bed*.55,bounce*.83);
+    bed+=vec3(.124,.065,.204)*bounce*(.5+.5*filigree);
     float canopy=sin(.53*face.x-.87*face.y+.21*t+sin(face.x*.74+t*.19));
     bed*=vec3(${sun})*(.986+.042*canopy);
     bed*=1.-.17*smoothstep(3.66,6.04,rim);
