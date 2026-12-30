@@ -4175,7 +4175,7 @@ const stageObstacles=[
 ];
 const coverPairs={"2":[[6,1],[1,6]],"3":[[6,1],[1,6]],"4":[[6,1],[1,6]],"5":[[2,3],[5,4]],"6":[[5,1],[2,6]],"7":[[2,1],[5,6]],"8":[[6,1],[1,6]],"9":[[1,1],[6,6]],"10":[[5,1],[2,6]],"11":[[6,1],[1,6]],"16":[[6,2],[1,5]],"20":[[6,1],[1,6]]};
 function seasonMap(n,training=false){
-  if(training)return {...lessonLayout(n),boardSize:8};
+  if(training&&n===1)return {boardSize:10,mines:[[3,3],[7,2],[2,7]],obstacles:[[1,3],[6,4]]};
   // The second mine is always west, the third east. Alternate NW–SE
   // and SW–NE across stages, keeping the two flanks a half-turn apart.
   const plans=[
@@ -5994,7 +5994,7 @@ function makeCaptain(id,side,x,y){let u=statsFor(id,side);
   }
   $('main').classList.add('hide');selection=null;drawer=false;hidePanels();cam=defaultBattleCamera();$('readyBtn').disabled=false;audio('deploy');updateHUD();}
 function fieldSize(scene=state){
-  return scene?.boardSize??(globalThis.CORIUM_SKILL_PREVIEW||scene?.matchMode==='tutorial'?8:10);
+  return scene?.boardSize??10;
 }
 function makeStage(n,training=false){return seasonMap(n,training)}
 function shuffle(a,random=Math.random){for(let i=a.length-1;i>0;i--){let j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}function draw(side){let hand=side===0?state.hand:state.enemyHand,lib=side===0?state.library:state.enemyLibrary;if(hand.length<3&&lib.length)hand.push(lib.shift())};
