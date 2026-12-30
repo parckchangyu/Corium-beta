@@ -67,7 +67,7 @@ const CombatArt = (() => {
     // Brake only at a real stop, not at every intervening tile center.
     const rampIn=chain?.entry?0:.09,rampOut=chain?.exit?0:.09;
     const length=1-(rampIn+rampOut)/2;
-    const f=t<rampIn?t*t/(2*rampIn*length):t>1-rampOut?1-(1-t)**2/(2*rampOut*length):(t-rampIn/2)/length;
+    const f=troop||unit.motion?.autoMove&&chain&&!chain.regroup?t:t<rampIn?t*t/(2*rampIn*length):t>1-rampOut?1-(1-t)**2/(2*rampOut*length):(t-rampIn/2)/length;
     const dx=unit.x-x,dy=unit.y-y;
     const lane=!troop&&unit.passing ? .22*Math.sin(Math.PI*f):0;
     return {x:x+dx*f-dy*lane,y:y+dy*f+dx*lane,moving:true,progress:t,travel:f};

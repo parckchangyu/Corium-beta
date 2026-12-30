@@ -828,7 +828,7 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build+'&rev=faaaaee415fd8282cf');
+      worker=new Worker('./campaign-study.js?v='+build+'&rev=9b00dbb2c5ac9093da');
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
         stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
@@ -1728,7 +1728,7 @@ globalThis.AdvancedTraining=function(h){
     {checkpoint:true,title:'기지 네 칸을 확인하세요',text:'캐리어가 정박해 있는 동안 아군 기지에서 엘리트는 공격 피해를 절반만 받고 트루퍼는 피해를 받지 않아요',
       enter(){h.start();hero=spawn('U10',crewHome);
         state.ready[1]=false;TrooperCorps.apply(1,'mining','tier');state.ready[1]=true},tiles:()=>border(0).map(p=>here(p,'기지'))},
-    {title:'기지 안의 제약',text:'아군 기지 안에서는 기본 공격과 경계를 할 수 없어요\n스틸윙은 기지 보호와 보호막을 무시해요',next:'정박지 이동'},
+    {title:'기지에서 방어하기',text:'아군 기지에서도 기본 공격과 경계를 할 수 있어요\n스틸윙은 기지 보호와 보호막을 무시해요',next:'정박지 이동'},
     {title:'아군 캐리어를 선택하세요',text:'커맨드 중에 캐리어를 눌러 빈 부두로 이동을 예약할 수 있어요',
       focus:'#stage',tiles:[ship(0,'캐리어')],done:()=>popup==='carrier'},
     {title:'이동을 누르세요',text:'현재 정박지와 적 캐리어 위치를 확인하세요.',focus:'[data-carrier-page="sail"]',done:()=>carrierPage==='sail'},

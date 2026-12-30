@@ -4194,7 +4194,7 @@ const CombatArt=(()=>{
     // Brake only at a real stop, not at every intervening tile center.
     const rampIn=chain?.entry?0:.09,rampOut=chain?.exit?0:.09;
     const length=1-(rampIn+rampOut)/2;
-    const f=t<rampIn?t*t/(2*rampIn*length):t>1-rampOut?1-(1-t)**2/(2*rampOut*length):(t-rampIn/2)/length;
+    const f=troop||unit.motion?.autoMove&&chain&&!chain.regroup?t:t<rampIn?t*t/(2*rampIn*length):t>1-rampOut?1-(1-t)**2/(2*rampOut*length):(t-rampIn/2)/length;
     const dx=unit.x-x,dy=unit.y-y;
     const lane=!troop&&unit.passing ? .22*Math.sin(Math.PI*f):0;
     return {x:x+dx*f-dy*lane,y:y+dy*f+dx*lane,moving:true,progress:t,travel:f};
@@ -4363,7 +4363,7 @@ const CoriumEnergy=(()=>{
 // through the whole action; an absent enemy cannot burn a shot or bank a burst.
 function tileFire305(cp,hits){
   const order=cp.order;
-  if(!order||order.autoAdvance||!cp.live||cp.autoShotsLeft<=0||inHomeBerth(cp))return;
+  if(!order||order.autoAdvance||!cp.live||cp.autoShotsLeft<=0)return;
   const aim=order.to;
   if(!aim)return;
   const impact=resolveTile(cp,order);
@@ -4972,12 +4972,12 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
   }
   function hullAim(t,side){
     const site=dockedSite(state,side);
-    if(t.role==='mining'||t.mine!==carrier()||!t.hp||site==null||side===t.side||inHomeBerth(t))return null;
+    if(t.role==='mining'||t.mine!==carrier()||!t.hp||site==null||side===t.side)return null;
     return hullCells[site].find(p=>basicAttackInRange(t,p,t.rng)&&
       (t.role==='sniper'||lineOfSight(t,p,false,null,t,null,true)));
   }
   function engage(t,hits){
-    if(inHomeBerth(t)||t.mine==null)return false;
+    if(t.mine==null)return false;
     let best=null,value=Infinity;
     for(const enemies of state.phase==='action'?[state.captains,state.troops]:[state.troops]){
       for(const v of enemies){
@@ -5272,7 +5272,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
           if(t.role==='sniper'&&(v.role==='support'||v.role==='fire'))n-=2;
           if(priority<60&&t.role==='rush')n-=4;
           if(v.role==='mining'&&(t.role==='rush'||t.role==='sniper'))n-=3;
-          if(canReach(t,v)&&!inHomeBerth(t))n-=4;
+          if(canReach(t,v))n-=4;
         }
         if(n<cost){best=t;cost=n}
       }
@@ -5877,12 +5877,11 @@ function basicAttackInRange(origin,target,range){
 }
 function basicAttackCells(origin,range,shooter=origin){return attackCells(origin,range,shooter,basicAttackSight).filter(p=>basicAttackInRange(origin,p,range))}
 // A selected guard command previews precisely its eight-way line-of-sight footprint.
-function guardPreview(cp){return !cp?.live||inOrderBerth(cp)?[]:attackCells(cp,1).filter(p=>attackDistance(cp,p)===1)}
+function guardPreview(cp){return !cp?.live?[]:attackCells(cp,1).filter(p=>attackDistance(cp,p)===1)}
 // A single attack origin, derived only from orders committed before the attack slot.
 function attackOrigin(cp){return plannedOrigin(cp,'attack')}
 function attackPreview(cp){
   const origin=attackOrigin(cp),range=FieldAbilities.stat(cp,'rng');
-  if(inOrderBerth(cp,origin))return {origin,cells:[],rocks:[]};
   return {origin,cells:basicAttackCells(origin,range,cp),rocks:state.environment.rocks.filter(p=>basicAttackInRange(origin,p,range)&&lineOfSight(origin,p,true,null,cp))};
 }
 function targetAlive(u){return u.id?u.live:u.hp>0}
@@ -5930,7 +5929,7 @@ const hullCells=[0,1,2,3].map(site=>border(site).map(({x,y})=>({
 })));
 function carrierAim(cp,side,origin=attackOrigin(cp)){
   const site=dockedSite(state,side);
-  if(!cp.live||side!==1-cp.side||site==null||inHomeBerth(cp,origin))return null;
+  if(!cp.live||side!==1-cp.side||site==null)return null;
   const range=FieldAbilities.stat(cp,'rng');
   let closest=null,distance=Infinity;
   for(const p of hullCells[site]){
@@ -5955,7 +5954,7 @@ function changesPlannedPosition(effect){
   return effect==='backstep'||effect==='dash'||effect==='swap'||effect==='heist'||effect==='breakthrough';
 }
 function canReserveAttack(cp,origin,to,rock){
-  return !inOrderBerth(cp,origin)&&basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))&&basicAttackSight(origin,to,rock,null,cp);
+  return basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))&&basicAttackSight(origin,to,rock,null,cp);
 }
 function reviewBerthOrders(cp){
   // Only revisit rules affected by a berth change. A prior move or dash
@@ -5963,8 +5962,7 @@ function reviewBerthOrders(cp){
   const labels=[],boarding=cp.commands?.includes('withdraw');
   for(const key of cp.commands?.slice()||[]){
     let label='';
-    if(key==='guard'&&inOrderBerth(cp))label='경계';
-    if(key==='attack'&&inOrderBerth(cp,attackOrigin(cp)))label='공격';
+    // A voyage never cancels a reserved shot or guard order.
     if(key.startsWith('skill/')){
       const id=key.slice(6),skill=FieldAbilities.skillFor(cp,id);
       if(FieldAbilities.status(cp,id,true).name==='BASE LOCKED'||
@@ -6025,7 +6023,7 @@ function planAttack(cp,tile,target=null){
   return true;
 }
 function planGuard(cp){
-  if(!canPlan(cp)||inOrderBerth(cp))return false;
+  if(!canPlan(cp))return false;
   for(const key of [...(cp.commands||[])])cancelCommand(cp,key);
   cancelCommand(cp,'move');cancelCommand(cp,'attack');recordCommand(cp,'guard');cp.order={kind:'guard'};return true;
 }
@@ -6155,15 +6153,14 @@ function chooseCampaignRoutes(plan){
 }
 // Only use visible enemy positions and friendly reservations.
 function holdForAlly(cp,partners,opponents){
-  if(cp.role!=='수호'||inHomeBerth(cp)||RegionEnvironment.inside(cp))return false;
+  if(cp.role!=='수호'||RegionEnvironment.inside(cp))return false;
   const adjacent=partners.filter(a=>attackDistance(cp,a)<=1&&
     attackDistance(cp,a.route?.at(-1)||a)<=1&&a.role!=='수호');
   if(!adjacent.length)return false;
   const defense=FieldAbilities.stat(cp,'defense');
   let threat=0;
   for(const e of opponents){
-    if(inHomeBerth(e))continue;
-    const range=FieldAbilities.stat(e,'rng');
+    const range=FieldAbilities.stat(e,'rng'); // Docked enemies can fire too.
     const sees=u=>basicAttackInRange(e,u,range)&&lineOfSight(e,u);
     if(!sees(cp))continue;
     const covered=adjacent.filter(sees);
@@ -6178,7 +6175,7 @@ function fieldPreference(cp,partners,opponents,miners){
   if(cp.faction==='union'){
     const shared=new Set(opponents.filter(t=>!baseImmune(t)&&partners.some(v=>{
       const p=aim(v);
-      return !inHomeBerth(v,p)&&basicAttackInRange(p,t,FieldAbilities.stat(v,'rng'))&&
+      return basicAttackInRange(p,t,FieldAbilities.stat(v,'rng'))&&
         basicAttackSight(p,t,false,null,v,t);
     })));
     return (at,attack)=>shared.has(attack?.target) ? .55 : 0;
@@ -6241,7 +6238,7 @@ const StageTactics=(()=>{
         }
         case 4:{
           const t=attack?.target;
-          return Number(!!t&&partners.some(u=>!inHomeBerth(u)&&
+          return Number(!!t&&partners.some(u=>
             basicAttackInRange(u,t,FieldAbilities.stat(u,'rng'))&&basicAttackSight(u,t)));
         }
       }
@@ -6342,7 +6339,8 @@ function orderEliteAI(cp,interdict=false,plan=null){
       if(score>best){best=score;chosen={path,attack:aim?{kind:'carrier',to:aim}:null}}
       continue;
     }
-    if(inHomeBerth(cp,at)){
+    if(inHomeBerth(cp,at)&&![...opponents,...miners].some(v=>
+      basicAttackInRange(at,v,range)&&basicAttackSight(at,v,false,null,cp))){
       // In a prolonged losing standoff, assess the same approach cost on
       // the dock as in the field. No funds, actions or damage are changed.
       if(plan?.breakout&&opponents.length){
@@ -7450,7 +7448,7 @@ function leaveBody(unit,source) {
 }
 // Impacts collected in one fixed tick share the same living participants and death settlement.
 function queueHit(hits,source,target,damage,cue,counter=false,rawPower=damage){
-  if(!source.id&&target.id||source.id&&inHomeBerth(source)||baseImmune(target))return;
+  if(!source.id&&target.id||baseImmune(target))return;
   const bypass=!lineOfSight(source,target);
   if(bypass&&(!canBypassCover(source,target)||!basicAttackInRange(source,target,FieldAbilities.stat(source,'rng'))))return;
   const hit={source,target,potential:rawPower,cue,counter,bypass};
@@ -7620,7 +7618,7 @@ function followAfterSkill(u){
   if(CoriumEnergy.enabled()&&!u.order?.autoAdvance)return;
   const order=u.order, aim=u.pursuitAim||order;
   if(!u.live||state.phase!=='action'||currentCommand(u)!=='attack'||u.attackClosed||
-     order?.kind!=='attack'||!order.remaining||!aim.followWindow||inHomeBerth(u))return;
+     order?.kind!=='attack'||!order.remaining||!aim.followWindow)return;
   const enemy=state.captains.find(v=>v.live&&v.side!==u.side&&v.id===aim.originalId&&
     v.deployment===aim.originalDeployment);
   // Only the caster can reacquire. Lock a new cell once, never track the unit.
@@ -7754,7 +7752,6 @@ function orderedStrike(cp,outcome,to,hits,power){
   if(hits.length>n){hits[n].aim=to;hits[n].result=result}
 }
 function findGuardTarget(cp){
-  if(inHomeBerth(cp))return null;
   const eligible=u=>u&&u.side!==cp.side&&targetAlive(u)&&!baseImmune(u)&&
     attackDistance(cp,u)===1&&lineOfSight(cp,u);
   if(eligible(cp.guardFocus))return cp.guardFocus;
@@ -7886,7 +7883,7 @@ function freeReady305(u){
   if(u.rejoining||!u.live||!m||state.phase!=='action'||state.time>CFG.action+1e-8||
      !u.autoShotsLeft||m.status!=='done'||currentCommand(u)||
      u.order&&!u.order.autoAdvance||u.commands.some(k=>k!=='move')||
-     inHomeBerth(u)||CoriumEnergy.stunned(u)||state.castQueue.some(r=>r.unit===u))return false;
+     CoriumEnergy.stunned(u)||state.castQueue.some(r=>r.unit===u))return false;
   if(u.stepAt!=null&&state.elapsed+1e-8<u.stepAt+u.stepDuration)return false;
   m.autoMove=false;
   return true;
@@ -8082,7 +8079,7 @@ function engagement(hits,units=state.captains,localClock=null){
   for(const cp of units){
     const clock=localClock??state.time-3;
     const order=cp.order;
-    if(!cp.live||inHomeBerth(cp)||order?.kind!=='attack'||cp.attackClosed)continue;
+    if(!cp.live||order?.kind!=='attack'||cp.attackClosed)continue;
     const volleys=order.budget||attackCount(cp);
     if(cp.shotsFired>=volleys)continue;
     order.actual??=tilePosition(cp);
@@ -8143,7 +8140,7 @@ function volleyMayResume(cp,result){
   return cp.order.forecast;
 }
 function attackCanContinue(cp){
-  if(inHomeBerth(cp)||cp.attackClosed||cp.shotsFired>=cp.order.budget)return false;
+  if(cp.attackClosed||cp.shotsFired>=cp.order.budget)return false;
   const aim=cp.pursuitAim?.to||cp.order.to,outcome=resolveTile(cp);
   if(outcome.result==='structure'||outcome.target&&!baseImmune(outcome.target))return true;
   if(outcome.result!=='blocked'&&cp.role==='돌격'&&cp.pursuitMark&&!targetAlive(cp.pursuitMark)){
@@ -8541,14 +8538,14 @@ const StoryOrders=(()=>{
   }
   // A shot at an empty berth is a normal prediction. The attacker can
   // feint, change lanes, or stop short and leave it empty. Occupied berths
-  // take priority. Never stand in our own berth to shoot.
+  // take priority. Defenders may fire from the dock.
   function coverDock(cp,threats,routes){
     const claimed=new Set(state.captains.filter(u=>u.live&&u.side===cp.side&&u!==cp)
       .map(u=>cellKey(u.route.at(-1)||u)));
     let best=-Infinity,chosen;
     for(const path of routes.values()){
       const at=path.at(-1)||cp;
-      if(inOrderBerth(cp,at)||claimed.has(cellKey(at)))continue;
+      if(claimed.has(cellKey(at)))continue;
       for(const t of threats){
         const ready=canReserveAttack(cp,at,t.aim,false);
         const score=(ready?18:0)+(t.firing?16:t.aboard?13:0)-t.hp*.012-path.length*.17-
@@ -9293,7 +9290,7 @@ function remoteReader(){
   // camera. Only the presentation data is read. In particular, never walk
   // or clone account data, UI callbacks, textures or the private enemy deck.
   let sourceView=null,fieldId=0,paint='{}';
-  function BindField(view,paintedAt,camera,newId){
+  function BindField(view,paintedAt,camera,newId,effects){
     if(!view||!finite(view.elapsed)||!Array.isArray(view.captains)||!Array.isArray(view.troops)||
        !Array.isArray(view.teams)||view.teams.length!==2||!view.teams.every(t=>factions.includes(t))||
        !Array.isArray(view.site)||!Array.isArray(view.mines))return false;
@@ -9313,11 +9310,12 @@ function remoteReader(){
     const units=new Map();
     const valid=u=>point(u)&&(u.side===0||u.side===1);
     function officer(u){
-      const v={...u,commands:list(u.commands),route:list(u.route)};
+      const v={...(effects?.unit(u)??u),commands:list(u.commands),route:list(u.route)};
       units.set(u,v);
       return v;
     }
     function troop(t){
+      if(effects)t=effects.unit(t);
       // Scripted exercises still use individual miners.
       // A single actor keeps the same HP, cargo and event timestamps.
       const members=Array.isArray(t.members)?t.members.filter(Boolean):[{
@@ -9326,14 +9324,17 @@ function remoteReader(){
       }];
       return {...t,serial:t.serial??t.lane,role:t.role||'mining',tier:t.tier||1,members};
     }
+    // Use the same presentation-only cue ages as the WebGL and HUD layers.
+    // Keep the original view identity, elapsed time and movement timestamps.
+    const display=effects?.scene(view,true)??view;
     state={fieldPresentation:true,matchMode:mode,stageId:stage,boardSize:size,teams:view.teams,
       elapsed:view.elapsed,time:view.time||0,round:view.round,phase:view.phase,winner:view.winner,
       mines:view.mines,site:view.site,carrierHP:view.carrierHP,carrierMaxHP:view.carrierMaxHP,
-      corium:view.corium,ready:view.ready,voyages:view.voyages||[],hullHits:view.hullHits,
+      corium:view.corium,ready:view.ready,voyages:view.voyages||[],hullHits:display.hullHits,
       economy:view.economy,energyCombat:view.energyCombat,
       captains:view.captains.filter(valid).map(officer),boarders:list(view.boarders).filter(valid).map(officer),
-      troops:view.troops.filter(valid).map(troop),fallen:list(view.fallen).filter(point),
-      events:list(view.events),skillCues:list(view.skillCues),ultimateCues:list(view.ultimateCues)};
+      troops:view.troops.filter(valid).map(troop),fallen:list(display.fallen).filter(point),
+      events:list(view.events),skillCues:list(display.skillCues),ultimateCues:list(display.ultimateCues)};
     state.castQueue=list(view.castQueue).filter(Boolean).map(q=>({...q,unit:units.get(q.unit)}));
     present(previous);
     const actors=[];
@@ -9364,7 +9365,7 @@ function remoteReader(){
       winner:view.winner??-1,time,clock:view.elapsed,left:Math.max(0,view.left||0),
       phase:view.phase,reason:view.endReason||'',houses:[home(0,time),home(1,time)],
       mines:cells(view.mines),obstacles:cells(list(view.obstacles)),workFaces:cells(list(view.mineFaces).flat()),
-      actors,signals:fieldSignals.filter(e=>e.at>=view.elapsed-.36&&
+      actors,signals:fieldSignals.filter(e=>(effects?.stamp(e.at)??e.at)>=view.elapsed-.36&&
         (!camera?.authored||['deploy','ultimate','fall','chip'].includes(e.kind))),hand:[],corps:[],canExchange:false});
     return true;
   }
@@ -9422,10 +9423,10 @@ return {Start,Tick,Order,Snapshot,Lobby,Preview,remote:remoteReader()};
   }
   let current=fresh(),local=current,nextFieldId=0;
   return Object.freeze({
-    BindField(view,paintedAt,camera){
+    BindField(view,paintedAt,camera,effects){
       if(view==null){current=local;return true;}
       const field=current.BindField?current:fresh().remote.field;
-      if(!field.BindField(view,paintedAt,camera,()=>++nextFieldId))return false;
+      if(!field.BindField(view,paintedAt,camera,()=>++nextFieldId,effects))return false;
       current=field;return true;
     },
     BindRemote(view,act){

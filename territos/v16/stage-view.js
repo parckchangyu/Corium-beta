@@ -54,7 +54,7 @@ globalThis.CoriumVitals=(()=>{
       for(let lane=0;lane<2;lane++){
         const event=pair[lane];
         if(!event)continue;
-        const age=time-event.at;
+        const age=globalThis.CoriumEffects.forScene(scene).age(event,time);
         if(age>=life||age<-.01){pair[lane]=null;continue}
         if(native?.hidden)continue;
         let bar=native?.bar;
@@ -545,7 +545,7 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
   }
   const returnedTokens=new Map();
   function returnToken(g,e,u,now){
-    const age=now-u.boardAt-.62;if(age<0||age>.39||u.side||e.reduced)return;
+    const age=globalThis.CoriumEffects.forScene(e.state).age(u.boardAt,now)-.62;if(age<0||age>.39||u.side||e.reduced)return;
     let im=returnedTokens.get(u.id);
     if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v='+(u.id[0]==='M'?1423:1419);returnedTokens.set(u.id,im)}
     if(!im.complete||!im.naturalWidth)return;

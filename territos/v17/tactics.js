@@ -690,7 +690,7 @@ const EnergyHUD=(()=>{
       }
     }else if(keys.includes('withdraw'))label='기지 도착 후 철수';
     else if(inOrderBerth(u,u.route?.at(-1)||u))
-      label=key==='move'?'기지로 이동':'기지 대기 · 전장으로 이동하세요';
+      label=key==='move'?'기지로 이동 · 도착 후 교전':'기지 대기 · 사거리 내 자동 공격';
     else label='이동 '+(u.route?.length||0)+'칸 · 도착 후 제자리 교전';
     const signature=kind+'|'+label;
     if(line?.dataset.sequence===signature)return;
@@ -809,7 +809,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&inspectedEffect)clo
 // A trooper never owns a portrait, and a hit on one never generates a readout.
 const DeploymentHUD=(()=>{
   const streams=new WeakMap();
-  const visible=(event,life)=>event&&state.elapsed>=event.at&&state.elapsed-event.at<life;
+  const visualAge=event=>globalThis.CoriumEffects.forScene(state).age(event,state.elapsed);
+  const visible=(event,life)=>event&&state.elapsed>=event.at&&visualAge(event)<life;
   const number=n=>Math.max(1,Math.round(n));
   function stream(u){
     if(!streams.has(u))streams.set(u,{queue:[],seen:{}});
@@ -866,7 +867,7 @@ const DeploymentHUD=(()=>{
       push(u,{at:event.at,kind,text,icon:symbol});
     }
     if(visible(u.feedback,1.2))once('miss',u.feedback,u.feedback.text);
-    if(u.evadedAt!=null&&state.elapsed-u.evadedAt<.58&&seen.evade!==u.evadedAt){
+    if(u.evadedAt!=null&&visualAge(u.evadedAt)<.58&&seen.evade!==u.evadedAt){
       seen.evade=u.evadedAt;push(u,{at:u.evadedAt,kind:'evade',text:tacticalLabel.evade+' −0'});
     }
     if(!u.live)return;
@@ -895,7 +896,7 @@ const DeploymentHUD=(()=>{
         if(last){feed.current=null;q.splice(0,q.length,last)}
       }
       const duration=q.length ? .28 : (feed.current?.icon||feed.current?.kind==='gain' ? 1.1 : .58);
-      if(!feed.current||state.elapsed-feed.since>=duration){
+      if(!feed.current||visualAge(feed.current)+(feed.current.at-feed.since)>=duration){
         feed.current=q.shift();feed.since=state.elapsed;
       }
     }
@@ -1630,9 +1631,8 @@ function syncCaptain(){
     for(const mode of ['attack','guard']){
       const button=m.querySelector('[data-mode="'+mode+'"]');
       if(!button)continue;
-      const locked=inOrderBerth(cp,mode==='attack'?attackOrigin(cp):cp);
-      button.disabled=!canPlan(cp)||locked&&!button.dataset.clear;
-      button.title=button.dataset.clear?'예약 취소':locked?'기지 밖에서 공격 가능':'';
+      button.disabled=!canPlan(cp);
+      button.title=button.dataset.clear?'예약 취소':'';
     }
   }
   for(const btn of m.querySelectorAll('[data-skills]')){
@@ -2061,7 +2061,7 @@ const CaptainHUD=(()=>{
       if(!globalThis.CoriumDirection)zone(strike.tiles,true);
     }
     for(const cue of scene.ultimateCues){
-      const age=clock-cue.at,color=cue.side?'#ffb49b':'#ccffac';
+      const age=globalThis.CoriumEffects.forScene(scene).age(cue,clock),color=cue.side?'#ffb49b':'#ccffac';
       const t=age-(cue.faction==='union'?2:0);
       if(t<0||t>.72)continue;
       g.save();g.globalAlpha=1-t/.72;g.strokeStyle=cue.faction==='union'?'#ffad61':color;
