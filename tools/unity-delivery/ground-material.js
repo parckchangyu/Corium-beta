@@ -91,10 +91,10 @@ vec3 enamel(vec3 base){
   vec3 q=coriumLocal;
   float x=abs(q.x),y=q.y,z=abs(q.z);
   float aa=clamp(fwidth(y)*.49,.009,.059);
-  vec3 shell=vec3(.16,.47,.33)*_Style.x+vec3(.65,.365,.12)*_Style.y
-            +vec3(.585,.133,.095)*_Style.z+vec3(.155,.345,.51)*_Style.w;
-  vec3 trim=vec3(.85,.83,.57)*_Style.x+vec3(.98,.8,.48)*_Style.y
-           +vec3(.99,.575,.19)*_Style.z+vec3(.815,.89,.93)*_Style.w;
+  vec3 shell=vec3(.082,.391,.336)*_Style.x+vec3(.58,.302,.082)*_Style.y
+            +vec3(.488,.064,.088)*_Style.z+vec3(.155,.345,.51)*_Style.w;
+  vec3 trim=vec3(.88,.91,.729)*_Style.x+vec3(.98,.8,.48)*_Style.y
+           +vec3(.999,.677,.341)*_Style.z+vec3(.815,.89,.93)*_Style.w;
   vec3 lamp=vec3(.53,1.,.71)*_Style.x+vec3(.76,.57,1.)*_Style.y
            +vec3(1.,.39,.125)*_Style.z+vec3(.18,.92,1.)*_Style.w;
   vec3 joint=vec3(.068,.088,.131)+shell*.095;
@@ -126,6 +126,17 @@ vec3 enamel(vec3 base){
     body=mix(body,trim,.68*crest+.41*ridge);
     float glove=arm*(1.-smoothstep(.39,.465,y));
     body=mix(body,joint,.76*glove);
+  }
+  // The quarry and the forest share some hues with the armies. Break
+  // those silhouette colours with dark joints and pale edge bands.
+  if(_Gait>.5){
+    float keel=y+.31*x-.25*z;
+    float vent=strip(keel,.645,.046,aa);
+    float strake=strip(keel,.72,.024,aa)*smoothstep(.045,.24,x);
+    float nacelle=smoothstep(.19,.33,z)*smoothstep(.125,.274,x);
+    float plate=strip(x-.142*z,.18,.055,aa)*smoothstep(.69,.92,y);
+    body=mix(body,joint,clamp(vent*.87+nacelle*.78,0.,1.));
+    body=mix(body,trim,max(plate*.74,strake*.91));
   }
   float darkTrim=strip(y,.603+.24*x,.024,aa)*arm;
   body=mix(body,joint,.74*darkTrim);
@@ -168,6 +179,14 @@ function coriumFigureSource(s,stage){
     vec3 coat=SV_Target0.xyz;
     vec3 light=ambient*(.048+.143*rim)*(.65+.35*keyLight);
     light+=vec3(1.,.95,.84)*.075*keyLight;
+    if(_Gait>-.5){
+      float top=smoothstep(.72,.98,normal.y);
+      float bevel=smoothstep(.76,.985,dot(normal,vec3(-.53,.81,.249)));
+      coat=mix(coat*.84,coat*1.03,keyLight);
+      coat+=u_xlat16_24*(.068*top*ambient+vec3(.108,.089,.083)*bevel);
+      coat*=1.-.28*rim;
+      light*=.76;
+    }
     SV_Target0.xyz=coat*1.06+light*(1.-coat)*u_xlat16_24;
   `);
 }
@@ -275,8 +294,8 @@ void main()`).replace(light,`
     float dist2=min(.64*oreDist(p-coriumOre[0]),min(oreDist(p-coriumOre[1]),oreDist(p-coriumOre[2])));
     float glow=1.-smoothstep(.02,.96,dist2);
     float bounce=glow*glow*(.91+.09*sin(2.17*t+.58*face.y));
-    bed=mix(bed,vec3(.39,.173,.59)+bed*.52,bounce*.86);
-    bed+=vec3(.17,.09,.29)*bounce*(.5+.5*filigree);
+    bed=mix(bed,vec3(.295,.119,.486)+bed*.55,bounce*.83);
+    bed+=vec3(.124,.065,.204)*bounce*(.5+.5*filigree);
     float canopy=sin(.53*face.x-.87*face.y+.21*t+sin(face.x*.74+t*.19));
     bed*=vec3(${sun})*(.986+.042*canopy);
     bed*=1.-.17*smoothstep(3.66,6.04,rim);
