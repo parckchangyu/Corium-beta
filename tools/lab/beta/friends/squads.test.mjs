@@ -26,8 +26,39 @@ function beginAction(e){
   e.step(.05);
   assert.equal(s.phase,'action');
 }
-test('both command clocks count down while the battlefield waits for action',()=>{
+// A troop-only field now returns to command after the first resolution tick.
+// Retain the full logistics and reinforcement scenarios by observing them
+// during a pending Steelwing impact. Its target is an unoccupiable deposit,
+// so no soldier moves, fires, takes damage or spends resources to set it up.
+function logisticsRoom(){
+  const e=room(),s=e.state(),[x,y]=s.mines[0];
+  s.wings.push({source:{side:0,id:'U01'},tiles:[{x,y}],at:s.elapsed+30});
+  return e;
+}
+test('both projections advance on exhaustion, even with miners in transit',()=>{
   const e=room(),s=e.state();
+  const fixed=runningCommand||digest==='1eb81f08482e66bd44eae95c10001b479a83e697ec84daaf242dd6bda1454d1d';
+  const before=s.elapsed;
+  beginAction(e);
+  e.step(.05);
+  for(const seat of [0,1]){
+    const view=FriendCodec.decode(project(s,seat));
+    assert.equal(view.round,fixed?1:2);
+    assert.equal(view.phase,fixed?'action':'command');
+    assert.ok(view.troops.length>=2);
+    if(!fixed){
+      assert.equal(view.left,30);
+      assert.deepEqual(view.ready,[false,false]);
+    }
+  }
+  if(!fixed){
+    assert.ok(Math.abs(s.elapsed-before-.05)<1e-7);
+    e.step(1);
+    assert.ok(Math.abs(s.elapsed-before-.05)<1e-7);
+  }
+});
+test('both command clocks count down while the battlefield waits for action',()=>{
+  const e=logisticsRoom(),s=e.state();
   const poses=view=>view.troops.map(t=>[t.side,t.serial,t.x,t.y,t.hp,t.progress,t.carry]);
   const snapshot=seat=>FriendCodec.decode(project(s,seat));
   const before=[snapshot(0),snapshot(1)];
@@ -103,7 +134,7 @@ test('friendly worker validates every squad command and exchanges the two views'
 
 test('automatic deployment and combat replay identically for either clock subdivision in a friendly room',()=>{
   const play=steps=>{
-    const e=room(),s=e.state();
+    const e=logisticsRoom(),s=e.state();
     for(const side of [0,1]){
       s.corium[side]=2500;
       for(const role of ['guard','rush','control','support','sniper','fire'])
@@ -121,7 +152,7 @@ test('automatic deployment and combat replay identically for either clock subdiv
 });
 
 test('both seats can reinforce during action, but a new elite cannot react until the following command',()=>{
-  const e=room(),s=e.state();
+  const e=logisticsRoom(),s=e.state();
   s.corium=[900,900];s.left=.05;e.step(.12);
   assert.equal(s.phase,'action');
   for(const side of [0,1]){
@@ -149,7 +180,7 @@ test('both seats can reinforce during action, but a new elite cannot react until
 });
 
 test('active play allows both seats to change mining, reinforce, upgrade and recall without bypassing costs',()=>{
-  const e=room(),s=e.state();
+  const e=logisticsRoom(),s=e.state();
   s.left=.05;e.step(.12);
   assert.equal(s.phase,'action');
   for(const side of [0,1]){
@@ -198,7 +229,7 @@ test('active play allows both seats to change mining, reinforce, upgrade and rec
 });
 
 test('command sails remain private and cancellable while action departures commit once in either seat',()=>{
-  const e=room(),s=e.state();
+  const e=logisticsRoom(),s=e.state();
   const sail=(side,index,extra={})=>e.act(side,{type:'sail',index,round:s.round,phase:s.phase,...extra});
   const cancel=side=>e.act(side,{type:'cancel',key:'sail'});
   const view=seat=>FriendCodec.decode(project(s,seat));
@@ -298,7 +329,7 @@ test('each seat enforces the full '+caps.join('/')+' expansion schedule and per-
 });
 
 test('miner serials are seat-scoped, destinations are private and siblings never lose work',()=>{
-  const e=room(),s=e.state();
+  const e=logisticsRoom(),s=e.state();
   const a=s.troops[0],opponent=s.troops[1];
   assert.equal(a.serial,opponent.serial);
   assert.equal(a.mine,1);assert.equal(opponent.mine,2);
@@ -343,7 +374,7 @@ test('miner serials are seat-scoped, destinations are private and siblings never
 });
 
 test('changing the next mine preserves cargo, ordinary delivery never refits, and dock refit restores the task',()=>{
-  const e=room(),s=e.state(),t=s.troops[0];
+  const e=logisticsRoom(),s=e.state(),t=s.troops[0];
   assert.ok(direct(e,t,1));
   t.members[2].hp=0;t.hp-=t.members[2].maxhp;
   beginAction(e);
@@ -384,7 +415,7 @@ test('changing the next mine preserves cargo, ordinary delivery never refits, an
 });
 
 test('explicit posts defend separate work faces, attack the ship and resume autonomous assignments',()=>{
-  const e=room(),s=e.state();
+  const e=logisticsRoom(),s=e.state();
   s.corium=[1500,1500];
   for(const side of [0,1]){
     assert.ok(buy(e,side,'guard'));
