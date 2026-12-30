@@ -1,17 +1,19 @@
 {
   "version": "2.000",
-  "release": "bcaf84b9ed647dc2d2",
+  "release": "e05d4a924578ba8b36",
   "art": "art-7283b9c864d4",
   "goal": 5000,
   "stepSeconds": 1,
+  "eliteStepSeconds": 0.6666666666666666,
+  "eliteTempo": 1.5,
   "interface": "account",
   "renderer": "unity",
   "unity": "c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c",
   "run": 52497108833,
   "web": "751dd88d307ce210188cd84eeefbde800b72ea05",
-  "engine": "1eb81f08482e66bd44eae95c10001b479a83e697ec84daaf242dd6bda1454d1d",
+  "engine": "9aeceac1978a9bca31be23a595a55225468c081a8300aa4792e93c877398db00",
   "friend": {
-    "engine": "1eb81f08482e66bd44eae95c10001b479a83e697ec84daaf242dd6bda1454d1d",
+    "engine": "9aeceac1978a9bca31be23a595a55225468c081a8300aa4792e93c877398db00",
     "protocol": 1,
     "renderer": "unity"
   },

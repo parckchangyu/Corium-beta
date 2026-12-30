@@ -1,4 +1,4 @@
-import {stridePose} from './stage-walk.js?rev=bcaf84b9ed647dc2d2';
+import {stridePose} from './stage-walk.js?rev=e05d4a924578ba8b36';
 import {habit,idleGesture,personalHabit,idleTransition} from './battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {collapse,outcomePose} from './final-pose.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 // The match owns the path and the hit frames. The rig may only move inside
@@ -179,7 +179,7 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    if(p.backStep){m.course=Math.atan2(u.sx-u.x,u.sy-u.y);m.turn=0}
    m.last=now;m.yaw=angle;memory.stop=null;
    const arc=p.turn??m.turn;
-   stridePose(plan,u,p,t,now,seed,joined,m.turn,add,m.carry);
+   stridePose(plan,u,p,t,now,seed,joined,p.backStep?0:arc,add,m.carry);
    if(p.field&&!options.showcase&&!options.terminal&&!options.reduced&&!cue){
      loadPose(plan,p,joined,add);
      if(p.backStep){

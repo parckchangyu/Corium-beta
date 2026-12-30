@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=bcaf84b9ed647dc2d2',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=bcaf84b9ed647dc2d2',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=bcaf84b9ed647dc2d2',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=e05d4a924578ba8b36',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=e05d4a924578ba8b36',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=e05d4a924578ba8b36',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -3004,6 +3004,8 @@ const Platoon=(()=>{
     astra:      {drift:1.05,lean:.058,kick:.062,rate:.94},
     monarch:    {drift:.28,lean:.026,kick:.044,rate:1.02}
   };
+  const stageSlots=[[],[[.246,.246],[-.251,.135],[.181,-.249]],
+    [[-.246,.110],[.246,-.110]],[[0,0]]];
   const slots=[[],[[0,.235],[-.227,-.151],[.227,-.151]],[[-.252,0],[.252,0]],[[0,0]]];
   const templates=new Map(),records=new Map(),registry=new Map();
   const key=(f,r,t)=>f+'/'+r+'/'+t;
@@ -3251,7 +3253,8 @@ function footfall(n,row,u){
     const fall=(time-deathAt)*n.rate;
     pivot.visible=!dead||(!e.reduced&&fall>=0&&fall<1.16);
     if(!pivot.visible){n.activity='down';return}
-    const still=e.reduced,alive=!dead&&!still,walking=alive&&p.moving,loaded=!!u.carry;
+    const still=e.reduced,alive=!dead&&!still,walking=alive&&(p.moving||row.unityGait&&row.stepClock.mix===1&&
+      time<=row.stepClock.stop),loaded=!!u.carry;
     const strike=m.strike,elapsed=time-(strike?.at??-100),impact=time-(m.impact?.at??-100);
 
     // Shared public clock, separate lungs and handling. The quick soldier
@@ -3316,7 +3319,7 @@ function footfall(n,row,u){
     const attack=action?(still?.25:1-smooth((release-lock)/(.91-lock))):0;
     const follow=attack*Math.sin(Math.PI*release);
     const recoilPeak=.078+.049*force;
-    const kick=action&&!still&&ranged?attack*(.68+.32*smooth(release/recoilPeak))*
+    const kick=action&&!still&&ranged?attack*(.47+.53*smooth(release/recoilPeak))*
       (1-smooth((release-recoilPeak)/(cannon?.54:sniper?.31:.41)))*
       (support?.18:control?.53:cannon?1.28:sniper?1.03:1)*(.86+.29*force):0;
     const settle=action&&!still?smooth((release-.22)/.27)*(1-smooth((release-.53)/.47)):0;
@@ -3369,8 +3372,12 @@ function footfall(n,row,u){
     const since=time-(u.stepAt??-100)-(u.stepDuration||0);
     const relax=rest?smooth(since*speed/.26):0;
     const drift=relax*(geared?.71:.55+.52*profile.drift);
-    const glance=watch?(idle===0?-.32:.43)*check*(.72+.46*accent):.085*inhale*shift;
-    const sway=drift*n.hand*(idle===2?.038*shift:.015*inhale*shift);
+    // The native shader animates the head, upper limbs and weapon on top
+    // of the stage pose. Keep a smaller, slower adjustment at the feet.
+    const survey=sniper?.46:guard?.59:control?.89:support?.71:.64;
+    const glance=(watch?(idle===0?-.32:.43)*check*(.72+.46*accent):.085*inhale*shift)*
+      (row.unityGait?survey:1);
+    const sway=drift*n.hand*(idle===2?.038*shift:.015*inhale*shift)*(row.unityGait?.49:1);
     const adjust=idle===3?relax*check:0;
     const sentry=alive&&combat&&!walking&&!action?
       (1-prepare)*(1-hit)*smooth((elapsed-span)/.21)*Math.sin(phase*Math.PI)**2:0;
@@ -3382,7 +3389,7 @@ function footfall(n,row,u){
     n.activity=dead?'death':hit?'hit':action?alternate>0?'strike':'volley':weld?'repair':
       mining?'mine':walking?loaded?'haul':'walk':loaded?'carry':brace?'shield':u.mode==='combat'?'aim':'idle-'+idle;
     if(goal!=null){
-      const desired=arc(goal-row.g.rotation.y);
+      const desired=row.unityGait?goal-row.g.rotation.y:arc(goal-row.g.rotation.y);
       pivot.rotation.y=desired;
     }else pivot.rotation.y=0;
 
@@ -3391,16 +3398,21 @@ function footfall(n,row,u){
     const breathWeight=alive?(sniper&&combat?.23:1)*(1-.85*aim)*(1-.75*drive):0;
     const air=breathWeight*inhale;
     const weightShift=idle===2?relax*shift:0;
+    // A control emitter changes shoulder at the end of its wind-up. Let
+    // the stock pass through centre before release instead of flipping
+    // the full arc in the first recoil frame. This never fires a weapon.
+    const uncoil=smooth((windup-.58)/.42);
+    const draw=prepare*(1-uncoil);
     const press=guard?.153*attack-.092*prepare+.105*accelerate:rush?.196*attack-.146*prepare+.14*accelerate:
-      support?-.106*prepare+.122*follow:control?.13*prepare-.081*follow:
+      support?-.106*(.55*draw+.45*prepare)+.122*follow:control?.13*draw-.081*follow:
       (sniper?.135:cannon?.088:.064)*aim;
     const sweep=guard?.12*attack+.073*follow-.06*prepare+.073*accelerate:rush?.209*attack+.21*follow-.19*prepare+.136*accelerate:
-      support?.19*follow-.16*prepare:control?.16*attack-.15*prepare:
+      support?.19*follow-.16*draw:control?.16*attack-.15*draw+.124*uncoil:
       (sniper?.031:.079)*attack-.063*follow;
-    const altitude=wing&&!dead?.084+(still?0:.038*inhale+.018*Math.sin(breath*1.81)):0;
+    const altitude=wing&&!dead?.084+(still?0:(.031*inhale+.013*Math.sin(breath*1.81))*(1-.56*planted-.23*aim)):0;
     // An upright soldier transfers load through the knee, not by
     // rocking the entire deck. Retain the heavy push on four legs.
-    const spring=!tank&&!wing?(beast?.015:.005)*loading*(planted-plantWeight):0;
+    const spring=!tank&&!wing?(beast?.009:.003)*loading*(planted-plantWeight):0;
     const change=row.unityGait&&alive?4*planted*(1-planted)*loading:0;
     const takeOff=walking?change:0,brake=walking?0:change;
     // The base has regained its footing before the shoulder or barrel
@@ -3428,7 +3440,7 @@ function footfall(n,row,u){
     let twist=glance*drift*n.hand+alternate*(sweep*cutAcross-.087*returnArm)+
       patrol+.019*trail*flex+scoop+stagger*Math.cos(incoming)+
       n.hand*(.127*dig-.092*wrench+.062*weightShift+.132*adjust)-.105*bankHit;
-    let bank=.009*transfer*flex+sway*1.17+.091*bankHit+.043*hit*n.hand+
+    let bank=(row.unityGait?.004:.009)*transfer*flex+sway*1.17+.091*bankHit+.043*hit*n.hand+
       n.hand*(.054*dig+.037*wrench-.071*adjust+.042*cock-.04*guardLoad)+
       alternate*(recoilBank*kick-.093*follow+.052*returnArm);
     // The shoulder, knee and trailing gear catch the same impulse in
@@ -3471,29 +3483,29 @@ function footfall(n,row,u){
     const stop=smooth((q-.54)/.21)*(1-smooth((q-.75)/.25));
     twist+=amount*(.175*load+.111*sweepTurn-.115*stop);
     pitch+=Math.abs(amount)*(.073*load-.049*stop);
-    bank+=amount*(-.08*load+.141*sweepTurn-.039*stop);
+    bank+=amount*(-.054*load+.082*sweepTurn-.024*stop);
     // Follow-through pivots around the brace. The carrier of a load
     // shortens the counter-rotation. Rifles stay tucked in at the cheek.
     if(alive&&!tank&&!wing){
       const lock=1-.59*aim-.31*carry;
       twist+=.018*lock*transfer-.016*trail*aim;
       pitch+=.006*plantWeight*loading+.035*pushThrough*(guard||rush?1:.28);
-      bank+=.004*trail*lock-.027*alternate*accelerate;
+      bank+=.002*trail*lock-.027*alternate*accelerate;
     }
     if(wing&&!dead){
-      bank+=.103*air+.043*stride+.147*(hit-.48*attack);
+      bank+=.055*air+.012*stride+.125*(hit-.48*attack);
       pitch+=drive*(.072+.041*plant)+.042*attack-.052*hit;
       twist+=.077*air;
     }else if(beast){
-      pitch+=.062*stride*stride+.041*air+.059*attack;
-      bank+=.014*trail;
+      pitch+=.028*stride*stride+.028*air+.059*attack;
+      bank+=.009*trail;
     }else if(raider&&alive){
-      bank+=(n.hand*.034+.041*Math.sin(.7*breath))*(1-.88*planted)+.006*trail;
+      bank+=(n.hand*.024+.031*Math.sin(.7*breath))*(1-.94*planted)+.003*trail;
       pitch+=.046-.041*attack;
     }
     if(tank){
       // Keep the wheel line planted. The tower takes the larger motion.
-      pitch=.42*pitch+(model.locomotion==='wheel'?.055:.021)*stride;
+      pitch=.42*pitch+(model.locomotion==='wheel'?.016:.007)*stride;
       bank*=.26;twist*=.69;
     }
     deck.rotation.set(pitch+tip*(tank?.38:1.34),twist+(wing?tip*1.35:0),bank+tip*(wing?.48:.26));
@@ -3504,7 +3516,7 @@ function footfall(n,row,u){
       .019*prepare-.022*wrench-.024*Math.max(0,dig)+(support?.036*follow:0)-
       Math.abs(amount)*(.043*load+.026*stop)+.009*catchHit-.013*adjust-
       sinkBody-.063*observe+(support?.024*catchBody:0);
-    deck.position.set((tank?.22:1)*(sway-.004*transfer-.037*sideHit+
+    deck.position.set((tank?.22:1)*(sway-.002*transfer-.037*sideHit+
         amount*(.041*sweepTurn-.027*load)+catchSide-.112*ready+
         n.hand*.019*dig+alternate*(rush?.048*follow:.013*kick)),
       altitude+vertical*h*(tank?.32:1),
@@ -3543,7 +3555,7 @@ function footfall(n,row,u){
       if(mode==='step'&&u.stepAt<=time)pose.at=u.stepAt;
     }
     if(pose.from){
-      const blend=1-smooth((time-pose.at)*speed/(mode==='step'?.099:.16)),v=pose.from;
+      const blend=1-smooth((time-pose.at)*speed/(mode==='step'?.099:row.unityGait&&mode==='combat'?.214:.16)),v=pose.from;
       if(!blend)pose.from=null;
       else{
         r.x+=(v[0]-r.x)*blend;r.y+=(v[1]-r.y)*blend;r.z+=(v[2]-r.z)*blend;
@@ -3618,14 +3630,19 @@ function footfall(n,row,u){
     row.g.position.copy(pos(e,p.x+dx,p.y+dz));
     const mine=u.mode==='mining'&&current.mines[u.mine];
     const started=p.moving&&Number.isFinite(u.ix)&&Number.isFinite(u.iy);
-    const x=started?u.x-u.ix:!row.faced?(current.mines[u.mine]?.[0]-u.x||0):0;
-    const y=started?u.y-u.iy:!row.faced?(current.mines[u.mine]?.[1]-u.y||0):0;
+    // At deployment a fighter can be assigned a sector as well as a
+    // worker. Keep that initial bearing until a route or visible contact.
+    const sector=!row.faced&&current.mines[u.mine];
+    const x=started?u.x-u.ix:sector?sector[0]-u.x:0;
+    const y=started?u.y-u.iy:sector?sector[1]-u.y:0;
     const heading=x||y?Math.atan2(x,y):row.faced?row.target:u.side?Math.PI:0;
     // Symmetric two- and three-person layouts may keep their nearest
     // orientation. A U-turn should not make soldiers orbit their centre.
     const count=row.platoon.length,yaw=row.g.rotation.y;
     const turn=arc((heading-yaw)*count)/count;
-    row.g.rotation.y=reset?heading:yaw+turn*(-Math.expm1(-dt*9));
+    // Turning a loaded wedge by 60 degrees on a reversal used to drag
+    // planted soldiers around each other. Turn each member on its own feet.
+    row.g.rotation.y=row.unityGait?(u.side?Math.PI:0):reset?heading:yaw+turn*(-Math.expm1(-dt*9));
     row.faced=true;row.target=heading;row.lastTime=time;
     if(reset||!row.bearings){row.bearings=[];row.arcs=[];row.postures=[]}
     // Start looking into a visible engagement before the first shot.
@@ -3658,9 +3675,9 @@ function footfall(n,row,u){
     for(const n of row.platoon){
       const at=u.members[n.index],m=at&&(at.index??n.index)===n.index?at:u.members.find(v=>v.index===n.index);
       if(!m){n.pivot.visible=false;continue}
-      const spot=slots[u.tier][n.index],stagger=profile.drift*.016;
-      const ox=spot[0]*row.tight+stagger*(hash(n.seed,6)-.5),
-        oz=spot[1]*row.tight+stagger*(hash(n.seed,7)-.5);
+      const spot=(row.unityGait?stageSlots:slots)[u.tier][n.index],stagger=profile.drift*(row.unityGait&&count===2?.002:.016);
+      const ox=spot[0]*row.tight+(count===1?0:stagger*(hash(n.seed,6)-.5)),
+        oz=spot[1]*row.tight+(count===1?0:stagger*(hash(n.seed,7)-.5));
       // Ease the visible followers into a step, along the same segment.
       // Zero at both foot plants. Do not carry an offset across teleports.
 
@@ -3682,11 +3699,18 @@ function footfall(n,row,u){
       const f=clamp(p.travel??p.progress??0);
       const staggerEnvelope=4*f*(1-f);
       const lag=!e.reduced&&started&&m.hp>0?
-        -staggerEnvelope*staggerEnvelope*(row.unityGait?.23:1)*(n.offset+.009*Math.sin(TAU*f+n.phase)):0;
+        -staggerEnvelope*staggerEnvelope*(row.unityGait?count===1?0:count===2?.034:.153:1)*(n.offset+.009*Math.sin(TAU*f+n.phase)):0;
       n.travel=f-lag;
       const ax=(u.ix-u.x||0)*lag,az=(u.iy-u.y||0)*lag;
-      const tx=c*ox+s*oz+ax,tz=c*oz-s*ox+az;
-      n.pivot.position.set(ox+c*ax-s*az,height(e,p.x+dx+tx,p.y+dz+tz)-base,oz+s*ax+c*az);
+
+      let tx=c*ox+s*oz+ax,tz=c*oz-s*ox+az;
+      if(row.unityGait){
+        const spanX=count===3?.272:count===2?.251:.024;
+        const spanZ=count===3?.283:count===2?.116:.024;
+        tx=clamp(dx+tx,-spanX,spanX)-dx;
+        tz=clamp(dz+tz,-spanZ,spanZ)-dz;
+      }
+      n.pivot.position.set(c*tx-s*tz,height(e,p.x+dx+tx,p.y+dz+tz)-base,s*tx+c*tz);
 
       const shot=m.strike,age=time-(shot?.at??-100);
       // A shot briefly takes priority over the march. Never rotate the
@@ -3700,8 +3724,13 @@ function footfall(n,row,u){
       // continuous when a new order replaces the original mid-pivot.
       const old=row.bearings[n.index];
       let track=row.arcs[n.index];
+      // Fan out the outside sentries. Their assigned bearing contracts on
+      // the march and yields completely to any real target or mining job.
+      const edge=row.unityGait&&count>1&&!e.reduced?Math.sign(spot[0]-spot[1]):0;
+      const patrol=edge*(.138+.05*n.shoulder)*(n.tank?.7:u.role==='mining'?.61:1);
+      const route=heading+patrol*(1-.82*smooth(row.stepClock.mix));
       const facing=gx*gx+gz*gz>.0025?Math.atan2(gx,gz):
-        started||old==null?heading:track?.to??old;
+        started||old==null||row.unityGait&&!cue&&!watch&&!mine&&u.mode!=='combat'?route:track?.to??old;
       const free=m.hp>0&&!exit&&!e.reduced;
       const wanted=free?facing:old??facing;
       const gap=arc(wanted-(old??wanted)),amount=Math.abs(gap);
@@ -3715,7 +3744,7 @@ function footfall(n,row,u){
         if(amount>.115&&redirect){
           const weight=n.tank?1.22:n.model.locomotion==='beast'?.94:1;
           const length=(.105+.176*Math.sqrt(amount/Math.PI))*weight/(1+n.pace*.54);
-          const start=cue?cue.at:started&&!watch?u.stepAt:time;
+          const start=cue?cue.at:started&&!watch&&!track?u.stepAt:time;
           // Existing contacts shorten the transfer. A stride may already
           // be part-way through on the first paint after a delayed packet.
           const marked=Number.isFinite(start)&&start<=time&&time-start<.15;
@@ -4372,8 +4401,8 @@ function footfall(n,row,u){
     if(!layout||!sameTiles(layout.mines,mines)||!sameTiles(layout.obstacles,obstacles)||!sameTiles(layout.rocks,rocks,true)){
       const list=(mines||[]).map((p,index)=>({kind:'mine',x:p[0],y:p[1],rich:index===0}));
       for(const [x,y] of obstacles||[])list.push({kind:'rock',x,y});
-      for(const r of rocks||[])if(!list.some(p=>p.x===r.x&&p.y===r.y))list.push({kind:'rock',x:r.x,y:r.y});
-      if(isCoast(e.stage)&&coastPlan)coastScatter(i,e,current);
+      for(const r of rocks||[])if(!isCoast(e.stage)&&!list.some(p=>p.x===r.x&&p.y===r.y))list.push({kind:'rock',x:r.x,y:r.y});
+      if(isCoast(e.stage)&&coastPlan&&!i.coastDecor)coastScatter(i,e,current);
       // Preserve the meshes of unchanged deposits and cover. Reorder the
       // children as before so drawing and HUD queries follow the current map.
       const old=i.props.children.slice();
@@ -4391,22 +4420,11 @@ function footfall(n,row,u){
       const coords=points=>(points||[]).flatMap(p=>[p[0],p[1]]);
       i.propLayout={mines:coords(mines),obstacles:coords(obstacles),rocks:(rocks||[]).flatMap(p=>[p.x,p.y])};
     }
-    if(i.region)regional.animateProps(i.props,current,e,time);
-    if(!e.preview&&i.boardSize===10){
-      const a=(e.rotation||0)*Math.PI/2;
-      const dx=(Math.cos(a)-Math.sin(a))/Math.SQRT2,dz=(Math.cos(a)+Math.sin(a))/Math.SQRT2;
+    if(i.region){
+      regional.animateProps(i.props,current,e,time);
       for(const prop of i.props.children){
-        let k=1;
-        const x=prop.position.x+4.5,y=prop.position.z+4.5;
-        const attenuate=u=>{
-          const vx=x-u.x,vz=y-u.y,gap=vx*dx+vz*dz;
-          if(gap<.14||gap>1.66)return;
-          const overlap=Math.abs(vx*dz-vz*dx);
-          if(overlap<.61)k=Math.min(k,.57+.43*smooth((overlap-.21)/.4));
-        };
-        for(const t of current.troops)if(t.hp>0)attenuate(t);
-        for(const u of current.captains)if(u.live)attenuate(u);
-        prop.scale.y=k;
+        const body=prop.userData.rock?.body;
+        if(body)body.scale.y=1;
       }
     }
     const corona=materials.get('ore-halo');

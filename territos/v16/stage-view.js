@@ -305,8 +305,8 @@ function createFieldSignals(landing){
     if(n===10&&!showcase){
       const compact=h<535,top=compact?30:47,bottom=compact?15:26;
       const left=Math.min(w*.105,compact?63:96),right=compact?13:25;
-      const fit=Math.max(.10,Math.min((w-left-right)/870,(h-top-bottom)/492));
-      const x=(left+w-right)*.5,y=(top+h-bottom)*.5+fit*12;
+      const fit=Math.max(.10,Math.min((w-left-right)/870,(h-top-bottom)/563));
+      const x=(left+w-right)*.5,y=(top+h-bottom)*.5-fit*19;
       return {x,y,wideX:x,wideY:y,scale:fit/1.10,defaultZoom:1.10,introZoom:1};
     }
     if(showcase){

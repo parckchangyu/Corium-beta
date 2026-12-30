@@ -1,4 +1,4 @@
-import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=bcaf84b9ed647dc2d2';
+import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=e05d4a924578ba8b36';
 import {applyTurnStep} from './turn-step.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerPresence} from './field-presence.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerVolley} from './volley-motion.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
@@ -16,7 +16,7 @@ import {restCycle} from './crew-motion.js?rev=751dd88d307ce210188cd84eeefbde800b
 import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {guarding,preparing} from './elite-motion-events.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {lifeMotion} from './stage-life.js?rev=bcaf84b9ed647dc2d2';
+import {lifeMotion} from './stage-life.js?rev=e05d4a924578ba8b36';
 import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 const rows={
@@ -2365,7 +2365,10 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  if(rewind||options.reduced||options.showcase||r.time!==null&&(now-r.time>=.25||r.deployment!==u.deployment))r.transition=r.stepBlend=null;
  else if(key!==r.key&&r.time!==null&&now>=r.time&&plan.blend>0){
    const cue=field?globalThis.CoriumEliteAction?.splice(plan,u,motion,r.time,now):null;
+   const catchLegs=field&&plan.phase==='impact'&&plan.delivery?.attack&&
+     !plan.arrival&&r.lastPose!=='windup'&&r.lastPose!=='walk';
    r.transition={at:cue??now,span:plan.blend,planted:r.planted,
+     catchSpan:catchLegs?(plan.delivery.shot?.079:.106):0,
      handoff:field?poseHandoff(r.lastPose,plan,u,motion,now):null,
      from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
    // Starting or ending a gesture neither restarts nor cuts short the
@@ -2421,6 +2424,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  hip.position.x+=plan.shift[0];hip.position.z+=plan.shift[1];
  const v=plan.delivery;
  if(plan.balance)hip.position.z+=plan.balance.travel;
+ if(field)braceKnee(r,plan);
  deliver(T,r,v,plan.balance);
  // Fade into the authored idle stance over the last fraction of travel.
  const weight=plan.gait?.load;
@@ -2433,13 +2437,14 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    if(plan.phase==='impact'||plan.phase==='release')blend=Math.max(.90,blend);else if(plan.name==='hit')blend=Math.max(field && r.transition ? .40+.53*smooth((now-r.transition.at)/.057) : .90,blend);
    const stride=r.stepBlend?smooth((now-r.stepBlend.at)/r.stepBlend.span):1;
    const handoff=r.transition?.handoff;
+   const base=r.transition?.catchSpan?smooth((now-r.transition.at)/r.transition.catchSpan):1;
    for(const [k,b] of r.nodes){
-     const leg=walking&&lowerBody.has(k),amount=1-(leg?stride:handoffWeight(handoff,k,now,blend));
+     const leg=walking&&lowerBody.has(k),amount=1-(leg?stride:base<1&&lowerBody.has(k)?base:handoffWeight(handoff,k,now,blend));
      if(amount===0)continue;
      const a=(leg?r.stepBlend:r.transition).from.get(k);
      b.quaternion.slerp(a.q,amount);b.position.lerp(a.p,amount);b.scale.lerp(a.s,amount);
    }
-   if(blend>=1&&(!handoff||now-handoff.at>=Math.max(handoff.head,handoff.arms)))r.transition=null;
+   if(base>=1&&blend>=1&&(!handoff||now-handoff.at>=Math.max(handoff.head,handoff.arms)))r.transition=null;
    if(stride>=1)r.stepBlend=null;
  }
  // A contact can interrupt the handoff before the wrists finish blending.
@@ -2488,4 +2493,25 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    temperament:plan.temperament,personal:plan.personal,relock:plan.relock,forced:plan.forced,status:plan.status,pivot:plan.pivot,nearStride:plan.nearStride,company:plan.company,culture:plan.culture,duel:plan.duel,turnWeight:plan.turnWeight,
    alert:plan.alert,fieldStrain:plan.fieldStrain,inertia:plan.inertia,outcome:plan.outcome,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
+}
+
+function braceKnee(r,plan){
+  const b=plan.balance;
+  if(!plan.delivery?.attack||!(b?.support>0&&b.travel>0))return;
+  const hip=r.nodes.get('pelvis'),origin=r.rest.get('pelvis').p;
+  const leg=b.lead>0?'right_':'left_';
+  const thigh=r.nodes.get(leg+'thigh').position;
+  const shin=r.nodes.get(leg+'shin').position;
+  const foot=r.nodes.get(leg+'foot').position;
+  const offset=r.v.copy(thigh).applyQuaternion(hip.quaternion);
+  const x=thigh.x+shin.x+foot.x, pivot=b.pivot||0;
+  const dx=x+origin.x-hip.position.x-offset.x;
+  const dz=thigh.z+shin.z+foot.z-Math.sin(pivot)*x+origin.z-offset.z;
+  const dy=thigh.y+shin.y+foot.y+b.depth-offset.y;
+  const reach=shin.length()+foot.length()-.007*b.support;
+  const limit=dz+Math.sqrt(Math.max(0,reach*reach-dx*dx-dy*dy));
+  const band=.052;
+  const overlap=Math.max(0,band-Math.abs(hip.position.z-limit));
+  const target=Math.min(limit,hip.position.z)-overlap*overlap/(4*band);
+  hip.position.z-=Math.min(b.travel,hip.position.z-target);
 }

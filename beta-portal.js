@@ -828,7 +828,7 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build+'&rev=1eb81f08482e66bd44');
+      worker=new Worker('./campaign-study.js?v='+build+'&rev=9aeceac1978a9bca31');
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
         stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
@@ -1357,7 +1357,7 @@ globalThis.IntroTraining=function(h){
       restore(){movementSetup();showCaptain(a)}},
     move({x:4,y:7},'두 칸 앞으로','표시된 칸까지 이동을 예약하세요'),
     ready(),
-    {title:'이제 액션이에요',text:'실전 액션은 30초예요. 양쪽이 동시에 움직여요\n앞쪽에서 적도 다가오고 있어요',play:true,
+    {title:'이제 액션이에요',text:'액션은 최대 30초예요. 양쪽 엘리트의 행동이 끝나면 바로 다음 커맨드로 넘어가요\n앞쪽에서 적도 다가오고 있어요',play:true,
       done:()=>state.phase==='action'&&a.y===home.y-2&&b.y===front.y},
     {title:'이동을 마쳤어요',text:'적과 두 칸 떨어졌어요\n도착한 칸을 지키며 사거리 안의 적을 공격해요'}
   ];
@@ -1552,7 +1552,7 @@ globalThis.TacticsTraining=function(h){
       enter(){field();enemy('B01',side,rear);showCaptain(hero)},tiles:[mark(rear,'도착')]},
     {title:'빈칸을 누르세요',text:'통뼈가 들어올 칸에 공격을 예약하세요',tiles:[attack(rear,'공격')],done:reserved},
     ready(),watch(),
-    {title:'적중 · 200%',text:'예약할 때 비어 있던 칸에 적 엘리트가 들어왔어요\n그 칸에 있는 동안 매 타격마다 두 배의 피해를 줘요',next:'직접 예측하기'}
+    {title:'적중 · 200%',text:'예약한 빈칸에 적이 들어왔어요. 트루퍼도 적중 판정을 받아요\n그 칸에 있는 동안 매 타격마다 두 배의 피해를 줘요',next:'직접 예측하기'}
   ];
   const exercise=shots.length;
   const verdict=()=>hero.order?.result||'miss';
@@ -2912,7 +2912,7 @@ globalThis.CoriumRecovery=(()=>{
           if(!valid(row)||activeProfile!==owner||state?.winner===null)return;
           // Only the battlefield is restored. Keep all newer account data.
           savedId=m.attempt.id;
-          showMenu('stages');state=m;Object.freeze(state.attempt);
+          showMenu('stages');state=m;Object.freeze(state.attempt);coastCover();
           if(state.corps)for(const t of state.troops)if(t.members){
             const stats=TrooperCorps.info(t.side,t.role);
             if(stats)for(const member of t.members)member.atk=stats.atk;

@@ -204,10 +204,10 @@ function boot(T,r,sign){
 export function footArc(f,sign,length,run,heavy,beats){
  const contact=sign<0?(beats?.front??.25):(beats?.rear??.75);
  const phase=(f+(1-contact))%1;
- const stance=.32-.077*(length-1)/(Math.SQRT2-1)-.035*run;
+ const stance=.275-.051*(length-1)/(Math.SQRT2-1)-.020*run;
  const swing=limit((phase-stance)/(1-stance));
  const stride=length*(stance*.5-phase+ease(swing));
- const reach=Math.max(.153,length*stance*.5),cushion=.201-reach;
+ const reach=Math.max(.1375,length*stance*.5),cushion=.172-reach;
  const excess=Math.max(0,Math.abs(stride)-reach);
  const z=Math.sign(stride)*(Math.min(reach,Math.abs(stride))+cushion*Math.tanh(excess/cushion));
  const lift=(heavy?.034:.040)+.013*run;
@@ -256,7 +256,7 @@ function turnPlant(leg,gait,scale){
    // opposite shin. Shorten and widen the step *before* the heel touches.
    // Keep that adjustment in world space until the weight leaves the heel.
    const c=cos(atHeel),s=sin(atHeel);
-   const reach=footArc(beats.front,-1,length,gait.run,gait.heavy,beats).z/scale-.025;
+   const reach=footArc(beats.front,-1,length,gait.run,gait.heavy,beats).z/scale-.013;
    const width=(gait.heavy?.086:.078)-sign*offset;
    const clearance=Math.max(0,.076-c*width-sign*s*reach);
    const out=sign*Math.min(.064,c*clearance);
@@ -327,7 +327,7 @@ export function bootTarget(leg,gait,scale,relief){
  const edge=pitch>0?toe:heel;
  const x=sign*(heavy?.086:.078)-offset;
  const y=h*cos(pitch)+edge*sin(pitch)+rise;
- const z=direction*arc.z/scale-.025+h*sin(pitch)+edge*(1-cos(pitch));
+ const z=direction*arc.z/scale-.013+h*sin(pitch)+edge*(1-cos(pitch));
  goal.set(x,y,z);
  // Leave and reacquire the authored stance one foot at a time. Open the
  // lead foot on its way down, so it need not slide sideways after contact.
@@ -383,7 +383,7 @@ function target(leg,gait,scale,hip,relief){
  bootTarget(leg,gait,scale,relief);
  anchor.copy(thigh.position).applyQuaternion(hip.quaternion);
  const dx=goal.x-hip.position.x-anchor.x,dz=goal.z-hip.position.z-anchor.z;
- return goal.y-anchor.y+sqrt(Math.max(0,(a+b-.0008)**2-dx*dx-dz*dz));
+ return goal.y-anchor.y+sqrt(Math.max(0,(a+b-.0008-.0037*gait.load)**2-dx*dx-dz*dz));
 }
 
 function solve(r,leg,hip){
@@ -422,7 +422,7 @@ export function placeFeet(T,r,gait,scale,relief){
    hip.position.z+=k*beat(gait.f,.46,.70,.98);
  }
  const level=origin.y-(.017+.003*gait.compress+.005*gait.run)*gait.load-(gait.compression||0);
- hip.position.y=Math.min(level,target(rig.right,gait,scale,hip,relief),target(rig.left,gait,scale,hip,relief));
+ hip.position.y=kneeClearance(level,kneeClearance(target(rig.right,gait,scale,hip,relief),target(rig.left,gait,scale,hip,relief),gait.load),gait.load);
  solve(r,rig.right,hip);solve(r,rig.left,hip);
 }
 
@@ -478,4 +478,9 @@ export function supportCorrection(u,p,f,lead,turn,beats=bootBeats(u)){
                      s*lane+(c-1)*remain-r*restX+q*restZ,ease((f-.58)/.17));
  }
  return lead>0?{left:rear,right:front}:{left:front,right:rear};
+}
+
+function kneeClearance(a,b,load){
+  const band=.001+.043*load,overlap=Math.max(0,band-Math.abs(a-b));
+  return Math.min(a,b)-overlap*overlap/(4*band);
 }

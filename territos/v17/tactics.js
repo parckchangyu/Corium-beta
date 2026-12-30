@@ -266,6 +266,10 @@ globalThis.CoriumFeed=(()=>{
       const u=book.units.get(cue.caster),name=CaptainOrders.specials[cue.faction]?.name;
       if(u&&name&&once('special/'+cue.caster,cue.at))add('skill',cue.side,u.name+' · '+name);
     }
+    for(const t of s.troops||[]){
+      if(t.evadedAt!=null&&s.elapsed-t.evadedAt<.58&&once('avoid/t'+t.side+'/'+t.serial,t.evadedAt))
+        add('avoid',t.side,title(t)+' 회피');
+    }
     for(const [target,receipt] of s.damageCues||[]){
       const who=target.id?'e'+target.deployment:'t'+target.side+'/'+target.serial;
       for(const [kind,hit] of Object.entries(receipt.contacts||{})){
@@ -686,7 +690,7 @@ const EnergyHUD=(()=>{
         const rate=key=>Math.round(scene.economy.tactics[key]*100)+'%';
         label='공격 · '+(result==='blocked'?'차단':result==='miss'?'불발':
           result==='evade'?'회피':result==='graze'?'스침 '+rate(result):
-          !goal?.occupied&&bonus>1?'엘리트 적중 시 '+bonus+'배':
+          !goal?.occupied&&bonus>1?'예측 적중 시 '+bonus+'배':
           goal?.to&&foeAt(u,goal.to)?'지정 칸 고정':'적 진입 대기');
       }
     }else if(keys.includes('withdraw'))label='기지 도착 후 철수';

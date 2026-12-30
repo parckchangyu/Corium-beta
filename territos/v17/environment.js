@@ -1,4 +1,19 @@
 // Match-owned terrain, deterministic on both seats and in the headless runner.
+function coastCover(){
+  const n=state.stageId,env=state.environment;
+  if(!env||!(n>=1&&n<=5)||state.matchMode==='tutorial')return;
+  const start=seasonMap(n).obstacles;
+  const laid=([x,y])=>start.some(([a,b])=>a===x&&b===y);
+  const tiles=state.obstacles.filter(laid);
+  const rocks=env.rocks.filter(r=>r.at==null&&r.hp>0&&tiles.some(([x,y])=>r.x===x&&r.y===y));
+  const kept=tiles.filter(([x,y])=>rocks.some(r=>r.x===x&&r.y===y));
+  // A resumed board can carry a stale regional cue from a previous map.
+  env.cues=env.cues.filter(e=>e.type!=='fall');
+  env.kind='none';
+  if(kept.length===state.obstacles.length&&rocks.length===env.rocks.length)return;
+  state.obstacles=kept;env.rocks=rocks;env.revision++;
+  orePaths.delete(state);
+}
 const RegionEnvironment=(()=>{
   function create(stage,seed,economy,obstacles=[]){
     const kind=sectorFor(stage).mechanic,rules={...regionRules[kind],...economy.environment?.[kind]};
@@ -33,6 +48,7 @@ const RegionEnvironment=(()=>{
     return seen.size===n*n-blocked.size&&mines.every(([a,b])=>neighbors(a,b).some(({x,y})=>x>=0&&x<n&&y>=0&&y<n&&seen.has(y*n+x)));
   }
   function drop(env){
+    if(!(state.stageId>=6&&state.stageId<=10)||env.kind!=='rockfall')return false;
     if(env.rocks.filter(r=>r.at!=null).length>=env.rules.max)return false;
     const reserved=new Set([0,1,2,3].flatMap(border).map(cellKey));
     for(const cells of state.mineFaces||[])for(const p of cells)reserved.add(cellKey(p));
@@ -53,6 +69,7 @@ const RegionEnvironment=(()=>{
     return false;
   }
   function begin(){
+    coastCover();
     const env=state.environment,r=state.round;
     if(env.roundSeen===r)return;
     env.roundSeen=r;
