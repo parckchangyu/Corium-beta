@@ -15,3 +15,13 @@ test('Shader sources do not declare geometry or interpolation keywords as identi
     assert.deepEqual(source.match(reserved)||[],[],path);
   }
 });
+
+test('district lighting reaches the web terrain before the full-resolution bed and contact pass',()=>{
+  const s=readFileSync(new URL('../../unity/Corium/Assets/Corium/World/Resources/Corium/V2Field/Ground.shader',import.meta.url),'utf8');
+  const vertex=s.slice(s.indexOf('v2f vert('),s.indexOf('TRANSFER_SHADOW(o)'));
+  const pixel=s.slice(s.indexOf('float glyph('));
+  assert.match(vertex,/o\.shade\s*\*=\s*districtLight\(o\.tile\)/);
+  assert.doesNotMatch(pixel,/\b(?:districtLight|districtSurface|_RimSeconds|_Mineral)\b/);
+  assert.match(pixel,/zoneColor\(c,i\.tile\)\s*\*\s*i\.shade\s*\*\s*_TerrainTint\.rgb/);
+  assert.match(pixel,/markings\(c,i\.grid,pixelScale\)/);
+});
