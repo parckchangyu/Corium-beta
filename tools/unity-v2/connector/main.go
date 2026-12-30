@@ -52,6 +52,7 @@ type run struct {
 	Title                           string     `json:"display_title"`
 }
 type artifact struct {
+	Size         int64 `json:"size_in_bytes"`
 	ID           int64
 	Name, Digest string
 	Expired      bool
@@ -227,9 +228,12 @@ func (c *client) dispatch(kind string, r run, ticket, hash string) error {
 	return cmd.Run()
 }
 func (c *client) source(r run, temp string) error {
+	return c.sourceFrom(r, temp, bundlePath(r.ID))
+}
+func (c *client) sourceFrom(r run, temp, bundle string) error {
 	var results struct{ Artifacts []artifact }
 	if err := c.api(&results, fmt.Sprintf("actions/runs/%d/artifacts?name=%s", r.ID, sourceName)); err != nil {
-		return err
+		return fmt.Errorf("%w · 소스 정보 조회 실패 (%v)", errTransfer, err)
 	}
 	if len(results.Artifacts) != 1 {
 		return errors.New("검증된 소스 패키지를 찾지 못했습니다. GitHub에서 해당 검사를 다시 실행해 주세요")
@@ -239,19 +243,15 @@ func (c *client) source(r run, temp string) error {
 		return errors.New("소스 패키지 정보가 일치하지 않습니다")
 	}
 	outer := filepath.Join(temp, "source.zip")
-	f, err := os.OpenFile(outer, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		return err
+	if a.Size < 0 || a.Size > zipTotalLimit {
+		return errors.New("소스 패키지 크기 오류")
 	}
-	ctx, stop := context.WithTimeout(c.ctx, 15*time.Minute)
-	defer stop()
-	cmd := c.command(ctx, "api", fmt.Sprintf("repos/%s/actions/artifacts/%d/zip", repo, a.ID))
-	cmd.Stdout = f
-	cmd.Stderr = os.Stderr
-	err = cmd.Run()
-	ce := f.Close()
-	if err != nil || ce != nil {
-		return errors.New("소스 패키지 다운로드 실패")
+	if !copyBundle(bundle, outer, a) {
+		if err := c.fetchArtifact(a, outer); err != nil {
+			return err
+		}
+	} else {
+		say("동봉된 소스 검증 완료 · 다운로드 생략")
 	}
 	hash, err := fileDigest(outer)
 	if err != nil || "sha256:"+hash != a.Digest {
@@ -276,7 +276,7 @@ func (c *client) source(r run, temp string) error {
 		return err
 	}
 	_, err = io.Copy(out, in)
-	ce = out.Close()
+	ce := out.Close()
 	if err != nil || ce != nil {
 		return errors.New("프로젝트 압축 해제 실패")
 	}
@@ -327,6 +327,7 @@ func (c *client) process(r run) error {
 		return fmt.Errorf("GitHub 자동 배포 연결 실패 %w", err)
 	}
 	say("연결 완료. GitHub에서 소스 다운로드 및 무결성 확인 중")
+	defer holdWhileBuilding(c.ctx)()
 	if err = c.source(r, temp); err != nil {
 		return err
 	}
@@ -395,7 +396,7 @@ func (c *client) loop() error {
 	if err := c.setup(); err != nil {
 		return err
 	}
-	say("CORIUM Link 1.2 · %s/%s · Unity %s\n  %s / %s\n  이 창을 열어 두면 소유자가 올린 검증된 프로젝트만 빌드하고 베타에 자동 배포합니다.\n  종료는 Ctrl+C · 관리자 권한 불필요 · 빌드 로그는 이 컴퓨터에만 보관합니다.", runtime.GOOS, runtime.GOARCH, c.version, repo, branch)
+	say("CORIUM Link 1.3 · %s/%s · Unity %s\n  %s / %s\n  이 창을 열어 두면 소유자가 올린 검증된 프로젝트만 빌드하고 베타에 자동 배포합니다.\n  종료는 Ctrl+C · 관리자 권한 불필요 · 빌드 로그는 이 컴퓨터에만 보관합니다.", runtime.GOOS, runtime.GOARCH, c.version, repo, branch)
 	if err := c.cli(); err != nil {
 		return err
 	}
@@ -416,9 +417,21 @@ func (c *client) loop() error {
 			if err != nil {
 				say("소스 확인 · %v", err)
 			} else if r.ID != 0 {
+				waiting = ""
 				if err = c.process(r); err != nil {
 					if c.ctx.Err() != nil {
 						return nil
+					}
+					if errors.Is(err, errTransfer) {
+						// Revalidate the branch and the trusted run after recovery.
+						// Never mark an interrupted download as processed.
+						say("전송이 중단됐습니다. 3분 뒤 최신 소스를 다시 확인합니다. 창을 열어 두세요.")
+						select {
+						case <-c.ctx.Done():
+							return nil
+						case <-time.After(3 * time.Minute):
+							continue
+						}
 					}
 					say("처리 중지 · %v\n같은 빌드를 다시 시도하려면 창을 닫고 프로그램을 다시 실행하세요. 새 버전은 자동으로 확인합니다.", err)
 				} else if e := os.WriteFile(state, []byte(head), 0600); e != nil {
@@ -442,7 +455,7 @@ func main() {
 	defer stop()
 	c := client{ctx: ctx}
 	if len(os.Args) == 2 && os.Args[1] == "--version" {
-		fmt.Printf("CORIUM Link 1.2 · %s/%s\n", runtime.GOOS, runtime.GOARCH)
+		fmt.Printf("CORIUM Link 1.3 · %s/%s\n", runtime.GOOS, runtime.GOARCH)
 		return
 	}
 	if len(os.Args) == 2 && os.Args[1] == "--check" {

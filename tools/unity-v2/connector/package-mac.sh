@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/corium-mac.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-folder=Corium-Link-1.2
+folder=Corium-Link-1.3
 out="$work/$folder"
 zipfile="${RUNNER_TEMP:-$PWD}/Corium-Link-macOS.zip"
 if [[ ${1:-} == --verify ]]; then

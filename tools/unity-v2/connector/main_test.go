@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -62,7 +63,27 @@ func TestNativeHandoff(t *testing.T) {
 			t.Fatal("pinned CLI did not run", e, string(version))
 		}
 	}
-	if err = c.source(run{ID: rid, SHA: current}, t.TempDir()); err != nil {
+	download, bundled := t.TempDir(), t.TempDir()
+	r := run{ID: rid, SHA: current}
+	if err = c.sourceFrom(r, download, ""); err != nil {
 		t.Fatal(err)
+	}
+	archive := filepath.Join(download, "source.zip")
+	// The real run metadata must also accept the exact same bundled archive.
+	hash, err := fileDigest(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(archive)
+	if err != nil || !copyBundle(archive, filepath.Join(bundled, "check.zip"), artifact{Size: st.Size(), Digest: "sha256:" + hash}) {
+		t.Fatal("could not copy verified package", err)
+	}
+	if err = c.sourceFrom(r, bundled, archive); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{download, bundled} {
+		if _, err := os.Stat(filepath.Join(dir, "src", "Corium", "Assets", "Scenes", "Territos.unity")); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
