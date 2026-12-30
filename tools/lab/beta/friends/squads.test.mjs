@@ -9,13 +9,44 @@ import './codec.js';
 const source=readFileSync(join(process.env.CORIUM_PLAYER||'.','campaign-study.js'),'utf8');
 // The server runs these checks before and after the Pages worker is synced.
 // Only the exact previous release may use the old limits and attack values.
-const previous=createHash('sha256').update(source).digest('hex')===
+const digest=createHash('sha256').update(source).digest('hex');
+const previous=digest===
   '9132cad98e3414160f99ae2e4198f8833bc15a852e62fc0bfaab517efdc5f8e8';
+// Render runs these tests before the worker sync and again on the candidate.
+const runningCommand=previous||digest==='478ff5c25d67d3f19af5919d5826786fb68504690305ecc039625bcadc2fbc44';
 const caps=previous?[3,5,7,9]:[1,3,5,7];
 function room(){
   const players=[['union','U'],['astra','A']].map(([faction,p])=>({faction,captain:p+'01',squad:[1,2,3,4,5].map(i=>({id:p+'0'+i,level:1}))}));
   return createEngine({source,stage:1,seed:42,players});
 }
+function beginAction(e){
+  const s=e.state();
+  assert.equal(s.phase,'command');
+  s.left=.05;
+  e.step(.05);
+  assert.equal(s.phase,'action');
+}
+test('both command clocks count down while the battlefield waits for action',()=>{
+  const e=room(),s=e.state();
+  const poses=view=>view.troops.map(t=>[t.side,t.serial,t.x,t.y,t.hp,t.progress,t.carry]);
+  const snapshot=seat=>FriendCodec.decode(project(s,seat));
+  const before=[snapshot(0),snapshot(1)];
+  e.step(29.95);
+  for(const seat of [0,1]){
+    const now=snapshot(seat);
+    assert.equal(now.phase,'command');
+    assert.ok(Math.abs(now.left-.05)<1e-8);
+    if(runningCommand)assert.ok(now.deposits[0]>0);
+    else{
+      assert.deepEqual(poses(now),poses(before[seat]));
+      assert.deepEqual(now.deposits,[0,0]);
+    }
+  }
+  e.step(.05);
+  assert.equal(s.phase,'action');
+  e.step(12);
+  assert.ok(s.deposits.every(n=>n>0));
+});
 test('friendly worker validates every squad command and exchanges the two views',()=>{
   const e=room(),s=e.state();
   assert.equal(s.boardSize,10);
@@ -58,6 +89,7 @@ test('friendly worker validates every squad command and exchanges the two views'
     assert.ok(!local.mineSelection[1].some(Boolean));
     assert.ok(s.corps[1-side].guard);
   }
+  beginAction(e);
   e.step(3);
   for(const side of [0,1]){
     const guard=s.troops.find(t=>t.side===side&&t.role==='guard');
@@ -77,6 +109,7 @@ test('automatic deployment and combat replay identically for either clock subdiv
       for(const role of ['guard','rush','control','support','sniper','fire'])
         assert.ok(e.act(side,{type:'corps',role,action:'buy'}));
     }
+    beginAction(e);
     for(const dt of steps)e.step(dt);
     assert.equal(s.spawns[0],7);assert.equal(s.spawns[1],7);
     assert.ok(s.troops.some(t=>t.hp<t.maxhp)||s.troops.length<14);
@@ -289,6 +322,8 @@ test('miner serials are seat-scoped, destinations are private and siblings never
     assert.equal(direct(e,b,bad),false);
     if(bad!==1.1)assert.equal(direct(e,b,0,{serial:bad}),false);
   }
+  s.ready[0]=true;assert.equal(direct(e,a,2),false);s.ready[0]=false;
+  beginAction(e);
   e.step(4.8);
   assert.equal(b.mode,'mining');
   assert.ok(b.progress>0);
@@ -304,7 +339,6 @@ test('miner serials are seat-scoped, destinations are private and siblings never
   assert.equal(direct(e,a,-1),true);
   assert.equal(a.mine,1);
   assert.equal(b.progress,progress);
-  s.ready[0]=true;assert.equal(direct(e,a,2),false);s.ready[0]=false;
   b.hp=0;assert.equal(direct(e,b,2),false);
 });
 
@@ -312,6 +346,7 @@ test('changing the next mine preserves cargo, ordinary delivery never refits, an
   const e=room(),s=e.state(),t=s.troops[0];
   assert.ok(direct(e,t,1));
   t.members[2].hp=0;t.hp-=t.members[2].maxhp;
+  beginAction(e);
   for(let i=0;i<160&&!t.carry;i++)e.step(.1);
   assert.ok(t.carry>0);
   const load=t.carry,damaged=t.hp;
@@ -357,6 +392,7 @@ test('explicit posts defend separate work faces, attack the ship and resume auto
     assert.ok(buy(e,side,'sniper'));
     assert.ok(direct(e,s.troops.at(-1),3));
   }
+  beginAction(e);
   const hp=s.carrierHP.slice();
   e.step(.2);
   for(const t of s.troops.filter(t=>t.role==='guard')){
@@ -365,18 +401,15 @@ test('explicit posts defend separate work faces, attack the ship and resume auto
     const p=s.mineFaces[t.mine][0];
     assert.ok(Math.abs(p.x-t.post%10)+Math.abs(p.y-Math.floor(t.post/10))<=2);
   }
-  // Observe the first exchange at either march speed. The room must
-  // still be in the command phase, before counterfire destroys a squad.
+  // Observe the first exchange before counterfire destroys a squad.
   for(let ticks=0;ticks<400&&s.carrierHP.some((v,i)=>v===hp[i]);ticks++)e.step(.05);
-  assert.equal(s.phase,'command');
+  assert.equal(s.phase,'action');
   for(const side of [0,1]){
     assert.ok(s.carrierHP[side]<hp[side]);
     const t=s.troops.find(t=>t.side===side&&t.role==='sniper');
     assert.equal(t.duty,'push');assert.equal(t.mine,3);
     assert.ok(t.members.some(m=>m.strike));
   }
-  s.left=.05;e.step(.12);
-  assert.equal(s.phase,'action');
   for(const side of [0,1]){
     const t=s.troops.find(t=>t.side===side&&t.role==='guard');
     assert.ok(direct(e,t,0));
