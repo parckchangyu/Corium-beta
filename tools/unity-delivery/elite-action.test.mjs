@@ -11,6 +11,7 @@ import './poses.js';
 const base=join(process.env.CORIUM_PLAYER||'.','assets/three');
 const load=file=>import(pathToFileURL(join(base,file)));
 const {planMotion,motionMemory,makePoseRig,applyPolishedPose}=await load('stage-action.js');
+const {selectEliteMotion}=await load('elite-motion-events.js');
 const roster=Object.values(CoriumChoreography);
 const durations={attack:.41,critical:.68,cast:.42,skill:.62,idle:2.4};
 const pose={field:true,yaw:0,x:3,y:3,moving:false};
@@ -271,6 +272,33 @@ test('authored windup and contact reach the Unity palette through the real GLB a
     }
     assert.ok(reaction[1].angleTo(reaction[4])>.09,id+' directional brace');
     assert.ok(reaction[4].angleTo(reaction.at(-1))>.09,id+' catch and release');
+
+    // There are two display frames between a 2/3 s stride and the first
+    // automatic attack at 0.70 s. The carry pose is already fitted, so
+    // entering idle must not pull the equipped arm a second time.
+    if(id==='A09'||id==='B16'){
+      Object.assign(u,{impact:null,strike:null,windup:null,x:4,y:5,sx:3,sy:5,
+        stepAt:4,stepDuration:2/3,locomotion:{at:4,entry:false,exit:false,index:0},autoShotsLeft:20});
+      battle.captains=[u,{side:1,x:5,y:5,live:true,id:'U01',hp:440,curhp:440}];
+      let prev;
+      for(let n=26;n<=40;n++){
+        const progress=n/40,t=4+n/60;
+        const p={...pose,x:3+progress,y:5,yaw:Math.PI/2,moving:n<40,progress,travel:progress};
+        g.position.set(p.x,0,p.y);g.rotation.y=p.yaw;battle.elapsed=t;
+        const motion=selectEliteMotion(u,p,t,battle,row.external.durations);
+        applyPolishedPose(T,row,u,p,t,battle,motion,{});
+        const q=CoriumStagePoses(view,{boardSize:10})[0].joints;
+        if(n===39)assert.ok(rig.approachGrip,id+' raised on approach');
+        if(n===40){
+          assert.equal(motion.name,'idle');
+          for(let j=12;j<36;j+=4){
+            const a=new T.Quaternion().fromArray(prev,j),b=new T.Quaternion().fromArray(q,j);
+            assert.ok(a.angleTo(b)<.06,id+' handoff '+j/4);
+          }
+        }
+        prev=q;
+      }
+    }
   }
 });
 
@@ -293,4 +321,14 @@ test('a visible enemy ahead can raise a weapon on the last step, never trigger a
   assert.equal(grip(.02,{name:'attack',delivery:{attack:true}}),0);
   assert.equal(grip(.05,{name:'idle'}),0);
   assert.equal(u.strike,undefined);
+});
+
+test('a long-range elite only readies a straight shot on approach',()=>{
+  const u={id:'A09',x:3,y:3,side:0,rng:3,stepAt:4,stepDuration:2/3,deployment:1};
+  const foe={x:5,y:4,side:1,hp:65};
+  const battle={round:1,troops:[foe],captains:[u]};
+  const prime=()=>CoriumEliteAction.approach({},{name:'walk',gait:{last:true}},u,battle,4.6,Math.PI/2);
+  assert.equal(prime(),0);
+  foe.y=3;
+  assert.ok(prime()>0);
 });

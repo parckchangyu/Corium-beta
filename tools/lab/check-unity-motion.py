@@ -75,7 +75,11 @@ SERIES = """async()=>{
   const probe=document.createElement('canvas');
   probe.width=320;probe.height=148;
   const ctx=probe.getContext('2d',{willReadFrequently:true});
-  const frames=[],stills=[];
+  const frames=[],stills=[],timings=[];
+  const strip=document.createElement('canvas');
+  strip.width=4*192;strip.height=2*120;
+  // CPU wall time for rendering the battle view and submitting the pose.
+  // Excludes the software GPU, frame readback and PNG compression.
   for(const cp of state.captains.slice(0,2)){
     if(!planMove(cp,{x:cp.x+1,y:cp.y}))
       throw Error('Unexpected movement rejection '+[cp.id,cp.x,cp.y,state.phase,canPlan(cp),cp.mov]);
@@ -85,7 +89,9 @@ SERIES = """async()=>{
   for(let n=0;n<90;n++){
     if(n&&n%3===0)tick(.05,1);
     if(state.phase!=='action')throw Error('Action ended before sample '+n);
+    const start=performance.now();
     drawSample(3+n/60);
+    timings.push(performance.now()-start);
     await paint();
     const s=JSON.parse(w.CoriumGame.Snapshot());
     if(document.documentElement.dataset.coriumStage!=='unity'||w.coriumStageFailed||
@@ -108,6 +114,11 @@ SERIES = """async()=>{
       const still=document.createElement('canvas');
       still.width=canvas.width;still.height=canvas.height;
       still.getContext('2d').drawImage(canvas,0,0);
+      const aim=viewEnv().plane(state.captains[0].x+.5,state.captains[0].y+.5);
+      const scale=canvas.width/W;
+      strip.getContext('2d').drawImage(still,aim.x*scale-96*scale,
+        aim.y*canvas.height/H-72*scale,192*scale,120*scale,
+        stills.length%4*192,Math.floor(stills.length/4)*120,192,120);
       stills.push([n,still.toDataURL('image/png').split(',')[1]]);
     }
     frames.push({n,hash,units});
@@ -123,7 +134,7 @@ SERIES = """async()=>{
       peak=Math.max(peak,angle);
     }
   }
-  return {frames,stills,peak};
+  return {frames,stills,peak,timings,contact:strip.toDataURL('image/jpeg',.79)};
 }"""
 
 
@@ -158,25 +169,49 @@ def main():
                     if m.type == 'error' or 'shader error' in m.text.lower() else None)
             page.goto(origin, wait_until='domcontentloaded')
             page.wait_for_function("()=>globalThis.CoriumThree?.state()?.loadState==='ready'&&!document.querySelector('#coriumBoot')")
-            for region in [6, 11, 16, 1]:
+            # End on the same coastal mission that the motion fixture uses.
+            picks = 0
+            for region in [*range(2, 21), 1]:
                 setup = GESTURES['SETUP']
-                if region in (1, 11):
+                if region % 2 == 1:
                     setup = setup.replace("quality='low'", "quality='auto'")
                 page.evaluate(setup, region)
                 page.wait_for_function(GESTURES['SYNC'], arg=True, polling=160)
                 page.wait_for_function("()=>document.getElementById('coriumEntry').hidden")
                 assert page.evaluate("!!document.getElementById('corium-match').contentWindow.coriumBedReady")
+                row = page.evaluate(GESTURES['INSPECT'])
+                assert row['count'] == 300 and row['err'] < .05 and row['visible'] == 100, row
+                picks += row['count']
                 page.screenshot(path=output / f'region-{region}.png')
-                print('Native 10x10 battlefield', region, flush=True)
+                print('Native 10x10 battlefield', region, 'visible', row['visible'],
+                      'projection error', round(row['err'], 4), flush=True)
+                if region in (1, 6, 11, 16):
+                    # Small native colour reference for visual review on
+                    # log-only clients. No account UI or network is present.
+                    thumb = page.evaluate("""async()=>{
+                      const w=document.getElementById('corium-match').contentWindow;
+                      const surface=w.document.querySelector('canvas');
+                      const image=document.createElement('canvas');
+                      image.width=512;image.height=Math.round(512*surface.height/surface.width);
+                      await new Promise(resolve=>w.requestAnimationFrame(()=>resolve()));
+                      image.getContext('2d').drawImage(surface,0,0,image.width,image.height);
+                      return image.toDataURL('image/jpeg',.63);
+                    }""")
+                    print('Unity sample', region, thumb, flush=True)
+            print('Native cell hit tests', picks, flush=True)
             page.evaluate(PREPARE)
             page.wait_for_function("()=>window.frameHeld")
             page.evaluate(FIXTURE)
             page.wait_for_function("()=>motionReady()", polling=180)
             result = page.evaluate(SERIES)
             frames = result['frames']
+            print('Unity sample motion', result.pop('contact'), flush=True)
             for n, png in result.pop('stills'):
                 (output / f'frame-{n:03d}.png').write_bytes(base64.b64decode(png))
             (output / 'poses.json').write_text(json.dumps(result))
+            times = sorted(result['timings'])
+            print('Battle view CPU submission on runner, ms, median and p95',
+                  round(times[45], 2), round(times[85], 2), flush=True)
             distinct = len(set(f['hash'] for f in frames))
             print('90 samples at 1/60 s, distinct native frames', distinct,
                   'peak arm rotation', round(result['peak'], 2), flush=True)

@@ -54,9 +54,15 @@ export function squadDock(root){
          "r.capCost==null?'최대 '+r.cap+'분대':r.cap+' → '+(r.cap+2)+'분대'");
     edit("r.tierCost==null?'대형 1기'","r.tierCost==null?'★★★ 1기'");
     edit("?'분대 증원':'규모 강화'","?'분대 증원':'등급 강화'");
-    edit(`'<button data-corps-action="buy" data-recruit><b></b><em></em></button>'+
-          '<button data-corps-action="recall"><b>'+glyph('recall')+'귀환</b><small></small></button>'`,
-         `'<button data-corps-action="buy" data-recruit><b></b><em></em></button>'`);
+    // The fresh export and the previous release indent the second
+    // button differently. Require the exact pair, including its order.
+    const buy=`'<button data-corps-action="buy" data-recruit><b></b><em></em></button>'`;
+    const recall=`'<button data-corps-action="recall"><b>'+glyph('recall')+'귀환</b><small></small></button>'`;
+    const from=s.indexOf(buy),to=s.indexOf(recall);
+    assert.ok(from>=0&&to>from,'Missing carrier recruitment controls');
+    const gap=s.slice(from+buy.length,to);
+    assert.ok(/^\+\n[ \t]+$/.test(gap),'Unexpected content between carrier controls');
+    edit(buy+gap+recall,buy);
     for(let n=0;n<2;n++){
       const a=s.indexOf("    if(carrierPage==='ops'){",s.indexOf('const voyage='));
       const b=s.indexOf("if(carrierPage==='sail'){",a);

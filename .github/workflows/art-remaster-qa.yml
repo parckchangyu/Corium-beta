@@ -47,6 +47,13 @@ jobs:
       - name: Verify Unity field presentation and consecutive combat frames
         if: github.ref == 'refs/heads/main'
         run: python3 tools/lab/check-unity-motion.py player --output "$RUNNER_TEMP/art-remaster/unity"
+      - name: Verify both seats against the assembled Unity player on loopback
+        if: github.ref == 'refs/heads/main'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix tools/lab/beta/friends
+          export CHROME_BIN="$(python3 -c 'from playwright.sync_api import sync_playwright
+          with sync_playwright() as p: print(p.chromium.executable_path)')"
+          python3 tools/unity-delivery/check-online.py player --server tools/lab/beta/friends/server.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

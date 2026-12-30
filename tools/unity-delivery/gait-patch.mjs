@@ -101,16 +101,18 @@ export function stageGait(poses,get,put,module){
   poses=edit(poses,'&&!plan.forced&&!plan.delivery?.brace;',
     '&&!plan.forced;\n const field=livePose&&!plan.delivery?.brace;');
   poses=edit(poses,'CoriumEliteAction?.settle(r,plan,u,now,field);','CoriumEliteAction?.settle(r,plan,u,now,livePose);');
-  // Prepare only the hands, inside the same angular limiter as contact.
-  // A second balance solve here would pull both planted boots off target.
-  poses=edit(poses,' globalThis.CoriumEliteAction?.settle(r,plan,u,now,livePose);',
+  // Fit the arriving stance before blending from the previous sample.
+  // That sample already includes the grip. Solving again after blending
+  // pulls both wrists a second time on the walk-to-idle boundary.
+  poses=edit(poses,' let blend=1;\n if(r.transition||r.stepBlend){',
     ` const approaching=field&&!motion.skillId&&globalThis.CoriumEliteAction?.approach?.(r,plan,u,battle,now,row.g.rotation.y);
  if(approaching>0){
    const index=attackPose(r.id,u.deployment,(u.strike?.take??-1)+1);
    deliver(T,r,{...attackFitting(r.id,index,u.rng),i:index,attack:true,prep:true,t:0,
      e:approaching,drive:.92,kick:0,release:0});
  }
- globalThis.CoriumEliteAction?.settle(r,plan,u,now,livePose);`);
+ let blend=1;
+ if(r.transition||r.stepBlend){`);
   // Complete the idle handoff before the first foot reaches toe-off.
   // Scale the window with the stride so faster legs don't spend the
   // entire launch interpolating out of the old standing pose.
