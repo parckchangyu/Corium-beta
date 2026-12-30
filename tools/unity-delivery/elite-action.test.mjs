@@ -151,6 +151,53 @@ test('a live strike never overwrites a concurrent skill, forced motion or termin
   }
 });
 
+test('missed frames start from the public cue, cancelled and stale cues do not re-enter',()=>{
+  const start=CoriumEliteAction.splice;
+  const {u}=fixture(CoriumChoreography.B20,-.1);
+  assert.equal(start({phase:'windup'},u,{},1.8,1.9),1.82);
+  assert.equal(start({phase:'windup'},u,{},1.85,1.9),1.9);
+  assert.equal(start({phase:'idle'},u,{},1.8,1.9),1.9);
+  assert.equal(start({name:'hit'},{impact:{at:2.05}},{},2,2.1),2.05);
+  assert.equal(start({name:'cast'},u,{skillId:'PB20',startedAt:2},1.98,2.12),2);
+  assert.equal(start({gait:{}},{stepAt:2.05},{},2,2.09),2.05);
+});
+
+test('real attack, cast and travel plans keep separate foot contacts on all 80 rigs',()=>{
+  for(const spec of roster){
+    const stance=sample(spec,0).balance;
+    assert.equal(stance.back,0,spec.id+' rear ankle');
+    assert.equal(stance.width,0);
+    assert.equal(stance.lift,0);
+    assert.equal(stance.front>0,spec.melee);
+    assert.equal(sample(spec,-.115).balance.lift>0,spec.melee);
+    const {u,battle}=fixture(spec,0);
+    u.impact={at:2,result:'hit',sx:4,sy:3,x:3,y:3,loss:12,take:0};
+    const trade=planMotion(u.id,u,pose,2.05,battle,{name:'attack',time:.05},durations,motionMemory());
+    assert.equal(trade.reaction,'hit');
+    assert.equal(trade.balance.front,stance.front);
+    assert.equal(trade.balance.back,0);
+    delete u.impact;
+    delete u.strike;
+    function cast(name,t){
+      const m={name,time:t,skillId:spec.skill,startedAt:2,effect:spec.effect};
+      return planMotion(u.id,u,pose,2+t,battle,m,{cast:1,skill:1},motionMemory());
+    }
+    const plant=cast('cast',1).balance;
+    assert.equal(plant.back,0);
+    assert.equal(plant.front,0);
+    assert.equal(plant.support,1);
+    assert.ok(Math.abs(plant.depth-cast('skill',0).balance.depth)<1e-6);
+    Object.assign(u,{sx:3,sy:2,stepAt:2,stepDuration:1,locomotion:{at:2,entry:true,exit:true,index:1}});
+    const walk=t=>planMotion(u.id,u,{...pose,moving:true,progress:t,travel:t},2+t,battle,
+      {name:'walk',time:t,stride:1},{walk:1},motionMemory());
+    const middle=walk(.42);
+    assert.equal(middle.gait.f,.42);
+    assert.ok(middle.gait.compression>0);
+    assert.equal(middle.balance,undefined);
+    assert.deepEqual(middle,walk(.42));
+  }
+});
+
 // Use the shipped armature, skin and clips, skipping only texture decoding
 // because there is no DOM in this CPU-side pose and Unity bridge check.
 test('authored windup and contact reach the Unity palette through the real GLB and IK',async()=>{
@@ -170,6 +217,27 @@ test('authored windup and contact reach the Unity palette through the real GLB a
     const view={actorsByUnit:new Map([[u,row]]),ships:[]};
     const feet=['left_foot','right_foot'].map(name=>scene.getObjectByName(name));
     const origin=feet.map(b=>b.getWorldPosition(new T.Vector3()));
+    if(['B20','B13','B06','A09'].includes(id)){
+      // These specific elbow poles previously flipped by 137–179° in one
+      // frame. Exercise the sampled output, including an identical redraw.
+      const last=new Map();
+      for(let i=-14;i<=24;i++){
+        const t=i/60,next=fixture(spec,t);
+        u.strike=next.u.strike;u.windup=t<-.18?null:next.u.windup;
+        battle.elapsed=2+t;
+        const render=()=>{
+          applyPolishedPose(T,row,u,pose,battle.elapsed,battle,next.motion,{});
+          return CoriumStagePoses(view,{boardSize:10})[0].joints;
+        };
+        const sent=render();
+        for(let j=4;j<36;j+=4){
+          const joint=new T.Quaternion().fromArray(sent,j);
+          if(last.has(j))assert.ok(joint.angleTo(last.get(j))<.66,id+' joint '+j/4+' at '+t);
+          last.set(j,joint);
+        }
+        if(i===-4||i===2)assert.deepEqual(render().slice(4,36),sent.slice(4,36));
+      }
+    }
     const frames=[];
     for(const t of [-.16,-.085,-.022,0,.048,.112,.164,.225,.318,.402]){
       const next=fixture(spec,t);

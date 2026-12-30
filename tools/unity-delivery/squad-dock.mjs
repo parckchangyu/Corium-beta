@@ -3,12 +3,33 @@ import {join} from 'node:path';
 import assert from 'node:assert/strict';
 export function squadDock(root){
   const path=join(root,'territos/v17/tactics.js');
-  let s=readFileSync(path,'utf8');
-  if(s.includes('data-carrier-back'))return;
+  const original=readFileSync(path,'utf8');
+  let s=original;
   const edit=(from,to)=>{
     assert.equal(s.split(from).length,2,from.slice(0,80));
     s=s.replace(from,()=>to);
   };
+  // Keep allied elite commands in their action slots even while planning.
+  // Existing carrier migrations may already be present in a player export.
+  if(!s.includes('disabled data-action-command=')){
+    edit("if(u.side||state.phase!=='action')return '';",
+         "if(u.side||!['command','action'].includes(state.phase))return '';");
+    edit('<button type="button" data-action-command=', '<button type="button" disabled data-action-command=');
+    edit("      const evade=b.dataset.actionCommand==='evade';",
+         "      const acting=state.phase==='action',evade=b.dataset.actionCommand==='evade';");
+    edit("const status=evade?FieldAbilities.status(u,'C09'):null;",
+         "const status=acting&&evade?FieldAbilities.status(u,'C09'):null;");
+    edit('const left=evade?(status.remaining||0):pursuitLeft786(u);',
+         'const left=!acting?0:evade?(status.remaining||0):pursuitLeft786(u);');
+    edit("const ready=evade?status.name==='READY':canPursue786(u);",
+         "const ready=acting&&(evade?status.name==='READY':canPursue786(u));");
+    edit("const label=left?left+'라운드 후 사용':evade?", "const label=!acting?'액션 전용':left?left+'라운드 후 사용':evade?");
+    edit("classList.toggle('pursuing',!evade", "classList.toggle('pursuing',acting&&!evade");
+  }
+  if(s.includes('data-carrier-back')){
+    if(s!==original)writeFileSync(path,s);
+    return;
+  }
   // First normalize fresh web exports, then migrate both those exports and
   // pre-existing 2.000 releases to the same two-level carrier command tree.
   if(!s.includes("const names={buy:'생산',up:'업그레이드',sail:'이동'};")){

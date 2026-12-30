@@ -136,6 +136,30 @@
         if(coast&&j%5===1)pool(mx,my,.32+next()*.29,t);
       }
     }
+    // Break up the low-frequency baked paint with small, flat planes.
+    // All contours share the local grain, including their lit upper lip.
+    // No repeating tile outline. The silhouette mask below clips the
+    // complete relief under troops, ore and tactical markers.
+    function outcrop(x,y,angle,amount){
+      const a=cos(angle),b=sin(angle),span=.19+.42*next();
+      const deep=(wood?.21:iron?.29:.35)*span;
+      const project=(s,t)=>pt(x+s*a*span-t*b*deep,y+s*b*span+t*a*deep);
+      const ridge=[project(-1,.03),project(-.61,-.41),project(-.16,-.19),
+        project(.15,-.53),project(.63,-.31),project(1,-.57)];
+      facet([...ridge,project(.32,.72),project(-.56,.36)],1,.21*amount);
+      facet([ridge[2],ridge[3],ridge[4],project(.51,.16)],3,.39*amount);
+      const start=next()<.5?0:1,edge=ridge.slice(start,start+4);
+      const shadow=edge.map(p=>offset(p,0,max(1,round(unit*.016))));
+      cut(shadow,0,.67*amount,.022);
+      cut(edge,core?6:4,.68*amount,.014);
+      const branches=1+floor(next()*3);
+      for(let j=0;j<branches;j++){
+        const q=.34*noise(),v=.43+j*.31,run=.18+next()*.39;
+        const line=[project(q-run,v+.21),project(q,v),project(q+run*.43,v+.12)];
+        cut(line,wood?2:0,.57*amount,.012);
+        if(!j)cut([line[1],line[2],project(q+run*.84,v-.12)],wood?3:4,.72*amount,.013);
+      }
+    }
     g.lineJoin='bevel';g.lineCap='round';
     // Distinct ground by stage. Keep optical mass at the shoulders of
     // the board and let the inherited surface show through the centre.
@@ -146,7 +170,7 @@
       const amount=frontage?.24:edge<1?.82:edge<2?.60:.34;
       const a=region*.63+stage*.22+sin(x*.71+y*.43)*.87;
       const cx=u+.39*noise(),cy=v+.39*noise();
-      glow(cx,cy,.5+next()*.7,next()<.61?1:3,.39*amount);
+      glow(cx,cy,.34+next()*.38,next()<.61?1:3,.115*amount);
       // Low, irregular bedding planes. No rectangular paving or board bevel.
       const count=floor(next()*(wood?3:4));
       for(let k=0;k<count;k++){
@@ -162,6 +186,17 @@
         g.fillStyle=ink[j<7?3:j<10?4:6];g.fillRect(sx,sy,w,1+floor(w/2));
       }
     }
+    // A second pass keeps the existing seeded veins and props in place.
+    const veins=seed;
+    g.lineCap='butt';
+    for(let k=0;k<n*n;k++){
+      const x=next()*n,y=next()*n,d=min(x,n-x,y,n-y);
+      if(d<1&&min(abs(x-n*.5),abs(y-n*.5))<2.1)continue;
+      outcrop(x,y,region*.63+stage*.22+.29*noise()+.74*sin(x*.71+y*.43),
+        (.56+.44*next())*(d>2?.48:.86));
+    }
+    g.lineCap='round';
+    seed=veins;
     for(let corner=0;corner<4;corner++){
       const x=corner===1||corner===2?n:0,y=corner>=2?n:0;
       const direction=Math.atan2(n/2-y,n/2-x);
@@ -232,7 +267,7 @@
   function draw(g,e,style){
     if(!g||!e?.plane||e.preview||!e.stage)return;
     const n=e.boardSize||10,stage=e.stage;
-    const unit=globalThis.CORIUM_VIEW?.quality==='low'?56:84;
+    const unit=globalThis.CORIUM_VIEW?.quality==='low'?56:112;
     if(!atlas||atlas.stage!==stage||atlas.n!==n||atlas.unit!==unit)atlas=relief(stage,n,unit);
     if(!atlas)return;
     clearActors(atlas,e);

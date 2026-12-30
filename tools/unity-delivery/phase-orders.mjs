@@ -17,6 +17,13 @@ function edit(body,from,to){
 }
 
 function rules(body){
+  // Accept both the source package and the preceding, already assembled beta.
+  // Divide *after* faction/tier rounding. A 3-point hit becomes exactly 1.5
+  // for troops, hulls, splash, support and the planner's finishing estimate.
+  const oldCap=body.includes('  const capacity=[3,5,7,9];')?'3,5,7,9':'1,3,6,10';
+  body=edit(body,'  const capacity=['+oldCap+'];','  const capacity=[1,3,5,7];');
+  const power="atk=Math.round(attack*power*(team==='black_comet'?1.17:1))";
+  body=edit(body,power+';',power+'/2;');
   if(body.includes('function sailDuringAction(side,site){')&&body.includes('function canOrderSquad(side,serial,index){'))return body;
   body=edit(body,
     "return state.phase==='command'?!state.ready[side]:state.phase==='action'&&action==='buy';",
@@ -54,7 +61,6 @@ function sailDuringAction(side,site){
 }
 
 function squadRules(body){
-  body=edit(body,'  const capacity=[1,3,6,10];','  const capacity=[3,5,7,9];');
   body=edit(body,"mine:null,move:0,hit:0,repairing:false};","mine:null,move:0,hit:0,repairing:false,directive:-1};");
   body=edit(body,"    const target=stat.targets[preferred]?preferred:stat.targets.findIndex(Boolean);",
     `    const target=role==='mining'&&individualRoutes(side)?nearestMine(side):
@@ -232,8 +238,16 @@ export async function enablePhaseOrders(root){
   const rev=createHash('sha256').update(worker).digest('hex').slice(0,18);
   const oldWorker=original[3].match(/new Worker\('\.\/campaign-study\.js\?v='\+build(?:\+'&rev=[0-9a-f]{18}')?\)/)?.[0];
   if(!oldWorker)throw Error('Missing study worker URL');
-  const portal=edit(original[3],oldWorker,
+  let portal=edit(original[3],oldWorker,
     "new Worker('./campaign-study.js?v='+build+'&rev="+rev+"')");
+  // A saved campaign includes each member's old attack. Preserve the entire
+  // squad (including over-cap survivors), wounds and attack clocks on resume.
+  const restored="showMenu('stages');state=m;Object.freeze(state.attempt);";
+  portal=edit(portal,restored,restored+`
+          if(state.corps)for(const t of state.troops)if(t.members){
+            const stats=TrooperCorps.info(t.side,t.role);
+            if(stats)for(const member of t.members)member.atk=stats.atk;
+          }`);
   const updated=[worker,revise(original[1]),dock(original[2]),portal];
   for(let i=0;i<files.length;i++)if(original[i]!==updated[i])await writeFile(join(root,files[i]),updated[i]);
 }

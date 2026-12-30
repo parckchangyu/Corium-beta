@@ -75,7 +75,8 @@ const change=(s,needle,repl)=>{
 const clean=rawUnity.replace(/src="r-[\da-f]{40}-\d+\/CoriumGame\.js[^"]*"/,'src="battle.js?rev='+id+'"');
 assert.notEqual(clean,rawUnity);
 let boot=change(clean,'<script>\nconst statusLine=', '<script data-unified-boot>\n'+build(src('boot.js'))+'\n</script>\n<script>\nconst statusLine=');
-boot=change(boot,".then(()=>document.querySelector('main').remove())",".then(instance=>{window.CoriumQuit=()=>instance.Quit();document.querySelector('main').remove()})");
+boot=change(boot,'devicePixelRatio:Math.min(1.5,devicePixelRatio)','devicePixelRatio:window.CoriumFieldRatio()');
+boot=change(boot,".then(()=>document.querySelector('main').remove())",".then(window.CoriumStageStarted)");
 boot=change(boot,'if(!window.CoriumGame||', 'if(!window.CoriumStage){}else if(!window.CoriumGame||');
 boot=change(boot,".catch(e=>statusLine.textContent='실행 오류 · '+e);",
   ".catch(()=>{window.coriumStageFailed=1});");
@@ -228,6 +229,15 @@ poses=change(poses,'   carryWound302(id,plan,u,p,now,battle);',`   carryWound302
      globalThis.CoriumSkillStrokes?.apply(id,plan,u,p,now,battle,motion,progress);
      globalThis.CoriumBearing?.apply(id,plan,u,p,now,battle,motion);
    }`);
+// The first visible frame can be well into a cue on a busy mobile GPU.
+// Anchor the splice to the actual cue and constrain ambiguous IK rotations
+// before either the local rig or the Unity stage reads its joint palette.
+poses=change(poses,'r.transition={at:now,span:plan.blend,planted:r.planted,',
+  `const cue=field?globalThis.CoriumEliteAction?.splice(plan,u,motion,r.time,now):null;
+   r.transition={at:cue??now,span:plan.blend,planted:r.planted,`);
+poses=change(poses,' if(field)settleUpperBody(T,r,plan,u,p,now,row.g);',
+  ` if(field)settleUpperBody(T,r,plan,u,p,now,row.g);
+ globalThis.CoriumEliteAction?.settle(r,plan,u,now,field);`);
 put('assets/three/stage-action.js',poses);
 squadDock(root);
 guardWeapons(root);

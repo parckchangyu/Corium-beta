@@ -30,16 +30,16 @@
     if(sig===stamp)return;
     stamp=sig;
     const side=t.side?'적군':'아군',tier=['','★','★★','★★★'][t.tier];
-    const value=t.role==='mining'?'적재 '+hp(t.carry||0):'개체 공격 '+hp(alive[0]?.atk||0)+' · 사거리 '+t.rng;
+    const value=t.role==='mining'?'적재 '+hp(t.carry||0):'1기 공격 '+(alive[0]?.atk??0)+' · 사거리 '+t.rng;
     sheet.dataset.team=t.side;
     sheet.dataset.tier=t.tier;
     text(sheet.querySelector('strong'),TrooperCorps.labels[t.role]+' 트루퍼');
     text(sheet.querySelector('small span'),side+' '+(t.serial+1)+'분대');
     text(sheet.querySelector('small i'),tier);
     text(sheet.querySelector('small b'),count+'/'+size+'기');
-    text(sheet.querySelector('em'),activity);
+    text(sheet.querySelector('em'),(!t.side&&t.directive<0&&activity!=='자동 전투'?'자동 · ':'')+activity);
     text(sheet.querySelector('.squadHP'),'HP '+hp(t.hp)+' / '+hp(t.maxhp));
-    text(sheet.querySelector('footer'),value+(!t.side&&t.directive<0?'　·　자동':''));
+    text(sheet.querySelector('footer'),value);
     const orders=sheet.querySelector('nav');
     orders.hidden=!!t.side;
     if(!t.side){
@@ -72,8 +72,9 @@
     if(!sheet){
       sheet=document.createElement('aside');
       sheet.id='squadInspect';sheet.setAttribute('aria-label','트루퍼 분대 상태');
-      sheet.innerHTML='<div><strong></strong><small><span></span><i></i><b></b></small><button type="button" aria-label="분대 상태 닫기">×</button></div>'+
-        '<div><b class="squadHP"></b><em></em></div><ol></ol><footer></footer><nav aria-label="분대 배치">'+
+      sheet.innerHTML='<div><strong></strong><small><span></span><i></i><b></b></small><em></em><footer></footer></div>'+
+        '<b class="squadHP"></b><ol></ol><button type="button" aria-label="분대 상태 닫기">×</button>'+
+        '<nav aria-label="분대 배치">'+
         ['광산 1','광산 2','광산 3','강습','정비'].map((name,i)=>
           '<button type="button" data-squad-order="'+i+'" aria-pressed="false"'+(i===3?' aria-description="적 캐리어 직접 공격"':i===4?' aria-description="본진에서 체력과 결원 회복"':'')+'>'+name+'</button>').join('')+'</nav>';
       sheet.querySelector('nav').onclick=ev=>{

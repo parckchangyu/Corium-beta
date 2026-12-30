@@ -7,11 +7,11 @@ import {createEngine} from '../lab/beta/friends/engine.mjs';
 import {improveCombatAI} from './combat-ai.mjs';
 
 const source=readFileSync(join(process.env.CORIUM_PLAYER||'.','campaign-study.js'),'utf8');
-const players=[['union','U'],['astra','A']].map(([faction,p])=>({
+const players=[['union','U'],['astra','A'],['black_comet','B'],['monarch','M']].map(([faction,p])=>({
   faction,captain:p+'01',squad:[1,2,3,4,5].map(i=>({id:p+'0'+i,level:1}))
 }));
-function room(stage=1){
-  const e=createEngine({source,stage,seed:42,players});
+function room(stage=1,pair=0){
+  const e=createEngine({source,stage,seed:42,players:players.slice(pair,pair+2)});
   const s=e.state();
   s.corium=[1500,1500];
   function buy(side,role,x,y){
@@ -27,6 +27,61 @@ function room(stage=1){
 test('the packaged worker already contains the combat planner exactly once',()=>{
   assert.equal(source.split('// Contact reports for the current formation only.').length,2);
   assert.ok(improveCombatAI(source)===source);
+  const battle=readFileSync(join(process.env.CORIUM_PLAYER||'.','territos/battle-v15.js'),'utf8');
+  const stats=code=>code.match(/const TrooperCorps=globalThis\.TrooperCorps=[\s\S]*?function stats\(side,role,tier\)[\s\S]*?\n  }/)[0];
+  assert.equal(stats(battle),stats(source),'local and authoritative squads must use identical stats');
+});
+
+test('each role starts with one slot, gains two per expansion and keeps half-point attacks at all tiers',()=>{
+  const base={mining:0,guard:3,rush:6,fire:5,control:4,support:3,sniper:7};
+  for(const pair of [0,2])for(const [role,atk] of Object.entries(base)){
+    const {e,s}=room(1,pair);
+    for(const side of [0,1]){
+      const send=action=>e.act(side,{type:'corps',action,role});
+      const troops=()=>s.troops.filter(t=>t.side===side&&t.role===role);
+      assert.equal(troops().length,role==='mining'?1:0);
+      for(const cap of [1,3,5,7]){
+        if(cap>1)assert.ok(send('cap'));
+        while(troops().length<cap)assert.ok(send('buy'));
+        const bank=s.corium[side];
+        assert.equal(send('buy'),false);
+        assert.equal(troops().length,cap);
+        assert.equal(s.corium[side],bank);
+      }
+      assert.equal(send('cap'),false);
+      for(const power of [1,1.9,4.5]){
+        if(power>1)assert.ok(send('tier'));
+        const expected=Math.round(atk*power*(s.teams[side]==='black_comet'?1.17:1))/2;
+        for(const t of troops())for(const m of t.members)assert.equal(m.atk,expected);
+      }
+    }
+  }
+});
+
+test('one automatic shot against an elite or a squad retains half points and 20% splash',()=>{
+  const {s,e,buy}=room();
+  buy(0,'fire',4,2);
+  assert.ok(e.act(1,{type:'deploy',id:s.enemyHand[0],x:4,y:9}));
+  const elite=Object.assign(s.captains[0],{x:4,y:3}),hp=elite.curhp;
+  s.left=.05;e.step(.2);
+  assert.equal(hp-elite.curhp,2.5);
+  const r=room();
+  r.buy(0,'fire',4,2);
+  const main=r.buy(1,'rush',4,3),nearby=r.buy(1,'support',5,3);
+  r.e.step(.2);
+  assert.equal(main.maxhp-main.hp,2.5);
+  assert.equal(nearby.maxhp-nearby.hp,.5);
+});
+
+test('hull damage is halved while the carrier still counters for six',()=>{
+  const {s,e,buy,order}=room();
+  const fire=buy(0,'fire',4,8),hp=s.carrierHP[1];
+  assert.ok(order(fire,3));
+  e.step(.2);
+  assert.equal(hp-s.carrierHP[1],2.5);
+  e.step(.3);
+  assert.equal(hp-s.carrierHP[1],5);
+  assert.equal(fire.maxhp-fire.hp,6);
 });
 
 test('no change of post in response to unseen troops or hidden orders',()=>{
@@ -75,12 +130,13 @@ test('medical triage protects a critically wounded soldier before routine damage
   e.step(.2);
   assert.equal(medic.duty,'aid');
   assert.equal(medic.focusKey,'t'+patient.serial);
-  assert.ok(patient.hp>a);
+  assert.equal(patient.hp-a,1.5);
   assert.equal(heavy.hp,b);
 });
 
 test('simultaneous salvos split when the first would already finish the victim',()=>{
   const {e,buy}=room();
+  assert.ok(e.act(0,{type:'corps',action:'cap',role:'fire'}));
   const fire=[buy(0,'fire',4,2),buy(0,'fire',5,2)];
   const first=buy(1,'guard',4,3);
   first.hp=1;first.members.forEach((m,i)=>m.hp=i?0:1);

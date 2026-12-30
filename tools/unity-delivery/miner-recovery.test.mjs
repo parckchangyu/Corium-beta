@@ -38,6 +38,7 @@ for(const [mode,tier] of [['campaign',1],['arena',2],['duel',3]]){
   test(mode+': only the last loss launches a full, empty, same-tier squad at its own berth',()=>{
     const {s,crew,settleHits,phaseAction,border}=game(mode);
     for(let n=1;n<tier;n++)assert(crew.apply(0,'mining','tier'));
+    assert(crew.apply(0,'mining','cap'));
     assert(crew.apply(0,'mining','buy'));
     assert(crew.apply(0,'mining','buy'));
     assert(crew.apply(0,'guard','buy'));
@@ -78,7 +79,10 @@ for(const [mode,tier] of [['campaign',1],['arena',2],['duel',3]]){
 
 test('one regional pulse can wipe out both sides, including multiple squads per side',()=>{
   const {s,crew,RegionEnvironment}=game('campaign',16);
-  for(const side of [0,1])assert(crew.apply(side,'mining','buy'));
+  for(const side of [0,1]){
+    assert(crew.apply(side,'mining','cap'));
+    assert(crew.apply(side,'mining','buy'));
+  }
   const before=ledger(s);
   s.environment.warning={x:0,y:0,size:10};
   s.environment.rules={...s.environment.rules,damage:999};
@@ -111,6 +115,7 @@ test('even at the protected dock a lethal airstrike only replaces its original t
 
 test('a living squad away for repairs prevents a replacement, including during command settlement',()=>{
   const {s,crew,tick}=game();
+  assert(crew.apply(0,'mining','cap'));
   assert(crew.apply(0,'mining','buy'));
   const [first,second]=miners(s);
   crew.hurt(first,10);

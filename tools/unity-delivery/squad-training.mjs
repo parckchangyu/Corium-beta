@@ -91,8 +91,8 @@ export function updateTraining(root){
 `+start);
     }
     once('채굴 분대의 정원과 규모를 바꿔 볼게요.','채굴 분대의 정원과 등급을 올려 볼게요.');
-    once('채굴 분대의 정원만 1에서 3으로 늘어납니다.','채굴 분대의 정원이 3에서 5로 늘어나요. 증원할 때마다 2분대씩 늘어 최대 9분대까지 운용할 수 있어요.');
-    once("done:()=>info('mining').cap===3","done:()=>info('mining').cap===5");
+    section("      {title:'분대 증원을 누르세요'", "      {title:'뒤로 가기를 누르세요'",`      {title:'분대 증원을 누르세요',text:'채굴 분대의 정원이 1에서 3으로 늘어나요. 증원할 때마다 2분대씩 늘어 최대 7분대까지 운용할 수 있어요.',focus:'[data-corps-action="cap"]',done:()=>info('mining').cap===3},
+`);
     once('규모 강화를 누르세요','등급 강화를 누르세요');
     once('소형 3기에서 중형 2기로 바뀌어요.','★ 3기에서 ★★ 2기로 바뀌어요.');
     section("      tab('ops','채굴을 누르세요'",'\n    ]',String.raw`      practiceSquad(()=>activeTroops(0).filter(u=>u.role==='mining')[1],'채굴','새로 생산한 분대를 누르세요',
@@ -104,22 +104,19 @@ export function updateTraining(root){
         tiles:()=>activeTroops(0).map(t=>({x:t.x,y:t.y,label:t===worker?'광산 1':'자동'}))}`);
     once('적은 중형 채굴 분대를 운용하고 있어요','적은 ★★ 채굴 분대를 운용하고 있어요');
     once('자동 교전과 귀환','분대 강습과 정비');
-    // The 09E convoy exercise starts with three available berths. Assign every
-    // vehicle separately after the two purchases, preserving the retry indices.
+    // Pre-purchase one expansion for the 09E convoy exercise. The player can
+    // still buy two more squads directly, preserving all retry checkpoints.
     once(`    state.corps[0].mining.targets=state.mines.map((v,i)=>!i).concat(false);
     distributeTroopers(0);`,`    for(const t of activeTroops(0))if(t.role==='mining')TrooperCorps.orderSquad(0,t.serial,0);`);
-    once(`state.troops=activeTroops(0);TrooperCorps.apply(0,'mining','cap');
-        central();showCarrier();carrierPage='buy';syncCarrier();`,`state.troops=activeTroops(0);
-        showCarrier();`);
-    // The convoy drill is already focused on production. Restore that page
-    // directly, keeping all subsequent checkpoint indexes unchanged.
-    once("        showCarrier();\n      },\n      focus:'[data-recruit]'",
-         "        showCarrier();\n        carrierPage='buy';syncCarrier();\n      },\n      focus:'[data-recruit]'");
+    section('h.start({funds:250});state.troops=activeTroops(0);',"\n      },\n      focus:'[data-recruit]'",
+      `h.start({funds:250});state.troops=activeTroops(0);
+        TrooperCorps.apply(0,'mining','cap');
+        showCarrier();carrierPage='buy';syncCarrier();`);
     once('새로 합류한 채굴 분대도 같은 경로로 움직여요','이번 훈련에서는 세 분대 모두 광산 1을 지정했어요');
     once("()=>activeTroops(0).some(t=>t.mode==='mining')),hold:true",
          "()=>activeTroops(0).some(t=>t.mode==='mining')),enter(){hidePanels();central();started=state.elapsed},hold:true");
   });
-  patch('territos/v17/expedition.js',once=>{
+  patch('territos/v17/expedition.js',(once,section)=>{
     once('커맨드 때만 엘리트 출격과 분대 생산이 가능합니다.',
          '두 페이즈 모두 엘리트 출격과 분대 생산이 가능합니다. 액션 중 출격한 엘리트는 다음 커맨드부터 명령을 받습니다.');
     once('캐리어에서 채굴, 생산, 업그레이드, 이동과 손패를 엽니다. 이동 탭에서 빈 이웃 정박지를 고르고 다시 누르면 취소합니다.',
@@ -135,7 +132,8 @@ export function updateTraining(root){
         ['광산과 강습','전투 분대는 자동으로 교전합니다. 광산을 지정하면 그곳을 지키고, 강습을 누르면 적 캐리어를 공격합니다.'],`);
     once("['귀환','생산 탭에서 병과를 선택하고 귀환을 누르면 체력이 절반 이하인 분대만 돌아옵니다. 정비가 끝나면 채굴 분대는 선택한 광산으로, 전투 분대는 전선으로 복귀합니다.']",
          "['정비','피해를 입은 분대를 선택하고 정비를 누르세요. 기지에서 체력과 결원을 회복한 뒤 이전 임무로 돌아갑니다.']");
-    once('선택한 병과의 정원이 1 → 3 → 6 → 10분대로 늘어납니다.','병과마다 정원은 3분대로 시작합니다. 증원할 때마다 선택한 병과의 정원이 5, 7, 9분대로 늘어납니다.');
+    section("['분대 증원','"," 빈 자리는 생산으로 채우세요.",
+      "['분대 증원','병과마다 정원은 1분대로 시작합니다. 증원할 때마다 선택한 병과의 정원이 3, 5, 7분대로 늘어납니다.");
     once("['규모 강화','같은 병과의 모든 분대가 소형 3기 → 중형 2기 → 대형 1기로 바뀝니다.",
          "['등급 강화','같은 병과의 모든 분대가 ★ 3기 → ★★ 2기 → ★★★ 1기로 바뀝니다.");
   });

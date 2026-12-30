@@ -43,7 +43,7 @@ function fixture({faction='union',role='fire',tier=1,locomotion='foot'}={}){
     skeleton:{bones:Array.from({length:7},node)},seed:34+331*index,delay:.12+.09*index,rate:.91+.08*index}));
   const row={g:node(),cargo:node(),tier,role,faction,model,platoon};
   const i={stack:new Map(),actorsByUnit:new Map([[u,row]]),ships:[]},e={};
-  return {u,i,e,platoon,at:(t,p={x:u.x,y:u.y})=>frame(i,e,{elapsed:t,mines:[[1,3]]},u,row,p,t)};
+  return {u,i,e,platoon,at:(t,p={x:u.x,y:u.y},s={elapsed:t,mines:[[1,3]]})=>frame(i,e,s,u,row,p,t)};
 }
 test('the packaged renderer uses one member movement pass',()=>{
   assert.ok(source.includes('The formation follows the route.'));
@@ -285,4 +285,66 @@ test('an interrupted wind-up releases through a short blend without inventing a 
   assert.ok(ready.dz<recovering.dz&&recovering.dz<0);
   assert.equal(Math.abs(at(3.2)[0].dz),0);
   assert.ok(platoon.every(n=>!n.flash.visible&&n.activity.startsWith('idle-')));
+});
+
+test('Unity weight transfer follows the shader across tile boundaries and freezes on a duplicate frame',()=>{
+  for(const spec of roster){
+    const {u,i,platoon,at}=fixture(spec);
+    i.stagePresented=true;
+    u.stepAt=0;
+    at(0,position(u,0));
+    const initial=platoon.map(n=>n.footPhase);
+    for(const k of [1,2]){
+      let p;
+      for(let j=1;j<=48;j++){
+        const time=k-1+j/48;
+        p=at(time,position(u,time));
+      }
+      const mass=({guard:1.21,rush:.84,fire:1.24,sniper:1.08,control:.94,support:.98})[u.role]||1.05;
+      for(const [j,n] of platoon.entries()){
+        const hash=key=>{
+          let x=(n.seed*4933+key*79687)>>>0;
+          x=Math.imul(x^(x>>>16),2146121005)>>>0;
+          return ((x^(x>>>15))&65535)/65535;
+        };
+        const stride=spec.locomotion==='beast'?1.84:n.tank?2.87:2.34;
+        const phase=k*stride*(.9+.2*hash(2))/Math.sqrt(mass*(.87+.13*u.tier));
+        assert.ok(Math.abs((n.footPhase-initial[j])/(Math.PI*2)-phase)<1e-6);
+      }
+      assert.deepEqual(at(k,position(u,k)),p);
+      u.iy=u.y;u.y++;u.stepAt=k;
+    }
+    const still={x:1,y:3,moving:false};
+    at(2.2,still);
+    assert.ok(platoon.every(n=>n.footWeight===0));
+  }
+});
+
+test('the squad only turns to visible threats, with hysteresis and no anticipatory shot',()=>{
+  const {u,i,at,platoon}=fixture();
+  const foe={x:2,y:2,side:1,serial:4,hp:18,hidden:true};
+  const other={x:0,y:2,side:1,serial:5,hp:18};
+  const current={mines:[[1,3]],troops:[u,foe],captains:[]};
+  const sample=t=>at(t,{x:1,y:2},current);
+  const begin=sample(0);
+  assert.deepEqual(sample(.12).map(v=>v.yaw),begin.map(v=>v.yaw));
+  foe.hidden=false;sample(.14);
+  for(let j=1;j<=20;j++)sample(.14+j/60);
+  current.troops.push(other);
+  other.x=.1;
+  assert.ok(sample(.54).every(v=>v.yaw>55&&v.yaw<120));
+  assert.ok(platoon.every(n=>!n.flash.visible));
+  assert.ok(u.members.every(m=>!m.strike));
+  assert.equal(i.actorsByUnit.get(u).sighted,'t4');
+});
+
+test('a rush transitions through contact, carries weight forward once and returns to stance',()=>{
+  const {u,at}=fixture({role:'rush'});
+  u.mode='combat';const m=u.members[0];m.nextAt=1;
+  const before=at(.98)[0];
+  m.strike={at:1,tx:1,ty:3,melee:true};m.nextAt=3.35;
+  const contact=at(1)[0],through=at(1.075)[0],settle=at(1.63)[0];
+  assert.ok(contact.dz>0&&contact.dz<through.dz&&through.dz<.16);
+  assert.ok(Math.abs(contact.twist-before.twist)<12);
+  assert.equal(settle.dz,0);
 });

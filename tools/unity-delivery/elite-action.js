@@ -54,6 +54,144 @@
     const fast=chain*.48+arrival*.29;
     return {lift,bank,fast};
   }
+  // A dropped frame must not restart a 75 ms blend halfway through a
+  // 150 ms windup. Keep ordinary idles and cancelled poses on their splice.
+  function splice(plan,u,motion,previous,now){
+    const at=plan.phase==='windup'?u.windup?.at:
+      plan.name==='hit'?u.impact?.at:plan.delivery?.attack?u.strike?.at:
+      motion.skillId?motion.startedAt:plan.gait?u.stepAt:null;
+    return Number.isFinite(at)&&at>=previous&&at<=now?at:now;
+  }
+
+  // A swept grip can cross the IK pole, flipping the free elbow almost
+  // 180 degrees in one sample. Take a bounded arc in local joint space.
+  // Never filter the root or legs, nor delay an unsignalled first contact.
+  const limits=[
+    ['chest',15],['head',13],
+    ['right_upper_arm',25],['right_forearm',29],['right_hand',33],
+    ['left_upper_arm',25],['left_forearm',29],['left_hand',33]
+  ];
+  function settle(r,plan,u,now,field){
+    if(!field||plan.forced||plan.relock||plan.outcome||plan.collapse||
+       plan.name==='deploy'||plan.name==='dodge'||!Number.isFinite(now)){
+      r.jointTravel=null;
+      return;
+    }
+    const s=r.jointTravel??={at:-Infinity,axes:limits.map(([name,rate])=>{
+      const q=r.nodes.get(name).quaternion;
+      return {q,previous:q.clone(),rate};
+    })};
+    const dt=now-s.at;
+    const active=s.deployment===u.deployment&&dt>=0&&dt<.125&&!plan.rewind;
+    const contact=plan.phase==='impact'&&u.strike?.at>s.at&&s.phase!=='windup'||
+      plan.phase==='release'&&s.phase!=='gather'&&s.phase!=='release';
+    // Repeated samples of a paused frame neither coast nor advance.
+    const repeat=active&&!dt&&s.key===r.key;
+    const impulse=plan.phase==='impact'||plan.phase==='release'||plan.name==='hit';
+    const scale=dt*(impulse?1.17:1);
+    for(const {q,previous,rate} of s.axes){
+      if(repeat)q.copy(previous);
+      else if(active&&dt>0&&!contact){
+        const arc=rate*scale;
+        if(arc<Math.PI&&Math.abs(q.dot(previous))<Math.cos(.5*arc)){
+          const a=q.angleTo(previous);
+          if(a>arc)q.slerp(previous,1-arc/a).normalize();
+        }
+      }
+      previous.copy(q);
+    }
+    s.at=now;s.deployment=u.deployment;s.key=r.key;s.phase=plan.phase;
+  }
+
+  // Behind the lead boot the second ankle used to follow nearly half
+  // of the lunge, even on a rifle shot. Anchor it at bind, lift the free
+  // foot on a single arc and drive the body between those two supports.
+  // Angles are applied by the existing leg solver on the final hip pose.
+  function plant(plan,spec,t,fast,variation){
+    const g=plan.balance,v=plan.delivery;
+    if(!g||!plan.shift||plan.arrival||v.brace)return;
+    const {prep,kind,shot,hand,i}=v;
+    const heavy=kind==='slam'||kind==='shield',tip=kind==='pole'||kind==='thrust';
+    const reach=shot?0:heavy?.174:tip?.134:kind==='sweep'?.15:.19;
+    const stride=reach*(1-.28*fast+.08*variation+.08*(i%3-1));
+    const landing=heavy?.74:tip?.81:.70;
+    const reset=heavy?.55:tip?.32:.43;
+    const lead=prep?span(t,.06,landing):1-span(t,reset,1);
+    const push=prep?span(t,.29,.98):1-span(t,heavy?.26:.17,heavy?.92:.79);
+    const support=prep?span(t,0,.27):1-span(t,.81,1.12);
+    const arc=4*lead*(1-lead);
+    const gather=prep?wave(t,0,heavy?.55:.42,1):0;
+    const catchUp=prep?0:wave(t,.01,heavy?.32:.22,.72);
+    const load=(spec.load/34)*.024+(heavy?.026:shot?.009:.015);
+    const lower=support*(load+.026*gather+.021*catchUp);
+    g.depth=limit(.45*g.depth+lower,0,.142);
+    g.front=stride*lead;
+    g.back=0;g.width=0;
+    g.lift=(prep?.24:.19)*stride*arc;
+    g.support=support;
+    g.travel=stride*.58*push;
+    const shift=plan.shift;
+    shift[0]=limit(.55*shift[0]+hand*(.019*push-.03*gather),-.086,.086);
+    shift[1]=limit(.44*shift[1]-.023*gather+.011*catchUp,-.062,.061);
+    // A short pre-turn comes from the waist. The shoulders delay their
+    // reversal until the loaded leg is under the body.
+    const torque=kind==='sweep'?10:shot?3:heavy?5:7;
+    const coil=hand*torque*(gather-.51*catchUp);
+    add(plan.offsets,'pelvis',2*gather,-coil,hand*(1.5*gather-.85*catchUp));
+    add(plan.offsets,'chest',-2*gather,coil*.82,-hand*1.5*gather);
+  }
+
+  function stride(plan,spec,u,p){
+    const g=plan.gait;
+    if(!g||!plan.shift||!Number.isFinite(g.phase)||!g.load||p.backStep||
+       u.passing||plan.reaction||plan.recoveryLayer)return;
+    // Weight crosses the stance after each heel plant. Read the real
+    // distance phase shared with foot IK, including a shortened last step.
+    const phase=Math.PI*2*g.phase;
+    const mass=g.heavy?1.17:spec.faction==='astra'?.84:1;
+    const machine=spec.faction==='monarch',loose=spec.faction==='black_comet';
+    const a=phase-(machine?.12:g.heavy?.46:.30);
+    const load=g.load*(g.bend?.54:1);
+    const side=-g.lead*Math.sin(a)*load;
+    const step=Math.sin(2*a)*load;
+    const lag=-g.lead*Math.sin(a-.46)*load;
+    const settle=load*(1-Math.cos(2*(a-.12)))*.5;
+    const swing=(machine?.74:loose?1.21:1)*mass;
+    plan.shift[0]+=side*.018*mass;
+    g.compression=(g.compression||0)+settle*(machine?.011:.008)*mass;
+    const o=plan.offsets;
+    add(o,'pelvis',.86*step,1.9*lag,2.6*side);
+    add(o,'chest',1.9*step*mass,-4.7*lag*swing,-4.3*side);
+    add(o,'head',-2.1*step,2.7*lag*swing,1.8*side);
+    if(spec.fused||spec.mounted||plan.linked||
+       !['fist','claw','blade','twin','shield','dual'].includes(spec.gear))return;
+    for(const sign of [-1,1]){
+      const arm=sign>0?'left_':'right_';
+      const free=sign!==spec.hand||spec.alternating;
+      const force=swing*(free?1:.36);
+      add(o,arm+'upper_arm',sign*4.8*lag*force,0,sign*3.4*settle*force);
+      add(o,arm+'forearm',-force*(4*settle+3.1*sign*side),0,0);
+      add(o,arm+'hand',2.6*force*sign*lag,0,sign*force*1.7*step);
+    }
+  }
+
+  // Stationary skills used to move both ankles with the casting pelvis.
+  // Keep the feet in place through cast -> release. A walking cast retains
+  // the route solver; shields keep their own wider guard stance.
+  function plantSkill(plan,spec,motion){
+    const v=plan.delivery;
+    if(!v?.skill||v.brace||!plan.shift||plan.balance||plan.arrival||
+       spec.skill!==motion.skillId||!plan.variant?.startsWith(spec.id+'/'))return;
+    const t=v.t,casting=plan.name==='cast';
+    if(!Number.isFinite(t)||!casting&&plan.name!=='skill')return;
+    const support=casting?span(t,0,.32):1-span(t,.72,1);
+    const press=casting?wave(t,0,.48,1):wave(t,0,spec.peak,.85);
+    const step=plan.shift;
+    const lean=Math.hypot(step[0],step[1]);
+    const depth=support*(.036+spec.load*.0013+.027*press)+.23*lean;
+    plan.balance={lead:spec.hand,support,pivot:0,width:0,travel:0,front:0,
+      back:0,depth:Math.min(.144,depth),lift:0};
+  }
   function attack(plan,u,now,spec){
     const v=plan.delivery,{kind,prep,hand,shot,i}=v;
     const profile=strokes[kind],event=prep?u.windup:u.strike;
@@ -94,7 +232,7 @@
       // to individual muzzle stamps. Let the stock settle after the volley.
       const kick=prep?0:wave(t,-.036,kind==='lob'?.224:.129,kind==='lob'?.64:.47);
       const recoil=spec.salvo>1?.52*kick+.48*v.kick:kick;
-      pitch=(prep?lean*intent:-lean*1.39*recoil+11*catchUp);
+      pitch=prep?lean*intent:lean*(1-span(t,0,.22))-lean*1.39*recoil+11*catchUp;
       yaw=hand*(twist*(prep?intent:extension)-14*recoil+7*catchUp);
       roll=hand*side*(.64*intent+recoil-.83*catchUp);
     }else if(draw){
@@ -132,8 +270,9 @@
     }
     // Oppose the weapon through the neck and trailing shoulder. Keep the
     // original stance accents, especially adjacent left/right-hand strikes.
-    const mix=strength*intent*(spec.salvo>1?.39:machine?.73:.65);
+    const mix=strength*intent*(spec.salvo>1?.51:machine?.79:.72);
     steer(plan.offsets,pitch,yaw,roll,mix);
+    plant(plan,spec,t,fast,lift);
     if(!mix||spec.fused||spec.mounted||plan.linked||gun||draw)return;
     const grip=v.kineticGrip??={};
     const lead=grip.lead??=[0,0,0,0,0,0];
@@ -298,9 +437,11 @@
        plan.forced||plan.status||plan.collapse||plan.relock||plan.pivot||plan.turnStep||
        plan.outcome||plan.name==='death'||plan.name==='dodge'||plan.name==='deploy'||plan.name==='retreat')return;
     if(!motion.skillId&&plan.reaction&&battle?.phase==='action')receive(plan,u,p,now,spec);
+    if(plan.gait&&p.moving&&plan.name==='walk')stride(plan,spec,u,p);
     if(p.moving||plan.delivery?.brace||plan.gait)return;
     if(motion.skillId){
       const v=plan.delivery;
+      plantSkill(plan,spec,motion);
       if(!v?.skill||spec.fused||spec.mounted||plan.linked||plan.name==='dodge')return;
       // A glance to the active hand before release, then back to the target.
       // Never change the cast endpoints or the authored grip.
@@ -312,5 +453,5 @@
       if(battle.phase==='action')attack(plan,u,now,spec);
     }else if(!globalThis.CoriumBearing)alert(plan,u,now,spec);
   }
-  return Object.freeze({apply});
+  return Object.freeze({apply,splice,settle});
 })();

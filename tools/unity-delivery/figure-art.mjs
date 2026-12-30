@@ -135,14 +135,17 @@ function finishNormals(p,n,index,mask,faction){
 // Remap only the luminance AC steps of our baseline JPEG exports. Boost
 // mid-scale trim and suppress high-frequency flecks at tactical zoom. Leave
 // colour tables, mean luminance, UVs and entropy-coded scans byte-identical.
-function finishAlbedo(jpg){
+function finishAlbedo(jpg,trooper){
   if(jpg.readUInt16BE(0)!==0xffd8)throw Error('Expected JPEG albedo');
   for(let i=2;i<jpg.length&&jpg[i]===255;){
     const marker=jpg[i+1],end=i+2+jpg.readUInt16BE(i+2);
     if(marker===0xda||end<=i+3||end>jpg.length)break;
     if(marker===0xdb&&jpg[i+4]===0&&end>=i+69){
       for(let k=1;k<64;k++){
-        const gain=1+.161*(1-smooth(21,37,k))-.24*smooth(31,58,k);
+        // The troop shader already averages four texture samples. Keep the
+        // fine bands on visors and equipment instead of blurring them twice.
+        const gain=trooper?1+.23*(1-smooth(20,44,k))-.04*smooth(44,60,k):
+          1+.161*(1-smooth(21,37,k))-.24*smooth(31,58,k);
         const q=i+5+k;
         jpg[q]=Math.min(255,Math.max(1,Math.round(jpg[q]*gain)));
       }
@@ -183,7 +186,7 @@ function finish(file,faction,id,role,tier){
   if(doc.accessors[attrs.NORMAL].min)bounds(doc.accessors[attrs.NORMAL],n);
   const material=doc.materials[prim.material??0].pbrMetallicRoughness;
   const image=doc.images[doc.textures[material.baseColorTexture.index].source];
-  finishAlbedo(buffer(image.bufferView));
+  finishAlbedo(buffer(image.bufferView),!!role);
   doc.asset.extras={...doc.asset.extras,coriumFinish:1};
   const json=Buffer.from(JSON.stringify(doc)),length=(json.length+3)&~3;
   const result=Buffer.alloc(20+length+8+bin.length,32);

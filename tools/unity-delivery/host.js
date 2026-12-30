@@ -153,7 +153,8 @@
     ctx.lineWidth=Math.max(.65,Math.min(1.12,e.scale*.82));
     const ink=e.stage>=16?'242,214,183':e.stage>=6?'27,22,35':'21,39,34';
     for(const rim of [false,true]){
-      ctx.strokeStyle='rgba('+ink+','+(rim?style.outer:style.inner)+')';
+      const contrast=style.mode==='action'?.055:style.mode==='idle'?.042:0;
+      ctx.strokeStyle='rgba('+ink+','+((rim?style.outer:style.inner)+contrast)+')';
       ctx.beginPath();
       for(let k=0;k<=size;k++){
         if((k===0||k===size)!==rim)continue;
