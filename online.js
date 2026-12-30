@@ -1218,6 +1218,412 @@ globalThis.CoriumCombatMotion=(()=>{
 })();
 
 ;
+// An original relief pass over the verified Unity player. All coordinates are
+// in battlefield cells. Nothing in this file participates in the pick graph.
+;globalThis.CoriumFrontier=(()=>{
+  'use strict';
+  const {sin,cos,PI,hypot,abs,min,max,floor}=Math,TAU=2*PI;
+  const plus=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+  const diff=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+  const blend=(a,b,t)=>plus(mul(a,1-t),mul(b,t));
+  const norm=a=>mul(a,1/(hypot(...a)||1));
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const up=[0,1,0],rgb=h=>[(h>>16)/255,((h>>8)&255)/255,(h&255)/255];
+  const palettes=[
+    [0x1d3745,0x385569,0x607775,0x879882,0xded7a4,0xd5f6cb,0x51e8db],
+    [0x3d2631,0x763a37,0xb95638,0xe38b4f,0xffc072,0xffefa4,0x57e9e4],
+    [0x152339,0x163c42,0x296052,0x60973e,0xb0d964,0xe2fc89,0x8dffda],
+    [0x19172d,0x2e2844,0x473751,0x645177,0x99819a,0xfab14f,0xff4a16]
+  ];
+  function sculpt(stage,low=false){
+    const region=floor((stage-1)/5),variant=(stage-1)%5;
+    const coast=region===0,iron=region===1,wood=region===2,core=region===3;
+    const ink=palettes[region],points=[],tones=[],motion=[];
+    let seed=0,dx,dz;
+    const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    const range=(a,b)=>a+rnd()*(b-a);
+    const radial=(p,a,r,h=0)=>plus(p,[r*cos(a),h,r*sin(a)]);
+    const key=norm([-.68,.91,.34]);
+    function face(a,b,c,hex,shade=1,kind=0,d=null){
+      let v=norm(cross(diff(b,a),diff(c,a)));
+      if(v[1]<0)v=mul(v,-1);
+      const noon=max(0,v[0]*key[0]+v[1]*key[1]+v[2]*key[2]);
+      let k=shade*(.72+.11*v[1]+.31*noon);
+      const t=mul(rgb(hex),k);
+      const tone=kind===2||kind===3?blend(t,rgb(hex),.54):t;
+      for(const p of d?[a,b,c,a,c,d]:[a,b,c]){
+        // Clamp at the creative boundary, never at a camera-dependent edge.
+        const x=max(2.34,p[0]),z=max(2.34,p[2]);
+        const X=dx*x,Z=dz*z;
+        const px=x>z?max(X*dx,5.04)*dx:X,pz=z>=x?max(Z*dz,5.04)*dz:Z;
+        const y=p[1];
+        points.push(px,y,pz);
+        const occlusion=max(.44,min(1,.89+.20*y));
+        const a=kind===2||kind===3?1:occlusion;
+        tones.push(tone[0]*a,tone[1]*a,tone[2]*a+.036*(1-a));
+        motion.push(kind);
+      }
+    }
+    // Strata share a broken outline. Each cut has an underside, an illuminated
+    // bevel and a sloping lid, with the thin bedding planes kept in register.
+    function column(p,w,d,h,top,band=0,n=7){
+      const a=rnd()*TAU,q=range(-.21,.24),spin=range(-.35,.35);
+      const foot=[],slope=range(-.15,.16);
+      for(let j=0;j<n;j++){
+        const r=range(.79,1.16),u=cos(a+j*TAU/n)*w*r,v=sin(a+j*TAU/n)*d*r;
+        foot.push([u*cos(spin)-v*sin(spin),range(-.044,.044)+slope*u,v*cos(spin)+u*sin(spin)]);
+      }
+      const ring=(height,r)=>foot.map(([x,y,z])=>plus(p,[x*r+q*w*height,y+h*height,z*r]));
+      const layers=band?[[0,1.04,0],[.34,.99,1],[.4,.98,band],[.45,.96,0],[.48,1,1],[.81,.97,2],[.93,.96,1],[1,.84,3]]:
+        [[0,1.05,0],[.72,1,1],[.9,.95,2],[1,.75,3]];
+      let prev=ring(...layers[0]);
+      for(let j=1;j<layers.length;j++){
+        const [height,r,k]=layers[j],cur=ring(height,r);
+        for(let s=0;s<n;s++){
+          const t=(s+1)%n;
+          face(prev[s],cur[s],cur[t],ink[k],range(.76,1.13),k===6?3:0,prev[t]);
+        }
+        prev=cur;
+      }
+      const head=plus(p,[q*w,h+.025,0]);
+      for(let s=0;s<n;s++)face(prev[s],head,prev[(s+1)%n],top,range(.92,1.07));
+      return head;
+    }
+    // Tapered strips share their spine, so roots, limbs and veins can bend.
+    function limb(path,width,hex,taper=.16,kind=0,n=5){
+      let prev,axis=[1,0,0];
+      for(let j=0;j<path.length;j++){
+        const p=path[j],v=norm(diff(path[min(path.length-1,j+1)],path[max(0,j-1)]));
+        if(abs(v[0])>.97&&j===0)axis=up;
+        const side=norm(cross(v,axis));axis=norm(cross(side,v));
+        const r=width*(1-(1-taper)*j/(path.length-1)),ring=[];
+        for(let s=0;s<n;s++)ring.push(plus(p,plus(mul(axis,r*cos(TAU*s/n)),mul(side,r*sin(TAU*s/n)))));
+        if(prev)for(let s=0;s<n;s++){
+          const t=(s+1)%n;
+          face(prev[s],prev[t],ring[t],hex,.83+.06*s,kind,ring[s]);
+        }
+        prev=ring;
+      }
+    }
+    function shard(p,h,w,lean,angle,c,light){
+      const a=radial(p,angle,h*lean,h*.70),tip=radial(p,angle,h*lean*1.32,h);
+      for(let j=0;j<5;j++){
+        const s=angle+j*TAU/5,t=s+TAU/5;
+        const l=radial(a,s,w*.83,cos(s)*w*.46),r=radial(a,t,w*.83,cos(t)*w*.46);
+        const b=radial(p,s,w),d=radial(p,t,w);
+        face(b,d,r,c,.56+abs(sin(s*1.63))*.5,0,l);
+        face(l,r,tip,j%3?c:light,1.15,2);
+        if(j%2)face(l,blend(l,r,.14),blend(l,b,.78),light,.98,2);
+      }
+    }
+    function tuft(p,h,base,tip,petals=false){
+      for(let j=0;j<(low?5:9);j++){
+        const a=j*2.4+p[0]*3,d=range(.38,1.04)*h,w=h*(petals?.18:.085);
+        const elbow=radial(p,a,d*.46,d*.62),end=radial(p,a,d,range(.44,1.15)*d);
+        const b=radial(elbow,a+PI*.5,w),c=radial(elbow,a-PI*.5,w);
+        face(p,b,c,base,1,1);face(b,c,end,tip,range(.79,1.17),petals?2:1);
+      }
+    }
+    function fan(p,w,high,dark,light,kind=1){
+      const a=rnd()*TAU,peak=plus(p,[.03,high,0]);
+      const at=j=>radial(p,a+j*TAU/9,w*(.88+.12*cos(j*4)),sin(j*5)*.053);
+      for(let j=0;j<9;j++){
+        const b=at(j),c=at((j+1)%9),v=blend(b,peak,.45),t=blend(c,peak,.45);
+        face(b,c,t,dark,.91+.13*cos(j),kind,v);
+        face(v,t,peak,light,1+.14*sin(j),kind);
+        face(b,c,plus(p,[0,-.08,0]),dark,.56,kind);
+      }
+    }
+    function pine(p,h,side){
+      const trunk=[p,plus(p,[.13*side,h*.48,-.05]),plus(p,[.27*side,h,-.04])];
+      limb(trunk,h*.063,0x503e35);
+      for(let k=0;k<4;k++){
+        const t=.26+k*.16,l=blend(p,trunk[2],t),r=h*(.33-.055*k);
+        fan(l,r,h*.34,k%2?0x135256:0x175844,k===3?0x88bc68:0x4a9b71);
+      }
+    }
+    function crown(p,s){
+      const a=rnd()*TAU,stalk=0x533546;
+      const bend=radial(p,a,s*.32,s*.84),high=radial(p,a+.4,s*.30,s*1.55);
+      limb([p,radial(p,a-.28,s*.04,s*.44),bend,high],s*.29,stalk,.24,0,7);
+      for(let j=0;j<6;j++){
+        const b=a+2.4*j,end=radial(p,b,s*range(.7,1.2),-.28);
+        limb([bend,radial(p,b,s*.34,s*.32),radial(p,b,s*.69,.07),end],s*.157,j%2?0x784331:stalk);
+      }
+      for(let j=0;j<5;j++){
+        const b=a+2.4*j,v=radial(bend,b,s*.59,.23*s),cap=radial(v,b,s*.17,range(.22,.65)*s);
+        limb([bend,v,cap],s*.11,stalk);
+        const colors=[[0x156066,0x6db55d],[0x176367,0x4ab080],[0x28496f,0x7da45a],[0x367855,0xb4bd47],[0x3d4180,0xc378b7]][variant];
+        fan(cap,s*.70,s*.40,...colors);
+        for(let k=0;k<3;k++){
+          const tip=radial(cap,b+k*1.8,s*.35,range(.06,.26)*s);
+          fan(tip,s*range(.24,.46),s*.29,...colors);
+        }
+        const drop=radial(cap,b,s*.56,.02);
+        const end=plus(drop,[.07,s*range(-.89,-.47),.09]);
+        limb([drop,blend(drop,end,.55),end],.027,0x76ad4e,.52,1,3);
+        shard(plus(end,[0,-.2,0]),.23,.076,.05,b,0xff9951,0xffef90);
+      }
+    }
+    function falls(p,w,h){
+      for(let i=0;i<5;i++){
+        const a=w*(i-2)*.36,f=range(.09,.32),d=h*range(.86,1.1);
+        const bank=(x,y,z)=>plus(p,[x+a,y,z+.025*sin(i)]);
+        const ribbon=[bank(0,0,0),bank(0,-.17,.28),bank(-.07,-d*.45,.36),bank(.09,-d,.56)];
+        limb(ribbon,w*f,core?(i%2?0xffac35:0xee3d17):(i%2?0x8bece7:0x26a6bd),.7,3,4);
+        if(!low)tuft(ribbon[3],.25,0x486779,core?0xff9f30:0xd0fff3,true);
+      }
+    }
+    for(let k=0;k<4;k++){
+      dx=k%2?1:-1;dz=k<2?-1:1;
+      seed=93061*stage+107*k;
+      const special=(k+variant)%3===0,amp=range(.91,1.12);
+      // Asymmetrical shoulders leading from the flat landing corridor out
+      // to a broad summit. No duplicate shelves mirrored about a dock.
+      for(let side=0;side<2;side++){
+        const local=(r,y,z)=>side?[z,y,r]:[r,y,z];
+        for(let j=0;j<6;j++){
+          const t=j/5,u=3.0+t*2.91,r=5.75+.42*t+range(-.15,.17);
+          const h=(.10+.45*t+range(0,.34))*amp;
+          const base=local(r,-1.10,u);
+          const top=column(base,side?.59:.75,side?.76:.59,1.1+h,ink[wood?3:2],core?6:iron?4:0,core?6:8);
+          if(j%2===0||wood)tuft(top,range(.22,.54),ink[2],ink[wood?4:3]);
+          if(wood&&j%2===1)tuft(top,.37,0xa84d90,0xffb4bf,true);
+          for(let f=0;f<(low?2:4);f++){
+            const b=local(5.24+rnd()*.24,-.30,u+range(-.46,.46)),w=range(.12,.35);
+            const q=column(b,w,w*.8,.33+w*range(.25,.79),ink[3],0,5);
+            if(f%2===1)tuft(q,range(.13,.34),ink[2],ink[4]);
+          }
+        }
+        // Eroded foot of the cliff. Lower stacks lead into the outer plate.
+        for(let j=0;j<(low?4:12);j++){
+          const v=range(2.69,4.69),rad=range(5.48,7.86),w=range(.16,.56);
+          const p=local(rad,-1.26,v-.44);
+          const cap=column(p,w,w*1.28,range(.63,1.53),ink[2],0,6);
+          if(j%3===0)tuft(cap,.32,ink[1],ink[3]);
+        }
+        for(let j=0;j<3;j++){
+          const reach=6.94+j*.83;
+          const b=local(reach,-1.45,range(3.78,5.23)),h=range(.54,1.38)+.15*j;
+          const peak=column(b,range(.67,1.11),.87,1.45+h,ink[2],core?6:iron?4:0,core?6:8);
+          for(let m=0;m<(low?3:7);m++){
+            const a=m*2.4,q=radial(peak,a,range(.24,.66),-.19);
+            const cap=column(q,range(.13,.3),.17,range(.19,.39),ink[3],0,5);
+            if(core||iron)shard(cap,range(.1,.39),.084,.42,a,ink[6],ink[5]);
+            else tuft(cap,.29,ink[3],ink[4]);
+          }
+          if(wood)crown(peak,.71);
+          if(coast&&j!==1)pine(peak,range(.87,1.56),dx);
+          if(iron&&j!==1||core&&j===1)shard(peak,.88,.19,.3,k,ink[6],ink[5]);
+        }
+      }
+      const summit=column([6.64,-1.52,6.44],1.61,1.39,2.38,ink[3],core?6:iron?4:0,9);
+      if(coast){
+        for(let j=0;j<3;j++){
+          const q=column([6.91+j*.33,-.15,5.18+j*.87],.76,.79,1.94-j*.28,0x75a668,0,7);
+          pine(q,amp*(j===1?1.91:1.21),j%2?1:-1);
+        }
+        falls([6.29,1.13,6.82],.63,2.05);
+        for(let j=0;j<5;j++)shard([5.47+.33*rnd(),.3,5.58+.76*rnd()],range(.42,.98),.17,.33,j,0x42aebd,0xbbfff1);
+      }else if(iron){
+        // Thin eroded pillars with iron-rich bedding and exposed geodes.
+        const vein=[0x35c5c6,0xf29a54,0x83cae7,0xe9776c,0x74dea6][variant];
+        for(let j=0;j<4;j++){
+          const p=radial(summit,j*1.89,.9,-.93),w=range(.43,.83);
+          const ledge=column(p,w,w*.84,(j===1?2.65:range(1.11,1.78))*amp,0xe59350,4);
+          column(ledge,w*.75,w*.72,range(.12,.31),0xf4ae62,0,7);
+        }
+        for(let j=0;j<7;j++)shard(radial(summit,j*1.27,range(.2,.83)),j===0?1.98:range(.46,1.38),
+          j===0?.40:.21,j===0?.18:.66,j*1.27,vein,0xfff9d4);
+      }else if(wood){
+        crown(summit,special?1.47:1.22);
+        for(let j=0;j<8;j++){
+          const p=radial(summit,j*2.4,1.07,-.28);
+          const cap=plus(p,[.14,range(.14,.59),.12]);
+          limb([p,cap],.078,0xc7b890,.66);
+          fan(cap,range(.26,.48),.26,0x8e356b,0xff80a5,2);
+          tuft(p,.51,0x177168,0x85d968);
+        }
+      }else{
+        for(let j=0;j<8;j++){
+          const base=radial(summit,j*TAU/8,1.24,-1.62);
+          const h=range(1.1,2.73)+(j===0?.7:0);
+          const q=column(base,.52,.54,h,0x654262,6,6);
+          if(j%2===0)shard(q,range(.82,1.79),.3,.24,j*.79,0x301b3d,0xff8034);
+        }
+        for(let j=0;j<4;j++)shard(radial(summit,j*1.57,.41),range(.4,1.26),.24,.4,j*1.57,0xff6016,0xffed85);
+        falls([6.3,1.12,6.96],.56,2.35);
+      }
+    }
+    // A small height buffer bakes skylight occlusion into the vertices once.
+    // No shadow-map pass or per-frame ray casts on mobile.
+    const field=new Float32Array(256*256).fill(-2),samples=[2,-2,512,-512,766,-770,771,-765];
+    for(let j=0;j<points.length;j+=3){
+      const id=roundCell(points[j])+256*roundCell(points[j+2]);
+      if(points[j+1]>field[id])field[id]=points[j+1];
+    }
+    function roundCell(v){return min(248,max(7,128+Math.round(v*11)))}
+    for(let j=0;j<points.length;j+=3){
+      if(motion[j/3]>1)continue;
+      const p=roundCell(points[j])+256*roundCell(points[j+2]),h=points[j+1];
+      let shade=0;
+      for(const d of samples)
+        shade+=min(1,max(0,(field[p+d]-h-.05)*2.7));
+      const k=1-shade*.063;
+      tones[j]*=k;tones[j+1]*=k;tones[j+2]*=.25+.75*k;
+    }
+    return {points,tones,motion};
+  }
+  // The eye's horizontal projection times cot(pitch) gives the exact offset
+  // to the pick plane. Shorten silhouettes on approach, then reject any
+  // remaining overlap behind the camera-facing lip and both ship footprints.
+  const vertexShader=`
+    attribute vec3 paint;
+    attribute float drift;
+    uniform float clock;
+    uniform vec2 parallax;
+    varying vec3 pigment,world;
+    varying vec2 flatPos;
+    varying float kind;
+    void main(){
+      vec3 p=position;
+      if(drift==1.){
+        p.x+=.018*sin(clock*1.91+dot(p.xz,vec2(.87,.6)))*clamp(p.y+.18,0.,1.5);
+      }
+
+      float approach=dot(normalize(p.xz),parallax);
+      float trim=smoothstep(.48,1.47,approach);
+      float back=smoothstep(.36,1.16,-approach);
+      p.y*=p.y>0.?1.-.74*trim:1.-.88*back;
+      p.y-=.11*trim;
+      flatPos=p.xz-parallax*p.y;
+      pigment=paint;world=p;kind=drift;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+    }`;
+  const fragmentShader=`
+    uniform float clock;
+    uniform vec4 hullA,hullB;
+    uniform sampler2D mineral;
+    uniform vec3 bounce;
+    varying vec2 flatPos;
+    varying vec3 pigment,world;
+    varying float kind;
+    float clearOf(vec4 h){
+      vec2 gap=flatPos-h.xy;
+      return length(vec2(gap.x-gap.y,gap.x+gap.y)/h.zw);
+    }
+    float grain(vec3 p){
+      p=fract(p*vec3(.1031,.1030,.0973));
+      p+=dot(p,p.yxz+33.33);
+      return fract((p.x+p.y)*p.z);
+    }
+    void main(){
+      float gap=max(abs(flatPos.x),abs(flatPos.y))-5.;
+      if(gap<.012)discard;
+      float ships=min(clearOf(hullA),clearOf(hullB));
+      if(ships<1.)discard;
+      vec3 c=pigment;
+      float n=grain(floor(world*vec3(11.,24.,11.)))*.055-.026;
+      float seam=sin(16.*world.y+world.z*1.7+sin(world.x*3.));
+      if(kind<.5){
+        vec2 uv=vec2(dot(world.xz,vec2(.48,-.36)),.28*(world.z+world.x)+world.y*.43);
+        float textureLight=sqrt(texture2D(mineral,uv).g);
+        c*=.72+.61*textureLight+n+.062*seam;
+        c+=vec3(.084,.045,.014)*max(0.,sin(world.x*1.73-world.z*.65+world.y*1.7))*.9;
+        c+=vec3(.04,.038,.039)*smoothstep(.92,1.,seam);
+      }else if(kind<1.5){
+        c*=1.+.06*sin(dot(world.xz,vec2(.5,1.3))+clock)+n;
+      }else{
+        float t=clock*(kind>2.5?3.6:1.8);
+        float spark=.5+.5*sin(t+world.y*6.+dot(world.xz,vec2(1.4,2.7)));
+        c+=spark*spark*vec3(.18,.104,.043);
+      }
+      float foot=smoothstep(-1.32,-.13,world.y+.063*seam);
+      float air=smoothstep(6.6,10.2,max(abs(world.x),abs(world.z)));
+      // Colour reflected by surf, ferric dust, moss or lava, strongest on
+      // the exposed underside and kept off the playable ground.
+      float rimLight=(.6+.4*sin(world.z*3.3+world.y+.86*clock))*(1.-smoothstep(-.83,.58,world.y));
+      c+=bounce*rimLight;
+      c+=vec3(.08,.13,.14)*(1.-foot);
+      c*=.74+.26*smoothstep(-.83,.49,world.y);
+      c=mix(c,vec3(.081,.123,.218),air*.52);
+      float alpha=smoothstep(.012,.116,gap)*smoothstep(1.,1.32,ships)*foot;
+      if(alpha<.025)discard;
+      gl_FragColor=vec4(c,alpha);
+    }`;
+  function mount(T,i,e,ownMesh,mineral){
+    const low=globalThis.CORIUM_VIEW?.quality==='low',data=sculpt(e.stage,low);
+    const geometry=new T.BufferGeometry();
+    for(const [key,values,n] of [['position',data.points,3],['paint',data.tones,3],['drift',data.motion,1]])
+      geometry.setAttribute(key,new T.Float32BufferAttribute(values,n));
+    const bounce=rgb([0x168e97,0xc95d2e,0x225239,0xff5314][floor((e.stage-1)/5)]);
+    const uniforms={mineral:{value:mineral},bounce:{value:bounce},clock:{value:0},parallax:{value:new T.Vector2()},
+      hullA:{value:new T.Vector4()},hullB:{value:new T.Vector4()}};
+    const mat=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
+      transparent:true,side:T.DoubleSide,forceSinglePass:true,toneMapped:false});
+    const mesh=ownMesh(i.ground,geometry,mat);
+    mesh.name='CORIUM / outer relief';
+    mesh.scale.set(1/i.ground.scale.x,1,1/i.ground.scale.z);
+    mesh.visible=false;mesh.renderOrder=-32;
+    mesh.userData.noCast=true;
+    function step(view){
+      const a=(view.rotation||0)*PI/2,c=cos(a),s=sin(a),k=Math.sqrt((42/23)**2-1)/Math.SQRT2;
+      uniforms.parallax.value.set((c-s)*k,(c+s)*k);
+      uniforms.clock.value=view.reduced||low?0:floor(view.time*20)/20;
+      for(let j=0;j<2;j++){
+        const h=(j?uniforms.hullB:uniforms.hullA).value;
+        const hull=i.ships[j]?.visual?.hull;
+        if(!hull?.length){h.set(100,100,1,1);continue}
+        const origin=view.plane(4.5,4.5);
+        let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+        for(const p of hull){
+          const x=(p.x-origin.x)/(42*view.scale),y=(p.y-origin.y)/(23*view.scale);
+          const u=(x*(c+s)+y*(c-s))*.5,v=(x*(s-c)+y*(c+s))*.5;
+          x0=min(x0,u-v);y0=min(y0,u+v);x1=max(x1,u-v);y1=max(y1,u+v);
+        }
+        h.set((x0+x1+y0+y1)*.25,(y0+y1-x0-x1)*.25,(x1-x0)*.71+.09,(y1-y0)*.71+.09);
+      }
+    }
+    return {mesh,step};
+  }
+  // Catch lights are projected on the camera plane beyond the four corners.
+  // No particle can wander onto an order, a ship, or a unit's silhouette.
+  const glints=['#a1fef6','#ffe1a8','#e4ff9d','#ffab48'];
+  function atmosphere(g,e){
+    if(e.reduced||e.preview||!e.scale||globalThis.CORIUM_VIEW?.particles===false||
+       globalThis.CORIUM_VIEW?.quality==='low'||e.stage<1||e.stage>20)return;
+    const zone=floor((e.stage-1)/5),t=e.time||0,glow=glints[zone];
+    const k=e.scale,cloud=zone===2,fire=zone===3;
+    g.save();
+    try{
+      g.fillStyle=glow;
+      for(let j=0;j<64;j++){
+        const i=j+e.stage*7,delta=i*2.39996;
+        const age=(i*.618034+t*(fire?.32:cloud?.12:.18))%1;
+        const r=5.63+sin(delta*3.41)*1.68;
+        const d=6.05+.72*cos(delta*4.17)+age*(cloud?.27:.73);
+        const dx=j%2?-1:1,dz=j%4<2?-1:1;
+        const a=d+.19*sin(delta+t),b=r+.13*cos(delta+t*1.32);
+        const p=e.plane(4.5+dx*(j%8<4?a:b),4.5+dz*(j%8<4?b:a));
+        const alpha=sin(age*PI)**2;
+        const w=(.91+.53*sin(i))*k*(fire?1:1.6);
+        g.globalAlpha=alpha*.16;
+        g.fillRect(p.x-w*1.6,p.y-w*1.6,w*3.2,w*3.2);
+        g.globalAlpha=alpha*.91;
+        g.fillRect(p.x-w*.5,p.y-w*.5,w,fire?w*2:w);
+        if(j%3===0&&alpha>.63){
+          g.globalAlpha=alpha*.65;
+          g.fillRect(p.x-2.2*w,p.y-.24*w,w*4.4,w*.48);
+          g.fillRect(p.x-.24*w,p.y-2.2*w,w*.48,w*4.4);
+        }
+      }
+    }finally{g.restore()}
+  }
+  return Object.freeze({mount,sculpt,atmosphere});
+})();
+
+;
 // Paint a single continuous sheet in map space. Silhouette cutouts are
 // composited on a private surface, never erased from the live HUD canvas.
 ;globalThis.CoriumTileArt=(()=>{
@@ -1240,6 +1646,74 @@ globalThis.CoriumCombatMotion=(()=>{
     if(c&&c.width!==width)c.width=width;
     if(c&&c.height!==width)c.height=width;
     return c;
+  }
+  // Continuous painted ground. Index by three-dimensional geography (district,
+  // stage, local position), never by tile ID. Broad pools of light define the
+  // routes. Fine strata and broken edges live in the same space as the props.
+  const strata=[
+    ['#1d4c58','#357674','#689784','#99b481','#c2c89a','#d4c99a','#f3dda3'],
+    ['#522e41','#7e423d','#aa5841','#c7764e','#d89060','#e4a473','#ffcc87'],
+    ['#123847','#18564f','#337759','#5c905d','#8da965','#aaad76','#ded390'],
+    ['#2c1e3b','#44314d','#51405d','#625676','#736d88','#938292','#ba8893']
+  ];
+  function paintBed(g,size,stage,region){
+    if(!g.createImageData)return;
+    const variant=(stage-1)%5;
+    const ramp=strata[region].map(c=>[1,3,5].map(k=>parseInt(c.slice(k,k+2),16)));
+    const tint=[[1.02,1,.98],[.88,.99,1.11],[.96,1.07,.98],[1.08,.94,.89],[.97,.92,1.11]][variant];
+    // Generate once at the viewed texel density. The larger atlas carries
+    // native-resolution cut edges and fine highlights for close inspection.
+    const dim=min(size,600),b=dim===size?g:buffer(dim)?.getContext('2d');
+    if(!b)return;
+    const pixels=b.createImageData(dim,dim),dst=pixels.data;
+    const N=128,values=new Float32Array(N*N);
+    let seed=stage*97531;
+    for(let i=0;i<values.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      values[i]=seed/2147483648-1;
+    }
+    function field(x,y){
+      const u=floor(x),v=floor(y),s=x-u,t=y-v;
+      const a=(v&127)*N,b=((v+1)&127)*N,j=u&127,k=(u+1)&127;
+      return (values[a+j]*(1-s)+values[a+k]*s)*(1-t)+(values[b+j]*(1-s)+values[b+k]*s)*t;
+    }
+    const angle=variant*.46-.89,co=cos(angle),si=sin(angle);
+    let i=0;
+    for(let row=0;row<dim;row++)for(let col=0;col<dim;col++){
+      const x=10*(col+.5)/dim-5,y=10*(row+.5)/dim-5;
+      const u=co*x-si*y,v=si*x+co*y;
+      const low=field(u*.63+7,v*.72),med=field(u*1.7,v*2.7),grain=field(u*9,v*13);
+      const warp=.31*med+.54*low+.095*grain;
+      const stone=field(u*2.4+warp,v*5.1+.51*low);
+      const side=max(abs(x),abs(y)),corner=min(abs(x),abs(y));
+      const inner=1-min(1,max(0,(corner+.68*side-4.41+warp)*.33));
+      const edge=min(1,(5-side)*4.25);
+      const path=abs(v+.55*low+.21*med+.30*stone);
+      const light=.57*field(.4*x+10,.47*y+6)+.22*med;
+      let tone=1.13+inner*2.43+.36*stone+.16*grain+light-.14*x-.075*y;
+      if(region===0){
+        // Shallow, glassy pockets give way to meadow and sunlit sandstone.
+        tone+=min(1,max(0,1.15-path*.76))*.87+.41*low;
+        tone+=max(0,side-3.75)*.46*inner;
+        if(corner>2.4&&tone<2.22)tone-=.46;
+      }else if(region===1){
+        const bed=v*2.21+warp+u*.38;
+        tone+=.45*low+.24*(bed-floor(bed))+.39*min(1,path*.45);
+      }else if(region===2){
+        const patches=field(u*1.1+.53*grain,v*1.7+.6*med);
+        tone+=.63*patches+.49*low+max(0,1-path*.7)*1.23-.26;
+      }else{
+        tone+=.51*low-.36*abs(stone)+.25*field(u*3.77,v*2.15);
+      }
+      const stepped=min(5.999,max(0,tone*.57+round(3*tone)*.143));
+      const a=floor(stepped),t=stepped-a;
+      const lightEdge=grain*.021+.022*field(x*36,y*41);
+      for(let k=0;k<3;k++)
+        dst[i++]=(ramp[a][k]*(1-t)+ramp[a+1][k]*t)*(tint[k]+lightEdge);
+      dst[i++]=round(255*(.62+.36*edge));
+    }
+    b.putImageData(pixels,0,0);
+    if(b!==g)g.drawImage(b.canvas,0,0,size,size);
   }
   function relief(stage,n,unit){
     const region=min(3,max(0,floor((stage-1)/5))),ink=banks[region];
@@ -1380,6 +1854,53 @@ globalThis.CoriumCombatMotion=(()=>{
         if(!j)cut([line[1],line[2],project(q+run*.84,v-.12)],wood?3:4,.72*amount,.013);
       }
     }
+    // Natural bedding follows an offset fracture network. Cut the cells by
+    // neighbouring half-planes, then lose selected edges under sand and moss.
+    function flagstones(){
+      const spacing=core?.88:wood?.69:iron?.81:.76;
+      const m=Math.ceil(n/spacing)+3,nodes=[];
+      for(let j=0;j<m;j++)for(let k=0;k<m;k++)
+        nodes.push([(k-1+.38*noise())*spacing,(j-1+.34*noise())*spacing]);
+      for(let j=1;j<m-1;j++)for(let k=1;k<m-1;k++){
+        const index=j*m+k,[x,y]=nodes[index],r=spacing*1.6;
+        let pts=[[-r,-r],[r,-r],[r,r],[-r,r]];
+        for(let v=max(0,j-2);v<=min(m-1,j+2);v++)for(let u=max(0,k-2);u<=min(m-1,k+2);u++){
+          const q=v*m+u;if(q===index)continue;
+          const dx=nodes[q][0]-x,dy=nodes[q][1]-y,d=(dx*dx+dy*dy)/2;
+          const nextPts=[];
+          for(let n=0;n<pts.length;n++){
+            const a=pts[n],b=pts[(n+1)%pts.length],da=a[0]*dx+a[1]*dy-d,db=b[0]*dx+b[1]*dy-d;
+            if(da<=0)nextPts.push(a);
+            if((da<=0)!==(db<=0)){
+              const p=da/(da-db);
+              nextPts.push([a[0]+p*(b[0]-a[0]),a[1]+p*(b[1]-a[1])]);
+            }
+          }
+          pts=nextPts;
+        }
+        const near=min(x,y,n-x,n-y),corner=Math.max(min(x,n-x),min(y,n-y))<2.1;
+        const fade=(near<1.6?.93:.60)*(corner?1.2:1);
+        if(next()<(wood?.63:coast?.35:iron?.17:.11))continue;
+        const depth=wood?.22:coast?.34:.46;
+        const opacity=fade*(.52+.48*next())*depth;
+        const edge=pts.map(([a,b])=>pt(x+a*.973,y+b*.973));
+        facet(edge,next()<.48?0:4,opacity*.31);
+        for(let s=0;s<edge.length;s++){
+          const a=edge[s],b=edge[(s+1)%edge.length];
+          const t=pt(x,y);
+          const mix=(p,q,f)=>[p[0]+f*(q[0]-p[0]),p[1]+f*(q[1]-p[1])];
+          const start=mix(a,b,next()*.18),end=mix(a,b,.69+.31*next());
+          if(s===2||next()<.14)facet([a,b,t],1,opacity*.22);
+          if(next()<.33)continue;
+          const top=(a[0]-b[0])+(b[1]-a[1])*.54<0;
+          facet([start,end,mix(end,t,.04+.20*next()),mix(start,t,.06)],top?4:0,opacity*.62);
+          cut([start,end],0,opacity,.022);
+          if(top)cut([mix(start,t,.074),mix(end,t,.074)],4,opacity*1.28,.018);
+        }
+      }
+    }
+    paintBed(g,size,stage,region);
+    flagstones();
     g.lineJoin='bevel';g.lineCap='round';
     // Distinct ground by stage. Keep optical mass at the shoulders of
     // the board and let the inherited surface show through the centre.
@@ -1387,7 +1908,7 @@ globalThis.CoriumCombatMotion=(()=>{
       const u=x+.5,v=y+.5;
       const edge=min(u,v,n-u,n-v);
       const frontage=edge<1&&min(abs(u-n*.5),abs(v-n*.5))<2;
-      const amount=frontage?.24:edge<1?.82:edge<2?.60:.34;
+      const amount=frontage?.17:edge<1?.64:edge<2?.49:.21;
       const a=region*.63+stage*.22+sin(x*.71+y*.43)*.87;
       const cx=u+.39*noise(),cy=v+.39*noise();
       glow(cx,cy,.34+next()*.38,next()<.61?1:3,.115*amount);
@@ -1398,7 +1919,7 @@ globalThis.CoriumCombatMotion=(()=>{
         if(wood)stem(dx,dy,.19+next()*.24,a+1.2*k,amount);
         else shard(dx,dy,.08+next()*(iron?.23:.16),a+.57*noise(),amount*(k===0?.93:.68));
       }
-      for(let j=0;j<11;j++){
+      for(let j=0;j<6;j++){
         const dx=cx+noise()*.42,dy=cy+noise()*.42;
         const w=1+floor(next()*.046*unit);
         const [sx,sy]=pt(dx,dy);
@@ -1413,7 +1934,7 @@ globalThis.CoriumCombatMotion=(()=>{
       const x=next()*n,y=next()*n,d=min(x,n-x,y,n-y);
       if(d<1&&min(abs(x-n*.5),abs(y-n*.5))<2.1)continue;
       outcrop(x,y,region*.63+stage*.22+.29*noise()+.74*sin(x*.71+y*.43),
-        (.56+.44*next())*(d>2?.48:.86));
+        (.56+.44*next())*(d>2?.24:.51));
     }
     g.lineCap='round';
     seed=veins;
@@ -1423,10 +1944,10 @@ globalThis.CoriumCombatMotion=(()=>{
       for(const arm of [-1,1]){
         if(arm===1&&next()<(coast?.6:wood?.32:.24))continue;
         const a=direction+arm*(.06+.44*next());
-        const length=(.64+.55*next())*(wood?1.16:coast?.84:1);
+        const length=(.47+.41*next())*(wood?1.16:coast?.84:1);
         const ux=x+(x?-1:1)*(arm<0?.07:next()*.77);
         const uy=y+(y?-1:1)*(arm>0?.07:next()*.77);
-        seam(ux,uy,a,floor(n*length),coast?.156:iron?.091:wood?.135:.145,false);
+        seam(ux,uy,a,floor(n*length),coast?.136:iron?.093:wood?.115:.128,false);
       }
       for(let j=0;j<6;j++){
         const dx=x+(x?-1:1)*(.11+next()*1.25),dy=y+(y?-1:1)*(.13+next()*1.14);
@@ -1443,6 +1964,33 @@ globalThis.CoriumCombatMotion=(()=>{
       if(wood)stem(x,y,.27+next()*.23,side*1.39+noise(),.82);
       else shard(x,y,.08+.16*next(),(side<2?PI/2:0)+noise()*.25,.72);
     }
+    // Raking shadows at the shoulders, sun-flecks and narrow mineral glints.
+    // Match the day in each district, keeping the four landing approaches bare.
+    for(let corner=0;corner<4;corner++){
+      const sx=corner&1?1:-1,sy=corner&2?1:-1;
+      const root=[sx>0?0:n,sy>0?0:n];
+      const local=(x,y)=>pt(root[0]+x*sx,root[1]+y*sy);
+      for(let j=0;j<13;j++){
+        const u=next()*2.66,v=next()*.64;
+        const bank=(a,b)=>j%2?local(a,b):local(b,a);
+        const reach=1.1-.28*u+next()*.27;
+        const q=[bank(u-.42,v-.72),bank(u+.26,v-.55),bank(u+.32,v+reach*.21),
+          bank(u+.04,v+reach*.77),bank(u-.21,v+reach),bank(u-.41,v+reach*.23)];
+        facet(q,0,.09+next()*.105);
+        if(wood||coast){
+          for(let m=0;m<6;m++){
+            const x=u+noise()*.38,y=v+.72*next();
+            const w=.05+.11*next();
+            const a=bank(x,y),b=bank(x+w,y-.034),c=bank(x+w*1.27,y+w*.31);
+            facet([a,b,c,bank(x+.03,y+w*.34)],3,.32+next()*.43);
+            cut([b,c],4,.62,.021);
+          }
+        }else if(core){
+          const line=[bank(u-.28,v-.21),bank(u-.09,v+.12),bank(u+.08,v+.21),bank(u+.19,v+.58)];
+          cut(line,5,.29,.11);cut(line,5,.72,.039);cut(line.slice(0,3),6,.95,.021);
+        }
+      }
+    }
     return {stone,sheet,mask,stage,n,unit,holes:[],token:[]};
   }
 
@@ -1456,14 +2004,32 @@ globalThis.CoriumCombatMotion=(()=>{
       if(!Number.isFinite(u)||!Number.isFinite(v))return;
       write(round((u+.5-x*h)*unit));write(round((v+.5-y*h)*unit));write(round(r*unit));
     }
-    for(const p of s.mines||[])hole(p[0],p[1],.62,.12);
-    for(const p of s.obstacles||[])hole(p[0],p[1],.66,.19);
+    for(const p of s.mines||[]){
+      hole(p[0],p[1],.59,.14);
+      if(s.mineFaces)hole(p[0],p[1],.51,.46);
+    }
+    for(const row of s.mineFaces||[])for(const p of row)hole(p.x,p.y,.68,.02);
+    for(const p of s.obstacles||[]){
+      hole(p[0],p[1],.60,.15);
+      if(s.mineFaces)hole(p[0],p[1],.41,.37);
+    }
     function cover(list,elite){
       if(!list)return;
       for(const u of list){
         if(u.hidden||(elite?u.live===false:u.hp<=0))continue;
         const p=typeof CombatArt!=='undefined'&&CombatArt.position?CombatArt.position(u,e.time):u;
-        hole(p.x,p.y,elite?.79:.84,elite?.34:.26);
+        hole(p.x,p.y,elite?.74:.82,elite?.32:.21);
+        // Include the actual animated head and the width of a platoon, even
+        // on elevated ground and while turning or striking.
+        const body=globalThis.CoriumThree?.unitHud?.(u)?.body;
+        if(body&&e.scale>0){
+          const center=e.plane(p.x,p.y),w=(body.right-body.left)/(84*e.scale);
+          const r=min(1.03,max(elite?.56:.65,w+.26));
+          const tx=(body.left+body.right-2*center.x)/(168*e.scale);
+          const h=min(1,max(0,(center.y-body.top)/(46*e.scale)-.21));
+          hole(p.x+tx*y,p.y-tx*x,r,h);
+          if(h>.48)hole(p.x+tx*y,p.y-tx*x,r,h*.53);
+        }
       }
     }
     cover(s.captains,true);cover(s.troops,false);
@@ -1476,7 +2042,7 @@ globalThis.CoriumCombatMotion=(()=>{
     if(!cache.brush){
       const dot=cache.brush=buffer(96),brush=dot.getContext('2d');
       const fade=brush.createRadialGradient(48,48,0,48,48,48);
-      fade.addColorStop(0,'#000');fade.addColorStop(.65,'#000');fade.addColorStop(1,'#0000');
+      fade.addColorStop(0,'#000');fade.addColorStop(.58,'#000');fade.addColorStop(1,'#0000');
       brush.fillStyle=fade;brush.fillRect(0,0,96,96);
     }
     for(let i=0;i<j;i+=3){
@@ -1484,23 +2050,27 @@ globalThis.CoriumCombatMotion=(()=>{
     }
   }
 
-  function draw(g,e,style){
-    if(!g||!e?.plane||e.preview||!e.stage)return;
-    const n=e.boardSize||10,stage=e.stage;
+  function surface(stage,n=10){
+    if(!Number.isInteger(stage)||stage<1||stage>20)return;
     const unit=globalThis.CORIUM_VIEW?.quality==='low'?56:112;
     if(!atlas||atlas.stage!==stage||atlas.n!==n||atlas.unit!==unit)atlas=relief(stage,n,unit);
-    if(!atlas)return;
+    return atlas?.stone;
+  }
+  function draw(g,e,style){
+    if(!g||!e?.plane||e.preview||!e.stage)return;
+    const n=e.boardSize||10;
+    if(!surface(e.stage,n))return;
     clearActors(atlas,e);
     const p=e.plane(-.5,-.5),a=e.plane(.5,-.5),b=e.plane(-.5,.5);
     g.save();
     try{
       g.transform(a.x-p.x,a.y-p.y,b.x-p.x,b.y-p.y,p.x,p.y);
-      g.globalAlpha*=style?.mode==='targeting'?.50:style?.mode==='action'?.76:.88;
+      g.globalAlpha*=style?.mode==='targeting'?.27:style?.mode==='action'?.34:.41;
       g.imageSmoothingEnabled=true;
       g.drawImage(atlas.sheet,0,0,n,n);
     }finally{g.restore()}
   }
-  return Object.freeze({draw});
+  return Object.freeze({draw,surface});
 })();
 
 ;
@@ -2492,18 +3062,18 @@ globalThis.CoriumStagePoses=(()=>{
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='8695710c0c507d9427';
+  const activeBuild='c09313afd9b5593418';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have
   // a healthy WebGL context. Never start a new player on every failed frame.
   const failed=new WeakSet();
-  let frame=null, board=null, active=false, sample=null;
+  let frame=null, board=null, active=false, sample=null, onlinePreview=false;
   let lastPaint=0, stopTimer, preload=false;
   function stop(){
     clearTimeout(stopTimer);
     const old=frame;
-    frame=null;active=false;sample=null;board=null;delete doc.dataset.coriumStage;
+    frame=null;active=false;sample=null;board=null;onlinePreview=false;delete doc.dataset.coriumStage;
     if(!old)return;
     try{
       const player=old.contentWindow;
@@ -2537,7 +3107,17 @@ globalThis.CoriumStagePoses=(()=>{
     const timeout=()=>{
       if(active||!frame)return;
       if(document.hidden){stopTimer=setTimeout(timeout,1000);return}
-      if(!ready(frame.contentWindow))fallback();
+      const player=frame.contentWindow;
+      if(ready(player))return;
+      // Two WebGL players can take longer to warm on a shared GPU. Release
+      // input at the normal deadline. Keep a healthy, pending player around
+      // until the solo deadline so the polished map can still take over.
+      if(online&&!onlinePreview&&player?.CoriumStage&&!player.coriumStageFailed){
+        onlinePreview=true;
+        stopTimer=setTimeout(timeout,33000);
+        return;
+      }
+      fallback();
     };
     stopTimer=setTimeout(timeout,online?12000:45000);
   }
@@ -2548,11 +3128,14 @@ globalThis.CoriumStagePoses=(()=>{
     if(!frame||active||sample?.view!==view)return null;
     const child=frame.contentWindow;
     if(child?.coriumStageFailed||ready(child))return 'paint';
-    return 'pending';
+    return onlinePreview?null:'pending';
   };
   window.CoriumAttachStage=w=>{
     if(!capable||!frame||w!==frame.contentWindow||!sample)return false;
-    try{return push(w)}catch{return fallback()}
+    try{
+      w.coriumFieldBed=globalThis.CoriumTileArt?.surface(sample.view.stageId);
+      return push(w);
+    }catch{return fallback()}
   };
   // An elite can be deployed after the field opened. The first frame
   // still reports the PREVIOUS population until the player consumes our
@@ -2604,7 +3187,9 @@ globalThis.CoriumStagePoses=(()=>{
       if(!push(child))return fallback();
       // Never replace a responsive running board with loading placeholders.
       if(!active&&ready(child)){
-        clearTimeout(stopTimer);active=true;frame.style.opacity='1';doc.dataset.coriumStage='unity';
+        child.coriumFinishGround?.();
+        if(child.coriumStageFailed)return fallback();
+        clearTimeout(stopTimer);onlinePreview=false;active=true;frame.style.opacity='1';doc.dataset.coriumStage='unity';
       }
       return active;
     }catch(ex){console.warn('CORIUM field fallback',ex.name);return fallback()}
@@ -2616,18 +3201,27 @@ globalThis.CoriumStagePoses=(()=>{
   window.CoriumTacticalLayer=(i,e,view)=>{
     const r=i.renderer,s=i.scene,hidden=[],bg=s.background,alpha=r.getClearAlpha();
     try{
+      const relief=i.frontier;
       s.background=null;r.setClearAlpha(0);
-      for(const obj of s.children)if(obj.visible&&!obj.isLight&&obj!==i.actors&&obj!==i.fx){
+      if(relief){
+        relief.step(e);
+        for(const obj of i.ground.children)if(obj.visible&&obj!==relief.mesh){
+          obj.visible=false;hidden.push(obj);
+        }
+        relief.mesh.visible=true;
+      }
+      for(const obj of s.children)if(obj.visible&&!obj.isLight&&obj!==i.actors&&obj!==i.fx&&(!relief||obj!==i.ground)){
         obj.visible=false;hidden.push(obj);
       }
       for(const obj of i.actors.children)if(obj.visible&&!obj.userData.plannedGhost&&!i.launchModels?.has(obj)){
         obj.visible=false;hidden.push(obj);
       }
       r.setRenderTarget(null);
-      if(i.stageArrival||i.launchModels?.size||i.planGhosts.size||view?.skillCues?.length||view?.ultimateCues?.length||e.sequence)
+      if(relief||i.stageArrival||i.launchModels?.size||i.planGhosts.size||view?.skillCues?.length||view?.ultimateCues?.length||e.sequence)
         r.render(s,i.camera);
       else r.clear();
     }finally{
+      if(i.frontier)i.frontier.mesh.visible=false;
       for(const obj of hidden)obj.visible=true;
       s.background=bg;r.setClearAlpha(alpha);
     }
@@ -2637,7 +3231,8 @@ globalThis.CoriumStagePoses=(()=>{
   window.CoriumStraightGrid=(ctx,e,style)=>{
     const size=e.boardSize||10;
     ctx.save();
-    globalThis.CoriumTileArt?.draw(ctx,e,style);
+    if(!active||!frame?.contentWindow?.coriumBedReady)globalThis.CoriumTileArt?.draw(ctx,e,style);
+    globalThis.CoriumFrontier?.atmosphere(ctx,e);
     ctx.lineWidth=Math.max(.65,Math.min(1.12,e.scale*.82));
     const ink=e.stage>=16?'242,214,183':e.stage>=6?'27,22,35':'21,39,34';
     for(const rim of [false,true]){

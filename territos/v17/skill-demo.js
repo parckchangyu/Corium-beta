@@ -1,4 +1,4 @@
-// Runs only inside the encyclopedia frame. Coordinates 1..5 × 3..7 are a closed window of the stock board.
+// Runs only inside the encyclopedia frame. The camera follows the demonstration on a full field.
 const FieldSound={play:(kind,pan)=>SkillDemo.sound(kind,pan)};
 globalThis.SkillDemo=(()=>{
   const activeTypes=new Set('snare backstep crossfire rescue heist strip bloom sap relay cleave standard breakthrough oath bell damage burst dash evade push bind heal shield boost mark cover pull bomb grove wall orbital evac overdrive trap drain swap'.split(' '));
@@ -27,7 +27,7 @@ globalThis.SkillDemo=(()=>{
     if(!targetAlive(from)||!targetAlive(to)||!basicAttackInRange(from,to,FieldAbilities.stat(from,'rng'))||!lineOfSight(from,to))return;
     const hits=[];from.order??={};orderedStrike(from,{result:'hit',target:to},tilePosition(to),hits,volleyPower(from,attackCount(from)));settleHits(hits);
   }
-// SkillDemo runs in its own 5x5 scene. Drive it with the production order
+// SkillDemo runs in its own 10×10 scene. Drive it with the production order
 // implementation, including the two-second flight and actual resource loss.
 function captainScenario(){
   actor.x=2;actor.y=5;
@@ -160,12 +160,12 @@ function drawCaptainDemo(g,e,project,badge){
 
   function scenario(){
     const economy=structuredClone({...defaultTrooperEconomy(),...globalThis.CORIUM_RELEASE?.economy});
-    state={captains:[],troops:[],teams:[unitById(spec.holder).faction,'union'],elapsed:0,time:0,round:1,phase:'action',winner:null,
+    state={boardSize:10,hand:[],enemyHand:[],library:[],enemyLibrary:[],captains:[],troops:[],teams:[unitById(spec.holder).faction,'union'],elapsed:0,time:0,round:1,phase:'action',winner:null,
       economy,factionBalance:economy.factions||FactionRegistry.defaults(),site:[0,2],voyages:[],mines:[],mineSelection:[[],[]],obstacles:[],
       castQueue:[],cooldowns:{},zones:[],wallCells:new Set(),skillCues:[],skillMetrics:{},passiveCues:[],passiveMetrics:{},fallen:[],motionCues:[],
       corium:[0,0],plundered:[0,0],lostCargo:0,lastPlunder:[null,null],damageCues:new Map(),upgrades:[[0,0,0],[0,0,0]],stepTime:.28,report:{moved:0,blocked:0,loot:0,kills:0,losses:0}};
-    for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(x<1||x>5||y<3)state.obstacles.push([x,y]);
-    customTrigger=null;shots=[];particles=[];effectSeed=8542;events=[];result='';lastMessage='';attempted=false;remainder=0;previous=0;
+    customTrigger=null;
+    shots=[];particles=[];effectSeed=8542;events=[];result='';lastMessage='';attempted=false;remainder=0;previous=0;
     actor=unit(spec.holder,0,2,5);skill=spec.kind==='active'?FieldAbilities.skillFor(actor,spec.id):null;
     const t=type(),active=spec.kind==='active';
     const friend=()=>unit(t==='swap'?'A02':actor.id==='U06'?'U07':'U06',0,2,4);
@@ -459,9 +459,16 @@ function drawCaptainDemo(g,e,project,badge){
     paintScene(width,height,Math.min(devicePixelRatio||1,2));
   }
   function projection(width,height){
+    const mid=(state.boardSize-1)/2;
+    const fit=Math.min(width/(84*state.boardSize+28),height/(46*state.boardSize+48));
+    // Keep casters and impacts legible on phones. Include the far docking
+    // row when showing a forced return or evacuation.
+    const dock=type()==='evac'||spec.kind==='ultimate'&&actor.faction==='astra';
     const tall=['SU01','FA02','FB02','SB02'].includes(spec.id);
-    const scale=Math.min(width/448,height/(tall?355:296));
-    return {scale,project:(x,y)=>({x:width/2+((x-3)-(y-5))*42*scale,y:height/2+(tall?42:19)*scale+((x-3)+(y-5))*23*scale})};
+    const full=fit>=.55,scale=full?fit:Math.min(.72,width/(dock?564:462),height/(dock?382:tall?355:296));
+    const cx=full?mid:dock?3.5:3,cy=full?mid:dock?6.2:5;
+    const rise=full?12:tall?42:19;
+    return {scale,project:(x,y)=>({x:width/2+((x-cx)-(y-cy))*42*scale,y:height/2+(rise+((x-cx)+(y-cy))*23)*scale})};
   }
   function audioPosition(position){
     const width=c.clientWidth,height=c.clientHeight;if(!spec||!width||!height)return 0;
@@ -470,9 +477,9 @@ function drawCaptainDemo(g,e,project,badge){
   function paintScene(width,height,dpr){
     const {scale,project}=projection(width,height);
     const time=state.elapsed+(phase==='playing'||phase==='done'?Math.max(0,remainder):0);
-    const e={preview:true,stage:0,point:project,plane:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
+    const e={preview:true,stage:0,boardSize:state.boardSize,point:project,plane:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
     const g=CoriumThree.begin(c,width,height,dpr,e,state,time,false,shots);if(!g)return;
-    for(let y=3;y<=7;y++)for(let x=1;x<=5;x++){
+    for(let y=0;y<state.boardSize;y++)for(let x=0;x<state.boardSize;x++){
       const p={x,y},aim=target&&x===target.x&&y===target.y,range=skill&&type()!=='evade'&&attackDistance(actor.demoDeparture||actor,p)<=skill.range;
       const evade=type()==='evade'&&attempted&&aim;
       const area=skill&&skill.radius&&attackDistance(actor.demoDeparture||target,p)<=skill.radius;
@@ -480,7 +487,7 @@ function drawCaptainDemo(g,e,project,badge){
       TerritosWorld.tileLine(g,e,x,y,evade?'#c2efa1':aim?'#dfd598':'#39545d',evade?'#9ff9a64d':aim?'#e8da8450':dock||mine?'#bd98df33':area?'#93d99c40':range?'#76bbd025':'#1a303a00');
     }
     const objects=all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(g,e,u,time,!u.id,false,...state.teams));
-    // The 5×5 miniature uses the same Three.js model, motion and effect pipeline.
+    // The 10×10 preview uses the same Three.js model, motion and effect pipeline.
     for(const object of objects)object.drawOverlay?.();
     drawOutcome(g,project,time,scale,width,e);
     for(const [u,receipt] of state.damageCues){

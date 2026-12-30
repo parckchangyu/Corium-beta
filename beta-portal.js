@@ -828,7 +828,7 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build+'&rev=a50c2b89480fcd6b10');
+      worker=new Worker('./campaign-study.js?v='+build+'&rev=d79d53933ce1afd208');
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
         stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
@@ -1297,7 +1297,7 @@ globalThis.IntroTraining=function(h){
 ;globalThis.BasicTraining=function(h){
   const roster=['U10',...TrainingStarters.union.filter(id=>id!=='U10')];
   const slot='#left [data-slot="0"]',other='[data-enemy-slot="0"]',token='[data-deploy="U10"]';
-  const home={x:4,y:7},front={x:4,y:5},flank={x:5,y:5},target={x:4,y:3};
+  const home={x:4,y:9},front={x:4,y:5},flank={x:5,y:5},target={x:4,y:3};
   const pick=sel=>document.querySelector(sel);
   let a,b;
   function setup(my=front,their=target){
@@ -1336,7 +1336,7 @@ globalThis.IntroTraining=function(h){
     {title:'첫 출격 성공',text:()=>`코리움 ${state.corium[0]}이 남았어요\n왼쪽 초상에서 명령을 내렸는지도 확인할 수 있어요`,focus:slot+',#score0'}
   ];
   function movementSetup(){
-    setup(home,{x:4,y:0});planMove(b,target);lock();
+    setup(home,{x:4,y:2});planMove(b,front);lock();
   }
   const movements=[
     {checkpoint:true,title:'지금은 커맨드예요',text:'실전에서는 '+CFG.command+'초 동안 명령을 정해요\n커맨드에는 엘리트와 트루퍼가 모두 멈춰요',focus:'#phaseLabel',
@@ -1348,17 +1348,17 @@ globalThis.IntroTraining=function(h){
         return selection===a;
       }},
     mode('move','이동을 누르세요','이동력 2로 갈 수 있는 칸을 확인할게요'),
-    move({x:4,y:6},'한 칸 앞으로','가로와 세로는 한 칸에 이동력 1을 써요\n대각선 한 칸은 2가 필요해요'),
+    move({x:4,y:8},'한 칸 앞으로','가로와 세로는 한 칸에 이동력 1을 써요\n대각선 한 칸은 2가 필요해요'),
     {title:'이동을 예약했어요',text:'반투명한 잔상이 도착 지점이에요',focus:'[data-mode="move"]'},
     {title:'잔상을 눌러 보세요',text:'도착할 칸의 잔상에서도 명령을 수정할 수 있어요',enter:hidePanels,
-      tiles:()=>[{x:4,y:6,label:'잔상',click:()=>showCaptain(a)}],done:()=>selection===a},
+      tiles:()=>[{x:4,y:8,label:'잔상',click:()=>showCaptain(a)}],done:()=>selection===a},
     tap('이동을 다시 누르세요','예약한 명령을 다시 누르면 취소돼요','[data-mode="move"]',()=>!a.route.length),
     {...mode('move','다시 이동을 선택하세요','이번에는 이동력을 모두 쓸 거예요'),checkpoint:true,
       restore(){movementSetup();showCaptain(a)}},
-    move(front,'두 칸 앞으로','표시된 칸까지 이동을 예약하세요'),
+    move({x:4,y:7},'두 칸 앞으로','표시된 칸까지 이동을 예약하세요'),
     ready(),
     {title:'이제 액션이에요',text:'실전 액션은 30초예요. 양쪽이 동시에 움직여요\n앞쪽에서 적도 다가오고 있어요',play:true,
-      done:()=>state.phase==='action'&&a.y===front.y&&b.y===target.y},
+      done:()=>state.phase==='action'&&a.y===home.y-2&&b.y===front.y},
     {title:'이동을 마쳤어요',text:'적과 두 칸 떨어졌어요\n도착한 칸을 지키며 사거리 안의 적을 공격해요'}
   ];
   // Stop between the first and second shots, after the recoil is visible.
@@ -1379,7 +1379,7 @@ globalThis.IntroTraining=function(h){
     fire('이동을 공격으로 바꾸세요','통뼈가 서 있는 칸을 누르세요'),
     {title:'공격만 남았어요',text:'마테오는 옆 칸으로 이동하지 않아요\n지금 위치에서 선택한 칸을 계속 노려요',focus:'[data-mode="attack"]'},
     ready(),
-    {title:'제자리에서 첫 타격',text:'다른 적이 다가와도 지정한 칸만 노려요',...firstHit},
+    {title:'제자리에서 첫 타격',text:'다른 적이 그 칸에 들어오면 새로 들어온 적이 맞아요',...firstHit},
     {checkpoint:true,title:'이번엔 이동을 유지하세요',text:'이동을 누르세요\n마테오가 이동한 뒤 직접 적을 찾을 거예요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
     move(flank,'같은 옆 칸으로 이동하세요','공격을 따로 예약할 필요가 없어요'),
     ready(),
@@ -1479,7 +1479,7 @@ globalThis.IntroTraining=function(h){
   const evade=[
     {checkpoint:true,title:'통뼈가 이 칸을 노려요',text:'액션을 잠시 멈췄어요\n긴급 회피와 추격은 액션 중 직접 내리는 명령이에요',enter:incoming},
     tap('긴급 회피를 누르세요','주변 8칸 중 적 사거리 밖의 빈칸으로 우선 이동해요',dodge,escaped),
-    {title:'노린 칸을 벗어났어요',text:'적의 공격은 처음 정한 칸만 노려요\n자리를 옮긴 마테오를 따라가지 않아요',play:true,hold:true,speed:.5,done:()=>state.time>.65},
+    {title:'노린 칸을 벗어났어요',text:'긴급 회피에 성공했어요\n사거리 안에 남아도 이번 공격을 피할 수 있어요',play:true,hold:true,speed:.5,done:()=>state.time>.65},
     {title:'다시 쓰려면 3라운드',text:'안전한 칸이 없으면 주변 빈칸 중 한 곳으로 이동해요\n빈칸이 없으면 발동하지 않아요'},
     {checkpoint:true,title:'다시 한 번 피하세요',text:'이번엔 설명을 기다리지 않고 직접 눌러 보세요',enter:incoming,focus:dodge,done:escaped},
     {title:'회피 성공',text:'추격을 누르면 이동력을 다 썼어도 이동력만큼 더 따라가요\n두 명령은 각각 3라운드 뒤에 다시 쓸 수 있어요'}
@@ -1528,43 +1528,45 @@ globalThis.TacticsTraining=function(h){
   const ready=()=>({demoAction:true,title:'동시 행동',text:'30초가 지나면 양쪽이 동시에 움직여요',enter:hidePanels,next:'시범 보기'});
 
   const shots=[
-    {checkpoint:true,title:'통뼈가 움직여요',text:'마테오가 통뼈의 현재 칸을 노려요\n첫 타격 뒤 통뼈가 옆으로 빠져요',
+    {checkpoint:true,title:'통뼈가 움직여요',text:'마테오가 통뼈의 현재 칸을 노려요\n통뼈가 이동해도 마테오의 사거리 안에 있어요',
       enter(){field();enemy('B01',rear,right);planAttack(hero,rear)},
       tiles:[mark(rear,'공격'),mark(right,'도착')],next:'공격 보기'},
     watch(),
-    {title:'떠난 적에게는 피해가 없어요',text:'사거리 안에 있어도 선택한 칸만 노려요\n다른 적이 들어오면 그 적이 맞아요',next:'근접 공격 보기'},
+    {title:'스침 · 50%',text:'노린 칸은 비었지만 통뼈는 사거리 안에 있어요\n이때는 매 타격마다 절반의 피해를 줘요',next:'근접 공격 보기'},
     {checkpoint:true,title:'이번에는 근접 공격이에요',text:'존 머서의 사거리는 한 칸이에요\n바로 앞의 통뼈가 한 칸 물러나요',
       enter(){field('U01');enemy('B01',gate,rear);planAttack(hero,gate)},
       tiles:[mark(gate,'공격'),mark(rear,'도착')],next:'공격 보기'},
     watch(1.15),
-    {title:'머서는 제자리를 지켜요',text:'공격은 지정한 칸에 적이 다시 들어오길 기다려요\n다른 칸에서 싸우려면 이동을 선택하세요',next:'빈칸 공격 보기'},
+    {title:'회피 · 0%',text:'통뼈가 사거리 밖으로 물러났어요\n이제 머서의 공격을 피해요',next:'빈칸 공격 보기'},
     {checkpoint:true,title:'빈칸 옆에 적이 있어요',text:'이번에는 마테오가 빈칸을 공격해요\n통뼈는 그 옆에서 움직이지 않아요',
       enter(){field();const u=enemy('B01',side);state.ready[1]=false;planGuard(u);state.ready[1]=true;planAttack(hero,rear)},
       tiles:[mark(rear,'공격')],next:'공격 보기'},
     watch(),
     {title:'불발 · 피해 없음',text:'노린 빈칸에 적이 들어오지 않았어요\n옆 칸에 있는 통뼈에게는 피해를 주지 않아요',next:'사선 확인하기'},
-    {checkpoint:true,title:'아군이 사선에 들어와요',text:'마테오와 통뼈 사이로 존 머서가 이동해요\n첫 타격 뒤 통뼈의 피해 표시를 지켜보세요',
+    {checkpoint:true,title:'아군이 사선에 들어와요',text:'마테오와 통뼈 사이로 존 머서가 이동해요\n머서가 들어오면 마테오의 사격이 막혀요',
       enter(){field();const u=enemy('B01',rear);state.ready[1]=false;planGuard(u);state.ready[1]=true;planMove(h.spawn('U01',right.x,right.y),gate);planAttack(hero,rear)},
       tiles:[mark(gate,'이동'),mark(rear,'공격')],next:'공격 보기'},
     watch(),
-    {title:'차단 · 피해 중단',text:'장애물과 아군·적군 엘리트가 사선을 막아요\n저격 병과는 기본 공격으로 그 너머를 쏠 수 있어요',next:'예측 공격 연습'},
+    {title:'차단 · 0%',text:'장애물과 아군·적군 엘리트가 사선을 막아요\n저격 병과는 기본 공격으로 그 너머를 쏠 수 있어요',next:'예측 공격 연습'},
     {checkpoint:true,...mode('attack','공격을 누르세요','통뼈가 표시된 빈칸으로 이동해요\n마테오로 도착 지점을 먼저 노려 보세요'),
       enter(){field();enemy('B01',side,rear);showCaptain(hero)},tiles:[mark(rear,'도착')]},
     {title:'빈칸을 누르세요',text:'통뼈가 들어올 칸에 공격을 예약하세요',tiles:[attack(rear,'공격')],done:reserved},
     ready(),watch(),
-    {title:'적중 · 200%',text:'예약할 때 비어 있던 칸에 적 엘리트가 들어왔어요\n이렇게 이동을 예측해 맞히면 두 배의 피해를 줘요',next:'직접 예측하기'}
+    {title:'적중 · 200%',text:'예약할 때 비어 있던 칸에 적 엘리트가 들어왔어요\n그 칸에 있는 동안 매 타격마다 두 배의 피해를 줘요',next:'직접 예측하기'}
   ];
   const exercise=shots.length;
-  const success=()=>hero.order?.result==='predicted';
+  const verdict=()=>hero.order?.result||'miss';
+  const success=()=>verdict()==='predicted';
   shots.push(
     {checkpoint:true,...mode('attack','이번엔 직접 노려 보세요','통뼈가 마테오를 향해 한 칸 다가올 거예요\n공격을 눌러 적중에 도전하세요'),
       enter(){field();enemy('B01',rear,gate);showCaptain(hero)}},
     {title:'한발 앞서 조준하세요',text:'통뼈가 마테오 쪽으로 한 칸 다가와요\n적이 들어올 칸에 공격을 예약하세요',
       tiles:[{...attack(rear,'현재'),aboveUnit:true},attack(side,'빈칸'),attack(gate,'빈칸')],done:reserved},
     ready(),watch(),
-    {title:()=>success()?'예측 성공 · 200%':hero.shotsFired?'현재 칸에만 타격':'불발',
+    {title:()=>success()?'예측 성공 · 200%':({graze:'스침 · 50%',hit:'타격 · 100%',evade:'회피 · 0%',blocked:'차단 · 0%'})[verdict()]||'불발',
       text:()=>success()?'통뼈의 이동을 정확히 읽었어요\n적이 들어올 빈칸을 노려 두 배의 피해를 줬어요':
-        hero.shotsFired?'적이 떠난 뒤에는 그 칸에 피해를 줄 수 없어요\n이번엔 통뼈가 들어올 빈칸을 노려 보세요':
+        verdict()==='graze'?'통뼈가 있던 칸을 노려서 절반만 맞았어요\n이번엔 통뼈가 들어올 빈칸을 노려 보세요':
+        verdict()!=='miss'?'통뼈가 한 칸 다가와요. 도착할 빈칸을 미리 노려 보세요.':
         '통뼈가 그 칸으로 가지 않았어요\n마테오와의 거리가 한 칸 가까워지는 곳을 찾아보세요',
       get choices(){return success()?[['훈련 마치기',()=>{}]]:[['다시 도전',()=>{h.goto(exercise);return false}]]}}
   );
@@ -1607,9 +1609,9 @@ globalThis.TacticsTraining=function(h){
     stance(),
     {title:'경계만 남았어요',text:'이동 대신 현재 칸을 지킬 거예요\n주변 여덟 칸에 이미 있는 적도 공격해요',focus:'[data-mode="guard"]',next:'진입 막기'},
     ready(),
-    closeUp('먼저 들어온 적을 공격해요','경계 범위 안에 들어온 적을 자동으로 공격해요\n한 번에 기본 타격의 30%를 줘요',()=>!first.live),
-    {title:'첫 번째 적이 쓰러졌어요',text:'오른쪽에 장다리가 남아 있어요\n마테오가 다음에 누구를 노리는지 보세요',next:'계속 지켜보기'},
-    closeUp('대상을 바꿨어요','경계는 상대가 사라지면 범위 안의 다른 적을 찾아요',()=>second.curhp<12),
+    closeUp('두 적을 동시에 공격해요','주변 8칸 안의 모든 적을 함께 공격해요\n한 명당 기본 타격의 30%를 줘요',()=>!first.live&&second.curhp<12),
+    {title:'두 적이 함께 맞았어요',text:'한 명은 쓰러졌고 장다리도 체력이 줄었어요\n다음 경계 공격을 지켜보세요',next:'계속 지켜보기'},
+    closeUp('남은 적을 또 공격해요','공격할 때마다 주변 8칸에 남은 적이 모두 맞아요',()=>hero.intercepts>=2),
     {title:'통로를 지켰어요',text:'경계는 이번 액션에만 유지돼요\n다음 라운드에도 버티려면 경계를 다시 선택하세요'}
   ];
   return {'06':shots,'07':guard};
@@ -1619,7 +1621,7 @@ globalThis.TacticsTraining=function(h){
 globalThis.AdvancedTraining=function(h){
   const {ship}=h;
   let hero,worker,rival,started,first,enemy,health;
-  const home={x:4,y:7},front={x:4,y:5},firingLane={x:3,y:1},wing={x:4,y:3};
+  const home={x:4,y:9},front={x:4,y:5},firingLane={x:3,y:1},wing={x:4,y:3};
   const crew='[data-crew]',ultimate='[data-ultimate]',score='#score0,#score1';
   const mine='[data-up="1"]',capacity='[data-up="2"]',combat='[data-up="0"]';
   const money=n=>Math.round(n).toLocaleString('ko-KR');
@@ -2111,8 +2113,8 @@ globalThis.DockTrials=function(h){
   }
   function defense(){
     open('U01');
-    hero=h.spawn('U01',4,6);
-    front=h.spawn('B06',4,7,1);
+    hero=h.spawn('U01',4,8);
+    front=h.spawn('B06',4,9,1);
     hull=state.carrierHP[0];
     state.ready[1]=false;
     if(!planHullAttack(front))throw Error('Trial requires an occupied berth');
@@ -2144,7 +2146,7 @@ globalThis.DockTrials=function(h){
   return {D1:[
     {title:'01　정박지 침투',enter:defense,
       text:'적이 이미 정박 칸에 들어와 캐리어를 노려요\n선체 피해 없이 넘길 한 수는?',
-      tiles:[{x:4,y:7,label:'침투',aboveUnit:true}],
+      tiles:[{x:4,y:9,label:'침투',aboveUnit:true}],
       choices:[guard,choose('적 공격',()=>planAttack(hero,front,front)),choose('캐리어 이동',depart)]},
     play('명령이 끝날 때까지 선체를 지켜보세요'),
     {wide:true,enter(){BattleCinema.finish();outcome(0,loss(hull,state.carrierHP[0]))},html:()=>compare(0),
@@ -2184,7 +2186,7 @@ globalThis.DistrictTrials=function(h){
     // An adjacent, walkable pair avoids assumptions about future cover edits.
     const inside=p=>RegionEnvironment.inside(p);
     rock=drill.environment.rocks.find(r=>r.at!=null);
-    const positions=rock?neighbors(rock.x,rock.y):Array.from({length:64},(_,i)=>({x:i%8,y:i>>3})).filter(inside);
+    const positions=rock?neighbors(rock.x,rock.y):Array.from({length:drill.boardSize**2},(_,i)=>({x:i%drill.boardSize,y:Math.floor(i/drill.boardSize)})).filter(inside);
     for(const at of positions){
       if(!valid(at.x,at.y)||inHomeBerth({side:0},at))continue;
       to=neighbors(at.x,at.y).find(p=>valid(p.x,p.y)&&!inside(p)&&!inHomeBerth({side:0},p));
@@ -2202,7 +2204,7 @@ globalThis.DistrictTrials=function(h){
     order='';value='';
     const drill=h.start({mapId:15});
     workers=activeTroops(0);
-    drill.troops=workers;
+    drill.troops=workers;drill.energyCombat=true;
     const lanes=border(0).flatMap(p=>neighbors(p.x,p.y))
       .filter(p=>valid(p.x,p.y)&&!inHomeBerth({side:0},p)).sort((a,b)=>a.x-b.x);
     for(const [i,t] of workers.entries()){
@@ -3000,16 +3002,16 @@ globalThis.CoriumRecovery=(()=>{
 ;// A disposable tactical exercise. All three answers run the real combat / ore clock.
 globalThis.FirstConvoy=function(h){
   let worker,hero,foe,choice,won;
-  const lane={x:4,y:5};
+  const lane={x:4,y:7};
   function reset(){
     choice='';won=false;
     h.start({funds:[CFG.goal-20,CFG.goal-100],deck:['U01','U04','U06','U10','U17'],enemyDeck:['B01','B06','B12','B19','B20']});
     $('fieldName').textContent='마지막 수송';
     state.upgrades[0][2]=1;
     worker=activeTroops(0).find(t=>!t.foreman);
-    Object.assign(worker,{x:4,y:6,ix:4,iy:6,face:null,mode:'back',carry:coriumMineYield(0),cargoOrigin:0,move:0,hp:6});
+    Object.assign(worker,{x:4,y:8,ix:4,iy:8,face:null,mode:'back',carry:coriumMineYield(0),cargoOrigin:0,move:0,hp:6});
     state.troops=[worker];
-    hero=h.spawn('U01',3,5);foe=h.spawn('B01',4,4,1);
+    hero=h.spawn('U01',3,7);foe=h.spawn('B01',4,6,1);
     foe.curhp=foe.displayhp=1;
     state.ready[1]=false;
     planMove(foe,lane);planAttack(foe,worker,worker);
@@ -3022,7 +3024,7 @@ globalThis.FirstConvoy=function(h){
   const cargo=()=>({x:worker.x,y:worker.y,aboveUnit:true,label:'운송 중 +20'});
   return {'00':[
     {title:'마지막 수송',enter:reset,text:'승리까지 20이 부족해요\n운반대를 지킬 수호병을 눌러 주세요',
-      tiles:()=>[cargo(),{x:3,y:5,label:'수호병 선택',aboveUnit:true,click:select}],done:()=>false},
+      tiles:()=>[cargo(),{x:3,y:7,label:'수호병 선택',aboveUnit:true,click:select}],done:()=>false},
     {title:'길목을 지켜라',text:'적이 표시된 칸으로 접근해요\n주변 8칸을 경계하거나 진입할 칸을 미리 공격하세요',
       tiles:[{...lane,label:'적 진입'}],choices:[['대기',pass],['경계',escort],['예측 공격',predict]]},
     {title:()=>choice+' 명령',text:()=>choice==='경계'?'적이 주변 8칸에 들어오면 반격해요':

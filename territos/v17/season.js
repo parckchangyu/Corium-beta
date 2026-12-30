@@ -92,7 +92,7 @@ const stageObstacles=[
 ];
 const coverPairs={"2":[[6,1],[1,6]],"3":[[6,1],[1,6]],"4":[[6,1],[1,6]],"5":[[2,3],[5,4]],"6":[[5,1],[2,6]],"7":[[2,1],[5,6]],"8":[[6,1],[1,6]],"9":[[1,1],[6,6]],"10":[[5,1],[2,6]],"11":[[6,1],[1,6]],"16":[[6,2],[1,5]],"20":[[6,1],[1,6]]};
 function seasonMap(n,training=false){
-  if(training)return {...lessonLayout(n),boardSize:8};
+  if(training&&n===1)return {boardSize:10,mines:[[3,3],[7,2],[2,7]],obstacles:[[1,3],[6,4]]};
   // The second mine is always west, the third east. Alternate NW–SE
   // and SW–NE across stages, keeping the two flanks a half-turn apart.
   const plans=[

@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#091725"><title>CORIUM · 2.000</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#08111a;color:#eee;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 90%,#153549 0%,transparent 65%),linear-gradient(140deg,#07111a,#101d2b 60%,#050e14)}strong{font-size:clamp(32px,6vw,68px);letter-spacing:.26em;padding-left:.26em;text-shadow:0 1px 1px #000,0 0 24px #75ccf522}progress{width:100%;height:5px;accent-color:#59cce9}small{color:#a1cfe4;letter-spacing:.2em;margin:1rem 0}</style></head>
 <body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.000</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
-<script src="battle.js?rev=8695710c0c507d9427"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
+<script src="battle.js?rev=c09313afd9b5593418"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
 <script data-unified-boot>
 // BattlePixels groups 2x2 texels at 920 lines. Stay on the sharp side of
 // that transition on phones. The camera and hit tests stay in CSS pixels.
@@ -22,7 +22,7 @@ function coriumStageRatio(w,h,dpr,low){
   let ok=false;
   try{
     ok=parent!==window&&parent.location.origin===location.origin&&
-      new URLSearchParams(location.search).get('stage')==='8695710c0c507d9427'&&
+      new URLSearchParams(location.search).get('stage')==='c09313afd9b5593418'&&
       parent.CoriumAttachStage?.(window)===true;
   }catch{}
   if(!ok){
@@ -32,6 +32,7 @@ function coriumStageRatio(w,h,dpr,low){
   }
   window.CoriumStage=true;window.CoriumOnline=true;
   const c=document.querySelector('canvas');
+  const freeBed=coriumGroundMaterial(c,window.coriumFieldBed);
   window.CoriumFieldRatio=()=>coriumStageRatio(c.clientWidth,c.clientHeight,devicePixelRatio,
     parent.CORIUM_VIEW?.quality==='low'||navigator.connection?.saveData);
   window.CoriumStageStarted=instance=>{
@@ -40,6 +41,7 @@ function coriumStageRatio(w,h,dpr,low){
     window.addEventListener('resize',resize);
     window.CoriumQuit=()=>{
       window.removeEventListener('resize',resize);
+      freeBed?.();
       return instance.Quit();
     };
     document.querySelector('main').remove();
@@ -47,6 +49,110 @@ function coriumStageRatio(w,h,dpr,low){
   c.addEventListener('webglcontextlost',()=>{window.coriumStageFailed=1});
   window.addEventListener('error',()=>{window.coriumStageFailed=1});
 })();
+
+// The approved player exports the ground material at WebGL link time. Insert
+// our albedo before relief lighting, native shadows, mining labels and focus.
+// Do not touch the binary, the Unity source textures or global GL prototypes.
+function coriumGroundSource(source){
+  const light='u_xlat0.xyz = u_xlat1.xyz * vec3(vs_TEXCOORD2);';
+  if(source.includes('sampler2D coriumBed;')||!source.includes('_StageGrid')||!source.includes('_ShadowMapTexture')||
+      !source.includes('_Cells')||!source.includes('_ViewA')||!source.includes('_ViewB')||
+      !source.includes('vs_TEXCOORD4')||!source.includes('uniform mediump sampler2D _MainTex;')||
+      !source.includes('void main()')||source.split(light).length!==2)return source;
+  return source.replace('void main()',`uniform mediump sampler2D coriumBed;
+void main()`).replace(light,`
+    vec2 bedPoint=vs_TEXCOORD4.xy;
+    // Fold the material back over the break in slope before dissolving
+    // into the distant painted plate. This keeps the terraces connected.
+    vec2 wrapped=sign(bedPoint)*(5.-abs(5.-abs(bedPoint)));
+    vec2 uvBed=wrapped*.1+.5;
+    vec4 bed=texture(coriumBed,uvBed,-.63);
+    float rim=max(abs(bedPoint.x),abs(bedPoint.y));
+    float lightEdge=1.-smoothstep(4.92,_Region<.5?5.40:6.07,rim);
+    // Carry through some of the native baked relief. Outside the rim the
+    // original coastal surf and volcanic background keep their own clocks.
+    float stain=_Region<.5?.89:.76;
+    vec2 shoulder=abs(bedPoint);
+    float hollow=smoothstep(2.42,5.18,min(shoulder.x,shoulder.y));
+    float edgeShade=smoothstep(3.7,5.24,rim)*(.075+.21*hollow)
+      +.26*smoothstep(4.98,5.44,rim);
+    bed.rgb*=1.-edgeShade;
+    bed.rgb+=vec3(.022,.06,.085)*hollow;
+    // The core's hot interior stains the exposed lower lip of the basalt.
+    if(_Region>2.5)bed.rgb+=vec3(.33,.067,.006)*smoothstep(5.04,5.64,rim);
+    // Recover the steep lip of a sunlit plate across the distance transition.
+    vec2 texel=1./vec2(textureSize(coriumBed,0));
+    vec3 rough=bed.rgb-texture(coriumBed,uvBed+texel*vec2(1.,1.),-.43).rgb;
+    bed.rgb+=clamp(rough,vec3(-.09),vec3(.07))*.46;
+    u_xlat1.xyz=mix(u_xlat1.xyz,bed.rgb,stain*bed.a*lightEdge);
+    `+light);
+}
+function coriumGroundMaterial(canvas,source){
+  if(!source)return;
+  const context=canvas.getContext;
+  let release;
+  canvas.getContext=function(name,...args){
+    const gl=context.call(this,name,...args);
+    if(name!=='webgl2'||!gl||typeof gl.shaderSource!=='function')return gl;
+    canvas.getContext=context;
+    const submit=gl.shaderSource,link=gl.linkProgram;
+    let ground;
+    gl.shaderSource=function(shader,raw){
+      if(typeof raw==='string'){
+        const next=coriumGroundSource(raw);
+        if(next!==raw){
+          ground=shader;
+          gl.shaderSource=submit;
+          return submit.call(gl,shader,next);
+        }
+      }
+      return submit.call(gl,shader,raw);
+    };
+    gl.linkProgram=function(program){
+      const result=link.call(gl,program);
+      if(!ground||!gl.getAttachedShaders(program)?.includes(ground))return result;
+      gl.linkProgram=link;
+      // The player enumerates its samplers immediately after linkProgram,
+      // assigning all custom names to its default unit. Bind after setup.
+      window.coriumFinishGround=()=>{
+        delete window.coriumFinishGround;
+        // A new match owns its own iframe and its own material. Use one spare
+        // texture unit (Unity's terrain uses 0–4). Upload exactly once, then
+        // restore the previously active program, unit and pixel unpack state.
+        const current=gl.getParameter(gl.CURRENT_PROGRAM),active=gl.getParameter(gl.ACTIVE_TEXTURE);
+        const flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL),slot=14;
+        gl.activeTexture(gl.TEXTURE0+slot);
+        const previous=gl.getParameter(gl.TEXTURE_BINDING_2D);
+        try{
+          if(previous||!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Ground layout');
+          const map=gl.createTexture(),key=gl.getUniformLocation(program,'coriumBed');
+          if(!map||!key)throw Error('Ground texture');
+          gl.bindTexture(gl.TEXTURE_2D,map);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.useProgram(program);gl.uniform1i(key,slot);
+          window.coriumBedReady=true;
+          release=()=>gl.deleteTexture(map);
+        }catch{
+          // Return this match to the regular Three player on a failed upload.
+          window.coriumStageFailed=1;
+        }finally{
+          gl.useProgram(current);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);
+          gl.activeTexture(active);
+        }
+      };
+      return result;
+    };
+    return gl;
+  };
+  return ()=>release?.();
+}
 
 </script>
 <script>

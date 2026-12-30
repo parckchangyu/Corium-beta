@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=8695710c0c507d9427',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=8695710c0c507d9427',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=8695710c0c507d9427',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=c09313afd9b5593418',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=c09313afd9b5593418',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=c09313afd9b5593418',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -1028,7 +1028,7 @@ globalThis.CoriumThree=(()=>{
     return (heightData[j*8+i]*(1-u)+heightData[j*8+i+1]*u)*(1-v)+(heightData[(j+1)*8+i]*(1-u)+heightData[(j+1)*8+i+1]*u)*v;
   }
   const isCoast=stage=>stage>=1&&stage<=5;
-  const fieldSpan=e=>e?.preview?8:e?.boardSize??e?.state?.boardSize??10;
+  const fieldSpan=e=>e?.boardSize??e?.state?.boardSize??10;
   const fieldMid=e=>(fieldSpan(e)-1)/2;
   const nativeField=new Map();
   function mappedSurface(stage,n){
@@ -1399,10 +1399,10 @@ function skillBank(id,v){
     i.nativeTriangles=raw.triangles;
   }
 
-  function theatreTile(quad,x,y){
-    const X=x-3.5,Z=y-3.5,seed=x*73+y*19;
+  function theatreTile(quad,x,y,mid){
+    const X=x-mid,Z=y-mid,seed=x*73+y*19;
     const noise=(a,b)=>Math.sin(a*127.1+b*311.7+seed);
-    const focus=1.12-.052*((x-3)**2+(y-5)**2);
+    const focus=Math.max(.54,1.12-.024*(X*X+Z*Z));
     const stone=new T.Color(0x3a505b).multiplyScalar(focus+.046*Math.sin(seed));
     const rim=new T.Color(0x937951),sand=new T.Color(0xd9bb79);
     const along=(d,u,v,h=0)=>[X+d[0]*v-d[1]*u,h,Z+d[1]*v+d[0]*u];
@@ -1416,7 +1416,7 @@ function skillBank(id,v){
       quad([[X+l,0,Z+a],[X+r,0,Z+a],[X+r,0,Z+b],[X+l,0,Z+b]],tone);
     }
     for(const d of [[1,0],[0,1],[-1,0],[0,-1]]){
-      const border=Math.abs(x-3+d[0])>2||Math.abs(y-5+d[1])>2;
+      const border=Math.abs(X+d[0])>mid||Math.abs(Z+d[1])>mid;
       const strip=(l,r,v,w,h,k,color)=>quad([along(d,l,v,h),along(d,l,w,k),along(d,r,w,k),along(d,r,v,h)],color);
       // Small cut edge, continuous under the grid at every viewing angle.
       quad([along(d,-edge,edge),along(d,-.5,.5,-.023),along(d,.5,.5,-.023),along(d,edge,edge)],
@@ -1437,13 +1437,13 @@ function skillBank(id,v){
   }
   function makeSurface(i,e,style){
     const board=new T.Group();i.ground.add(board);
-    const start=e.preview?{x:1,y:3,n:5}:{x:0,y:0,n:fieldSpan(e)};
+    const start={x:0,y:0,n:fieldSpan(e)};
     const surface=e.surface, tile=(x,y)=>e.preview?0:(surface?.tileHeight(x,y)||0)/HEIGHT;
     const a=[],colors=[],indices=[];let v=0;
     const c=new T.Color(style.soil),tmp=new T.Color();
     function quad(p,color){for(const xyz of p){a.push(...xyz);tmp.copy(color);colors.push(tmp.r,tmp.g,tmp.b)}indices.push(v,v+2,v+1,v,v+3,v+2);v+=4}
     for(let y=start.y;y<start.y+start.n;y++)for(let x=start.x;x<start.x+start.n;x++){
-      if(e.preview){theatreTile(quad,x,y);continue}
+      if(e.preview){theatreTile(quad,x,y,fieldMid(e));continue}
       const z=tile(x,y),X=x-fieldMid(e),Z=y-fieldMid(e);
       const tint=c.clone().multiplyScalar(.86+.19*((Math.sin(x*73+y*19+e.stage*3)+1)/2));
       quad([[X-.5,z,Z-.5],[X+.5,z,Z-.5],[X+.5,z,Z+.5],[X-.5,z,Z+.5]],tint);
@@ -1476,7 +1476,7 @@ function skillBank(id,v){
       line.name='CORIUM logical '+i.boardSize+'x'+i.boardSize+' grid';line.scale.set(8/i.boardSize,1,8/i.boardSize);line.renderOrder=30;line.userData.ownGeometry=line.userData.ownMaterial=true;i.ground.add(line);i.gridLine=line;return;
     }
     i.gridLine=null;
-    const start=e.preview?{x:1,y:3,n:5}:{x:0,y:0,n:fieldSpan(e)},p=[];
+    const start={x:0,y:0,n:fieldSpan(e)},p=[];
     const n=start.n,gridHeight=(x,y,cx,cy)=>e.preview?0:e.master?height(e,x,y):(e.surface?.tileHeight(cx,cy)||0)/HEIGHT;
     for(let y=start.y;y<start.y+n;y++)for(let x=start.x;x<start.x+n;x++){
       const edges=[[[x-.5,y-.5],[x+.5,y-.5]],[[x+.5,y-.5],[x+.5,y+.5]],[[x+.5,y+.5],[x-.5,y+.5]],[[x-.5,y+.5],[x-.5,y-.5]]];
@@ -1905,6 +1905,9 @@ function mountDistrict(T,i,stage){
     i.district=e.master&&!e.preview&&e.stage>=1&&e.stage<=20?mountDistrict(T,i,e.stage):null;
     grid(i,e);
     i.scenery=e.master&&!e.preview?scenery.mountScenery(T,i,e,ownMesh):null;
+    
+    i.frontier=i.input.id==='stage'&&!e.preview&&e.master&&e.boardSize===10&&e.stage>=1&&e.stage<=20
+      ?globalThis.CoriumFrontier?.mount(T,i,e,ownMesh,cliffTexture):null;
     i.headlands=i.scenery&&isCoast(e.stage)?headlands.mountHeadlands(T,i,e.stage,cliffTexture,ownMesh):null;
     if(!e.preview&&i.lighting){
       i.lighting.season(e.stage);
@@ -4291,7 +4294,7 @@ function footfall(n,row,u){
     const layout=i.propLayout,mines=current.mines,obstacles=current.obstacles,rocks=current.environment?.rocks;
     if(!layout||!sameTiles(layout.mines,mines)||!sameTiles(layout.obstacles,obstacles)||!sameTiles(layout.rocks,rocks,true)){
       const list=(mines||[]).map((p,index)=>({kind:'mine',x:p[0],y:p[1],rich:index===0}));
-      for(const [x,y] of obstacles||[])if(!e.preview||(x>=1&&x<=5&&y>=3&&y<=7))list.push({kind:'rock',x,y});
+      for(const [x,y] of obstacles||[])list.push({kind:'rock',x,y});
       for(const r of rocks||[])if(!list.some(p=>p.x===r.x&&p.y===r.y))list.push({kind:'rock',x:r.x,y:r.y});
       if(isCoast(e.stage)&&coastPlan)coastScatter(i,e,current);
       // Preserve the meshes of unchanged deposits and cover. Reorder the
@@ -4539,8 +4542,7 @@ function aftermath400(i,s,time,paint){
     i.trails.begin(i.camera,extraBudget(i.pacing,globalThis.CORIUM_VIEW));
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
     const dangerCells=(cell,r)=>{
-      const cells=attackCells({x:cell.x,y:cell.y},r);
-      return e.preview?cells.filter(p=>p.x>=1&&p.x<=5&&p.y>=3&&p.y<=7):cells;
+      return attackCells({x:cell.x,y:cell.y},r);
     };
     const paint={point,mid:fieldMid(e),lanePoint,dangerCells,crowding:i.skillObjects.crowding(current,time,e.reduced,shots),
       region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,

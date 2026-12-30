@@ -675,13 +675,17 @@ const EnergyHUD=(()=>{
     }
     let label,kind=key||'move';
     if(goal?.siegeRound!=null)label='이동 후 포격';
-    else if(key==='guard')label='경계 · 인접 8칸 방어';
+    else if(key==='guard')label='경계 · 주변 8칸 동시 공격';
     else if(key==='attack'){
       if(goal?.structure==='carrier')label='캐리어 공격';
       else if(goal?.structure==='rock')label='바위 공격';
       else{
         const bonus=scene.economy.tactics.predicted;
-        label='공격 · '+(!goal?.occupied&&bonus>1?'엘리트 적중 시 '+bonus+'배':
+        const result=goal?.result;
+        const rate=key=>Math.round(scene.economy.tactics[key]*100)+'%';
+        label='공격 · '+(result==='blocked'?'차단':result==='miss'?'불발':
+          result==='evade'?'회피':result==='graze'?'스침 '+rate(result):
+          !goal?.occupied&&bonus>1?'엘리트 적중 시 '+bonus+'배':
           goal?.to&&foeAt(u,goal.to)?'지정 칸 고정':'적 진입 대기');
       }
     }else if(keys.includes('withdraw'))label='기지 도착 후 철수';
@@ -761,7 +765,7 @@ function slotConditions(u){
     detail:'혼자 있으면 피해 절반 · 폭발까지 '+Math.max(0,fuse.until-state.elapsed).toFixed(1)+'초'});
   // Overwatch stays active until cancellation or the round ends; firing has no shot cap.
   if(u.live&&(state.phase==='action'||!u.side&&state.phase==='command')&&u.order?.kind==='guard'){
-    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+(EnergyHUD.active()?'경계 중 방어력 적용 · 주변 8칸 · 기본 타격의 30% · 시작부터 인접한 적도 공격':'경계 중에만 방어력 적용 · 이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음')});
+    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+(EnergyHUD.active()?'경계 중 방어력 적용 · 주변 8칸의 모든 적에게 각각 기본 타격의 30%':'경계 중에만 방어력 적용 · 액션 종료까지 주변 8칸의 모든 적에게 각각 30% · 횟수 제한 없음')});
   }
   if(u.teamBonus>0)effects.push({id:'cooperation',name:'협동',icon:'skill-cooperation',detail:'인접한 아군 효과로 공격력 · 방어력 '+Math.round(u.teamBonus*100)+'% 증가'});
   if(berthProtection(u))effects.push({id:'berth',name:'기지 보호',icon:'guard',detail:'정박한 캐리어의 베이스에서 받는 공격 피해 50% 감소'});
@@ -1668,7 +1672,7 @@ function renderCaptain(){
     const attack=modal.querySelector('[data-mode=attack]');
     attack.querySelector('span').textContent=cp.order?.siegeRound!=null||!cp.side&&siegeOrigin785(cp)?'포격':'공격';
     attack.setAttribute('aria-label','공격');
-    attack.setAttribute('aria-description',attack.querySelector('span').textContent==='포격'?'도착 후 적 캐리어 포격':'지정 칸만 공격 · 빈칸은 적 진입 대기');
+    attack.setAttribute('aria-description',attack.querySelector('span').textContent==='포격'?'도착 후 적 캐리어 포격':'현재 위치에서 공격 · 빈칸은 적 진입 대기');
     const move=modal.querySelector('[data-mode=move]');
     move.innerHTML=CaptainHUD.dial('move','moveRemaining')+'<span>이동</span>';
     move.setAttribute('aria-label','이동');
