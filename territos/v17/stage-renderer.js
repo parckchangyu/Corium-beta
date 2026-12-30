@@ -2396,7 +2396,7 @@
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='6c4866d73ebf7754a8';
+  const activeBuild='63f1e229989a6869ce';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have
@@ -2763,7 +2763,7 @@
     if(capable&&!frame&&!preload&&!navigator.connection?.saveData&&
        (FriendLink.room()?.seat!=null||document.getElementById('main')?.dataset.screen==='stages')){
       preload=true;
-      for(const url of ["./unity-beta/r-4ec28719e03e1cd61410de0458696d024433d86c-52843195729/Build/Build-Web.data","./unity-beta/r-4ec28719e03e1cd61410de0458696d024433d86c-52843195729/Build/Build-Web.wasm"]){
+      for(const url of ["./unity-beta/r-22013cc2c5f874f454abe2d1236e45cf41cc4a42-52853306164/Build/Build-Web.data","./unity-beta/r-22013cc2c5f874f454abe2d1236e45cf41cc4a42-52853306164/Build/Build-Web.wasm"]){
         const link=document.createElement('link');link.rel='prefetch';link.as='fetch';link.href=url;
         link.crossOrigin='anonymous';document.head.append(link);
       }
