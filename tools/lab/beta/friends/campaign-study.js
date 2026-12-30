@@ -4826,6 +4826,7 @@ const CoriumEnergy=(()=>{
   function released(u,s,t,from){
     if(s.id==='C09'){
       state.castQueue=state.castQueue.filter(r=>r.unit!==u);
+      if(dist(from,u)){u.escapeRound=state.round;u.evadedAt=state.elapsed}
       u.energyNext=state.elapsed+.4;return;
     }
     if(displaced(s))u.autoMoveLeft=Math.max(0,(u.autoMoveLeft||0)-dist(from,u));
@@ -4846,6 +4847,13 @@ function tileFire305(cp,hits){
   const aim=order.to;
   if(!aim)return;
   const impact=resolveTile(cp,order);
+  // Report a change once, including after a successful shot. A vacant or
+  // screened tile still waits, spending no attacks and banking no burst.
+  if(impact.result==='evade'||impact.result==='blocked'){
+    cp.windup=null;
+    tacticalFeedback(cp,impact.result,aim,impact.target);
+    return;
+  }
   const ready=impact.result==='structure'||impact.target&&!baseImmune(impact.target);
   const gap=interval785(order.budget);
   const due=cp.tileNextAt??0;
@@ -4853,12 +4861,14 @@ function tileFire305(cp,hits){
     cp.windup=null;
     if(!cp.shotsFired&&state.time>=CFG.action-1e-8&&!cp.predictionExpired){
       cp.predictionExpired=true;
-      tacticalFeedback(cp,impact.result==='blocked'?'blocked':'miss',aim);
+      if(!order.occupied)tacticalFeedback(cp,'miss',aim);
     }
     return;
   }
   if(state.time+1e-8<due){
-    if(due-state.time<=.18&&!cp.windup)cp.windup={at:state.elapsed,duration:due-state.time,tx:aim.x,ty:aim.y};
+    const at=impact.result==='graze'?impact.target:aim;
+    if(due-state.time<=.18&&(!cp.windup||cp.windup.tx!==at.x||cp.windup.ty!==at.y))
+      cp.windup={at:state.elapsed,duration:due-state.time,tx:at.x,ty:at.y};
     return;
   }
   cp.tileNextAt=(state.time-due<=BATTLE_STEP+1e-8?due:state.time)+gap;
@@ -7980,7 +7990,12 @@ function settleHits(hits){
     if(target.id&&berthProtection(target))hit.damage*=.5;
     SeasonActives.mitigation(hit,hits);group.push(hit);
     if(hit.damage>0){if(hit.skill){target.impact={at:state.elapsed,sx:source.x,sy:source.y};vfx('hit',target.x,target.y,target.side,target.lane)}
-      else {animateStrike(source,target,counter,hit.aim,hit.result,hit.spread);audio(weaponCue(source,cue,hit.result==='intercept'),source)}}
+      else {
+        // Share the muzzle animation and sound without applying splash passives.
+        const samePulse=hit.result==='intercept'&&source.strike?.at===state.elapsed;
+        animateStrike(source,target,counter,hit.aim,hit.result,hit.spread||samePulse);
+        if(!samePulse)audio(weaponCue(source,cue,hit.result==='intercept'),source);
+      }}
   }
   for(const [target,group] of groups){
     const damage=group.reduce((sum,hit)=>sum+hit.damage,0);
@@ -8151,6 +8166,25 @@ function followAfterSkill(u){
   aim.to=tilePosition(enemy);aim.occupied=true;aim.followWindow=false;
   order.result=null;u.windup=null;delete order.forecastUntil;
 }
+function fixedTileOutcome(cp,order,occupant,range){
+  const tile=order.to;
+  if(occupant){
+    if(!basicAttackInRange(cp,tile,range)||!basicAttackSight(cp,tile))return {result:'blocked'};
+    // An occupied order always prefers the current occupant. Prediction is
+    // reserved for a tile ordered empty and never attaches to an individual.
+    return {result:!order.occupied&&occupant.id?'predicted':'hit',target:occupant};
+  }
+  const original=order.occupied&&resolveFoe786(cp,{
+    round:state.round,id:order.originalId,deployment:order.originalDeployment,serial:order.originalSerial
+  });
+  if(original&&(original.escapeRound===state.round||!basicAttackInRange(cp,original,range)))
+    return {result:'evade',target:original};
+  // The departing enemy can step between us and the original tile. It
+  // cannot be its own screen. Cover on either ray still blocks a graze.
+  if(!basicAttackInRange(cp,tile,range)||!basicAttackSight(cp,tile,false,null,cp,original)||
+     original&&!basicAttackSight(cp,original))return {result:'blocked'};
+  return original?{result:'graze',target:original}:{result:'miss'};
+}
 function resolveTile(cp,order=cp.pursuitAim||cp.order){
   if(order.structure==='carrier'){
     if(order.siegeRound!=null&&(order.siegeRound!==state.round||dist(cp,order.expected)||
@@ -8166,11 +8200,7 @@ function resolveTile(cp,order=cp.pursuitAim||cp.order){
     return lineOfSight(cp,to,true)?{result:'structure',rock}:{result:'blocked'};
   }
   const occupant=foeAt(cp,to);
-  if(CoriumEnergy.enabled()&&!order.autoAdvance){
-    if(!basicAttackInRange(cp,to,range)||!basicAttackSight(cp,to))return {result:'blocked'};
-    if(!occupant)return {result:'miss'};
-    return {result:order.occupied||!occupant.id?'hit':'predicted',target:occupant};
-  }
+  if(CoriumEnergy.enabled()&&!order.autoAdvance)return fixedTileOutcome(cp,order,occupant,range);
   const old=!occupant&&order.originalId&&state.captains.find(u=>u.live&&u.side!==cp.side&&
     u.id===order.originalId&&u.deployment===order.originalDeployment);
   if(!occupant&&!old&&(order.occupied||order.originalId||cp.shotsFired))return {result:'spent'};
@@ -8194,7 +8224,7 @@ function tacticalFeedback(cp,result,to,target){
   if(cp.order.result===result)return;
   cp.order.result=result;
   globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
-  if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;
+  if(result==='evade'&&target?.id&&target.escapeRound!==state.round)target.evadedAt=state.elapsed;
   if(result==='predicted')audio('predicted',to);
   if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
   if(['miss','blocked','protected'].includes(result))
@@ -8259,15 +8289,15 @@ function orderedStrike(cp,outcome,to,hits,power){
   else strikeTrooper(cp,target,power,hits);
   if(hits.length>n){hits[n].aim=to;hits[n].result=result}
 }
-function findGuardTarget(cp){
+function findGuardTarget(cp,targets){
   if(inHomeBerth(cp))return null;
-  const radius=1; // fixed adjacent eight cells, independent of weapon range
-  const eligible=u=>u&&u.side!==cp.side&&targetAlive(u)&&!baseImmune(u)&&attackDistance(cp,u)>=1&&attackDistance(cp,u)<=radius&&lineOfSight(cp,u);
-  if(eligible(cp.guardFocus))return cp.guardFocus;
   const rank=u=>state.corps?TrooperCorps.rank(cp,u):u.id?0:u.carry>0?1:2;
   let best=null;
   for(const group of [state.captains,state.troops])for(const u of group){
-    if(!eligible(u))continue;
+    if(u.side===cp.side||!targetAlive(u)||baseImmune(u)||attackDistance(cp,u)!==1||!lineOfSight(cp,u))continue;
+    if(targets)targets.push(u);
+    if(u===cp.guardFocus){best=u;continue}
+    if(best&&best===cp.guardFocus)continue;
     if(!best||rank(u)<rank(best)||rank(u)===rank(best)&&(u.id?u.id.localeCompare(best.id)<0:u.serial<best.serial))best=u;
   }
   return best;
@@ -8276,15 +8306,20 @@ function commandIntercepts(hits,units=state.captains){
   if(state.phase!=='action')return;
   for(const cp of units){
     if(!cp.live||CoriumEnergy.enabled()&&(CoriumEnergy.stunned(cp)||cp.autoShotsLeft<=0)||cp.order?.kind!=='guard'||(cp.nextGuardAt!=null&&state.time+1e-8<cp.nextGuardAt))continue;
-    cp.guardFocus=findGuardTarget(cp);
+    const targets=[];
+    cp.guardFocus=findGuardTarget(cp,targets);
     if(!cp.guardFocus)continue;
     const volleys=cp.order.volleys;
-    // Continue throughout the phase; no shot cap and no idle-time banking.
+    // Each pulse spends one attack, regardless of the number of recipients.
     // Keep fractional shot intervals across fixed ticks. Time spent without a target never banks shots.
     const due=cp.nextGuardAt;
     const firedAt=due!=null&&state.time-due<BATTLE_STEP+1e-8?due:state.time;
     cp.intercepts++;if(CoriumEnergy.enabled())cp.autoShotsLeft--;cp.nextGuardAt=firedAt+(CoriumEnergy.enabled()?interval785(volleys):volleyWindow/volleys);
-    orderedStrike(cp,{result:'intercept',target:cp.guardFocus},tilePosition(cp.guardFocus),hits,volleyPower(cp,volleys));
+    if(flashDenies(cp))continue;
+    const power=volleyPower(cp,volleys);
+    orderedStrike(cp,{result:'intercept',target:cp.guardFocus},tilePosition(cp.guardFocus),hits,power);
+    for(const target of targets)if(target!==cp.guardFocus)
+      orderedStrike(cp,{result:'intercept',target},tilePosition(target),hits,power);
   }
 }
 // The current haul/mining itinerary can cross an empty reserved tile. This only
