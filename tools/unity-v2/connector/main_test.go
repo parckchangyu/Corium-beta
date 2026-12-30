@@ -29,11 +29,11 @@ func TestOnlyTrustedSources(t *testing.T) {
 	}
 }
 
-// Windows job uses read-only Actions access. It never launches a player,
+// Native jobs use read-only Actions access. It never launches a player,
 // publishes content, prompts for user credentials, or activates an Editor.
-func TestWindowsHandoff(t *testing.T) {
+func TestNativeHandoff(t *testing.T) {
 	if os.Getenv("CORIUM_TEST_DOWNLOAD") != "1" {
-		t.Skip("only on GitHub Windows")
+		t.Skip("only on GitHub native runners")
 	}
 	rid, err := strconv.ParseInt(os.Getenv("GITHUB_RUN_ID"), 10, 64)
 	if err != nil {
@@ -46,6 +46,17 @@ func TestWindowsHandoff(t *testing.T) {
 	}
 	if _, err = exec.LookPath(c.gh); err != nil {
 		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if i == 1 {
+			if err = c.cli(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		version, e := c.command(c.ctx, "--version").Output()
+		if e != nil || !strings.Contains(string(version), "gh version 2.108.0") {
+			t.Fatal("pinned CLI did not run", e, string(version))
+		}
 	}
 	if err = c.source(run{ID: rid, SHA: current}, t.TempDir()); err != nil {
 		t.Fatal(err)

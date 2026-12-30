@@ -367,6 +367,10 @@ func packWeb(webRoot, outputZip string) (err error) {
 			return e
 		}
 		name := filepath.ToSlash(rel)
+		// Finder may write metadata if a build folder is open. Never include it.
+		if d.Name() == ".DS_Store" && d.Type().IsRegular() {
+			return nil
+		}
 		if !archivePath(name, false) || d.Type()&(os.ModeSymlink|os.ModeIrregular) != 0 {
 			return fmt.Errorf("unsafe player entry %q", name)
 		}

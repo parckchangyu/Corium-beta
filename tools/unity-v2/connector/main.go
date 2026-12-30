@@ -31,7 +31,7 @@ const (
 	deliveryYML = "unity-deploy.yml"
 	sourceName  = "corium-unity-2.000-source"
 	projectZip  = "CORIUM-Unity-2.000.zip"
-	liveURL     = "https://parckchangyu.github.io/Corium-beta/unity-beta/"
+	liveURL     = "https://parckchangyu.github.io/Corium-beta/"
 	cliURL      = "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_windows_amd64.zip"
 	cliDigest   = "fbf16c540c4c167fd0b55da15e52cd62ee47a36bdb54e3092583699eff301ef7"
 )
@@ -117,12 +117,16 @@ func (c *client) login() error {
 func (c *client) cli() error {
 	// Use an exact portable CLI build. Verify the archive every launch and
 	// extract only its named executable, never arbitrary entries into PATH.
-	zipPath := filepath.Join(c.root, "gh-2.108.0.zip")
-	if hash, _ := fileDigest(zipPath); hash != cliDigest {
+	pkg, err := packageFor(runtime.GOOS, runtime.GOARCH)
+	if err != nil {
+		return err
+	}
+	zipPath := filepath.Join(c.root, pkg.cache)
+	if hash, _ := fileDigest(zipPath); hash != pkg.digest {
 		say("공식 GitHub CLI 준비 중")
 		ctx, stop := context.WithTimeout(c.ctx, 4*time.Minute)
 		defer stop()
-		req, err := http.NewRequestWithContext(ctx, "GET", cliURL, nil)
+		req, err := http.NewRequestWithContext(ctx, "GET", pkg.url, nil)
 		if err != nil {
 			return err
 		}
@@ -144,7 +148,7 @@ func (c *client) cli() error {
 		if err != nil || closeErr != nil {
 			return errors.New("CLI 저장 오류")
 		}
-		if hash, _ := fileDigest(file.Name()); hash != cliDigest {
+		if hash, _ := fileDigest(file.Name()); hash != pkg.digest {
 			return errors.New("공식 GitHub CLI 파일의 검증값과 다릅니다")
 		}
 		if err = os.Rename(file.Name(), zipPath); err != nil {
@@ -156,20 +160,31 @@ func (c *client) cli() error {
 		return err
 	}
 	defer zr.Close()
-	stream, err := zr.Open("bin/gh.exe")
+	stream, err := zr.Open(pkg.member)
 	if err != nil {
 		return err
 	}
 	defer stream.Close()
-	c.gh = filepath.Join(c.root, "gh-2.108.0.exe")
+	c.gh = filepath.Join(c.root, pkg.program)
 	binary, err := io.ReadAll(stream)
 	if err != nil {
 		return err
 	}
-	if err = os.WriteFile(c.gh, binary, 0700); err != nil {
+	// Always install a fresh inode. In-place overwrites of signed Mach-O
+	// executables can leave stale signing state in the kernel.
+	tmp, err := os.CreateTemp(c.root, "gh-*.tmp")
+	if err != nil {
 		return err
 	}
-	return nil
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(binary)
+	if err == nil {
+		err = tmp.Chmod(0700)
+	}
+	if err = errors.Join(err, tmp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), c.gh)
 }
 func (c *client) head() (string, error) {
 	var ref struct{ Object struct{ SHA string } }
@@ -294,6 +309,9 @@ func (c *client) build(temp string) error {
 	return packWeb(filepath.Join(project, "Build-Web"), filepath.Join(temp, "corium-web.zip"))
 }
 func (c *client) process(r run) error {
+	if c.alreadyLive(r) {
+		return nil
+	}
 	temp, err := os.MkdirTemp(c.root, "web-")
 	if err != nil {
 		return err
@@ -324,6 +342,9 @@ func (c *client) process(r run) error {
 	if head, e := c.head(); e != nil || head != r.SHA {
 		return errors.New("새 소스가 있습니다. 이전 빌드는 보내지 않습니다")
 	}
+	if c.alreadyLive(r) {
+		return nil
+	}
 	name := filepath.Join(temp, "corium-web.zip")
 	hash, err := fileDigest(name)
 	if err != nil {
@@ -342,7 +363,7 @@ func (c *client) process(r run) error {
 	return c.wait(ticket)
 }
 func (c *client) wait(ticket string) error {
-	timeout := time.NewTimer(38 * time.Minute)
+	timeout := time.NewTimer(90 * time.Minute)
 	defer timeout.Stop()
 	for {
 		select {
@@ -371,33 +392,10 @@ func (c *client) wait(ticket string) error {
 	}
 }
 func (c *client) loop() error {
-	if runtime.GOOS != "windows" {
-		return errors.New("Windows 64비트에서 실행하세요")
-	}
-	for _, v := range []string{"6000.6.12f1", "6000.3.30f1"} {
-		dir := filepath.Join(os.Getenv("ProgramFiles"), "Unity", "Hub", "Editor", v, "Editor")
-		exe := filepath.Join(dir, "Unity.exe")
-		if stat, err := os.Stat(exe); err != nil || !stat.Mode().IsRegular() {
-			continue
-		}
-		if module, err := os.Stat(filepath.Join(dir, "Data", "PlaybackEngines", "WebGLSupport")); err == nil && module.IsDir() {
-			c.editor = exe
-			c.version = v
-			break
-		}
-	}
-	if c.editor == "" {
-		return errors.New("Unity Hub에서 6000.6.12f1 또는 6000.3.30f1과 Web Build Support를 설치하세요")
-	}
-	base := os.Getenv("LOCALAPPDATA")
-	if base == "" || !filepath.IsAbs(base) {
-		return errors.New("Windows 로컬 앱 폴더를 찾을 수 없습니다")
-	}
-	c.root = filepath.Join(base, "CORIUM", "Link")
-	if err := os.MkdirAll(c.root, 0700); err != nil {
+	if err := c.setup(); err != nil {
 		return err
 	}
-	say("CORIUM 2.000 · Windows · Unity %s\n  %s / %s\n  이 창을 열어 두면 소유자가 올린 검증된 프로젝트만 빌드하고 베타에 자동 배포합니다.\n  종료는 Ctrl+C · 관리자 권한 불필요 · 빌드 로그는 PC에만 보관합니다.", c.version, repo, branch)
+	say("CORIUM Link · %s/%s · Unity %s\n  %s / %s\n  이 창을 열어 두면 소유자가 올린 검증된 프로젝트만 빌드하고 베타에 자동 배포합니다.\n  종료는 Ctrl+C · 관리자 권한 불필요 · 빌드 로그는 이 컴퓨터에만 보관합니다.", runtime.GOOS, runtime.GOARCH, c.version, repo, branch)
 	if err := c.cli(); err != nil {
 		return err
 	}
@@ -443,6 +441,22 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	c := client{ctx: ctx}
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Printf("CORIUM Link 1.1 · %s/%s\n", runtime.GOOS, runtime.GOARCH)
+		return
+	}
+	if len(os.Args) == 2 && os.Args[1] == "--check" {
+		if err := c.setup(); err != nil {
+			say("설치 확인 실패 · %v", err)
+			os.Exit(1)
+		}
+		say("Unity %s · Web Build Support 확인 · %s", c.version, c.editor)
+		return
+	}
+	if len(os.Args) > 1 {
+		fmt.Fprintln(os.Stderr, "Corium-Link [--check | --version]")
+		os.Exit(2)
+	}
 	if err := c.loop(); err != nil {
 		say("연결 오류 · %v", err)
 		if runtime.GOOS == "windows" {

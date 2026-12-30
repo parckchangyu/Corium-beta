@@ -60,10 +60,8 @@ func TestSourceNames(t *testing.T) {
 	}
 }
 
-func TestPackWeb(t *testing.T) {
-	dir := t.TempDir()
-	root := filepath.Join(dir, "Build-Web")
-	out := filepath.Join(dir, "player.zip")
+func webFixture(t *testing.T, root string) func(string, string) {
+	t.Helper()
 	put := func(name, data string) {
 		p := filepath.Join(root, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
@@ -101,6 +99,15 @@ func TestPackWeb(t *testing.T) {
 			}
 		}
 	}
+	put("Build/.DS_Store", "finder metadata")
+	return put
+}
+
+func TestPackWeb(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "Build-Web")
+	out := filepath.Join(dir, "player.zip")
+	put := webFixture(t, root)
 	if err := packWeb(root, out); err != nil {
 		t.Fatal(err)
 	}
