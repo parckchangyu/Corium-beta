@@ -1553,6 +1553,7 @@ function orderChevron(g,a,b,s,attack){
           commandVisualReport.guardCells.push({x:tile.x,y:tile.y});
         }
       }
+      globalThis.CoriumIntel?.ranges(g,e,current,tileLine);
       globalThis.DockWatch?.draw(g,e,current);
       companyHints(g,e,current,selection);
       if(current.phase==='command')for(const cp of current.captains){
@@ -1646,6 +1647,7 @@ function orderChevron(g,a,b,s,attack){
 
       edgeLight(g,e,current,time,w,h);
       commandMarks(g,e,current,time);
+      globalThis.CoriumIntel?.shipments(g,e,current,w,h);
       fieldSignals.draw(g,e,current,time,selection,w,h);globalThis.CoriumVitals.draw(g,e,current,time,w,h);
       if(typeof CaptainHUD!=='undefined')CaptainHUD.paint(g,e,current,time,tileLine,pose);
       // Environment effects are native 3D meshes in CoriumThree.

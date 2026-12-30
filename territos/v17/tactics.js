@@ -669,6 +669,7 @@ const EnergyHUD=(()=>{
   function orderLine(dock,u,scene){
     let line=dock.querySelector('.orderStrip');
     const planning=scene.phase==='command';
+    if(u.side){line?.remove();return}
     const keys=u.commands||[],key=keys[0],goal=u.order;
     if(!planning||!u.live||u.side||u.mode||scene.winner!=null||!key&&!inOrderBerth(u)){
       line?.remove();return;
@@ -1047,6 +1048,7 @@ function updateScoreReadouts(final=false){
 }
 function updateHUD(){
   globalThis.CoriumFeed.observe(state);
+  globalThis.CoriumIntel?.observe(state);
   globalThis.DockWatch?.refresh(state);
   if(!state||state.settlingCommand)return;if(selection&&!selection.live)hidePanels();updateSlots();
   const action=state.phase==='action';
@@ -1607,6 +1609,7 @@ function syncCaptain(){
   const cp=selection;
   if(!cp?.live){hidePanels();return}
   const m=$('modal'),rank=m.querySelector('[data-battle-level]');if(!rank)return;
+  if(cp.side)globalThis.CoriumIntel?.sync(m,cp);
   const value='Lv. '+(cp.battleLevel||1);
   if(rank.textContent!==value)rank.textContent=value;
   const first=state.phase==='action'?(cp.actionIndex||0):0;
@@ -1670,7 +1673,7 @@ function renderCaptain(){
   modal.querySelector('.commandName').insertAdjacentHTML('beforebegin',`<button type="button" class="commandPortrait" aria-haspopup="dialog" aria-label="${cp.name} 토큰 살펴보기"><img alt="" draggable="false" src="${PortraitArt.url(cp.id)}"></button>`);
   if(EnergyHUD.active()){
     const attack=modal.querySelector('[data-mode=attack]');
-    attack.querySelector('span').textContent=cp.order?.siegeRound!=null||!cp.side&&siegeOrigin785(cp)?'포격':'공격';
+    attack.querySelector('span').textContent=!cp.side&&(cp.order?.siegeRound!=null||siegeOrigin785(cp))?'포격':'공격';
     attack.setAttribute('aria-label','공격');
     attack.setAttribute('aria-description',attack.querySelector('span').textContent==='포격'?'도착 후 적 캐리어 포격':'현재 위치에서 공격 · 빈칸은 적 진입 대기');
     const move=modal.querySelector('[data-mode=move]');
@@ -1714,7 +1717,7 @@ function renderCaptain(){
   };
   for(const b of modal.querySelectorAll('[data-mode]')){
     const move=b.dataset.mode==='move',guard=b.dataset.mode==='guard';
-    const ordered=move?(cp.route.length||cp.holdOrdered):cp.order?.kind===(guard?'guard':'attack');
+    const ordered=editable&&(move?(cp.route.length||cp.holdOrdered):cp.order?.kind===(guard?'guard':'attack'));
     if(editable&&ordered){
       b.title='예약 취소';b.dataset.clear=b.dataset.mode;
       b.setAttribute('aria-description','다시 탭해 예약 취소');
