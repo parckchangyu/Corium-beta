@@ -57,10 +57,11 @@ jq -n --arg source "$SOURCE_SHA" --argjson run "$RUN" --arg editor "$EDITOR" \
     '{version:"2.000", $source, $run, $editor}' > unity-beta/revision.json
 
 bash "$here/pack.sh"
+version=$(jq -er .version release.json)
 git add -A
 if ! git diff --cached --quiet; then
     git -c user.name='CORIUM BETA' -c user.email='corium-dev@users.noreply.github.com' \
-        commit -q -m "CORIUM 2.000 · Unity and friends from $SOURCE_SHA (run $RUN)"
+        commit -q -m "CORIUM $version · Unity and friends from $SOURCE_SHA (run $RUN)"
 fi
 
 # Never push an obsolete build. A concurrent gh-pages update must reject
@@ -90,7 +91,7 @@ for attempt in {1..90}; do
             curl -fsS --max-time 90 "$1/$file" -o "$local_copy"
             cmp "$file" "$local_copy"
         ' verify "$base" "$scratch"; then
-            printf 'Verified CORIUM Unity 2.000 at %s/ (run %s, source %s)\n' "$base" "$RUN" "$SOURCE_SHA" |
+            printf 'Verified CORIUM Unity %s at %s/ (run %s, source %s)\n' "$version" "$base" "$RUN" "$SOURCE_SHA" |
                 tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
             exit 0
         fi

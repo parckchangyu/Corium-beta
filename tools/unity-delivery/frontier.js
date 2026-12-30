@@ -149,31 +149,42 @@
       const block=hash(k,5),joint=hash(k,16)>.71,indent=joint?.06+block*.099:0;
       // A natural flat shelf under either carrier, independent of occupancy.
       const t=max(0,min(1,(.64-Math.abs(u))*3.85)),apron=t*t*(3-2*t);
-      const crown=5.32+.051*shape+.126*block+.22*apron;
-      const h=mul*(1.06+.057*shape+.071*hash(k,6));
-      const bowl=.07*shape+.08*(hash(k,7)-.5);
-      const foot=crown-.062-indent+.19*hash(k,1);
+      // The four sections share watertight corners, not a common profile.
+      // Sheltered coves, stepped ore, hanging banks and basalt pipes.
+      const w=k*4*PI/count;
+      const fold=sin(w*4+stage*1.26)+.47*cos(w*12+stage);
+      const column=hash(floor(k/2)*2,14);
+      const crest=[.114*fold,.065*fold,.135*fold,.047*fold+.08*column][region];
+      const crown=5.328+crest+.052*shape+.122*block+.174*apron;
+      const h=min(1.514,max(1.046,mul*(1.06+.069*shape+.094*hash(k,6))
+        +[.036*fold,.071*fold,.038*fold,.28*(column-.36)][region]));
+      const bowl=.066*shape+.064*(hash(k,7)-.5)+.026*fold;
+      const shelf=[-.097-.082*fold,.055+.107*fold,-.15+.09*fold,.21*(column-.29)][region];
+      const foot=crown+shelf-.042-indent+.22*hash(k,1);
       const p=(r,y,s=0)=>{
         r=max(5.022,r);const a=5.37*u+(r-5.37)*u**9+s*(1-Math.abs(u)),b=r;
         return [[b,y,a],[-a,y,b],[-b,y,-a],[a,y,-b]][edge];
       };
-      const lean=.115*sin(k*PI*10/count+stage);
+      const lean=(region===3?.032:.096)*sin(k*PI*10/count+stage);
       const jag=hash(k,3),wet=hash(k,8);
-      const rib=1.02-.42*joint+.2*block;
+      const rib=.978-.347*joint+.18*block;
+      const ridgeOut=[-.048,.168,-.035,.032][region]*(1.+.46*fold);
+      const capDepth=region===2?.094*hash(k,6):region===3?.128*column:0.;
+      const moss=region===2?blend(cap,bed,.34*block):ridge;
       // Each entry stores a shared rock vertex, pigment and occlusion.
       columns.push([
         [p(crown-.202,0),cap,.91+.2*jag],
         [p(crown-.053,-.018-.036*jag),lip,.89+.18*wet],
-        [p(crown,-.117-.081*wet),blend(lip,bed,.52),1.04],
-        [p(crown-.037-indent*.42,-.206-.06*jag),recess,.89],
-        [p(crown+.014-indent,-.316+bowl*.6),ridge,rib*1.1],
-        [p(foot+.055,-.55+bowl,lean),bed,rib],
-        [p(foot+.067,-.625+bowl,lean),blend(bed,ridge,.61),rib*.92],
-        [p(foot-.038,-.71+bowl,lean),recess,rib],
-        [p(foot,-.84+bowl,lean*.73),bed,rib*.79],
+        [p(crown,-.113-.073*wet-capDepth),blend(lip,bed,region===3?.806:.53),1.04],
+        [p(crown-.037-indent*.42,-.231-.046*jag-capDepth*.87),recess,.89],
+        [p(crown+.014-indent,-.362+bowl*.58-capDepth*.51),moss,rib*1.1],
+        [p(foot+.055+ridgeOut,-.54+bowl*.77,lean),bed,rib],
+        [p(foot+.067+ridgeOut,-.627+bowl*.83,lean),blend(bed,ridge,.61),rib*.92],
+        [p(foot-.038,-.715+bowl*.77,lean),recess,rib],
+        [p(foot,-.842+bowl*.5,lean*.73),bed,rib*.79],
         [p(foot+.034,-h+.124,lean*.57),base,.87],
         [p(foot+.085,-h+.036,lean*.48),blend(base,light,wet*.35),.98],
-        [p(foot+.172,-h,lean*.42),base,.66]
+        [p(foot+.175+.093*wet,-h,lean*.42),base,.66]
       ]);
     }
     function face(edge,a,b,c,shade){
@@ -402,15 +413,23 @@
         if(district<.5){
           float breaker=smoothstep(.7,1.,.65*tide+.55*rock);
           stone+=vec3(.014,.31,.34)*band*(.38+.83*tide);
-          stone+=vec3(.47,.59,.54)*breaker*band*band;
+          stone+=vec3(.49,.68,.64)*breaker*band*band;
+          float kelp=smoothstep(.53,.84,rock+.18*sin(8.43*w)-d*.37);
+          stone=mix(stone,vec3(.191,.323,.18)*(.51+.72*rock),.53*kelp);
+          float spray=1.-smoothstep(.014,.087,abs(d-.982-.09*tide-.078*rock));
+          stone+=vec3(.31,.65,.63)*spray*breaker;
         }else if(district<1.5){
           float ore=smoothstep(.52,.82,rock)*smoothstep(.28,.64,d);
-          stone+=vec3(.17,.083,.037)*stratum*(.42+ore);
+          float seam=.5+.5*sin(51.*d+1.83*w+6.*rock+2.1*sin(w*1.7));
+          stone*=.87+.183*seam;
+          stone+=vec3(.21,.113,.053)*stratum*(.42+ore);
           stone+=vec3(.12,.41,.45)*ore*stratum*(.75+.25*tide);
         }else if(district<2.5){
           float hanging=sin(13.8*w+.74*sin(4.8*d+w*2.2));
           float moss=smoothstep(.22,.75,rock+.18*hanging-d*.67);
-          stone=mix(stone,vec3(.23,.42,.126)*(.67+rock),.74*moss);
+          float root=smoothstep(.905,.99,hanging)*(1.-smoothstep(.23,.81,d+.23*sin(3.8*w)));
+          stone=mix(stone,vec3(.24,.432,.115)*(.64+rock),.82*moss);
+          stone=mix(stone,vec3(.144,.193,.062)+vec3(.08,.13,.02)*rock,.68*root);
           stone+=bounce*band*(.58+.39*tide);
         }else{
           float fire=smoothstep(.45,.82,rock+.21*tide)*smoothstep(.25,.91,d);
@@ -468,7 +487,9 @@
     const uniforms={district:{value:floor((e.stage-1)/5)},mineral:{value:mineral},bounce:{value:bounce},clock:{value:0},parallax:{value:new T.Vector2()},
       hullA:{value:new T.Vector4()},hullB:{value:new T.Vector4()},
       keelA:{value:new T.Vector2()},keelB:{value:new T.Vector2()}};
-    const mat=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
+    const mat=new T.ShaderMaterial({uniforms,
+      vertexShader:globalThis.CoriumLandmarks?.vertex?.(vertexShader)??vertexShader,
+      fragmentShader:globalThis.CoriumLandmarks?.fragment?.(fragmentShader)??fragmentShader,
       transparent:true,side:T.DoubleSide,forceSinglePass:true,toneMapped:false});
     const mesh=ownMesh(i.ground,geometry,mat);
     mesh.name='CORIUM / outer relief';

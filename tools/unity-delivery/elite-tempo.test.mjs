@@ -36,7 +36,7 @@ for(const mode of ['attack','auto','guard'])test(mode+' fires the same U10 magaz
   const budget=33,damage=151/budget*(mode==='guard'?.3:1);
   const interval=30/budget/1.5,origin=mode==='attack'?0:.05;
   assert.equal(shooter.autoShotsLeft,budget);
-  let count=0,hp=target.curhp;
+  let count=0,hp=target.curhp,lastShot=0;
   for(let tick=0;tick<600&&s.phase==='action';tick++){
     step(.05);
     const shots=mode==='guard'?shooter.intercepts:shooter.shotsFired;
@@ -45,13 +45,15 @@ for(const mode of ['attack','auto','guard'])test(mode+' fires the same U10 magaz
     const due=Math.max(.05,origin+count*interval);
     assert.ok(s.elapsed+1e-8>=due&&s.elapsed<due+.05+1e-8,mode+' shot '+shots+' at '+s.elapsed);
     close(hp-target.curhp,damage);
+    lastShot=s.elapsed;
     hp=target.curhp;
     count++;
   }
   assert.equal(count,budget);
   assert.equal(shooter.autoShotsLeft,0);
   assert.equal(s.phase,'command');
-  assert.ok(s.elapsed<20);
+  assert.ok(lastShot<20);
+  close(s.elapsed,30);
 });
 
 test('pursuit keeps four 2/3-second strides without adding a partial tick to every step',()=>{
@@ -64,7 +66,7 @@ test('pursuit keeps four 2/3-second strides without adding a partial tick to eve
   target.x=9;
   assert.ok(act(0,{type:'pursue',id:runner.id,deployment:runner.deployment}));
   let strides=0;
-  for(let i=0;i<60&&s.phase==='action';i++){
+  for(let i=0;i<55;i++){
     step(.05);
     if(runner.x===1+strides)continue;
     assert.equal(runner.x,2+strides);
@@ -74,8 +76,12 @@ test('pursuit keeps four 2/3-second strides without adding a partial tick to eve
   }
   assert.equal(strides,4);
   assert.equal(runner.autoMoveLeft,0);
-  assert.equal(s.phase,'command');
+  assert.equal(s.phase,'action');
   close(s.elapsed,2.8);
+  close(runner.stepAt+runner.stepDuration,.1+4*2/3);
+  step(27.2);
+  assert.equal(s.phase,'command');
+  close(s.elapsed,30);
 });
 
 test('troopers keep their one-second stride and staggered fire during an elite patrol',()=>{

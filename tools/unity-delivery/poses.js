@@ -116,17 +116,25 @@ globalThis.CoriumStagePoses=(()=>{
     const dt=prior?time-prior.time:0;
     const flow=prior&&dt>0&&dt<.115&&view.round===prior.round&&!prior.planning&&!planning;
     const current=new Map();
+    const bodyTime=time+(planning?(globalThis.CoriumPoseClock?.frame(view)||0):0);
     const airDt=prior?Math.min(.1,Math.max(0,air-prior.air)):0;
     const amount=prior?.rest??0;
     const rest=planning?Math.min(1,amount+airDt*4.8):Math.max(0,amount-airDt*6);
+    const effects=rest>0&&globalThis.CoriumEffects?.forScene(view);
+    function age(event){
+      if(event==null)return Infinity;
+      // Remember which contacts have already played even if the first
+      // action tick shares the last command tick's timestamp.
+      const shift=effects?effects.offset(event):0;
+      return bodyTime-(event.at??event)+(planning?0:shift);
+    }
     const hold=prior&&prior.planning===planning&&prior.round===view.round&&
       (view.pause||dt===0&&air===prior.air);
     for(const v of rows){
       if(v.member===-2)continue;
       const key=v.side+'/'+v.serial+'/'+v.member+'/'+(v.id||'');
       const last=flow&&prior.rows.get(key),q=v.joints;
-      // A command never advances a step, cast, hand strike or reaction.
-      // Only the chest and gaze of a living, resting model can move.
+      // A true pause holds every channel. Planning can finish the previous clip.
       const fixed=hold&&prior.rows.get(key);
       if(fixed&&fixed.x===v.x&&fixed.y===v.y&&fixed.scale===v.scale&&
           fixed.joints?.length===q?.length){
@@ -140,10 +148,15 @@ globalThis.CoriumStagePoses=(()=>{
           view.captains?.find(u=>u.side===v.side&&u.deployment===v.serial&&u.id===v.id):
           view.troops?.find(u=>u.side===v.side&&u.serial===v.serial);
         const unit=v.member<0?owner:owner?.members?.find(m=>m?.index===v.member)??owner?.members?.[v.member];
-        if(owner&&unit&&owner.live!==false&&!owner.windup&&
-           (unit.curhp??unit.hp??1)>0&&time-(unit.strike?.at??-10)>.46&&
-           time-(owner.impact?.at??-10)>.36&&time-(owner.stepAt??-10)>=(owner.stepDuration||0))
-          atRest(v,air,rest*rest*(3-2*rest));
+        if(owner&&unit&&owner.live!==false&&(planning||!owner.windup)&&(unit.curhp??unit.hp??1)>0){
+          // A member can be hit independently of its squad. Blend breath
+          // in after its last contact rather than snapping to full weight
+          // at the end of the clip. Retain that age through a quick ready.
+          const quiet=Math.min(age(unit.strike)-.46,age(unit.impact)-.36,age(owner.impact)-.36,
+            age(owner.stepAt)-(owner.stepDuration||0));
+          const weight=Math.min(rest,quiet/.15);
+          if(weight>0)atRest(v,air,weight*weight*(3-2*weight));
+        }
       }
       if(last&&Math.abs(v.x-last.x)+Math.abs(v.y-last.y)<.65&&
           !v.lift&&!last.lift&&Math.abs(v.scale-last.scale)<.06){

@@ -40,6 +40,34 @@ test('planning ages only existing visual cues, including reconciling a remote sn
   assert.ok(pass.forScene(online).age({at:3.05},3.05)===0);
 });
 
+test('native marks expire without rewinding on quick ready, delayed ready or a full command',()=>{
+  for(const wait of [0,.05,.125,.30,.675,1,10,30]){
+    const s=fixture(),pass=effectClock(),edge=s.elapsed;
+    let prev=edge;
+    const expired=new Set();
+    function check(){
+      const clock=pass.forScene(s).nativeClock(s.elapsed);
+      assert.ok(clock>=prev&&clock>=s.elapsed&&clock<=s.elapsed+.7);
+      for(const life of [.105,.128,.205,.32,.45,.67]){
+        if(clock>=edge-.014+life)expired.add(life);
+        else assert.ok(!expired.has(life),'resumed native effect replayed');
+      }
+      prev=clock;
+    }
+    for(let i=0;i<=30;i++){s.left=30-wait*i/30;check()}
+    s.pause=true;
+    assert.equal(pass.forScene(s).nativeClock(edge),prev);
+    s.pause=false;s.phase='action';s.left=15;
+    for(let i=0;i<=80;i++){
+      s.elapsed=edge+i/60;check();
+      if(i>=60)assert.equal(prev,s.elapsed);
+    }
+    assert.equal(expired.size,6);
+  }
+  const intro={...fixture(),elapsed:0,round:1,left:12};
+  assert.equal(effectClock().forScene(intro).nativeClock(0),0);
+});
+
 test('the actual canvas drops -3, +7, strikes, shells and skill tails without restarting old effects',()=>{
   const s=fixture(),u={side:0,id:'U01',x:3,y:4,live:true,entryAt:1,impact:{at:3,loss:3}},
     v={side:1,x:4,y:4,hp:90,healedAt:3,members:[{hp:40},{hp:50,strike:null}]};

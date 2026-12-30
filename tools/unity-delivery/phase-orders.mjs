@@ -1,5 +1,5 @@
 import {lockCoast} from './coast.mjs';
-import {actionEnd} from './action-end.mjs';
+import {actionEnd,closeManualSkills} from './action-end.mjs';
 import {readyRules,readyHud} from './ready.mjs';
 import {installReturnMarch} from './return-march.mjs';
 import {lockedOrders,stopSkillTravel} from './locked-orders.mjs';
@@ -302,7 +302,7 @@ function allowSiteFire(body){
 }
 
 export async function enablePhaseOrders(root){
-  const files=['campaign-study.js','territos/battle-v15.js','territos/v17/tactics.js','beta-portal.js','territos/factions/actives.js','territos/v17/environment.js'];
+  const files=['campaign-study.js','territos/battle-v15.js','territos/v17/tactics.js','beta-portal.js','territos/factions/actives.js','territos/v17/environment.js','territos/factions/abilities.js'];
   const original=await Promise.all(files.map(path=>readFile(join(root,path),'utf8')));
   const revise=body=>{
     const base=improveCombatAI(recoverMiners(setBattleTempo(rules(body))));
@@ -358,6 +358,8 @@ export async function enablePhaseOrders(root){
           !goal?.occupied&&bonus>1?'엘리트 적중 시 '+bonus+'배':
           goal?.to&&foeAt(u,goal.to)?'지정 칸 고정':'적 진입 대기');`);
   hud=edit(hud,"'엘리트 적중 시 '+bonus","'예측 적중 시 '+bonus");
-  const updated=[worker,revise(original[1]),readyHud(tileOutcomeFeed(hud)),portal,stopSkillTravel(original[4]),lockCoast(original[5])];
+  hud=edit(hud,"const phaseName=action?(EnergyHUD.active()||live?'액션':state.actionMinimum?'경계':'스킬 대응'):'커맨드';",
+    "const phaseName=action?(!remaining&&state.left<=1e-8?'행동 마무리':EnergyHUD.active()||live?'액션':state.actionMinimum?'경계':'스킬 대응'):'커맨드';");
+  const updated=[worker,revise(original[1]),readyHud(tileOutcomeFeed(hud)),portal,stopSkillTravel(original[4]),lockCoast(original[5]),closeManualSkills(original[6])];
   for(let i=0;i<files.length;i++)if(original[i]!==updated[i])await writeFile(join(root,files[i]),updated[i]);
 }

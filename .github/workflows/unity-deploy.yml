@@ -174,7 +174,7 @@ jobs:
           bash tools/unity-delivery/pack.sh
           git -C pages add -A
           if ! git -C pages diff --cached --quiet; then
-            git -C pages -c user.name='CORIUM BETA' -c user.email='corium-dev@users.noreply.github.com' commit -m "CORIUM 2.000 · Unity and friends at canonical URL ($GITHUB_SHA)"
+            git -C pages -c user.name='CORIUM BETA' -c user.email='corium-dev@users.noreply.github.com' commit -m "CORIUM $(jq -er .version pages/release.json) · Unity and friends at canonical URL ($GITHUB_SHA)"
             git -C pages push origin HEAD:gh-pages
             gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
           fi

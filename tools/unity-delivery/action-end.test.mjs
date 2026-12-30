@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import test from 'node:test';
 import {createEngine} from '../lab/beta/friends/engine.mjs';
+import {beforeActionEnd} from './test-support.mjs';
 
 const source=readFileSync(join(process.env.CORIUM_PLAYER||'.','campaign-study.js'),'utf8');
 const players=[0,1].map(()=>({faction:'union',captain:'U06',
@@ -24,25 +25,32 @@ function room({troops=false}={}){
     for(const side of [0,1])assert.ok(e.act(side,{type:'ready',round:s.round,phase:'command'}));
   }
   function nextCommand(round=2){
-    // Sample the boundary itself, without spending time in the next command.
-    for(let i=0;i<20&&s.phase==='action';i++)e.step(.05);
+    // These scenarios have no pending work at 30 s.
+    beforeActionEnd(e);
+    e.step(.05);
     assert.deepEqual([s.phase,s.round,s.left,s.winner],['command',round,30,null]);
+    assert.ok(Math.abs(s.elapsed-30)<1e-7);
     assert.deepEqual(s.ready,[false,false]);
     const at=s.elapsed;
     e.step(.5);
     assert.equal(s.elapsed,at);
     assert.ok(Math.abs(s.left-29.5)<1e-8);
   }
-  return {s,step:e.step,elite,order,begin,nextCommand};
+  return {s,step:e.step,act:e.act,elite,order,begin,nextCommand};
 }
 
-test('working squads alone cannot keep an action open or spend the skipped time',()=>{
+test('a completely empty battlefield still gives both seats the full 30 seconds',()=>{
+  const {begin,nextCommand}=room();
+  begin();
+  nextCommand();
+});
+
+test('mining continues for all 30 seconds without any elites on the board',()=>{
   const {s,begin,nextCommand}=room({troops:true});
   assert.ok(s.troops.some(t=>t.hp>0));
   begin();
   nextCommand();
-  assert.ok(s.elapsed<=.05+1e-8);
-  assert.deepEqual(s.deposits,[0,0]);
+  assert.ok(s.deposits.every(n=>n>0));
 });
 
 for(const side of [0,1])test('the last stride on seat '+side+' completes even when the opponent is idle',()=>{
@@ -54,9 +62,10 @@ for(const side of [0,1])test('the last stride on seat '+side+' completes even wh
   assert.equal(s.phase,'action');
   assert.equal(walker.x,3);
   assert.ok(s.elapsed<walker.stepAt+walker.stepDuration);
-  nextCommand();
+  step(.05);
   assert.ok(s.elapsed+1e-8>=walker.stepAt+walker.stepDuration);
-  assert.ok(walker.autoShotsLeft>0,'unused shots with no target must not hold the clock');
+  assert.ok(walker.autoShotsLeft>0);
+  nextCommand();
 });
 
 test('a queued withdrawal resolves before the action closes and a new arrival waits until next round',()=>{
@@ -70,13 +79,14 @@ test('a queued withdrawal resolves before the action closes and a new arrival wa
   step(.65);
   assert.ok(leaving.live);
   assert.equal(s.phase,'action');
-  nextCommand();
+  step(.05);
   assert.equal(leaving.live,false);
+  nextCommand();
   assert.ok(s.hand.includes(leaving.id));
   order(waiting,'move',4,8);
 });
 
-for(const kind of ['attack','guard','auto'])test(kind+' fire resolves the final hit and then releases the action clock',()=>{
+for(const kind of ['attack','guard','auto'])test(kind+' fire resolves the final hit without shortening the action',()=>{
   const {s,step,elite,order,begin,nextCommand}=room();
   const shooter=elite(0,1,6),target=elite(1,2,6,'U04');
   if(kind!=='auto')order(shooter,kind,2,6);
@@ -89,37 +99,40 @@ for(const kind of ['attack','guard','auto'])test(kind+' fire resolves the final 
   assert.equal(shooter.autoShotsLeft,1);
   const hp=target.curhp;
   assert.ok(hp<target.hp);
-  nextCommand();
+  step(.2);
   assert.equal(shooter.autoShotsLeft,0);
   assert.ok(target.curhp<hp);
+  nextCommand();
 });
 
-test('an empty prediction settles as a miss and a distant guard does not wait for a target',()=>{
+test('an empty prediction stays open until timeout, while a distant guard spends no shots',()=>{
   const {step,elite,order,begin,nextCommand}=room();
   const shooter=elite(0,1,6),sentry=elite(1,7,6);
   order(shooter,'attack',2,6);
   order(sentry,'guard');
   const tile=shooter.order;
   begin();
-  step(.05);
+  step(29.95);
+  assert.equal(tile.result,undefined);
+  nextCommand();
   assert.equal(tile.result,'miss');
   assert.equal(shooter.shotsFired,0);
   assert.equal(sentry.intercepts,0);
-  nextCommand();
 });
 
-test('contact loss offers one short pursuit window without renewing it every tick',()=>{
-  const {s,step,elite,begin,nextCommand}=room();
+test('pursuit is still available long after contact loss during the same action',()=>{
+  const {s,step,act,elite,begin,nextCommand}=room();
   const shooter=elite(0,1,6),target=elite(1,2,6,'U04');
   begin();
   target.autoShotsLeft=0;
   step(.05);
   assert.equal(shooter.shotsFired,1);
   target.x=7;
-  step(.65);
+  step(5);
   assert.equal(s.phase,'action');
-  step(.05);
-  assert.equal(s.phase,'command');
+  assert.ok(act(0,{type:'pursue',id:shooter.id,deployment:shooter.deployment}));
+  step(1);
+  assert.ok(shooter.x>1);
   nextCommand();
 });
 
@@ -133,10 +146,11 @@ test('a queued energy skill still casts when both normal attack budgets are empt
   assert.equal(s.phase,'action');
   assert.equal(s.castQueue[0]?.unit,caster);
   assert.equal(target.curhp,target.hp);
-  nextCommand();
+  step(1);
   assert.equal(caster.energyPulse?.id,'PU10');
   assert.ok(target.curhp<target.hp);
   assert.equal(s.castQueue.length,0);
+  nextCommand();
 });
 
 test('the last hull hit waits for the carrier countershot against the elite',()=>{
@@ -150,8 +164,9 @@ test('the last hull hit waits for the carrier countershot against the elite',()=
   assert.ok(s.carrierHP[1]<hull);
   assert.equal(shooter.autoShotsLeft,0);
   assert.equal(shooter.curhp,shooter.hp);
-  nextCommand();
+  step(1);
   assert.equal(shooter.hp-shooter.curhp,6);
+  nextCommand();
 });
 
 test('a final basic hit can fill the energy gauge and trigger a cast on the following tick',()=>{
@@ -166,12 +181,13 @@ test('a final basic hit can fill the energy gauge and trigger a cast on the foll
   assert.equal(caster.energy,100);
   assert.equal(s.phase,'action');
   const hp=target.curhp;
-  nextCommand();
+  step(1);
   assert.equal(caster.energyPulse?.id,'PU10');
   assert.ok(target.curhp<hp);
+  nextCommand();
 });
 
-test('Steelwing resolves on an otherwise idle field and the last elite death closes the round',()=>{
+test('Steelwing resolves without ending the action when the last elite dies',()=>{
   const {s,step,elite,order,begin,nextCommand}=room();
   s.round=11;
   const captain=elite(0,1,6,'U06');
@@ -181,12 +197,13 @@ test('Steelwing resolves on an otherwise idle field and the last elite death clo
   assert.equal(s.phase,'action');
   assert.ok(captain.live);
   assert.equal(s.wings.length,1);
-  nextCommand(12);
+  step(.1);
   assert.equal(s.wings.length,0);
   assert.equal(captain.live,false);
+  nextCommand(12);
 });
 
-test('the 30-second ceiling still ends a fight with ammunition left',()=>{
+test('unused ammunition alone does not extend the action past 30 seconds',()=>{
   const {s,step,elite,begin}=room();
   const shooter=elite(0,1,6);
   elite(1,2,6,'U04');
@@ -205,6 +222,8 @@ test('the final empty action scores the match without opening a 51st command',()
   const {s,step,begin}=room();
   s.round=50;
   begin();
-  step(1);
+  step(29.95);
+  assert.deepEqual([s.phase,s.round,s.winner],['action',50,null]);
+  step(.05);
   assert.deepEqual([s.phase,s.round,s.endReason],['ended',50,'round-score-tie']);
 });

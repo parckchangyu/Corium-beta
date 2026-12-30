@@ -23,7 +23,7 @@ function room(script=simulation,id='U15'){
   const battle=script.runInNewContext({self:{},performance,Map,Set,setTimeout(){},clearTimeout(){}});
   const {state:s,makeCaptain,planAttack,phaseAction,tick,BATTLE_STEP,volleyPower,TrooperCorps}=battle;
   s.obstacles=[];s.environment.rocks=[];s.corium=[2000,2000];
-  s.missionStats={guard:0,predictions:0};
+  s.missionStats={guard:0,predictions:0,origins:new Set(),front:0,safe:0};
   // U15 has no splash or innate damage bonus. The original miner has
   // serial 0 on each seat. It must remain identifiable even after moving.
   const u=makeCaptain(id,0,1,6),t=s.troops.find(v=>v.side===1);
@@ -96,15 +96,20 @@ test('occupied order retains serial zero for a graze, gives priority to replacem
 });
 
 for(const kind of ['blocked','evade','miss'])test(kind+' against a trooper costs no shot or damage',()=>{
-  const {s,u,t,place,aim,begin,step}=room();
+  const {s,u,t,place,aim,begin,step,BATTLE_STEP}=room();
+  u.activeSkills=[]; // A full round can charge a separate skill.
   if(kind!=='miss')place(t,3);
   const order=aim(3),hp=t.hp;
   if(kind==='blocked')s.wallCells.add(62);
   if(kind==='evade')place(t,4);
   begin();
   const rounds=u.autoShotsLeft;
-  // A reservation with no remaining target is finalized at action end.
-  for(let i=0;i<35&&s.phase==='action';i++)step();
+  // A blocked or evaded shot reports at once. An empty reservation remains
+  // valid until the last tick, in case another squad enters its tile.
+  step();
+  assert.equal(order.result,kind==='miss'?undefined:kind);
+  for(let i=1;i<Math.round(30/BATTLE_STEP);i++)step();
+  assert.equal(s.phase,'command');
   assert.equal(order.result,kind);
   assert.equal(t.hp,hp);
   assert.equal(u.autoShotsLeft,rounds);

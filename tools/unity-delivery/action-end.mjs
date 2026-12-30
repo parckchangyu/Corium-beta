@@ -1,54 +1,3 @@
-// Both seats share this predicate. It runs *after* this tick's shots, skill
-// effects, deaths, movement and withdrawals have settled. An empty magazine,
-// perpetual guard order or passive energy regeneration is not an action.
-function canContinueElite(u){
-  if(!u.live||waitingForCommand(u))return false;
-  const cmd=currentCommand(u),m=u.motion;
-  if(u.stepAt!=null&&state.elapsed+1e-8<u.stepAt+u.stepDuration)return true;
-  if(cmd==='move'||cmd==='withdraw'||cmd?.startsWith('skill/')||
-     u.exchangeLeader&&m?.status!=='done')return true;
-  // The last hit may have filled the gauge after this tick's cast pass.
-  // Use exactly the caster's eligibility and targeting, without casting.
-  if(CoriumEnergy.value(u)>=100&&CoriumEnergy.attempt(u,true))return true;
-  if(!(u.autoShotsLeft>0))return false;
-  const beforeEnd=at=>(at??0)<=state.actionDeadline+1e-8;
-  if(cmd==='guard')return beforeEnd(u.nextGuardAt)&&!!findGuardTarget(u);
-  if(cmd==='attack'&&!u.order?.autoAdvance){
-    if(!u.order?.to||u.attackClosed||!beforeEnd(u.tileNextAt))return false;
-    const shot=resolveTile(u,u.order);
-    return shot.result==='structure'||!!(shot.target&&shot.result!=='evade'&&
-      shot.result!=='blocked'&&targetAlive(shot.target)&&!baseImmune(shot.target));
-  }
-  if(cmd||!m||m.status!=='done'||u.rejoining||u.order&&!u.order.autoAdvance||
-     u.commands?.some(k=>k!=='move')||!beforeEnd(m.nextShot))return false;
-  const range=FieldAbilities.stat(u,'rng');
-  if(freeTarget305(u,u,range))return true;
-  if(!u.chase786||!(u.autoMoveLeft>0)||m.freeAimCancelled||!resolveFoe786(u,u.chase786))return false;
-  const occupied=new Set([...state.captains,...state.troops].filter(targetAlive).map(cellKey));
-  return !!freeStep305(u,occupied,range);
-}
-function fieldActionsPending(){
-  if(state.time+1e-8>=CFG.action)return false;
-  // Scripted playback (including the three-second delivery exercise)
-  // owns its observation time. Actual practice matches use normal rules.
-  if(state.matchMode==='tutorial')return true;
-  if(state.castQueue.some(r=>r.unit?.live&&!waitingForCommand(r.unit)&&
-      (r.round==null||r.round===state.round))||state.wings?.length||
-     state.zones?.some(z=>['flash','fuse','bomb','bell','orbital'].includes(z.effect)))return true;
-  if(state.carrierReply?.some((r,side)=>r?.deployment!=null&&state.captains.some(u=>
-       u.live&&u.side!==side&&u.deployment===r.deployment)))return true;
-  if(state.captains.some(canContinueElite)){
-    state.pursuitWindowEnd=null;
-    return true;
-  }
-  // Keep the real-time pursuit button usable on contact loss, once only.
-  // Merely having movement points, a skill cooldown or a troop never waits.
-  if(state.captains.some(canPursue786)){
-    state.pursuitWindowEnd??=state.time+.65;
-    if(state.time+1e-8<state.pursuitWindowEnd)return true;
-  }
-  return false;
-}
 function settlePredictions(){
   for(const u of state.captains){
     if(!u.live||waitingForCommand(u)||u.shotsFired||u.predictionExpired||
@@ -60,9 +9,7 @@ function settlePredictions(){
   }
 }
 
-// A gather-only opener used to get thirty seconds of free mining. It gets
-// one tick now. Use a real first deployment, paid for out of the same hand
-// and balance as a human, before planning normal squad purchases.
+// Keep the current campaign opening and the same funds on both sides.
 function campaignOpening(s){
   if(s.includes('const mobilizeLead='))return s;
   function edit(from,to){
@@ -94,23 +41,118 @@ export function actionEnd(s){
   s=s.replace('const CFG={openingCorium:200,','const CFG={openingCorium:270,');
   if(!s.includes('const CFG={openingCorium:270,'))throw Error('Unexpected starting balance');
   s=campaignOpening(s);
-  if(s.includes('function fieldActionsPending(){'))return s;
+  if(s.includes('function committedActionsPending(){'))return s;
   function edit(from,to){
     if(s.split(from).length!==2)throw Error('Unexpected action clock: '+from);
     s=s.replace(from,()=>to);
   }
-  edit('  function attempt(u){','  function attempt(u,probe=false){');
-  edit("    if(!t)return false;\n    SeasonActives.feedback(u,t,s,'cast');",
-       "    if(!t)return false;\n    if(probe)return true;\n    SeasonActives.feedback(u,t,s,'cast');");
-  edit('if(CoriumEnergy.enabled())state.actionBudget=state.actionMinimum=state.actionDeadline=state.left=CFG.action;',
-    `if(CoriumEnergy.enabled()){
+  // Upgrade both a previously assembled Pages worker and a clean package.
+  if(s.includes('function fieldActionsPending(){')){
+    const old=s.indexOf('function canContinueElite(u){');
+    if(old<0||s.indexOf('function eliteActionsPending(){')<old)throw Error('Unexpected early exit rule');
+    s=s.slice(0,old)+s.slice(s.indexOf('function eliteActionsPending(){'));
+    edit('  function attempt(u,probe=false){','  function attempt(u){');
+    edit('    if(probe)return true;\n','');
+    edit('if(CoriumEnergy.enabled())return fieldActionsPending();',
+      'if(CoriumEnergy.enabled())return state.time+1e-8<CFG.action;');
+    edit(`if(CoriumEnergy.enabled()){
     state.actionMinimum=0;state.pursuitWindowEnd=null;
     state.actionBudget=state.actionDeadline=state.left=CFG.action;
-  }`);
-  edit('function eliteActionsPending(){\n  if(CoriumEnergy.enabled())return state.time+1e-8<CFG.action;',
-    [canContinueElite,fieldActionsPending,settlePredictions].join('\n')+
-    '\nfunction eliteActionsPending(){\n  if(CoriumEnergy.enabled())return fieldActionsPending();');
-  edit("    for(const cp of state.captains)if(cp.live)FieldAbilities.emit('actionEnd',cp);",
-    "    if(CoriumEnergy.enabled())settlePredictions();\n    for(const cp of state.captains)if(cp.live)FieldAbilities.emit('actionEnd',cp);");
-  return s;
+  }`, 'if(CoriumEnergy.enabled())state.actionBudget=state.actionMinimum=state.actionDeadline=state.left=CFG.action;');
+    edit('    if(CoriumEnergy.enabled())settlePredictions();\n','');
+  }
+  // Scripted demonstrations have a separate event driver. A real match
+  // keeps its clock even if charge-based skills are disabled by the mode.
+  edit('if(CoriumEnergy.enabled())state.actionBudget=state.actionMinimum=state.actionDeadline=state.left=CFG.action;',
+       'if(fixedActionClock())state.actionBudget=state.actionMinimum=state.actionDeadline=state.left=CFG.action;');
+  edit('if(CoriumEnergy.enabled())return state.time+1e-8<CFG.action;',
+       'if(fixedActionClock())return state.time+1e-8<CFG.action;');
+  edit('function eliteActionsPending(){',
+    [fixedActionClock,committedActionsPending,finishCommittedActions,settlePredictions].join('\n')+'\nfunction eliteActionsPending(){');
+  edit("    const delay=['orbital','bell','bomb','fuse','flash'].includes(s.effect)?s.duration:0;\n    if(state.time+BATTLE_STEP+(s.castTime||0)+delay>state.actionDeadline+1e-8)return false;",
+    '    if(state.time+1e-8>=CFG.action)return false;');
+  edit('if(!CoriumEnergy.enabled())state.actionDeadline=Math.max(state.actionDeadline||0,state.time+flight+BATTLE_STEP);',
+       'if(!fixedActionClock())state.actionDeadline=Math.max(state.actionDeadline||0,state.time+flight+BATTLE_STEP);');
+  edit('const eta=CoriumEnergy.enabled()?Math.min(flight,Math.max(0,CFG.action-state.time)):flight;',
+    'const eta=flight;');
+  edit("cue(u,eta<flight?'긴급 폭격':'2초 후 폭격',tiles);","cue(u,'2초 후 폭격',tiles);");
+  edit("if(state.phase==='command')return planTick(dt);state.elapsed+=dt;state.left-=dt;",
+    `if(state.phase==='command')return planTick(dt);
+  const closing=fixedActionClock()&&state.time+1e-8>=CFG.action;
+  state.elapsed+=dt;state.left=closing?0:Math.max(0,state.left-dt);`);
+  edit("  SeasonActives.tickZones(hits);\n  if(state.phase==='action'){SeasonActives.ai();if(CoriumEnergy.enabled())CoriumEnergy.step(dt);battleTick(dt);if(state.winner!==null)return}",
+    `  if(closing)finishCommittedActions(dt,hits);
+  else {
+    SeasonActives.tickZones(hits);
+    if(state.phase==='action'){SeasonActives.ai();if(CoriumEnergy.enabled())CoriumEnergy.step(dt);battleTick(dt)}
+  }
+  if(state.winner!==null)return;`);
+  edit('  for(const trooper of state.troops)troopStep(trooper,dt,eliteHits,hits);',
+    '  if(!closing)for(const trooper of state.troops)troopStep(trooper,dt,eliteHits,hits);');
+  edit('  resolveTrooperHits(eliteHits,hits);\n  if(state.tacticalStats){',
+    '  resolveTrooperHits(eliteHits,hits);\n  if(!closing&&state.tacticalStats){');
+  edit("  if(state.phase==='action'&&(state.time+1e-8>=(state.actionDeadline??CFG.actionSafety)||!eliteActionsPending())){",
+    `  const timed=fixedActionClock();
+  if(timed&&state.time+1e-8>=CFG.action){state.time=CFG.action;state.left=0}
+  if(state.phase==='action'&&(timed?state.time>=CFG.action&&!committedActionsPending():
+    state.time+1e-8>=(state.actionDeadline??CFG.actionSafety)||!eliteActionsPending())){
+    if(timed)settlePredictions();`);
+  edit("return !!state && !state.pause && !state.settlingCommand && (state.phase==='command'||state.phase==='action');",
+    "return !!state && !state.pause && !state.settlingCommand && (state.phase==='command'||state.phase==='action'&&!(state.left<=1e-8));");
+  edit("return !!(CoriumEnergy.enabled()&&state.phase==='action'&&state.winner===null&&!state.pause&&",
+    "return !!(CoriumEnergy.enabled()&&state.phase==='action'&&state.left>1e-8&&state.winner===null&&!state.pause&&");
+  edit("return state.phase==='command'?!state.ready[side]:state.phase==='action'&&\n      ['buy','cap','tier','target','recall'].includes(action);",
+    "return state.phase==='command'?!state.ready[side]:state.phase==='action'&&!(state.left<=1e-8)&&\n      ['buy','cap','tier','target','recall'].includes(action);");
+  return closeManualSkills(s);
+}
+
+export function closeManualSkills(s){
+  return s.replace(/(  function (?:playerSkill|request)\(side,u,target,id\)\{\n)(?!    if\(state\?\.phase==='action'&&state.left<=1e-8\))/g,
+    "$1    if(state?.phase==='action'&&state.left<=1e-8)return false;\n");
+}
+
+function fixedActionClock(){
+  return CoriumEnergy.enabled()||!['tutorial','training-mock'].includes(state.matchMode);
+}
+
+// Thirty seconds of decisions. A 00:00 frame can only finish work already
+// committed to the board. A guard, an unspent shot or a persistent ward
+// never buys more action time. A step already owns its destination.
+function committedActionsPending(){
+  const stepping=u=>u.stepAt!=null&&state.elapsed+1e-8<u.stepAt+u.stepDuration;
+  return state.voyages?.some(leg=>leg&&state.elapsed+1e-8<leg.at+carrierTransitSeconds)||
+    state.castQueue.some(r=>r.unit?.live&&r.round===state.round)||
+    !!state.wings?.length||state.carrierReply?.some(Boolean)||
+    state.zones?.some(z=>['flash','fuse','bomb','bell','orbital'].includes(z.effect)&&Number.isFinite(z.until)&&z.expiresRound==null)||
+    state.captains.some(u=>u.live&&stepping(u))||state.troops.some(t=>t.hp>0&&stepping(t));
+}
+
+function finishCommittedActions(dt,hits){
+  // Freeze periodic healing, traps and long-lived terrain. Only an
+  // already-armed detonation can produce another delayed skill hit.
+  const keep=[],armed=[];
+  for(const z of state.zones){
+    if(['flash','fuse','bomb','bell','orbital'].includes(z.effect))armed.push(z);
+    else {
+      if(Number.isFinite(z.until))z.until+=dt;
+      if(Number.isFinite(z.next))z.next+=dt;
+      keep.push(z);
+    }
+  }
+  state.zones=armed;
+  SeasonActives.tickZones(hits);
+  state.zones=keep.concat(state.zones);
+  const groups=new Map();
+  for(const r of state.castQueue){
+    if(!r.unit?.live||r.round!==state.round||r.at>state.elapsed+1e-8)continue;
+    const speed=FieldAbilities.stat(r.unit,'spd');
+    if(!groups.has(speed))groups.set(speed,[]);
+    groups.get(speed).push(r.unit);
+  }
+  for(const speed of [...groups.keys()].sort((a,b)=>b-a)){
+    const batch=[];
+    FieldAbilities.flush(batch,groups.get(speed));
+    settleHits(batch);
+    if(state.winner!==null)return;
+  }
 }

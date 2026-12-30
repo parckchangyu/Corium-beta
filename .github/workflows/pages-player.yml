@@ -370,7 +370,9 @@ jobs:
           cd pages
           rsync -a --delete --exclude=.git --exclude=/unity-beta/ "$RUNNER_TEMP/three-player/" ./
           bash "$GITHUB_WORKSPACE/tools/unity-delivery/pack.sh"
-          for file in index.html beta-portal.js territos/battle-v15.js; do
+          # Publication compares the actual packaged scripts. The simulator,
+          # stage sound bank, HUD and mission data are also rewritten by pack.
+          for file in index.html beta-portal.js campaign-study.js territos/battle-v15.js territos/v16/world.js territos/v17/{sound,tactics,shell,expedition}.js; do
             cp "$file" "$RUNNER_TEMP/three-player/$file"
           done
           git config user.name 'CORIUM BETA'

@@ -1,6 +1,7 @@
 // One release for the existing PWA, authenticated lobby, Unity and both friendly seats.
 // Always start with the verified game packages. Repeated assembly must be byte stable.
-import {readFileSync as read,writeFileSync as write,rmSync,copyFileSync,readdirSync} from 'node:fs';
+import {releaseVersion} from './release-version.mjs';
+import {existsSync,readFileSync as read,writeFileSync as write,rmSync,copyFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -19,6 +20,7 @@ import {enablePhaseOrders} from './phase-orders.mjs';
 import {unityTileOutcomes} from './tile-outcomes.mjs';
 import {polishSquadGait} from './squad-gait.mjs';
 import {buildFigureArt} from './figure-art.mjs';
+import {installCombatAudio} from './combat-audio.mjs';
 import {squadDock} from './squad-dock.mjs';
 import assert from 'node:assert/strict';
 const root=resolve(process.argv[2]),generator=resolve(process.argv[3]);
@@ -51,7 +53,9 @@ const rawUnity=get('unity-beta/boot.txt');
 assert(rawUnity.includes(rel+'/CoriumGame.js'));
 const capable=rawUnity.includes('<meta name="corium-online" content="1">');
 const stage=rawUnity.includes('<meta name="corium-stage" content="1">');
-const version=u.version;
+const previous=process.env.CORIUM_PREVIOUS_RELEASE
+  ?JSON.parse(read(process.env.CORIUM_PREVIOUS_RELEASE,'utf8'))
+  :existsSync(join(root,'release.json'))?json('release.json'):null;
 const engine=hash(get('campaign-study.js'));
 const {generate}=await import(pathToFileURL(join(generator,'generate.mjs')));
 const tmp=join(root,'unity-beta/staged-rules.js');
@@ -87,7 +91,9 @@ const landscapes=['coast','quarry','grove','core'].map(name=>{
 });
 const landmarks=src('landmarks.js').replace('__LANDMARK_DATA__',
   read(new URL('./terrain/landmarks.bin',import.meta.url)).toString('base64'));
-const id=hash([hash(landmarks),...landscapes,hash(src('effect-clock.mjs')),hash(src('ready.mjs')),hash(src('gait-patch.mjs')),u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','field-intel.js','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','elite-skin.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const id=hash([hash(landmarks),...landscapes,hash(src('effect-clock.mjs')),hash(src('ready.mjs')),hash(src('gait-patch.mjs')),hash(src('release-version.mjs')),u.source,u.run,web.source,engine,hash(adapted),...['pose-clock.js','combat-audio.mjs','choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','field-intel.js','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','elite-skin.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const delivery=process.env.CORIUM_DELIVERY_SOURCE;
+const version=releaseVersion(previous,id,delivery,u.version);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
 const prefetch=[...rawUnity.matchAll(/(?:codeUrl|dataUrl):'([^']+)'/g)].map(m=>'./unity-beta/'+m[1]);
 assert.equal(prefetch.length,2);
@@ -96,7 +102,7 @@ const change=(s,needle,repl)=>{
   assert.equal(s.split(needle).length,2,'Unexpected delivery anchor '+needle.slice(0,60));
   return s.replace(needle,()=>repl);
 };
-const clean=rawUnity.replace(/src="r-[\da-f]{40}-\d+\/CoriumGame\.js[^"]*"/,'src="battle.js?rev='+id+'"');
+const clean=rawUnity.replaceAll(u.version,version).replace(/src="r-[\da-f]{40}-\d+\/CoriumGame\.js[^"]*"/,'src="battle.js?rev='+id+'"');
 assert.notEqual(clean,rawUnity);
 let boot=change(clean,'<script>\nconst statusLine=', '<script data-unified-boot>\n'+build(src('boot.js')+'\n'+src('ground-material.js'))+'\n</script>\n<script>\nconst statusLine=');
 boot=change(boot,'devicePixelRatio:Math.min(1.5,devicePixelRatio)','devicePixelRatio:window.CoriumFieldRatio()');
@@ -139,7 +145,7 @@ const shell=readyShell(base).replace('data-beta-pages','data-beta-pages data-cor
   .replace(/<\/body>/,entry+'<script src="./online.js?rev='+id+'"></script></body>');
 assert(shell.includes('stage-renderer.js?rev=')&&shell.includes('stage-view.js?rev='));
 assert(shell.includes('id="drawer"')&&shell.includes('id="tags"')&&shell.includes('id="menuDeck"'));
-if(renew){
+{
   const portal=get('beta-portal.js');
   assert(portal.includes('wss://corium-friends.onrender.com/play')&&portal.includes('FriendField.receive(next,silent)'));
   put('beta-portal.js',change(portal,"const build='"+web.version+"',endpoint=","const build='"+version+"',endpoint="));
@@ -181,6 +187,20 @@ renderer=change(renderer,'i.reliefGridLine.material.opacity=i.gridAppearance.inn
 // Route the existing pose solver through the personal P-series clips before
 // the legacy skill fallback. Preserve its joint locks, foot IK and blend timing.
 const module=(text,old,name)=>change(text,old+'.js?rev='+web.source,name+'.js?rev='+id);
+// Match the displayed Black Comet hull and its tap polygon. The
+// simulation continues to use its existing four berth cells.
+renderer=change(renderer,"externalCarriers.has(faction)?1.085:1","externalCarriers.has(faction)?(1.2/COAST_HULL_SCALE):1");
+renderer=change(renderer,'  function actors(i,e,current,time,showcase){',`
+  function actors(i,e,current,time,showcase){
+    const onStage=i.input.id==='stage'&&!showcase&&!e.preview&&current.winner==null;
+    const poseTail=onStage?globalThis.CoriumPoseClock.frame(current):0;`);
+renderer=change(renderer,'movement.fieldPositions(live,terminal,time,CombatArt.position,statuses,current.teams)',
+  'movement.fieldPositions(live,terminal,time+poseTail,CombatArt.position,statuses,current.teams)');
+renderer=change(renderer,'else unitArt.animate(row,u,p,time,e.reduced,showcase,current);',`else {
+        const display=onStage&&fieldElite&&!launch?globalThis.CoriumPoseClock.sample(u,p,time,current,poseTail):null;
+        if(display)unitArt.animate(row,display.u,display.p,display.time,e.reduced,showcase,display.battle);
+        else unitArt.animate(row,u,p,time,e.reduced,showcase,current);
+      }`);
 renderer=module(renderer,'elite-glb-loader-v1','stage-loader');
 renderer=module(renderer,'skill-objects','stage-objects');
 const deploymentRef='./deployment.js?rev='+web.source;
@@ -332,12 +352,13 @@ put('territos/v16/stage-view.js',change(intelHud,'  function drawNativeUnitHud(g
   function paintDeployedHud(g,u,h,time,trooper,e){`));
 assert(get('beta-portal.js').includes("const build='"+version+"',endpoint="));
 const host=build(src('host.js')).replaceAll('__CAPABLE__',stage?'yes':'no').replace('__PREFETCH__',JSON.stringify(prefetch));
-put('online.js',landmarks+'\n;\n'+['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','skill-fx.js','field-intel.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
+put('online.js',landmarks+'\n;\n'+['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','skill-fx.js','field-intel.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('pose-clock.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
 installEffects(root);
 put('command.html',shell.replace('<head>','<head>'+init));
 put('index.html',shell);
+installCombatAudio(get,put,id);
 put('sw.js',get('sw.js').replace('fetch(event.request).catch','fetch(event.request,{cache:"no-cache"}).catch'));
-const record={version,release:id,art,goal:5000,stepSeconds,eliteStepSeconds:stepSeconds/eliteTempo,eliteTempo,interface:'account',renderer:stage?'unity':'three',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:stage&&capable?'unity':'three'},corps:web.corps};
+const record={version,release:id,delivery:previous?.release===id?previous.delivery:delivery,art,goal:5000,stepSeconds,eliteStepSeconds:stepSeconds/eliteTempo,eliteTempo,interface:'account',renderer:stage?'unity':'three',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:stage&&capable?'unity':'three'},corps:web.corps};
 put('three-build.json',JSON.stringify({...web,webVersion:web.webVersion??web.version,version,release:id,engine,unity:u.source},null,2)+'\n');
 put('beta-build.json',JSON.stringify({...beta,version,release:id,engine,unity:u.source})+'\n');
 put('release.json',JSON.stringify(record,null,2)+'\n');

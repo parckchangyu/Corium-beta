@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
+import {effectClock} from './effect-clock.mjs';
 import './poses.js';
 const read=f=>readFileSync(join(process.env.CORIUM_PLAYER||'.',f),'utf8');
 const pose=(serial=3,yaw=0)=>({id:'U06',side:0,member:-1,serial,x:2,y:7,scale:1,yaw,
@@ -50,6 +51,31 @@ test('command stays planted, breathing is independent, pause and reduced motion 
   for(const a of rows)assert.deepEqual([a.x,a.y,a.yaw],a.id?[2,7,0]:[4,3,16]);
   s.pause=true;assert.deepEqual(pass(s,fixture(),4,2,false),rows);
   assert.deepEqual(pass(s,fixture(),4,3,true),fixture());
+});
+test('a final shot and an individual hit settle into idle independently without replay on ready',()=>{
+  const ctx={CoriumEffects:effectClock(),performance:{now:()=>0}};
+  for(const file of ['pose-clock.js','poses.js'])
+    runInNewContext(readFileSync(new URL(file,import.meta.url),'utf8'),ctx);
+  const members=[{index:0,hp:5,strike:{at:4}},{index:1,hp:3,impact:{at:4}}];
+  const s={phase:'command',round:2,elapsed:4,troops:[{side:0,serial:2,members}]};
+  const sample=age=>{
+    s.left=30-age;
+    return ctx.CoriumStageMotion(s,[soldier(0),soldier(1)],4,1+age,false);
+  };
+  sample(0);sample(.1);sample(.2);
+  assert.deepEqual(sample(.34),[soldier(0),soldier(1)]);
+  const afterHit=sample(.41);
+  assert.deepEqual(afterHit[0],soldier(0));
+  assert.notEqual(afterHit[1].pitch,0);
+  assert.ok(Math.abs(sample(.47)[0].pitch)<.03);
+  const idle=sample(.68);
+  assert.ok(idle.every(v=>v.pitch!==0&&v.x===4&&v.y===3));
+  s.pause=true;assert.deepEqual(sample(.68),idle);
+  s.pause=false;s.phase='action';
+  const ready=sample(.70);
+  assert.ok(ready.every(v=>v.pitch!==0&&v.x===4&&v.y===3));
+  assert.equal(members[0].strike.at,4);
+  assert.equal(members[1].impact.at,4);
 });
 test('turns take the short arc, shoulders settle, steps stay exact, new actors never inherit a pose',()=>{
   const s={phase:'action',round:5};

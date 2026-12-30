@@ -74,3 +74,69 @@ test('guard and graze remain distinct in a compact command frame, finish once an
     }
   }finally{delete globalThis.CoriumEffects;delete globalThis.CORIUM_VIEW}
 });
+
+// Measure in physical pixels after Canvas transforms. This catches accidental
+// changes to the projections when enlarging strokes on a retina display.
+function metrics(scene,{scale=1,reduced=false}={}){
+  const paths=[],gradients=[],stack=[];
+  let x=1,y=1,points;
+  const g={globalAlpha:1,
+    save(){stack.push([x,y,this.globalAlpha])},
+    restore(){[x,y,this.globalAlpha]=stack.pop()},
+    scale(a,b){x*=a;y*=b},
+    beginPath(){points=[]},closePath(){},
+    moveTo(a,b){points.push([a*x,b*y])},
+    lineTo(a,b){points.push([a*x,b*y])},
+    fill(){paths.push({points,color:this.fillStyle})},
+    stroke(){paths.push({points,color:this.strokeStyle,width:x*this.lineWidth})},
+    fillRect(a,b,w,h){paths.push({points:[[x*a,y*b],[x*(a+w),y*(b+h)]],color:typeof this.fillStyle==="string"?this.fillStyle:null})},
+    createRadialGradient(a,b,_,c,d,r){
+      gradients.push([a*x,b*y,r*x,r*y]);
+      return {addColorStop(){}};
+    }
+  };
+  const env={scale,reduced,point:(a,b)=>({x:scale*(40+50*a),y:scale*(40+25*b)})};
+  CoriumSkillFX.draw(g,env,scene,1.05,[],{stagePresented:true});
+  assert.deepEqual([x,y,stack.length,g.globalAlpha],[1,1,0,1]);
+  return {paths,gradients};
+}
+const cue={side:0,id:'PU09',phase:'release',at:1,x:5,y:2,src:{x:1,y:2}};
+const near=(a,b)=>Math.abs(a-b)<.01;
+
+test('larger skill strokes keep both link anchors and the ordered cast footprint in place',()=>{
+  for(const scale of [1,1.5,2]){
+    const cast=metrics({skillCues:[{...cue,phase:'cast'}]},{scale});
+    assert.deepEqual(cast.paths[0].points[0],[Math.round(305*scale),Math.round(86*scale)]);
+    const before=structuredClone(cue);
+    const {gradients}=metrics({skillCues:[cue]},{scale});
+    assert.ok(gradients.some(([x,y,r])=>near(x,290*scale)&&near(y,73*scale)&&near(r,22*1.52*scale)));
+    assert.ok(gradients.some(([x,y])=>near(x,90*scale)&&near(y,69*scale)));
+    assert.deepEqual(cue,before);
+  }
+});
+
+test('a crowded volley limits trails while old and future cues do not shrink the current hit',()=>{
+  const scene=fixture(),baseline=metrics(scene);
+  const width=result=>result.paths.find(p=>p.color==='#2568df'&&p.width)?.width;
+  assert.ok(near(width(baseline),3.5*1.46));
+  const visible=baseline.gradients.find(([x,y])=>near(x,277.5)&&near(y,73));
+  assert.ok(near(visible[2],1.29*24*(1-.72*.05/.295)));
+  const copies=Array.from({length:4},(_,i)=>({...cue,x:2+i}));
+  for(const at of [0,2])assert.deepEqual(metrics({...scene,skillCues:copies.map(c=>({...c,at}))}),baseline);
+  const crowded=metrics({...scene,skillCues:copies});
+  assert.ok(near(width(crowded),3.5*1.14));
+  assert.equal(crowded.gradients.length,0);
+  const still=metrics({...scene,skillCues:copies},{reduced:true});
+  assert.equal(still.gradients.length,0);
+  assert.ok(still.paths.length<crowded.paths.length/3);
+});
+
+test('all eighty release and impact drawings are finite at mobile resolution and restore canvas state',()=>{
+  const profiles=Object.values(CoriumChoreography);
+  assert.equal(profiles.length,80);
+  for(const profile of profiles)for(const phase of ['release','impact']){
+    const {paths}=metrics({skillCues:[{...cue,id:profile.skill,phase}]},{scale:1.5});
+    assert.ok(paths.length>0,profile.id);
+    for(const p of paths)assert.ok(p.points.flat().every(Number.isFinite),profile.id);
+  }
+});

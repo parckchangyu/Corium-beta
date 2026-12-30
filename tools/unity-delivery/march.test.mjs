@@ -31,11 +31,6 @@ test('every faction, role and rank uses the same one second step on a clear rout
     const roles=Object.keys(room(pair).s.corps[0]);
     for(const role of roles)for(const tier of [1,2,3]){
       const {e,s}=room(pair);
-      // A two-tile patrol keeps both squads active through their first stride.
-      const id=s.hand[0];
-      s.corium[0]+=250;
-      assert.ok(e.act(0,{type:'deploy',id,x:5,y:0}));
-      assert.ok(e.act(0,{type:'move',id,x:7,y:0}));
       for(const side of [0,1]){
         const command=action=>e.act(side,{type:'corps',action,role});
         for(let i=1;i<tier;i++)assert.ok(command('tier'));
@@ -62,14 +57,6 @@ function action(){
     assert.ok(e.act(side,{type:'deploy',id,x:4,y:side?9:0}));
     assert.ok(e.act(side,{type:'move',id,x:4,y:side?8:1}));
   }
-  // The units being checked can spend their attacks while this distant pair
-  // exchanges fire. Neither guard has a line of attack on the test subjects.
-  for(const side of [0,1]){
-    const id=(side?s.enemyHand:s.hand)[0];
-    assert.ok(e.act(side,{type:'deploy',id,x:5,y:side?9:0}));
-    Object.assign(s.captains.at(-1),{x:8+side,y:1});
-    assert.ok(e.act(side,{type:'guard',id}));
-  }
   s.left=.05;e.step(.1);
   const [a,b]=s.captains;
   assert.equal(a.stepDuration,2/3);assert.equal(b.stepDuration,2/3);
@@ -80,7 +67,7 @@ function action(){
   }
   return {e,s,a,b};
 }
-test('a displaced elite holds its new cell while another unit is acting',()=>{
+test('a displaced elite holds its new cell even without other units firing',()=>{
   const {e,s,a,b}=action();
   Object.assign(a,{x:1,y:1});s.wallCells.add(12);
   Object.assign(b,{x:3,y:8,autoShotsLeft:3,order:{kind:'guard',volleys:3},commands:['guard'],actionIndex:0});

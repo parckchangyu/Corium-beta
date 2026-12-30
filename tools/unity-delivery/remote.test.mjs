@@ -8,7 +8,7 @@ import {createEngine} from '../lab/beta/friends/engine.mjs';
 import {project} from '../lab/beta/friends/view.mjs';
 import '../lab/beta/friends/codec.js';
 import {attachRemote} from './remote.mjs';
-import {coveringFlight} from './test-support.mjs';
+import {effectClock} from './effect-clock.mjs';
 
 const base=process.env.CORIUM_PLAYER||'.';
 const source=readFileSync(join(base,'campaign-study.js'),'utf8');
@@ -159,8 +159,7 @@ test('Repeated packets do not replay confirmed hit cues or infantry attacks',()=
   const {frame,bind}=sides[0];
   engine.step(30);
   assert.equal(engine.state().phase,'action');
-  // Observe only infantry signals. An extra shooter could itself create a hit.
-  coveringFlight(engine.state());
+  // Only infantry is present, so every hit must originate in a squad.
   let hit=false,shot=false;
   for(let n=0;n<200&&!(hit&&shot);n++){
     engine.step(.15);assert.ok(bind());
@@ -186,6 +185,46 @@ const launch=runInNewContext(source+`
   return {state,makeCaptain,position:CombatArt.position};
 }`,{self:{},setTimeout(){},clearTimeout(){},performance:{now:()=>0}},
   {contextCodeGeneration:{strings:false,wasm:false}});
+
+test('command drains Unity tracers without replaying old skills or discarding a new ultimate',()=>{
+  const g=client(),{state:s,makeCaptain}=launch('arena'),p=effectClock();
+  const hero=makeCaptain('U01',0,4,5);
+  s.captains.push(hero);
+  Object.assign(s,{elapsed:2.9,phase:'action',round:1,left:.1});
+  function render(){
+    assert.ok(g.BindField(s,s.elapsed,{authored:true},p.forScene(s)));
+    return JSON.parse(g.Snapshot());
+  }
+  render();
+  const cue={caster:hero.deployment,x:4,y:3,side:0,at:2.99};
+  s.ultimateCues=[cue];
+  Object.assign(s,{elapsed:3,phase:'command',round:2,left:30});
+  const first=render(),initial=first.signals.find(e=>e.kind==='ultimate');
+  assert.equal(initial.at,cue.at);
+  s.left=27;
+  const drained=render();
+  assert.equal(drained.clock,3.7);
+  assert.equal(drained.time,3);
+  assert.deepEqual(drained.houses,first.houses);
+  assert.deepEqual(drained.signals,[]);
+  Object.assign(s,{phase:'action',left:15});
+  assert.deepEqual(render().signals,[]);
+  s.elapsed=3.05;
+  s.ultimateCues.push({...cue,at:s.elapsed});
+  const next=render();
+  assert.equal(next.signals.length,1);
+  assert.equal(next.signals[0].kind,'ultimate');
+  assert.ok(next.signals[0].seq>initial.seq);
+  assert.equal(next.signals[0].at,next.clock);
+  assert.equal(next.time,3.05);
+  assert.deepEqual(render().signals,next.signals);
+  s.elapsed=3.15;
+  assert.deepEqual(render().signals,next.signals);
+  assert.deepEqual(s.ultimateCues.map(e=>e.at),[2.99,3.05]);
+  s.elapsed=4;
+  assert.equal(render().clock,4);
+  assert.deepEqual(render().signals,[]);
+});
 
 test('BindField mirrors a live window without authority over any orders, clocks or account data',()=>{
   const g=client(),offline=g.Start('{"stage":7}');

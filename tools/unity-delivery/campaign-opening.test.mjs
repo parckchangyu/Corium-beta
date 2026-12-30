@@ -51,17 +51,18 @@ test('all 20 campaign missions can start without mining a single tick or reading
   }
 });
 
-test('an empty command by the player cannot pin the lead at an unoccupied mine',()=>{
+test('an idle player still gets a full action and a new command each campaign round',()=>{
   game.Start(JSON.stringify({stage:17,faction:'union',seed:42}));
-  let last=0,stalls=0;
+  let last=0;
   for(let round=1;round<=8;round++){
     assert.ok(order({type:'ready',phase:'command',round}));
     game.Tick(4.1);
-    for(let i=0;i<120&&snapshot().phase==='action';i++)game.Tick(.25);
+    // Leave space for a skill or voyage committed near the deadline.
+    for(let i=0;i<160&&snapshot().phase==='action';i++)game.Tick(.25);
     const frame=snapshot();
     assert.equal(frame.round,round+1);
-    stalls=frame.clock-last<=.051?stalls+1:0;
-    assert.ok(stalls<2,'stalled at round '+round);
+    assert.equal(frame.phase,'command');
+    assert.ok(frame.clock-last>=30-1e-7,'action cut short at round '+round);
     last=frame.clock;
   }
 });

@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {createEngine} from '../lab/beta/friends/engine.mjs';
 import {lockCoast} from './coast.mjs';
+import {beforeActionEnd} from './test-support.mjs';
 
 const read=file=>readFileSync(join(process.env.CORIUM_PLAYER||'.',file),'utf8');
 const source=read('campaign-study.js');
@@ -14,6 +15,7 @@ const key=list=>list.map(p=>p.join(',')).sort().join('|');
 function turn(e){
   const s=e.state(),round=s.round;
   for(const side of [0,1])assert.ok(e.act(side,{type:'ready',phase:'command',round}));
+  beforeActionEnd(e);
   e.step(.05);
   assert.equal(s.round,round+1);
   assert.equal(s.phase,'command');
@@ -22,6 +24,7 @@ function turn(e){
 test('all five 10x10 quay boards retain exactly the surviving original cover over 50 rounds',()=>{
   for(let stage=1;stage<=5;stage++){
     const e=createEngine({source,stage,seed:777,players}),s=e.state();
+    s.troops=[]; // Keep the 50-round terrain exercise independent of mining victory.
     assert.equal(s.boardSize,10);
     const original=key(s.obstacles);
     for(let r=1;r<=49;r++){

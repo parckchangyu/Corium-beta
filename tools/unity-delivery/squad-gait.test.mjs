@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {polishSquadGait} from './squad-gait.mjs';
+import {effectClock} from './effect-clock.mjs';
 
 const read=name=>readFileSync(join(process.env.CORIUM_PLAYER||'.',name),'utf8');
 const source=read('territos/v17/stage-renderer.js');
@@ -29,7 +30,7 @@ const frame=runInNewContext(`
     request=()=>row.model;
     return run();
   }
-`,{request:null});
+`,{request:null,CoriumEffects:effectClock()});
 function vec(){
   return {x:0,y:0,z:0,copy(p){this.set(p.x,p.y,p.z)},set(x,y,z){Object.assign(this,{x,y,z})},setScalar(v){this.set(v,v,v)}};
 }
@@ -207,6 +208,132 @@ test('a hit from the left or right pushes just the struck member away from the s
   const a=sample(0),b=sample(2);
   assert.deepEqual(a[0],b[0]);assert.deepEqual(a[2],b[2]);
   assert.ok(a[1].dx>0&&b[1].dx<0);
+});
+
+test('a fallen member holds ground while the rest cross the tile, then rejoins after repair',()=>{
+  for(const spec of roster.filter(m=>m.tier<3)){
+    const {u,i,at}=fixture(spec);
+    i.stagePresented=true;
+    u.stepAt=0;u.mode='to';
+    const tick=t=>at(t,position(u,t));
+    tick(0);tick(.22);
+    Object.assign(u.members[0],{hp:0,fellAt:.25,impact:{at:.25,sx:0,sy:1}});
+    const first=tick(.25);
+    const untouched=JSON.stringify(u);
+    for(const t of [.33,.45,.68,.96]){
+      u.members=structuredClone(u.members);
+      const now=tick(t);
+      assert.ok(Math.hypot(now[0].x-first[0].x,now[0].y-first[0].y)<1e-8);
+      assert.ok(now[1].y>first[1].y);
+      assert.deepEqual(tick(t),now);
+    }
+    assert.equal(JSON.stringify(u),untouched);
+    assert.ok(!tick(1.6).some(p=>p.member===0));
+    u.mode='repair';u.members[0]={index:0,hp:6,progress:0};
+    const repaired=tick(1.7);
+    assert.ok(repaired[0].y>first[0].y+.64);
+    assert.equal(repaired[0].scale,1);
+  }
+});
+
+test('a lethal hit inherits the exact pose, then deflects away from the impact',()=>{
+  for(const spec of roster){
+    const sample=sx=>{
+      const {u,i,at}=fixture(spec);
+      i.stagePresented=true;u.mode='combat';
+      const m=u.members[0];
+      m.strike={at:.8,tx:1,ty:3,melee:u.rng===1};
+      at(.8);m.impact={at:.9,sx:1,sy:3};
+      const before=at(.96)[0];
+      Object.assign(m,{hp:0,fellAt:1,impact:{at:1,sx,sy:2}});
+      const start=at(1)[0];
+      for(const k of ['pitch','twist','roll','dx','dy','dz','scale'])
+        assert.ok(Math.abs(start[k]-before[k])<1e-8,spec.file+' '+k);
+      return at(1.16)[0];
+    };
+    const left=sample(0),right=sample(2);
+    assert.ok(left.dx>right.dx,spec.file);
+    assert.equal(left.scale,1);assert.equal(right.scale,1);
+  }
+});
+
+test('command finishes reactions on the cue clock, without consuming orders or replaying on resume',()=>{
+  for(const spec of roster){
+    const {u,i,at,platoon}=fixture(spec);
+    const s={phase:'action',round:2,elapsed:4,left:0,mines:[[1,3]]};
+    i.stagePresented=true;u.mode='combat';
+    const m=u.members[0],p={x:u.x,y:u.y};
+    at(3.91,p,s);
+    m.nextAt=4.08;m.strike={at:3.97,tx:2,ty:2,melee:u.rng===1};
+    m.impact={at:3.98,sx:0,sy:2};
+    const raw=JSON.stringify(u);
+    const impact=at(4,p,s)[0];
+    Object.assign(s,{phase:'command',round:3,left:30});
+    const hold=t=>{s.left=30-t;return at(4+t,p,s)[0]};
+    const start=hold(0),recover=hold(.08),rest=hold(.66);
+    assert.deepEqual(start,impact);
+    assert.notEqual(recover.pitch,start.pitch);
+    for(const v of [start,recover,rest]){
+      assert.equal(v.x,impact.x);assert.equal(v.y,impact.y);assert.equal(v.scale,1);
+    }
+    for(const k of ['dx','dz','pitch','twist','roll'])assert.equal(Math.abs(rest[k]),0);
+    assert.equal(rest.dy,spec.locomotion==='hover'?.084:0);
+    assert.ok(platoon.every(n=>!n.flash.visible&&n.activity.startsWith('idle-')));
+    assert.deepEqual(hold(.66),rest);
+    assert.deepEqual(hold(3),rest);
+    assert.equal(JSON.stringify(u),raw);
+    s.phase='action';s.left=15;
+    const resumed=at(4,p,s)[0];
+    assert.equal(Math.abs(resumed.dz),0);
+    assert.ok(!platoon[0].flash.visible);
+  }
+});
+
+test('the last pivot completes in place during command while gait, work and later attacks wait',()=>{
+  for(const role of ['guard','rush','mining','control']){
+    const {u,i,at,platoon}=fixture({role});
+    i.stagePresented=true;
+    const s={phase:'action',elapsed:7,round:1,left:1,mines:[[4,4]]};
+    u.mode='to';
+    at(6.8,{x:1,y:1},s);
+    Object.assign(u,{x:1,y:0,ix:1,iy:1,stepAt:6.91,stepDuration:1});
+    const p=position(u,7);
+    u.members[0].nextAt=7.04;u.members[0].progress=.73;
+    const start=at(7,p,s)[0];
+    const phase=platoon[0].footPhase;
+    const raw=JSON.stringify(u);
+    Object.assign(s,{phase:'command',round:2,left:30});
+    const plans=t=>{s.left=30-t;return at(7+t,p,s)[0]};
+    const mid=plans(.073),end=plans(.56);
+    assert.ok(Math.abs(mid.yaw-start.yaw)>1);
+    assert.ok(Math.abs(end.yaw)>160);
+    assert.equal(end.x,start.x);assert.equal(end.y,start.y);
+    assert.equal(platoon[0].footPhase,phase);
+    assert.equal(JSON.stringify(u),raw);
+    assert.ok(!platoon[0].flash.visible);
+    assert.deepEqual(plans(5),end);
+    s.phase='action';s.left=15;
+    const resumed=at(7,p,s)[0];
+    assert.equal(resumed.yaw,end.yaw);
+    for(const k of ['pitch','roll','twist','dx','dy','dz'])assert.equal(Math.abs(resumed[k]),0);
+  }
+});
+
+test('a casualty can finish falling while surviving members wait for orders',()=>{
+  const {u,i,at}=fixture({role:'guard'});
+  i.stagePresented=true;
+  const s={phase:'action',elapsed:3,round:1,left:0,mines:[]};
+  const p={x:1,y:2};
+  at(2.94,p,s);
+  Object.assign(u.members[0],{hp:0,fellAt:3,impact:{at:3,sx:2,sy:2}});
+  const start=at(3,p,s)[0];
+  Object.assign(s,{phase:'command',round:2,left:29.6});
+  const falling=at(3,p,s)[0];
+  assert.ok(Math.abs(falling.pitch-start.pitch)>20);
+  assert.equal(falling.x,start.x);assert.equal(falling.y,start.y);
+  s.left=28.4;
+  assert.deepEqual([...at(3,p,s)].map(p=>p.member),[1,2]);
+  assert.equal(u.members[0].fellAt,3);
 });
 
 test('a missed departure or attack still faces the same way as 60 fps playback',()=>{

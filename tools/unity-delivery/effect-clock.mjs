@@ -7,7 +7,7 @@ import {join} from 'node:path';
 export function effectClock(){
   const clocks=new WeakMap();
   const elapsed=(event,time)=>event==null?Infinity:time-(event.at??event);
-  const live={age:elapsed,offset:()=>0,stamp:t=>t,
+  const live={age:elapsed,offset:()=>0,stamp:t=>t,nativeClock:t=>t,
     cue:e=>e,scene:s=>s,unit:u=>u};
   function cycle(){
     let edge,extra=0,remote=false,command=false;
@@ -24,6 +24,15 @@ export function effectClock(){
     }
     const stamp=at=>at==null?at:at-offset(at);
     const age=(event,time)=>elapsed(event,time)+offset(event);
+    // BattleEffects.Present caches its line mesh and skips rebuilding it
+    // when BattleFrame.clock is unchanged. Already emitted lines have
+    // their own start time, so shifting subsequent actor cues is not enough.
+    // The longest mark lives .67 s. Give that batch up to .7 s to finish.
+    // On resume, converge over one second without rewinding the pool.
+    function nativeClock(t){
+      if(!(extra>0&&edge>0&&t>=edge))return t;
+      return t+Math.min(.7,extra)*Math.max(0,1-(t-edge));
+    }
     function cue(e){
       const shift=e&&offset(e);
       return shift?{...e,at:e.at-shift}:e;
@@ -49,7 +58,7 @@ export function effectClock(){
       }
       return v;
     }
-    const row={offset,stamp,age,cue,scene,unit,
+    const row={offset,stamp,age,cue,scene,unit,nativeClock,
       update(s){
         command=s.phase==='command';
         remote=s.matchMode==='friend'||s.matchMode==='duel';

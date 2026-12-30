@@ -1,7 +1,11 @@
-// Isolate the original 30 s squad movement / logistics scenarios from early
-// round termination. A pending off-board air strike cannot hit a unit, occupy
-// a tile, adjust initiative or influence the combat planner. Tests of phase
-// behavior itself must run without this fixture.
-export function coveringFlight(state){
-  state.wings.push({source:{side:0},tiles:[{x:-1,y:-1}],at:state.elapsed+30});
+import assert from 'node:assert/strict';
+
+// Advance the real simulation to the last playable 50 ms. Never inject a
+// pending attack, as that would hide a premature phase change on idle boards.
+export function beforeActionEnd(engine){
+  const s=engine.state(),round=s.round;
+  assert.equal(s.phase,'action');
+  engine.step(29.95-s.time);
+  assert.deepEqual([s.phase,s.round,s.winner],['action',round,null]);
+  assert.ok(Math.abs(s.time-29.95)<1e-7&&Math.abs(s.left-.05)<1e-7);
 }

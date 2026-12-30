@@ -200,13 +200,25 @@ function remoteReader(){
     }
     // Freeze a complete frame now. A parent may advance or even replace
     // the scene before the next Unity update. No live references escape.
+    const nativeClock=camera?.authored&&effects?.nativeClock;
+    const clock=nativeClock?nativeClock(view.elapsed):view.elapsed;
+    const signals=fieldSignals.filter(e=>(effects?.stamp(e.at)??e.at)>=view.elapsed-.36&&
+      (!camera?.authored||['deploy','ultimate','fall','chip'].includes(e.kind)));
+    // BattleEffects rejects signals older than .3 s in its own clock.
+    // Project only fresh signals into that domain and keep their sequence
+    // numbers, so a repeated frame cannot fire an ultimate twice.
+    if(clock>view.elapsed&&view.phase==='action'){
+      for(let i=0;i<signals.length;i++){
+        const e=signals[i];
+        if(!effects.offset(e.at))signals[i]={...e,at:nativeClock(e.at)};
+      }
+    }
     paint=JSON.stringify({fieldId,stage,boardSize:size,matchMode:mode,viewSide:side,paused:!!view.pause,
       camera:camera??null,captain:view.squadIds?.[side]?.[0]||'',round:view.round,goal:CFG.goal,
-      winner:view.winner??-1,time,clock:view.elapsed,left:Math.max(0,view.left||0),
+      winner:view.winner??-1,time,clock,left:Math.max(0,view.left||0),
       phase:view.phase,reason:view.endReason||'',houses:[home(0,time),home(1,time)],
       mines:cells(view.mines),obstacles:cells(list(view.obstacles)),workFaces:cells(list(view.mineFaces).flat()),
-      actors,signals:fieldSignals.filter(e=>(effects?.stamp(e.at)??e.at)>=view.elapsed-.36&&
-        (!camera?.authored||['deploy','ultimate','fall','chip'].includes(e.kind))),hand:[],corps:[],canExchange:false});
+      actors,signals,hand:[],corps:[],canExchange:false});
     return true;
   }
   const field={BindField,Lobby,Snapshot:()=>paint,Tick(){},Order:()=>false,
