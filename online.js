@@ -1042,12 +1042,14 @@
     if(stepping){
       const spec=globalThis.CoriumChoreography?.[u.id];
       if(!spec||spec.fused||spec.mounted)return 0;
-      const sx=Math.sin(yaw),sy=Math.cos(yaw);
+      const sx=Math.sin(yaw),sy=Math.cos(yaw),range=u.rng||spec.range;
       const facing=v=>{
         if(v.side===u.side||v.live===false||v.hidden||v.moving||
            (v.curhp??v.hp??1)<=0)return false;
         const dx=v.x-u.x,dy=v.y-u.y,d=Math.hypot(dx,dy);
-        return d>0&&Math.max(Math.abs(dx),Math.abs(dy))<=(u.rng||spec.range)&&
+        // Long-range fire uses axial cells, including on approach.
+        return d>0&&Math.max(Math.abs(dx),Math.abs(dy))<=range&&
+          (range<=2||dx===0||dy===0)&&
           dx*sx+dy*sy>.69*d;
       };
       if(!battle.captains?.some(facing)&&!battle.troops?.some(facing)){
@@ -4114,7 +4116,7 @@ globalThis.CoriumStagePoses=(()=>{
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='3f8d3a086b6618bd4a';
+  const activeBuild='688cc6bfb9dbc6b73d';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have

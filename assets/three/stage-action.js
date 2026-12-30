@@ -1,4 +1,4 @@
-import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=3f8d3a086b6618bd4a';
+import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=688cc6bfb9dbc6b73d';
 import {applyTurnStep} from './turn-step.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerPresence} from './field-presence.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerVolley} from './volley-motion.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
@@ -16,7 +16,7 @@ import {restCycle} from './crew-motion.js?rev=751dd88d307ce210188cd84eeefbde800b
 import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {guarding,preparing} from './elite-motion-events.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {lifeMotion} from './stage-life.js?rev=3f8d3a086b6618bd4a';
+import {lifeMotion} from './stage-life.js?rev=688cc6bfb9dbc6b73d';
 import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 const rows={
@@ -2432,6 +2432,12 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const relief=weight&&p.footRelief?(weight===1?p.footRelief:(x,z)=>weight*p.footRelief(x,z)):null;
  if(plan.gait)placeFeet(T,r,plan.gait,row.g.scale.z,relief);
  playExchange400(r,plan,u,p,now,battle,motion,row,field||p.field&&plan.delivery?.brace&&!options.reduced&&!options.showcase&&!options.terminal&&battle?.phase==="action"&&battle.winner==null);
+ const approaching=field&&!motion.skillId&&globalThis.CoriumEliteAction?.approach?.(r,plan,u,battle,now,row.g.rotation.y);
+ if(approaching>0){
+   const index=attackPose(r.id,u.deployment,(u.strike?.take??-1)+1);
+   deliver(T,r,{...attackFitting(r.id,index,u.rng),i:index,attack:true,prep:true,t:0,
+     e:approaching,drive:.92,kick:0,release:0});
+ }
  let blend=1;
  if(r.transition||r.stepBlend){
    if(r.transition)blend=smooth((now-r.transition.at)/r.transition.span);
@@ -2453,12 +2459,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  // Fit to the actual sampled bones, leaving the lower-body solve untouched.
  recover785(r,plan,u,p,now,battle,motion,field);
  if(field)settleUpperBody(T,r,plan,u,p,now,row.g);
- const approaching=field&&!motion.skillId&&globalThis.CoriumEliteAction?.approach?.(r,plan,u,battle,now,row.g.rotation.y);
- if(approaching>0){
-   const index=attackPose(r.id,u.deployment,(u.strike?.take??-1)+1);
-   deliver(T,r,{...attackFitting(r.id,index,u.rng),i:index,attack:true,prep:true,t:0,
-     e:approaching,drive:.92,kick:0,release:0});
- }
  globalThis.CoriumEliteAction?.settle(r,plan,u,now,livePose);
  if(plan.arrival)landStep(r,plan.arrival);
  else if(plan.pivot&&plan.pivot.kind!=='cast')landStep(r,plan.pivot);
