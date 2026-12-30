@@ -186,18 +186,11 @@ def main():
                 print('Native 10x10 battlefield', region, 'visible', row['visible'],
                       'projection error', round(row['err'], 4), flush=True)
                 if region in (1, 6, 11, 16):
-                    # Small native colour reference for visual review on
-                    # log-only clients. No account UI or network is present.
-                    thumb = page.evaluate("""async()=>{
-                      const w=document.getElementById('corium-match').contentWindow;
-                      const surface=w.document.querySelector('canvas');
-                      const image=document.createElement('canvas');
-                      image.width=512;image.height=Math.round(512*surface.height/surface.width);
-                      await new Promise(resolve=>w.requestAnimationFrame(()=>resolve()));
-                      image.getContext('2d').drawImage(surface,0,0,image.width,image.height);
-                      return image.toDataURL('image/jpeg',.63);
-                    }""")
-                    print('Unity sample', region, thumb, flush=True)
+                    # Review the complete battlefield including the cliff mesh,
+                    # grid and combat overlay above the Unity surface.
+                    thumb = page.screenshot(type='jpeg', quality=72, scale='css')
+                    print('Unity sample', region, 'data:image/jpeg;base64,' +
+                          base64.b64encode(thumb).decode('ascii'), flush=True)
             print('Native cell hit tests', picks, flush=True)
             page.evaluate(PREPARE)
             page.wait_for_function("()=>window.frameHeld")

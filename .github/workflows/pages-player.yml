@@ -7,6 +7,10 @@ on:
     paths-ignore:
       - '.github/workflows/unity-deploy.yml'
       - '.github/workflows/pages-player.yml'
+      # These read-only checks exercise the published game. A change to a
+      # browser assertion alone must not mint another campaign revision.
+      - '.github/workflows/art-remaster-qa.yml'
+      - 'tools/lab/check-unity-motion.py'
       - 'tools/unity-delivery/**'
       - 'tools/lab/beta/friends/engine.mjs'
       - 'tools/lab/beta/friends/view.mjs'
