@@ -21,6 +21,13 @@ namespace Corium.V2
         static readonly int KeelB = Shader.PropertyToID("_KeelB");
         static readonly int[] RimBounce = {0x168e97,0xc95d2e,0x225239,0xff5314};
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // Copy the stage's actual height samples once, after Coast/Plateau.
+        // Neither actor positions nor browser input travel back into the bed.
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern void CoriumPublishBed(int stage,int samples,float[] heights);
+#endif
+
         // Explicit little endian reads permit unaligned face records on
         // phones. Positions have 12 fractional bits, motion codes 10.
         static int RimWord(byte[] b,int i) => b[i] | b[i+1]<<8;
@@ -98,6 +105,9 @@ namespace Corium.V2
             frontier.SetFloat("_District",region);
             frontier.SetVector("_RimBounce",Ink(RimBounce[region]));
             Draw("District headlands and waterfalls",mesh,frontier,land);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            CoriumPublishBed(stage,Samples,bed);
+#endif
         }
 
         // The four hull extents are the gameplay GLB bounds after the

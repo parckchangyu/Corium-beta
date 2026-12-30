@@ -72,7 +72,9 @@ namespace Corium.V2
                     for(int i=0;i<shared.Length;i++)if(shared[i])shared[i]=new Material(shared[i]);
                     renderer.sharedMaterials=shared;
                 }
-                root.SetActive(true);return root;
+                // Actors.PrepareModel publishes the hierarchy after fitting
+                // bounds, applying paint, and binding the animation rig.
+                return root;
             }catch{
                 if(root)UnityEngine.Object.Destroy(root);
                 if(cache.TryGetValue(key,out var prior)&&prior==r){cache.Remove(key);r.retired=true;}

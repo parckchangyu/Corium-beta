@@ -263,11 +263,11 @@ namespace Corium.V2
             {
                 Retire(props,propAssets);
                 props = Child("Deposits and cover",transform);
+                if(reload) PopulateScenery();
                 Populate();
             }
-            UpdateClimate(frame.time);
+            UpdateClimate(webCamera && frame.camera!=null ? frame.camera.air : frame.time);
             if (frontierEnabled) StepFrontier(frame);
-            Reveal(frame);
         }
 
         void Pose()

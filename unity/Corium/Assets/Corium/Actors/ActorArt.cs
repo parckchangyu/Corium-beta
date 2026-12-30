@@ -7,7 +7,6 @@ namespace Corium.V2
 {
     public sealed partial class Actors
     {
-        readonly Dictionary<string,Texture2D> signs = new Dictionary<string,Texture2D>();
         readonly Dictionary<string,Material> flags = new Dictionary<string,Material>();
         readonly List<UnityEngine.Object> graphics = new List<UnityEngine.Object>();
         readonly Material[] rings = new Material[3], rims = new Material[3];
@@ -47,7 +46,6 @@ namespace Corium.V2
             foreach (var f in new[]{"union","black_comet","astra","monarch"})
             {
                 var sign=Keep(HouseSign.Create(f));
-                signs[f]=sign;
                 flags[f]=Ink(Color.white,sign);
             }
             circle=Keep(Round(.913f));
@@ -63,7 +61,7 @@ namespace Corium.V2
         void ReleaseGraphics()
         {
             foreach (var item in graphics) if (item) Destroy(item);
-            graphics.Clear(); signs.Clear(); flags.Clear();
+            graphics.Clear(); flags.Clear();
         }
 
         static Transform Marker(Transform parent,string label,Mesh mesh,Material material)
@@ -236,15 +234,13 @@ namespace Corium.V2
                     mats[n]=mat;
                     continue;
                 }
-                mat.SetTexture("_Sign",signs[v.faction]);
                 mat.SetVector("_Size",mesh.bounds.size);
                 mat.SetVector("_Center",mesh.bounds.center);
                 int gait=v.gait=="hover"?2:v.gait=="beast"?1:v.gait=="wheel"||v.gait=="track"?3:0;
                 mat.SetFloat("_Gait",gait);
+                mat.SetVector("_Fitted",new Vector4(v.width,v.height,v.depth,v.tier-1));
                 mat.SetVector("_Style",new Vector4(v.faction=="astra"?1:0,v.faction=="monarch"?1:0,
                     v.faction=="black_comet"?1:0,v.faction=="union"?1:0));
-                float seal=Mathf.Min(v.height*.21f,v.width*.32f);
-                mat.SetVector("_Badge",new Vector4(v.width/seal,v.height/seal,gait==3?.46f:gait==1?.48f:.606f,0));
                 mats[n]=mat;
             }
             r.sharedMaterials=mats;

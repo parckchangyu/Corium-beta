@@ -22,6 +22,10 @@ Shader "CORIUM/V2/DistrictFrontier"
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite On
             ZTest LEqual
+            // The compressed rock wall is in front of the terrain plate.
+            // Leave visible fighters, elite rims and hulls untouched, even
+            // when a tall unit's head projects beyond the 10×10 square.
+            Stencil { Ref 0 ReadMask 96 WriteMask 0 Comp Equal }
             CGPROGRAM
             #pragma target 3.0
             #pragma vertex vert

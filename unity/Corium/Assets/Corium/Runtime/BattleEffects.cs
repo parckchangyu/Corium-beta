@@ -21,7 +21,8 @@ namespace Corium.V2
         readonly List<int> triangles=new List<int>(Quads*6);
         readonly Dictionary<int,float> previousCargo=new Dictionary<int,float>();
         int cursor,sequence;
-        float clock=-1;
+        float clock=-1,previousTime=-1,previousStamp=-1;
+        bool wasPlanning;
         Battlefield field;
         Actors actors;
         FieldAudio sound;
@@ -60,10 +61,26 @@ namespace Corium.V2
         }
         public void Present(BattleFrame s){
             sound.Frame(s);
-            if(s.clock==clock&&sequence>0)return;
-            bool recent=s.clock-clock<.5f;
+            // Members and deployments are stamped on battle time. The
+            // command clock advances only long enough to finish the last
+            // marks, then converges back to battle time on ready. Never use
+            // that temporary lead as a cutoff for a new action's contacts.
+            bool projected=s.camera!=null;
+            bool planning=projected&&s.phase=="command"&&s.winner<0;
+            float time=projected?s.time:s.clock;
+            bool cut=previousTime<0||time<previousTime-.15f;
+            bool resume=wasPlanning&&!planning;
+            float delta=planning?s.clock-previousStamp:time-previousTime;
+            float now=cut?time:clock+Mathf.Max(0,delta);
+            if(!cut&&now==clock&&wasPlanning==planning&&sequence>0)return;
+            bool recent=!cut&&now-clock<.5f;
             if(!recent&&clock>=0)System.Array.Clear(pool,0,pool.Length);
-            float since=Mathf.Max(clock,s.clock-.3f);
+            float since=cut?time-.3f:Mathf.Max(previousTime,time-.3f);
+            // On ready, old cues are already rebased into the past. Permit
+            // an event at this exact edge even before time advances again.
+            if(resume&&s.clock>time)since-=.0001f;
+            float actorShift=now-time;
+            float signalShift=now-s.clock;
             if(s.signals!=null)foreach(var e in s.signals){
                 if(e.seq<=sequence)continue;
                 sequence=e.seq;
@@ -78,23 +95,24 @@ namespace Corium.V2
                         if(Mathf.Abs(m.hitAt-e.at)<.002f){member=m.index;break;}
                     a=Anchor(unit,member,fired,a);break;
                 }
-                Add(e.kind,a,b,Team(s.houses[e.side].faction),e.tier,e.seq,e.elite,e.role,e.at);
+                Add(e.kind,a,b,Team(s.houses[e.side].faction),e.tier,e.seq,e.elite,e.role,e.at+signalShift);
             }
             foreach(var u in s.actors){
                 bool elite=!string.IsNullOrEmpty(u.id);
                 var pos=field.Point(u.x,u.y)+Vector3.up*.3f;
                 int team=Team(u.faction),id=u.serial*2+u.side;
                 if(elite){
-                    if(u.motion=="deploy"&&u.motionAt>since)Add("deploy",pos,pos,team,1,id,true,u.role,u.motionAt);
+                    if(u.motion=="deploy"&&(u.motionAt>since||resume&&u.motionAt==time))
+                        Add("deploy",pos,pos,team,1,id,true,u.role,u.motionAt+actorShift);
                     continue;
                 }
                 if(u.role=="mining"){
                     if(previousCargo.TryGetValue(id,out float load)&&load!=u.carry&&u.hp>0)
-                        Add(u.carry>0?"pickup":"deposit",pos,pos,team,u.tier,id,false,u.role,s.clock);
+                        Add(u.carry>0?"pickup":"deposit",pos,pos,team,u.tier,id,false,u.role,now);
                     previousCargo[id]=u.carry;
                 }
-                if(u.tier==3&&u.moving&&recent&&Mathf.FloorToInt((s.clock+id*.12f)/.57f)!=Mathf.FloorToInt((clock+id*.12f)/.57f))
-                    Add("foot",pos,pos,team,u.tier,id,false,u.role,s.clock);
+                if(!planning&&u.tier==3&&u.moving&&recent&&Mathf.FloorToInt((time+id*.12f)/.57f)!=Mathf.FloorToInt((previousTime+id*.12f)/.57f))
+                    Add("foot",pos,pos,team,u.tier,id,false,u.role,now);
                 if(u.members==null)continue;
                 foreach(var m in u.members){
                     bool mining=m.chipAt>since, firing=m.attackAt>since;
@@ -102,11 +120,11 @@ namespace Corium.V2
                     int seed=id*73+m.index*7+Mathf.RoundToInt(s.clock*23);
                     var a=Anchor(u,m.index,true,pos);
                     var b=field.Point(m.tx,m.ty)+Vector3.up*.32f;
-                    if(firing)Add(m.healing?"heal":m.melee?"slash":"shot",a,b,team,u.tier,seed,false,u.role,m.attackAt);
-                    if(mining)Add("chip",Vector3.Lerp(a,b,.43f),b,team,1,seed,false,u.role,m.chipAt);
+                    if(firing)Add(m.healing?"heal":m.melee?"slash":"shot",a,b,team,u.tier,seed,false,u.role,m.attackAt+actorShift);
+                    if(mining)Add("chip",Vector3.Lerp(a,b,.43f),b,team,1,seed,false,u.role,m.chipAt+actorShift);
                 }
             }
-            clock=s.clock;
+            clock=now;previousTime=time;previousStamp=s.clock;wasPlanning=planning;
             Rebuild();
             if(s.winner>=0)sound.Finish(s.winner);
         }

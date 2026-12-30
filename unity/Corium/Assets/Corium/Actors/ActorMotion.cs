@@ -140,8 +140,31 @@ namespace Corium.V2
             }
         }
 
-        void PoseMember(View v,Combatant u,Soldier m,float t,float dim,float bodyTime)
+        // Work progress stays authoritative while planning. Relax the tool
+        // grip once per rendered frame, then recover it from the same point
+        // on a quick ready. Idle breathing has its own presentation time.
+        int workFrame=-1;
+        float workTime=-1,workMix=1;
+        float WorkWeight(BattleFrame frame,float bodyTime,bool planning)
         {
+            if(workFrame!=generation){
+                workFrame=generation;
+                float dt=bodyTime-workTime;
+                float goal=planning?0f:1f;
+                if(workTime<0||dt<0||dt>.4f||frame.camera!=null&&frame.camera.reduced)workMix=goal;
+                else if(!frame.paused){
+                    workMix=Mathf.MoveTowards(workMix,goal,dt/.20f);
+                    if(planning)workMix=Mathf.Min(workMix,1-Mathf.Clamp01((frame.clock-frame.time)/.20f));
+                }
+                workTime=bodyTime;
+            }
+            return Smooth(workMix);
+        }
+
+        void PoseMember(View v,Combatant u,Soldier m,float t,float dim,float bodyTime,BattleFrame frame)
+        {
+            bool planning=frame.camera!=null&&frame.phase=="command";
+            float duty=WorkWeight(frame,bodyTime,planning);
             bool dead=m.hp<=0||u.hp<=0;
             bool pirate=u.faction=="black_comet", precise=u.faction=="monarch", wild=u.faction=="astra";
             bool wheel=v.gait=="wheel", hull=wheel||v.gait=="track";
@@ -173,12 +196,12 @@ namespace Corium.V2
             float hit=!dead&&Recent(t,m.hitAt,.44f)?1-Smooth(response):0;
             float flinch=hit>0?hit*(.42f+.73f*Mathf.Sin(Mathf.PI*response)):0;
             float side=Noise(v.seed,4)>.5f?1:-1;
-            float brace=shield&&!dead?Smooth(v.aimBlend):0;
-            float aim=!dead&&!shield?Mathf.Max(Smooth(v.aimBlend),fire):0;
+            float brace=shield&&!dead?Smooth(v.aimBlend)*duty:0;
+            float aim=!dead&&!shield?Mathf.Max(Smooth(v.aimBlend)*duty,fire):0;
 
             // Distance drives the supporting foot. The paired lift changes sign
             // when the foot reverses, not halfway through its contact phase.
-            float walking=dead?0:Smooth(v.walkBlend);
+            float walking=dead?0:Smooth(v.walkBlend)*(planning?duty:1f);
             float cadence=(beast?1.84f:hull?2.87f:2.34f)/Mathf.Sqrt(unloadedMass);
             float phase=Mathf.Repeat(v.travelled*cadence*v.rate+v.delay*(pirate?2.6f:1.72f),1);
             float stride=(1-4*Mathf.Abs(phase-.5f))*walking;
@@ -188,7 +211,7 @@ namespace Corium.V2
             if (precise && !hull) stride=LerpToStop(stride,walking);
 
             float drift=pirate?1.29f:precise?.36f:wild?1.12f:.54f;
-            float rest=dead||mine||repair||combat?0:(1-walking)*(1-fire);
+            float rest=dead?0:(mine||repair||combat?1-duty:1)*(1-walking)*(1-fire);
             float idle=(bodyTime+v.delay)*v.rate;
             float scan=IdleSignal(v,idle,out float shift);
             float breathe=dead?0:Mathf.Sin(idle*(wild?3.86f:pirate?3.11f:2.46f)+v.id.member);
@@ -196,7 +219,7 @@ namespace Corium.V2
             if (precise) { scan=Latch(scan); air=Latch(air)*.47f; }
             float look=rest*scan*drift;
             if (!dead && !mine && !repair && u.role=="control")
-                look+=.40f*Mathf.Sin(local*2.84f)*(1-aim);
+                look+=.40f*Mathf.Sin(idle*2.84f)*(1-aim);
             float sway=shift*.012f*drift*rest;
 
             // This is the exact crossing used by dig(): independent work
@@ -205,12 +228,12 @@ namespace Corium.V2
             float windup=Smooth((cycle-.20f)/(.39f+.22f*v.delay));
             float strike=Smooth((cycle-.73f)/.27f);
             float follow=m.progress+m.index*.19f>=.86f?1-Smooth(cycle/.24f):0;
-            float work=mine?follow-.74f*windup+1.74f*strike:0;
+            float work=mine?(follow-.74f*windup+1.74f*strike)*duty:0;
             bool chip=mine&&Recent(t,m.chipAt,.112f);
             if (chip) work=Mathf.Max(work,1-Smooth((t-m.chipAt)/.11f));
             if (mine && m.progress>=5-(u.members.Length-1-m.index)*.18f-.0001f) work=0;
             float service=Mathf.Repeat(local/(.79f+v.delay),1);
-            float weld=repair?Smooth(service/.20f)*(1-Smooth((service-.57f)/.39f)):0;
+            float weld=repair?Smooth(service/.20f)*(1-Smooth((service-.57f)/.39f))*duty:0;
             float lean=walking*(pirate?3.2f:precise?1.15f:rush?4.2f:2.3f);
             float pitch=lean+work*6.4f-flinch*7.2f+weld*7.4f+(loaded?3.5f:0);
             // Transfer weight in the knees. The whole body should not rock
@@ -234,7 +257,7 @@ namespace Corium.V2
                 pitch+=beast?1.3f*air+1.25f*plant+5.7f*fire:1.05f*air;
                 roll+=hover?4.8f*air:.74f*lag;
                 yaw+=lag*(beast?1.8f:.65f);
-                if (hover) lift+=.024f*Mathf.Sin(local*6.41f);
+                if (hover) lift+=.024f*Mathf.Sin(idle*6.41f);
             }
             else if (pirate)
             {
@@ -242,13 +265,13 @@ namespace Corium.V2
                 yaw-=side*(kick*6.1f+walking*1.2f);
                 if (v.vent)
                 {
-                    float valve=Mathf.Repeat(local/1.94f+Noise(v.seed,9),1)*5.4f;
-                    bool puff=!dead&&valve<1;
+                    float valve=Mathf.Repeat(idle/1.94f+Noise(v.seed,9),1)*5.4f;
+                    bool puff=!dead&&valve<1&&duty>0&&(!planning||v.vent.gameObject.activeSelf);
                     if (v.vent.gameObject.activeSelf!=puff) v.vent.gameObject.SetActive(puff);
                     if (puff)
                     {
                         v.vent.localPosition=new Vector3(-v.width*.22f,v.height*(.81f+.29f*valve),-v.depth*(.29f+.14f*valve));
-                        v.vent.localScale=new Vector3(.047f,.081f,.047f)*Mathf.Sin(valve*Mathf.PI);
+                        v.vent.localScale=new Vector3(.047f,.081f,.047f)*(Mathf.Sin(valve*Mathf.PI)*duty);
                     }
                 }
             }
@@ -285,7 +308,7 @@ namespace Corium.V2
                 v.cargo.localScale=new Vector3(sz,sz*1.48f,sz);
             }
             v.muzzle=new Vector3(hull||beast?0:v.width*(hand<0?.06f:.14f),v.height*weapon.height,v.depth*weapon.reach);
-            bool spark=repair&&weld>.75f&&Mathf.Sin(service*37f)>.2f;
+            bool spark=!planning&&repair&&weld>.75f&&Mathf.Sin(service*37f)>.2f;
             bool shot=!dead&&!close&&Recent(t,m.attackAt,.094f);
             var origin=spark?new Vector3(side*v.width*.29f,weld*v.height*.54f,v.depth*.31f):v.muzzle;
             Flash(v,shot||chip||spark,origin,shot?(cannon?.074f:.056f)*(.42f+.58f*kick):.035f,

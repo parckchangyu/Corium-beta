@@ -102,6 +102,17 @@ Shader "CORIUM/V2/Facets"
                     shale+=step(.89,grain)*step(.48,chip)*(.087+.084*foot);
                     c*=1+i.stone.x*(shale*half3(1.08,1,.87)-seam*half3(1.13,1,.76));
                 }
+                // Rock strata are locked to the surface. Only the crystal
+                // emission and wind use the ambient presentation clock.
+                float3 at=i.world;
+                half violet=smoothstep(.055,.24,c.b-c.g)*smoothstep(.24,.54,c.b);
+                half stratum=sin(27*at.y+2.4*at.x+sin(5.1*at.z+at.x));
+                half highFace=smoothstep(.06,.51,at.y);
+                half glint=smoothstep(.81,.985,stratum);
+                half3 slate=c*(.86+.25*highFace+.067*stratum)+half3(.051,.037,.025)*glint;
+                half3 prism=c*half3(.99,.89,1.13)+half3(.145,.152,.21)*highFace;
+                prism+=half3(.22,.25,.29)*smoothstep(.53,.91,c.g+glint*.22);
+                c=lerp(slate,prism,violet);
                 #ifndef UNITY_COLORSPACE_GAMMA
                 c=GammaToLinearSpace(saturate(c));
                 #endif

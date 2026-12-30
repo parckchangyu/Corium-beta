@@ -2,12 +2,52 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
 import {encode,sculpt,stone} from './bake-districts.mjs';
 
 const source=name=>readFileSync(new URL('../../unity/Corium/Assets/Corium/World/'+name,import.meta.url),'utf8');
 const effect=source('Resources/Corium/V2Field/Frontier.shader');
 const field=source('FieldFrontier.cs');
 const scene=source('Battlefield.cs');
+
+test('the shared 10×10 field exports a detached height bed once per landscape, before actor presentation',()=>{
+  const script=source('../../Plugins/WebGL/CoriumField.jslib');
+  const library={},window={},heap=new Float32Array(97*97+12);
+  runInNewContext(script,{mergeInto:Object.assign,LibraryManager:{library},window,HEAPF32:heap});
+  heap[12]=.125;heap[heap.length-1]=-.0625;
+  library.CoriumPublishBed(11,97,48);
+  heap.fill(0);
+  const bed=window.coriumTerrainBed;
+  assert.equal(bed.stage,11);assert.equal(bed.samples,97);
+  assert.equal(bed.heights.length,97*97);
+  assert.equal(bed.heights[0],.125);assert.equal(bed.heights.at(-1),-.0625);
+  assert.ok(scene.indexOf('Coast(); else Plateau();')<scene.indexOf('DrawFrontier()'));
+  assert.ok(field.indexOf('CoriumPublishBed(stage,Samples,bed);')>field.indexOf('void DrawFrontier()'));
+  assert.ok(!field.slice(field.indexOf('void StepFrontier(')).includes('CoriumPublishBed('));
+});
+
+test('cliffs keep their horizon depth band and never overwrite visible troopers, carrier hulls or elite silhouettes',()=>{
+  const actors=source('../Actors/ActorArt.cs');
+  const body=source('../Actors/Resources/Corium/ActorTroop.shader');
+  const rim=source('../Actors/Resources/Corium/ActorRim.shader');
+  assert.match(actors,/RenderQueue\.Geometry\+\(v\.id\.kind==Kind\.Carrier\?75:0\)/);
+  assert.match(body,/"Queue"="Geometry\+100"/);
+  assert.match(body,/Ref 96 ReadMask 32 WriteMask 64 Comp NotEqual Pass Replace/);
+  assert.match(body,/Ref 32 ReadMask 32 Comp Equal/);
+  assert.match(rim,/"Queue"="Geometry\+50"/);
+  assert.match(rim,/Ref 32 ReadMask 32 WriteMask 32 Comp Always Pass Replace/);
+  assert.match(effect,/"Queue"="Transparent-80"/);
+  assert.match(effect,/Ref 0 ReadMask 96 WriteMask 0 Comp Equal/);
+  assert.match(effect,/eye\.z=eye\.z\*\.126-1\./);
+  // An unrelated bit, such as 1, must never clear a background pixel.
+  for(let v=0;v<256;v++){
+    const occupied=(v&32)!==0||(v&64)!==0;
+    assert.equal((v&96)===0,!occupied);
+    const after=(v&~64)|(96&64);
+    assert.equal(after&32,v&32);
+    assert.equal(after&96,32*(v&32?1:0)+64);
+  }
+});
 
 test('all 40 native headland assets preserve positions, pigment, moving assemblies and stage identity',()=>{
   const seen=new Set();

@@ -1,17 +1,9 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Corium.V2
 {
     public sealed partial class Battlefield
     {
-        struct Landmark
-        {
-            public Transform root;
-            public Vector2 cell;
-            public bool mine;
-        }
-        readonly List<Landmark> features = new List<Landmark>();
         static readonly int[] Stone = {0x846f55,0xa04d35,0x754636,0x423953};
         static readonly int[] Leaves = {0xb5ab55,0xe39449,0x559d61,0xff7838};
         static readonly int[] Ember = {0x66eeff,0x63edff,0xfb72cd,0xff8529};
@@ -170,7 +162,6 @@ namespace Corium.V2
 
         void Populate()
         {
-            features.Clear();
             for(int i=0;i<marks.Length;i++)
             {
                 bool ore=marks[i].g>0;
@@ -181,8 +172,14 @@ namespace Corium.V2
                 string kind=ore?"Corium deposit":"Cover";
                 var item=Draw(kind+" ["+x+","+y+"]",sculpt.mesh.Mesh(kind),detail,props,true);
                 item.position=Point(x,y);
-                features.Add(new Landmark { root=item,cell=new Vector2(x,y),mine=ore });
             }
+        }
+
+        // The district is built once per stage. Mining, cover destruction
+        // and rockfalls only replace the interactable props, never re-roll
+        // the surrounding plants or fragments.
+        void PopulateScenery()
+        {
             var scenery=new Sculpt(3103*stage);
             // The middle four columns of every side stay open for the fleet.
             for(int s=0;!frontierEnabled && s<4;s++)
@@ -235,6 +232,7 @@ namespace Corium.V2
             }
             for(int j=0;j<(region==2?215:93);j++)
             {
+                if(region==0 && (j&1)!=0)continue;
                 float x=scenery.Range(.055f,8.94f),y=scenery.Range(.055f,8.94f);
                 // Keep the ground under unit bases clear of grass and stones.
                 float dx=x-Mathf.RoundToInt(x),dy=y-Mathf.RoundToInt(y);
@@ -243,36 +241,10 @@ namespace Corium.V2
                 if(marks[i].r>0 || marks[i].g>0 || marks[i].b>0)continue;
                 float t=scenery.Range(.04f,region==2?.183f:.113f);
                 var p=Point(x,y);
-                if(region==2 || region==0 && j%2==0)scenery.Tuft(p,t,Leaves[region],6);
+                if(region==2 || region==0)scenery.Tuft(p,t,Leaves[region],6);
                 else scenery.Column(p,t*.48f,t*.6f,Stone[region],5);
             }
-            Draw("Vegetation and district outcrops",scenery.mesh.Mesh("District margins"),detail,props);
-        }
-
-        void Reveal(BattleFrame frame)
-        {
-            // Lower the obstructing silhouette, never the troops or their grid.
-            var f=Camera.transform.forward;
-            var dir=new Vector2(-f.x,f.z).normalized;
-            var across=new Vector2(dir.y,-dir.x);
-            float blend=1-Mathf.Exp(-18*Time.unscaledDeltaTime);
-            foreach(var v in features)
-            {
-                float target=1;
-                if(frame.actors!=null)foreach(var actor in frame.actors)
-                {
-                    if(actor==null||actor.hp<=0)continue;
-                    var d=v.cell-new Vector2(actor.x,actor.y);
-                    float gap=Vector2.Dot(d,dir);
-                    if(gap<=.13f||gap>1.56f)continue;
-                    float offset=Mathf.Abs(Vector2.Dot(d,across));
-                    if(offset<.58f)target=Mathf.Min(target,Mathf.SmoothStep(v.mine?.55f:.44f,1,(offset-.22f)/.36f));
-                }
-                float actual=v.root.localScale.y;
-                if(actual==target)continue;
-                float value=Mathf.Abs(actual-target)<.01f?target:Mathf.Lerp(actual,target,blend);
-                v.root.localScale=new Vector3(1,value,1);
-            }
+            Draw("Vegetation and district outcrops",scenery.mesh.Mesh("District margins"),detail,land);
         }
     }
 }

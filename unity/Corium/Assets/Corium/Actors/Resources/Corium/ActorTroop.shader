@@ -3,11 +3,10 @@ Shader "Corium/ActorTroop"
     Properties
     {
         _MainTex ("Paint", 2D) = "white" {}
-        _Sign ("House insignia", 2D) = "black" {}
         _Color ("Base color factor", Color) = (1,1,1,1)
         _Center ("Mesh center", Vector) = (0,0,0,0)
         _Size ("Mesh dimensions", Vector) = (1,1,1,1)
-        _Badge ("Insignia projection", Vector) = (3,5,0.58,0)
+        _Fitted ("World dimensions and rank", Vector) = (1,1,1,0)
         _Gait ("Locomotion", Float) = 0
         _Style ("Organic, geared, improvised, military", Vector) = (0,0,0,0)
         _Travel ("Foot lift, lag, drive, recovery", Vector) = (0,0,0,0)
@@ -23,8 +22,9 @@ Shader "Corium/ActorTroop"
         Tags { "Queue"="Geometry+100" "RenderType"="Opaque" "DisableBatching"="True" }
         CGINCLUDE
         #include "UnityCG.cginc"
-        sampler2D _MainTex, _Sign;
-        float4 _MainTex_ST, _Center, _Size, _Badge;
+        sampler2D _MainTex;
+        float4 _MainTex_ST, _Center, _Size, _Fitted, _MainTex_TexelSize;
+        half4 _CoriumDistrictLight;
         half4 _Color, _Step, _Action, _Duty, _Style, _Travel;
         half _Dim, _Gait;
         #ifdef CORIUM_EXHIBIT
@@ -66,11 +66,15 @@ Shader "Corium/ActorTroop"
         {
             if (_Gait<-.5) return p; // GLB skeleton or carrier
             float3 q=normalizedPoint(p);
-            float x=abs(q.x),s=sign(q.x),y=q.y,z=q.z;
+            float x=abs(q.x),y=q.y,z=q.z;
+            // Grip, straps and armour cross the centre seam. Both halves must
+            // have the same displacement there, even during recoil on the run.
+            float span=.234+.066*smoothstep(.035,.32,y);
+            float s=lerp(clamp(q.x/span,-1,1),2*smoothstep(-span,span,q.x)-1,.14);
             float stride=s*_Step.x, air=_Step.y, look=_Step.z;
             float fire=_Action.x, hit=_Action.y, work=_Action.z, brace=_Action.w;
             float aim=_Duty.x, weld=_Duty.y, hand=_Duty.z;
-            float lift=s*_Travel.x,lag=_Travel.y,drive=_Travel.z,returning=_Travel.w;
+            float lag=_Travel.y,drive=_Travel.z,returning=_Travel.w;
             float organic=_Style.x,geared=_Style.y,scrap=_Style.z;
             float3 d=0;
             float high=smoothstep(.40,.66,y);
@@ -85,6 +89,7 @@ Shader "Corium/ActorTroop"
                 d.x=tower*z*slew;
                 d.y=tower*(z*pivot-.036*hit-.024*brace+.008*air)+boom*geared*returning*.046;
                 d.z=tower*(drive*.083-q.x*slew)-boom*pivot*(y-.55);
+                d*=.44;
             }
             else if (_Gait>1.5)
             {
@@ -93,42 +98,58 @@ Shader "Corium/ActorTroop"
                 d.x=-s*wing*(y-.68)*angle;
                 d.y=wing*((x-.25)*angle+.039*air-.04*hit);
                 d.z=wing*stride*.074+(1-wing)*high*(work*.10+.063*drive);
+                d*=.52;
             }
             else if (_Gait>.5)
             {
                 // Paired diagonals plant together. Beasts also flex their
                 // spine and tail; the military walker keeps a rigid deck.
                 float paw=(1-smoothstep(.16,.47,y))*smoothstep(.018,.13,x);
-                float pair=1-2*smoothstep(-.109,.109,z);
-                float neck=(1-paw)*smoothstep(.061,.31,z)*smoothstep(.30,.68,y);
+                // Limit opposing fore/hind travel so adjacent vertices
+                // never reverse their depth order under the belly.
+                float reach=clamp(.156/max(.001,_Fitted.z),.165,.235);
+                float lower=1-smoothstep(.11,.48,y);
+                float pair=-lower*clamp(q.x/.25,-1,1)*clamp((z+.028*scrap)/(1.78*reach),-1,1);
+                float neck=(1-paw)*smoothstep(-.018,.373,z)*smoothstep(.30,.68,y);
                 float tail=smoothstep(.16,.45,-z)*(1-paw);
                 float spine=organic*(1-paw);
-                d.z=paw*stride*pair*.196+neck*(.068*drive+.059*work);
-                d.y=paw*max(0,lift*pair)*.107+neck*(work*-.124+.028*air-.054*fire)
+                d.z=_Step.x*reach*pair+neck*(.044*drive+.037*work);
+                d.y=max(0,_Travel.x*pair)*.074+neck*(work*-.066+.022*air-.037*fire)
                     +spine*(.019*abs(lag)+.029*z*_Travel.x)-high*.029*hit;
-                d.x=neck*.104*look+spine*(.021*lag+tail*(.085*lag+.061*air));
+                d.x=.55*(neck*.104*look+spine*(.021*lag+tail*(.085*lag+.061*air)));
             }
             else
             {
-                float arm=smoothstep(.12,.32,x)*smoothstep(.15,.42,y)*(1-smoothstep(.73,.94,y));
-                float leg=(1-arm)*(1-smoothstep(.22,.49,y))*smoothstep(.004,.116,x);
-                float head=(1-arm-leg)*smoothstep(.739,.886,y);
-                float torso=(1-arm-leg-head)*high;
-                float flank=.5+.5*s*hand;
-                float swing=-.21*stride+.21*fire+.31*work+.14*brace+.176*aim-.284*weld+.151*_Step.w;
-                swing+=flank*(.18*drive-.14*returning)+scrap*.115*lag;
-                d.z=(.47-y)*leg*.49*stride+arm*((.695-y)*swing+.093*drive)
-                    +torso*(y-.49)*(.233*work-.19*hit+.20*weld);
-                d.y=leg*.105*max(0,lift)+arm*z*swing
-                    +torso*(.013*air-.029*hit-.046*brace+.022*abs(lag))
-                    +head*z*(.09*air+.15*weld)+arm*flank*returning*.042;
-                d.x=head*(z-.03)*look+arm*s*(.025*air+fire*hand*.048)
-                    +organic*high*(.027*lag+.016*air);
+                float upper=smoothstep(.25,.69,y);
+                float head=smoothstep(.68,.92,y)*(1-smoothstep(.17,.43,x));
+                float arm=smoothstep(.095,.415,x)*smoothstep(.24,.55,y)*(1-smoothstep(.71,.91,y));
+                float yaw=.18*look*rsqrt(.85+look*look);
+                float bend=-.5*yaw*yaw;
+                float swing=-.072*stride+.057*fire+.077*work+.046*brace+.041*aim-.089*weld+.043*_Step.w
+                    +(.5+.5*s*hand)*(.047*drive-.036*returning)+.024*scrap*lag;
+                float pitch=clamp(swing,-.125,.125)*arm;
+                float dip=.009*air-.027*hit-.021*brace;
+                d.x=head*((z-.03)*yaw+q.x*bend)+arm*s*(.009*air+.011*fire*hand)
+                    +organic*upper*(.015*lag+.011*air);
+                d.y=z*pitch+upper*dip+head*z*(.048*air+.064*weld);
+                d.z=(.695-y)*pitch+arm*.026*drive+upper*((y-.49)*(.077*work-.068*hit+.071*weld)+.013*drive)
+                    +head*((z-.03)*bend-q.x*yaw);
+                d*=1-.52*geared;
+                // Match stride to the fitted model. At the planted sole the
+                // vertical channel stays flat until weight leaves that foot.
+                float mass=(1+.13*_Fitted.w)*(1+.1*_Step.w);
+                float lengthLimit=min(.109*sqrt(max(.01,mass)),.285*_Fitted.x);
+                float reach=clamp(lengthLimit/max(.001,_Fitted.z),.075,.39);
+                float flight=saturate(_Travel.x*s);
+                float lift=flight*flight*(2-flight);
+                float support=(1-.62*geared)*(1-smoothstep(.032,.452,y));
+                d.z+=support*reach*(stride+.14*smoothstep(.062,.23,y)*lift);
+                d.y+=support*(.044*lift*clamp(.95-.42*z,.8,1.1)+.008*stride*stride*smoothstep(.01,.1,y));
             }
             return p+_Size.xyz*d;
         }
 
-        struct Input { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 badge : TEXCOORD1; half3 normal : TEXCOORD2; };
+        struct Input { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float height : TEXCOORD1; half3 normal : TEXCOORD2; };
         Input poseColor(appdata_base v)
         {
             Input o;
@@ -136,33 +157,63 @@ Shader "Corium/ActorTroop"
             o.pos=UnityObjectToClipPos(float4(poseVertex(v.vertex.xyz),1));
             o.normal=UnityObjectToWorldNormal(v.normal);
             o.uv=TRANSFORM_TEX(v.texcoord,_MainTex);
-            o.badge=float3(q.x*_Badge.x+.5,(q.y-_Badge.z)*_Badge.y+.5,abs(v.normal.z));
-            #ifdef CORIUM_EXHIBIT
-            o.badge.y=q.y;
-            #endif
+            o.height=q.y;
             return o;
+        }
+
+        // The GLB already carries its insignia. Keep the painted markings
+        // and tint only existing pigments, never project over a face or gun.
+        half3 enamel(half3 c,half y)
+        {
+            half blue=smoothstep(.02,.1,c.b-c.r);
+            half green=smoothstep(.009,.115,c.g-c.r);
+            half red=smoothstep(.071,.24,c.r-c.g);
+            half purple=smoothstep(.04,.156,c.b-c.g)*smoothstep(.023,.12,c.r-c.g);
+            half gold=smoothstep(.075,.30,c.r-c.b)*smoothstep(.032,.165,c.g-c.b);
+            half luma=dot(c,half3(.25,.63,.12));
+            half3 rgb=lerp(luma.xxx,c,1.19);
+            rgb+=_Style.w*(half3(-.028,.074,.172)*blue+half3(.02,.51,.75)*blue*green*.59);
+            rgb+=_Style.z*red*half3(.179,-.013,-.027);
+            rgb+=_Style.y*(half3(.051,.016,-.068)*gold+half3(.35,.09,.60)*purple);
+            rgb+=_Style.x*green*half3(-.068,.102,.089);
+            rgb*=.79+.21*smoothstep(.01,.23,y);
+            return max(half3(.012,.019,.028),rgb);
         }
 
         half3 paint(Input i)
         {
-            // GLB albedo may have no mip chain. Filter within a bounded
-            // fraction of the screen pixel; avoid cross-island UV bleeding.
-            float2 dx=clamp(ddx(i.uv)*.22,-.0038,.0038);
-            float2 dy=clamp(ddy(i.uv)*.22,-.0038,.0038);
-            half3 albedo=(tex2D(_MainTex,i.uv+dx).rgb+tex2D(_MainTex,i.uv-dx).rgb+
-                          tex2D(_MainTex,i.uv+dy).rgb+tex2D(_MainTex,i.uv-dy).rgb)*(.25*_Color.rgb);
+            bool troop=_Gait>-.5;
+            float2 limit=troop?2*abs(_MainTex_TexelSize.xy):float2(.0038,.0038);
+            float2 dx=clamp(ddx(i.uv)*(troop?.255:.22),-limit,limit);
+            float2 dy=clamp(ddy(i.uv)*(troop?.255:.22),-limit,limit);
+            half3 albedo;
+            if(troop)
+            {
+                // Atlas-safe footprint at mobile scale. Coarse mip levels
+                // would blend unrelated UV islands across a moving seam.
+                albedo=tex2Dlod(_MainTex,float4(i.uv,0,0)).rgb*.32;
+                albedo+=.17*(tex2Dlod(_MainTex,float4(i.uv+dx,0,0)).rgb+tex2Dlod(_MainTex,float4(i.uv-dx,0,0)).rgb+
+                             tex2Dlod(_MainTex,float4(i.uv+dy,0,0)).rgb+tex2Dlod(_MainTex,float4(i.uv-dy,0,0)).rgb);
+            }
+            else
+            {
+                albedo=.25*(tex2D(_MainTex,i.uv+dx).rgb+tex2D(_MainTex,i.uv-dx).rgb+
+                            tex2D(_MainTex,i.uv+dy).rgb+tex2D(_MainTex,i.uv-dy).rgb);
+            }
+            albedo*=_Color.rgb;
             #ifndef UNITY_COLORSPACE_GAMMA
             albedo=LinearToGammaSpace(albedo);
             #endif
             #ifdef CORIUM_EXHIBIT
-            albedo=uniformPaint(albedo,i.badge.y);
+            albedo=uniformPaint(albedo,i.height);
             #endif
+            if(troop)albedo=enamel(albedo,i.height);
             half3 n=normalize(i.normal);
             half light=dot(n,half3(-.428,.806,-.407))*.76+n.y*.24;
             half band=.166*smoothstep(-.38,-.26,light)+.21*smoothstep(.012,.142,light)
                 +.19*smoothstep(.43,.57,light)+.103*smoothstep(.80,.91,light);
             half lum=dot(albedo,half3(.25,.62,.13));
-            half tone=lerp(lum,floor(lum*13+.5)/13,.45);
+            half tone=lerp(lum,floor(lum*13+.5)/13,troop?.12:.45);
             half3 lit=(albedo+(tone-lum))*(half3(.54,.58,.68)+band*half3(1.12,1.02,.84));
             half facing=abs(dot(n,UNITY_MATRIX_V[2].xyz));
             // A cool ink edge on the dark side; the top-facing rim catches
@@ -173,15 +224,25 @@ Shader "Corium/ActorTroop"
             #ifndef UNITY_COLORSPACE_GAMMA
             lit=GammaToLinearSpace(saturate(lit));
             #endif
-            if (_Gait>-.5)
-            {
-                half4 crest=tex2D(_Sign,i.badge.xy);
-                float2 bounds=abs(i.badge.xy-.5);
-                half seal=1-smoothstep(.43,.50,max(bounds.x,bounds.y));
-                lit=lerp(lit,crest.rgb,seal*crest.a*smoothstep(.25,.7,i.badge.z));
-            }
             lit+=_Action.y*half3(.34,.128,.036);
-            return lit*(1-.32*_Dim);
+            half weight=1-(troop?.135:.32)*_Dim;
+            half rim=1-smoothstep(.06,.49,facing);
+            half key=smoothstep(-.33,.84,dot(n,half3(-.43,.8,-.41)));
+            half3 bounce=_CoriumDistrictLight.rgb*(.048+.143*rim)*(.65+.35*key)+half3(1,.95,.84)*.075*key;
+            half3 coat=lit*weight;
+            if(troop)
+            {
+                half top=smoothstep(.72,.98,n.y);
+                half bevel=smoothstep(.76,.985,dot(n,half3(-.53,.81,.249)));
+                coat*=lerp(.84,1.045,key);
+                coat+=weight*(.062*top*_CoriumDistrictLight.rgb+half3(.103,.087,.073)*bevel);
+                half peak=max(coat.r,max(coat.g,coat.b));
+                half hot=max(0,peak-.72);
+                coat*=1-(1-saturate(_Action.y))*hot*hot/max(.001,peak*(.20+hot));
+                coat*=1-.31*rim;
+                bounce*=.76;
+            }
+            return coat*1.06+bounce*(1-coat)*weight;
         }
         half4 regular(Input i) : SV_Target { return half4(paint(i),1); }
         half4 overlap(Input i) : SV_Target { return half4(paint(i),lerp(.32,.16,_Dim)); }
@@ -191,7 +252,9 @@ Shader "Corium/ActorTroop"
         {
             ZWrite On
             ZTest LEqual
-            Stencil { Ref 32 ReadMask 32 Comp NotEqual }
+            // Test the elite silhouette (32) as before. Mark only fragments
+            // surviving the depth test as occupied by an actor (64).
+            Stencil { Ref 96 ReadMask 32 WriteMask 64 Comp NotEqual Pass Replace }
             CGPROGRAM
             #pragma target 3.0
             #pragma multi_compile_local __ CORIUM_EXHIBIT

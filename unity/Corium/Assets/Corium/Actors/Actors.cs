@@ -63,6 +63,7 @@ namespace Corium.V2
             public readonly List<Renderer> shells = new List<Renderer>();
             public int lastMark = -1;
             public GameObject imported;
+            public View previousTier;
             public GameObject clipRoot;
             public readonly Dictionary<string,AnimationClip> clips = new Dictionary<string,AnimationClip>(StringComparer.OrdinalIgnoreCase);
             public readonly HashSet<Material> owned = new HashSet<Material>();
@@ -72,7 +73,12 @@ namespace Corium.V2
         readonly Dictionary<Id,View> live = new Dictionary<Id,View>();
         readonly List<Id> removed = new List<Id>();
         readonly Dictionary<(string,string,int),Entry> specs = new Dictionary<(string,string,int),Entry>();
-        int generation;
+        int generation, lightRegion=-1;
+        static readonly int DistrictLight=Shader.PropertyToID("_CoriumDistrictLight");
+        static readonly Vector4[] Bounce = {
+            new Vector4(.52f,.88f,1,1), new Vector4(.99f,.63f,.34f,1),
+            new Vector4(.61f,.94f,.77f,1), new Vector4(1,.41f,.22f,1)
+        };
         float idleOffset,lastAir=-1,lastBattleTime=-1;
         bool stopped, initialized;
         StageView gallery;
@@ -112,6 +118,12 @@ namespace Corium.V2
             if (frame == null || field == null) { Clear(); return; }
             Initialize();
             gallery=frame.matchMode=="dossier"?frame.camera:null;
+            int district=Mathf.Clamp((frame.stage-1)/5,0,3);
+            if (lightRegion!=district)
+            {
+                Shader.SetGlobalVector(DistrictLight,Bounce[district]);
+                lightRegion=district;
+            }
             generation++;
             float t = frame.time;
             bool planning=frame.camera!=null&&frame.phase=="command";
@@ -182,7 +194,7 @@ namespace Corium.V2
                     var point=field.Point(cell.x,cell.y);
                     Face(v,point,heading,t,m.attackAt);
                     float dim = focus ? 1f-Smooth((point-focusPoint).magnitude/1.68f) : 0f;
-                    PoseMember(v,u,m,t,dim,bodyTime);
+                    PoseMember(v,u,m,t,dim,bodyTime,frame);
                 }
             }
             if (frame.houses != null)
@@ -201,11 +213,19 @@ namespace Corium.V2
 
         View Require(Id id, string faction, string role, int tier)
         {
+            View keep=null;
             if (live.TryGetValue(id,out var old))
             {
                 if (old.faction==faction && old.role==role && old.tier==tier)
-                { old.seen=generation; return old; }
-                Retire(old);
+                { old.seen=generation; return Presented(old); }
+                // Keep animating this member's fitted rig until its next
+                // rank is dressed. Never borrow a different soldier or role.
+                if (id.kind==Kind.Member && old.faction==faction && old.role==role)
+                {
+                    keep=old.ready?old:old.previousTier;
+                    if (keep!=old) old.previousTier=null;
+                }
+                if (keep!=old) Retire(old);
             }
             string key = id.kind==Kind.Member ? faction+"-"+role+"-"+tier :
                 id.kind==Kind.Carrier ? "carrier-"+faction : id.AssetId;
@@ -223,8 +243,20 @@ namespace Corium.V2
             v.fit=Child(v.pose,"Scale");
             v.center=Child(v.fit,"Model");
             AddMarkers(v);
+            v.previousTier=keep;
+            if (keep!=null) v.root.gameObject.SetActive(false);
             live[id]=v;
             _=LoadModel(v,spec);
+            return Presented(v);
+        }
+
+        static View Presented(View v)
+        {
+            if (v.previousTier==null) return v;
+            if (!v.ready) return v.previousTier;
+            Retire(v.previousTier);
+            v.previousTier=null;
+            v.root.gameObject.SetActive(true);
             return v;
         }
 
@@ -327,7 +359,7 @@ namespace Corium.V2
             float target=180f-boardHeading;
             // Command presentation ages existing shots by shifting their
             // timestamp backwards. Only a new positive edge is a strike.
-            bool fresh=attackAt>=0 && attackAt>v.lastAttack;
+            bool fresh=attackAt>v.lastAttack && Recent(t,attackAt,.55f);
             if (!v.hasFacing || (fresh && Recent(t,attackAt,.32f))) v.yaw=target;
             else
             {
@@ -364,6 +396,7 @@ namespace Corium.V2
         }
         static void Retire(View v)
         {
+            if (v.previousTier!=null) { Retire(v.previousTier); v.previousTier=null; }
             v.retired=true;
             if (v.root) v.root.gameObject.SetActive(false);
             if (v.loaded) DisposeInstance(v);
