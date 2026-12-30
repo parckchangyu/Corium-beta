@@ -15,7 +15,7 @@
   function stop(){
     clearTimeout(stopTimer);
     const old=frame;
-    frame=null;active=false;sample=null;board=null;onlinePreview=false;delete doc.dataset.coriumStage;
+    terrain=null;frame=null;active=false;sample=null;board=null;onlinePreview=false;delete doc.dataset.coriumStage;
     if(!old)return;
     try{
       const player=old.contentWindow;
@@ -34,7 +34,16 @@
     return !!child?.CoriumStage&&!!child.CoriumGame&&child.coriumView==='battle'&&
       child.coriumExpected>0&&child.coriumLoaded===child.coriumExpected;
   }
+  let terrain;
+  function landscape(stage){
+    if(typeof Image!=='function'||!(stage>=1&&stage<=20))return;
+    const pic=new Image(),name=['coast','quarry','grove','core'][Math.floor((stage-1)/5)];
+    pic.fetchPriority='high';
+    pic.src='terrain-'+name+'.webp?rev='+activeBuild;
+    return {pic,stage,deadline:performance.now()+14000,air:0};
+  }
   function open(i){
+    terrain=landscape(sample.view.stageId);
     frame=document.createElement('iframe');
     frame.title='코리움 전장';frame.id='corium-match';frame.tabIndex=-1;
     frame.setAttribute('aria-hidden','true');frame.setAttribute('inert','');
@@ -75,7 +84,7 @@
   window.CoriumAttachStage=w=>{
     if(!capable||!frame||w!==frame.contentWindow||!sample)return false;
     try{
-      w.coriumFieldBed=globalThis.CoriumTileArt?.surface(sample.view.stageId);
+      w.coriumFieldBed=terrain;
       return push(w);
     }catch{return fallback()}
   };
@@ -114,12 +123,16 @@
     if(!capable||!view||failed.has(view)||view!==state||e.preview||i.input.id!=='stage'||!w||!h)return false;
     try{
       if(board&&(board!==i.canvas||sample?.view!==view))stop();
-      lastPaint=performance.now();
+      const stamp=performance.now();
+      if(terrain&&!view.pause&&!e.reduced&&!document.hidden)
+        terrain.air+=Math.max(0,Math.min(100,stamp-lastPaint))*.001;
+      lastPaint=stamp;
       const camera=CoriumStageCamera(e,w,h);
       camera.reduced=!!e.reduced;
       camera.authored=!!window.CoriumSkillFX?.active;
       camera.selected=typeof selection!=='undefined'&&selection?.id||'';
       camera.poses=CoriumStagePoses(i,e);
+      globalThis.CoriumStageMotion?.(view,camera.poses,time,terrain?.air,e.reduced);
       sample={view,time,camera};
       if(!frame)open(i);
       const child=frame.contentWindow;
@@ -129,6 +142,7 @@
       if(!push(child))return fallback();
       // Never replace a responsive running board with loading placeholders.
       if(!active&&ready(child)){
+        if(terrain&&!terrain.pic.complete&&lastPaint<terrain.deadline)return false;
         child.coriumFinishGround?.();
         if(child.coriumStageFailed)return fallback();
         clearTimeout(stopTimer);onlinePreview=false;active=true;frame.style.opacity='1';doc.dataset.coriumStage='unity';
@@ -146,7 +160,7 @@
       const relief=i.frontier;
       s.background=null;r.setClearAlpha(0);
       if(relief){
-        relief.step(e);
+        relief.step({...e,airTime:terrain?.air});
         for(const obj of i.ground.children)if(obj.visible&&obj!==relief.mesh){
           obj.visible=false;hidden.push(obj);
         }
@@ -174,11 +188,11 @@
     const size=e.boardSize||10;
     ctx.save();
     if(!active||!frame?.contentWindow?.coriumBedReady)globalThis.CoriumTileArt?.draw(ctx,e,style);
-    globalThis.CoriumFrontier?.atmosphere(ctx,e);
+    globalThis.CoriumFrontier?.atmosphere(ctx,{...e,airTime:terrain?.air});
     ctx.lineWidth=Math.max(.65,Math.min(1.12,e.scale*.82));
     const ink=e.stage>=16?'242,214,183':e.stage>=6?'27,22,35':'21,39,34';
     for(const rim of [false,true]){
-      const contrast=style.mode==='action'?.055:style.mode==='idle'?.042:0;
+      const contrast=style.mode==='action'?.048:style.mode==='idle'?.089:.03;
       ctx.strokeStyle='rgba('+ink+','+((rim?style.outer:style.inner)+contrast)+')';
       ctx.beginPath();
       for(let k=0;k<=size;k++){

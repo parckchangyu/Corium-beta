@@ -28,7 +28,21 @@ function footfall(n,row,u){
     n.period=(n.model.locomotion==='beast'?1.84:n.tank?2.87:2.34)*rate/Math.sqrt(mass);
     n.stepOffset=delay*(row.faction==='black_comet'?2.6:1.72);
   }
-  return TAU*(row.stepClock.metres*n.period/(u.carry?Math.sqrt(1.1):1)+n.stepOffset);
+  const clock=row.stepClock,rate=u.carry?1/Math.sqrt(1.1):1;
+  const cycles=clock.metres*n.period,phase=TAU*(cycles*rate+n.stepOffset);
+  // Unity rescales the whole route when cargo changes. Bridge the shortest
+  // difference in the hips for one weight transfer, then lock to the legs.
+  // A new route or a load change at rest needs no correction.
+  if(n.route!==clock||!clock.mix){
+    n.route=clock;n.carryArc=0;n.loadAt=clock.at;
+  }else if(n.loadRate!==rate){
+    const diff=TAU*cycles*(n.loadRate-rate)+n.carryArc*(1-smooth((clock.at-n.loadAt)/.21));
+    n.carryArc=Math.atan2(Math.sin(diff),Math.cos(diff));
+    n.loadAt=clock.at;
+  }
+  n.loadRate=rate;
+  if(clock.at-n.loadAt>=.21)n.carryArc=0;
+  return n.carryArc?phase+n.carryArc*(1-smooth((clock.at-n.loadAt)/.21)):phase;
 }
 
 // Visual state is carried by the render row across network packets. No combat
@@ -56,6 +70,8 @@ export function polishSquadGait(source){
     "for(const k of ['faced','target','lastTime','slotX','slotZ','tight','bearings','arcs','postures','stepClock'])row[k]=prior[k];");
   section('    const top=i.stack.get(u),dx=', '    const c=Math.cos(row.g.rotation.y)',`
     ${marker}
+    if(current.phase==='command'&&Number.isFinite(current.elapsed))time=current.elapsed;
+    row.effects=globalThis.CoriumEffects?.forScene(current);
     const reset=!row.faced||e.reduced||time<row.lastTime||time-row.lastTime>.75;
     const dt=reset?0:time-row.lastTime;
     row.unityGait=!!i.stagePresented;
@@ -118,6 +134,8 @@ export function polishSquadGait(source){
         n.offset=slot*(.111+.024*hash(n.seed,17))+.018*scatter;
         n.phase=hash(n.seed,18)*TAU;
         n.hand=hash(n.seed,19)<.5?-1:1;
+        n.handling=1.6*(hash(n.seed,20)-.5)+.84*slot;
+        n.shoulder=.81+.38*hash(n.seed,21);
       }
       const f=clamp(p.travel??p.progress??0);
       const staggerEnvelope=4*f*(1-f);
@@ -228,11 +246,17 @@ export function polishSquadGait(source){
     const mass=(.88+.12*u.tier)*(cannon||guard?1.17:rush?.84:1);
     const span=(ranged?.39:.43)*mass*(.89+.22*force)/speed;
     const action=!dead&&elapsed>=0&&elapsed<(still?.12:span);
-    const release=action&&!still?elapsed/span:0;
+    // The public contact and recovery times are fixed. Between them the
+    // lead soldier accelerates into the catch and the rear rank rolls in.
+    // The warp has unit slope at both ends and cannot reverse a gesture.
+    const raw=action&&!still?elapsed/span:0;
+    const release=raw+n.handling*raw*raw*(1-raw)*(1-raw);
     const lock=.065+.092*force;
     const attack=action?(still?.25:1-smooth((release-lock)/(.91-lock))):0;
     const follow=attack*Math.sin(Math.PI*release);
-    const kick=action&&!still&&ranged?attack*Math.exp(-release*(4.1+force))*
+    const recoilPeak=.078+.049*force;
+    const kick=action&&!still&&ranged?attack*(.68+.32*smooth(release/recoilPeak))*
+      (1-smooth((release-recoilPeak)/(cannon?.54:sniper?.31:.41)))*
       (support?.18:control?.53:cannon?1.28:sniper?1.03:1)*(.86+.29*force):0;
     const settle=action&&!still?smooth((release-.22)/.27)*(1-smooth((release-.53)/.47)):0;
     const returnArm=smooth((release-.37)/.32)*(1-smooth((release-.69)/.31));
@@ -255,7 +279,8 @@ export function polishSquadGait(source){
     const alternate=planned&&!action?((Math.floor(planned/interval)+seed)&1?1:-1):hand;
     const loadTime=(sniper?.68:guard?.39:support?.48:.32)*mass/speed*
       (.90+.23*hash(seed,Math.round(planned*20)+21));
-    const windup=alive&&combat&&until>0&&!action?clamp(1-until/loadTime):0;
+    const readyAt=alive&&combat&&until>0&&!action?clamp(1-until/loadTime):0;
+    const windup=readyAt+n.handling*readyAt*readyAt*(1-readyAt)*(1-readyAt);
     // Uncoil before contact without moving the base through the target.
     // A cancelled preparation cannot trigger a lunge, flash or recoil.
     const accelerate=windup&&!ranged?smooth((windup-.57)/.43):0;
@@ -267,7 +292,7 @@ export function polishSquadGait(source){
     // pace. Preserve reach while softening the run's lift and forward lean.
     // Only locomotion responds to slow terrain, never work or combat beats.
     const loading=n.loading=.52+.48*clamp(.5/(u.stepDuration||1));
-    const drive=walking?smooth(plant*4)*loading:0;
+    const drive=(row.unityGait&&alive?smooth(row.stepClock.mix):walking?smooth(plant*4):0)*loading;
     const swingPhase=Math.PI*(3*cycle+(u.ix||0)+(u.iy||0)+index)+
       plant*(n.pace*3.7+.36*Math.sin(n.phase));
     const phaseAngle=row.unityGait?footfall(n,row,u):swingPhase;
@@ -317,6 +342,10 @@ export function polishSquadGait(source){
     const recoilBank=raider?.172:geared?.04:.075;
     const patrol=sentry*(control?.11*inhale:(sniper?.024:.127)*n.hand*(accent-.54)*2);
     const guardLoad=brace*sentry*(.62+.38*inhale);
+    // A quiet guard check, a shoulder set before aiming and a weight
+    // change on the outside foot. Keep the reticle steady during the shot.
+    const observe=sentry*(guard?.044:sniper?.021:control?.093:.069)*n.shoulder;
+    const ready=observe*(watch?n.hand:Math.sin(breath*.46+n.phase));
     const stagger=hit*(.037+.061*severity)*(severity>.5?1:-1);
     const cutAcross=style===0?.68:style===1?1.26:style===2?.94:1.13;
     const reach=style===0?1.21:style===1?.86:style===2?.99:.93;
@@ -331,6 +360,36 @@ export function polishSquadGait(source){
     let bank=.052*transfer*flex+sway*1.17+.091*bankHit+.043*hit*n.hand+
       n.hand*(.054*dig+.037*wrench-.071*adjust+.042*cock-.04*guardLoad)+
       alternate*(recoilBank*kick-.093*follow+.052*returnArm);
+    // The shoulder, knee and trailing gear catch the same impulse in
+    // sequence. Use the deck, shared by Unity and the Three.js fallback.
+    const braceAt=guard?.24:cannon?.31:sniper?.166:.21;
+    const catchBody=smooth(release/braceAt)*(1-smooth((release-braceAt)/.36));
+    const recover=smooth((release-.36)/.31)*(1-smooth((release-.67)/.33));
+    const shoulder=n.shoulder*(geared?.73:organic?1.13:1);
+    const weightDrop=guard?.04:cannon?.035:rush?.03:sniper?.008:.016;
+    const sinkBody=shoulder*(weightDrop*catchBody+.011*cock);
+    const heel=shoulder*(catchBody-.57*recover);
+    const recoilSide=alternate*shoulder;
+    const catchSide=(guard?-.016:rush?.021:support?-.015:.009)*alternate*heel;
+    if(alive){
+      twist+=ready+.049*sideHit-.035*catchHit*Math.sin(incoming);
+      bank-=.46*ready+.042*frontHit*n.hand;
+      pitch+=observe*.39+.042*catchHit;
+      if(guard){
+        pitch+=.09*heel-.041*prepare;
+        bank-=recoilSide*(.065*catchBody-.04*recover);
+      }else if(rush){
+        twist+=recoilSide*(.115*catchBody-.066*recover-.081*cock);
+        bank-=recoilSide*(.073*catchBody-.024*recover);
+      }else if(support||control){
+        pitch+=(support?-.101:.064)*heel;
+        twist+=recoilSide*(support?.142:-.11)*(catchBody-.72*recover);
+        bank+=recoilSide*(.055*prepare-.067*catchBody);
+      }else if(cannon||sniper){
+        pitch+=shoulder*((cannon?-.078:-.037)*kick+.053*catchBody-.023*recover);
+        twist+=recoilSide*(cannon?-.086:-.041)*(kick-.59*recover);
+      }
+    }
     // Lead with the shoulders, shift weight onto the outside leg, turn
     // through the short arc, then catch the torso over the planted foot.
     const track=alive&&n.turn;
@@ -372,9 +431,10 @@ export function polishSquadGait(source){
       recoil,alternate,dig,hit,brace,wrench,tip,aim,weight);
     const vertical=spring+.013*air*flex-.026*weightShift-.037*hit-lower-
       .019*prepare-.022*wrench-.024*Math.max(0,dig)+(support?.036*follow:0)-
-      Math.abs(amount)*(.043*load+.026*stop)+.009*catchHit-.013*adjust;
+      Math.abs(amount)*(.043*load+.026*stop)+.009*catchHit-.013*adjust-
+      sinkBody-.063*observe+(support?.024*catchBody:0);
     deck.position.set((tank?.22:1)*(sway-.019*transfer-.037*sideHit+
-        amount*(.041*sweepTurn-.027*load)+
+        amount*(.041*sweepTurn-.027*load)+catchSide-.112*ready+
         n.hand*.019*dig+alternate*(rush?.048*follow:.013*kick)),
       altitude+vertical*h*(tank?.32:1),
       (tank?.68:1)*(slide*(1+attack*(reach-1))+.044*dig-.046*frontHit+.024*wrench));
@@ -406,7 +466,8 @@ export function polishSquadGait(source){
     const mode=walking?'step':weld?'repair':mining?'mine':combat?'combat':'rest';
     const r=deck.rotation,d=deck.position;
     if(!alive||action||hit)pose.from=null;
-    else if(pose.mode&&pose.mode!==mode&&pose.sample){
+    else if(pose.sample&&pose.mode&&
+        (pose.mode!==mode||pose.preparing&&pose.due!==m.nextAt)){
       pose.from=pose.sample.slice();pose.at=time;
       if(mode==='step'&&u.stepAt<=time)pose.at=u.stepAt;
     }
@@ -419,8 +480,21 @@ export function polishSquadGait(source){
       }
     }
     pose.mode=alive?mode:null;
+    pose.preparing=windup>0;pose.due=m.nextAt;
     const v=pose.sample??=[];
     v[0]=r.x;v[1]=r.y;v[2]=r.z;v[3]=d.x;v[4]=d.y;v[5]=d.z;`);
+  // Keep the pose clock frozen during orders, but let the final muzzle
+  // flash, contact glint and ore chip finish on the presentation clock.
+  section('    const chipAge=time-m.chippedAt;', '      const ignition=f===',`
+    const age=row.effects?.age;
+    const chipAge=age?age(m.chippedAt,time):time-m.chippedAt;
+    const flare=age?age(strike,time):elapsed;
+    const spark=age?age(m.impact,time):impact;
+    const weaponFlash=action&&ranged&&flare<.092||hit>.74&&spark<.19;
+    flash.visible=!still&&!!(weld&&current.phase!=='command'||weaponFlash||
+      mining&&chipAge>=0&&chipAge<.092);
+    if(flash.visible){
+      const k=Math.max(0,flare)/.092;`);
   swap('const advance=beast?.202:.255;',`const advance=beast?.202:.255;
       // Counter the body's vertical travel on the supporting foot. The
       // opposite diagonal continues to lift on a four-legged miniature.

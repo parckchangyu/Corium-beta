@@ -93,9 +93,15 @@
       if(repeat)q.copy(previous);
       else if(active&&dt>0&&!contact){
         const arc=rate*scale;
-        if(arc<Math.PI&&Math.abs(q.dot(previous))<Math.cos(.5*arc)){
+        // Roll into the speed limit. A hard clamp switched a fast wrist
+        // between its authored velocity and a constant speed every frame.
+        const knee=.62*arc;
+        if(arc<Math.PI&&Math.abs(q.dot(previous))<Math.cos(.5*knee)){
           const a=q.angleTo(previous);
-          if(a>arc)q.slerp(previous,1-arc/a).normalize();
+          if(a>knee){
+            const distance=knee-(arc-knee)*Math.expm1((knee-a)/(arc-knee));
+            q.slerp(previous,1-distance/a).normalize();
+          }
         }
       }
       previous.copy(q);
@@ -124,7 +130,7 @@
     const catchUp=prep?0:wave(t,.01,heavy?.32:.22,.72);
     const load=(spec.load/34)*.024+(heavy?.026:shot?.009:.015);
     const lower=support*(load+.026*gather+.021*catchUp);
-    g.depth=limit(.45*g.depth+lower,0,.142);
+    g.depth=limit(.45*g.depth*support+lower,0,.142);
     g.front=stride*lead;
     g.back=0;g.width=0;
     g.lift=(prep?.24:.19)*stride*arc;
@@ -192,20 +198,59 @@
     plan.balance={lead:spec.hand,support,pivot:0,width:0,travel:0,front:0,
       back:0,depth:Math.min(.144,depth),lift:0};
   }
+  // Tempo belongs to the exchange. Evaluate the same curve at any frame
+  // rate, preserving both endpoint times and velocities, including replays.
+  function timing(t,spec,lift,fast){
+    if(t<=0||t>=1)return t;
+    const pace=.117*lift+.041*(4.4-spec.period)+.14*fast;
+    return t+4*t*t*(1-t)*(1-t)*pace;
+  }
+  // Counterfire from cover shares the guard solver's fixed, wide stance.
+  // Move the stock first, then the carrying shoulder, then the rear knee.
+  function counter(plan,spec,t,variation){
+    const v=plan.delivery,b=v.brace,hand=v.hand;
+    const gun=v.shot&&v.kind!=='spell',heavy=v.kind==='lob'||b.wide;
+    const set=v.prep?span(t,.05,.78):1-span(t,.13,.69);
+    const pulse=v.prep?0:wave(t,0,gun?.145:.235,.55);
+    const push=v.prep?0:wave(t,.055,heavy?.36:.26,.75);
+    const returnToGuard=v.prep?0:wave(t,.32,.63,1);
+    const force=(plan.reaction?.42:1)*(spec.faction==='monarch'?.8:1)*(.94+.1*variation);
+    const lean=gun?3*set-(heavy?16:11)*pulse+5*returnToGuard:
+      (heavy?10:7)*set+6*pulse-4*returnToGuard;
+    const turn=hand*((gun?-8:11)*pulse+3*set-5*returnToGuard);
+    const hip=hand*3*(push-.6*returnToGuard);
+    b.depth=limit(b.depth+force*(.009*set+(heavy?.032:.021)*push),0,.206);
+    plan.shift[0]=limit(plan.shift[0]+force*.005*hip,-.086,.086);
+    plan.shift[1]=limit(plan.shift[1]+force*((gun?-.026:.019)*push+.008*set),-.068,.068);
+    const o=plan.offsets;
+    add(o,'pelvis',force*2*push,-force*hip,0);
+    const chest=o.chest??=[0,0,0];
+    steer(o,chest[0]+o.pelvis[0]+force*(lean-2*push),
+      chest[1]+o.pelvis[1]+force*(turn+hip),
+      chest[2]+o.pelvis[2]+force*hand*3*(pulse-push),1);
+  }
   function attack(plan,u,now,spec){
     const v=plan.delivery,{kind,prep,hand,shot,i}=v;
     const profile=strokes[kind],event=prep?u.windup:u.strike;
     if(!profile||!event||!(event.at>=Math.max(u.entryAt??0,u.deployedAt??0))||
-      !(event.duration>0&&event.at<=now)||(!prep&&
-      !['hit','predicted','structure','graze','blocked','intercept'].includes(event.result)))return;
+      !(event.duration>0&&event.at<=now))return;
+    // Auto-fire carries a real animation stamp but no damage verdict.
+    const auto=event.result===null&&Number.isFinite(event.tx)&&Number.isFinite(event.ty)&&
+      Number.isFinite(event.beat);
+    if(!prep&&!auto&&
+      !['hit','predicted','structure','graze','blocked','intercept'].includes(event.result))return;
     const [start,hold,end,lean,twist,side,dip]=profile;
-    const t=(now-event.at)/event.duration;
     const machine=spec.faction==='monarch',rough=spec.faction==='black_comet';
     const caster=kind==='spell',draw=kind==='bow',gun=shot&&!draw&&!caster;
     const heavy=kind==='slam'||kind==='shield'||kind==='lob';
     const sweep=kind==='sweep',cross=sweep&&v.family!=='twin'&&i%2?-hand:hand;
     const late=(plan.name==='critical'||event.finishing) ? .09 : 0;
     const {lift,bank,fast}=cadence(u,v,event);
+    const t=timing((now-event.at)/event.duration,spec,lift,fast);
+    if(v.brace){
+      if(t<=1&&plan.shift)counter(plan,spec,t,lift);
+      return;
+    }
     const rhythm=([0,.03,-.025,.043,.025,-.036][i]||0)+.023*lift-.044*fast;
     const strength=(plan.reaction?.5:1)*(event.result==='graze'?.65:1);
     const sink=event.result==='blocked'||event.result==='intercept';
@@ -216,7 +261,12 @@
     const extension=prep?span(t,start+rhythm,(gun||draw) ? .81 : 1):
       1-span(t,hold+rhythm+late,end+rhythm+late-(sink?.10:0));
     v.drive=extension;
-    if(!prep&&t>=1.12+late)return;
+    if(!prep&&t>=1.12+late){
+      // Clips outlast the contact stamp, especially criticals. Do not
+      // reintroduce a sliding ankle during the final return to neutral.
+      plant(plan,spec,t,fast,lift);
+      return;
+    }
     const wind=prep?intent*(1-extension):0;
     const weight=prep?0:wave(t,0,heavy?.28:.17,.64+late);
     const catchUp=prep?0:wave(t,hold+late,heavy?.71:.57,1.07+late);
@@ -270,6 +320,16 @@
     }
     // Oppose the weapon through the neck and trailing shoulder. Keep the
     // original stance accents, especially adjacent left/right-hand strikes.
+    // Pull the shoulder around the rib cage while the pelvis is already
+    // braking. Keep the gaze on the target through recoil and recovery.
+    const braking=prep?0:wave(t,.082,heavy?.39:.274,.82);
+    const damp=spec.faction==='astra'?1.11:machine?.71:1;
+    const decel=strength*damp*(.85+.15*bank)*(braking-.64*returning);
+    const pivot=cross*(sweep?7:steel?3:gun?2:4)*decel;
+    const counterLean=(gun?-4:heavy?5:2)*decel;
+    add(plan.offsets,'pelvis',counterLean,pivot,0);
+    add(plan.offsets,'chest',-counterLean,-pivot,0);
+    add(plan.offsets,'head',-2.3*decel,cross*3*decel,-.22*pivot);
     const mix=strength*intent*(spec.salvo>1?.51:machine?.79:.72);
     steer(plan.offsets,pitch,yaw,roll,mix);
     plant(plan,spec,t,fast,lift);
@@ -402,10 +462,16 @@
       const k=p.moving?.66:.43;
       add(torso,'chest',k*(-10*front*blow+4*load),k*near*7*recoil,k*side*10*blow);
     }
-    // The eyes return before the weight comes off the catching foot.
+    // The neck trails the first impulse, the hips absorb it later. Oppose
+    // the rib cage to keep the grip aligned through a simultaneous trade.
     const k=individual?1:.56;
-    add(torso,'head',k*(guard?9*blow:-6*front*recoil+8*load),
-      k*near*(8*load-6*restore),-k*near*5*recoil);
+    const absorb=(machine?.7:1)*k*(recoil-.68*load);
+    if(!p.moving&&!braced){
+      add(torso,'pelvis',-3*front*absorb,4*near*absorb,3*side*absorb);
+      add(torso,'chest',3*front*absorb,-4*near*absorb,-3*side*absorb);
+    }
+    add(torso,'head',k*(guard?9*blow:front*(4*blow-8*recoil)+8*load),
+      k*near*(8*load-6*restore)+3*near*absorb,-k*near*5*recoil);
   }
   function alert(plan,u,now,spec){
     if(plan.phase!=='idle'||plan.name!=='idle'||plan.reaction||plan.inertia||
@@ -438,7 +504,7 @@
        plan.outcome||plan.name==='death'||plan.name==='dodge'||plan.name==='deploy'||plan.name==='retreat')return;
     if(!motion.skillId&&plan.reaction&&battle?.phase==='action')receive(plan,u,p,now,spec);
     if(plan.gait&&p.moving&&plan.name==='walk')stride(plan,spec,u,p);
-    if(p.moving||plan.delivery?.brace||plan.gait)return;
+    if(p.moving||plan.gait||plan.delivery?.brace&&(!plan.delivery.attack||motion.skillId))return;
     if(motion.skillId){
       const v=plan.delivery;
       plantSkill(plan,spec,motion);

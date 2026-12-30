@@ -1,0 +1,65 @@
+// terrain/sculpt.py bakes these four meshes with Blender. Each vertex has
+// 12 fractional position bits and an ambient occlusion value. Each triangle
+// has a flat sRGB brush colour, motion type and a detail-group index.
+;globalThis.CoriumLandmarks=(()=>{
+  'use strict';
+  const source='__LANDMARK_DATA__';
+  let view;
+  function decode(){
+    if(source[0]==='_')return null;
+    const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    const bytes=new Uint8Array(Math.floor(source.length*3/4));
+    let a=0,n=0,bits=0;
+    for(let i=0;i<source.length&&source[i]!=='=';i++){
+      a=(a<<6)|alphabet.indexOf(source[i]);
+      bits+=6;
+      if(bits>=8)bytes[n++]=a>>>(bits-=8);
+    }
+    const data=new DataView(bytes.buffer,0,n);
+    if(data.getUint32(0)!==0x52494d31)throw Error('Unrecognized rim mesh');
+    return data;
+  }
+  return function landmarks(stage,low,points,tones,motion){
+    if(!Number.isInteger(stage)||stage<1||stage>20)return;
+    const data=view??=decode();
+    if(!data)return;
+    const region=Math.floor((stage-1)/5),v=(stage-1)%5;
+    const u16=i=>data.getUint16(i,true);
+    const pos=i=>data.getInt16(i,true)/4096;
+    let first=4;
+    for(let k=0;k<region;k++)first+=4+u16(first)*7+u16(first+2)*10;
+    const vertices=first+4,faces=vertices+u16(first)*7,end=faces+u16(first+2)*10;
+
+    // Set the outward side of the rock just beyond the level landing. Do
+    // not wrap a triangle across the corner, even on the two low headlands.
+    function place(sx,sz,swap,small,along,depth,size,height,slope,mirror,light){
+      for(let f=faces;f<end;f+=10){
+        const tag=data.getUint8(f+9),kind=tag&3,group=tag>>2;
+        if(group>>1!==small||low&&(group&1))continue;
+        const r=data.getUint8(f+6),g=data.getUint8(f+7),b=data.getUint8(f+8);
+        for(let j=0;j<6;j+=2){
+          const p=vertices+7*u16(f+j);
+          const u=pos(p)*size*mirror,w=pos(p+2)*size;
+          const a=Math.max(2.34,along+u-w*slope);
+          const d=Math.max(5.055,depth+w+u*slope);
+          points.push(sx*(swap?a:d),pos(p+4)*height-.038,sz*(swap?d:a));
+          const k=(kind>=2?1:light*data.getUint8(p+6)/218)/255;
+          tones.push(Math.min(1,r*k),Math.min(1,g*k),Math.min(1,b*k));
+          motion.push(kind);
+        }
+      }
+    }
+
+    // Frame the near and far sides differently. The main landmark changes
+    // banks on alternate stages. The opposing shore carries the shorter kit.
+    const sign=v%2?1:-1,side=v===3?-1:1,tilt=[.13,-.12,.19,-.16,.08][v];
+    const stretch=[1.03,.94,1.1,.96,1.09][v];
+    place(sign,-sign,false,0,4.61+.07*v,5.81,stretch,stretch,tilt,side,1);
+    place(-sign,sign,true,1,4.91-.13*v,5.71,1.29,1.03,.18,-side,.96);
+    place(-sign,sign,false,1,4.14+.08*v,5.64,.86,.81,-.17,side,.9);
+    place(-1,-1,v===3,1,4.73,5.64,.96,.69,tilt,1,.91);
+    place(1,1,v!==2,1,4.77,5.58,1.08,.6,-tilt,-1,.85);
+    if(!low&&v>1)place(sign,-sign,true,1,4.63,5.54,.91,.63,-.06,side,.91);
+    return true;
+  };
+})();

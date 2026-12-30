@@ -130,7 +130,7 @@ function remoteReader(){
   // camera. Only the presentation data is read. In particular, never walk
   // or clone account data, UI callbacks, textures or the private enemy deck.
   let sourceView=null,fieldId=0,paint='{}';
-  function BindField(view,paintedAt,camera,newId){
+  function BindField(view,paintedAt,camera,newId,effects){
     if(!view||!finite(view.elapsed)||!Array.isArray(view.captains)||!Array.isArray(view.troops)||
        !Array.isArray(view.teams)||view.teams.length!==2||!view.teams.every(t=>factions.includes(t))||
        !Array.isArray(view.site)||!Array.isArray(view.mines))return false;
@@ -150,11 +150,12 @@ function remoteReader(){
     const units=new Map();
     const valid=u=>point(u)&&(u.side===0||u.side===1);
     function officer(u){
-      const v={...u,commands:list(u.commands),route:list(u.route)};
+      const v={...(effects?.unit(u)??u),commands:list(u.commands),route:list(u.route)};
       units.set(u,v);
       return v;
     }
     function troop(t){
+      if(effects)t=effects.unit(t);
       // Scripted exercises still use individual miners.
       // A single actor keeps the same HP, cargo and event timestamps.
       const members=Array.isArray(t.members)?t.members.filter(Boolean):[{
@@ -163,14 +164,17 @@ function remoteReader(){
       }];
       return {...t,serial:t.serial??t.lane,role:t.role||'mining',tier:t.tier||1,members};
     }
+    // Use the same presentation-only cue ages as the WebGL and HUD layers.
+    // Keep the original view identity, elapsed time and movement timestamps.
+    const display=effects?.scene(view,true)??view;
     state={fieldPresentation:true,matchMode:mode,stageId:stage,boardSize:size,teams:view.teams,
       elapsed:view.elapsed,time:view.time||0,round:view.round,phase:view.phase,winner:view.winner,
       mines:view.mines,site:view.site,carrierHP:view.carrierHP,carrierMaxHP:view.carrierMaxHP,
-      corium:view.corium,ready:view.ready,voyages:view.voyages||[],hullHits:view.hullHits,
+      corium:view.corium,ready:view.ready,voyages:view.voyages||[],hullHits:display.hullHits,
       economy:view.economy,energyCombat:view.energyCombat,
       captains:view.captains.filter(valid).map(officer),boarders:list(view.boarders).filter(valid).map(officer),
-      troops:view.troops.filter(valid).map(troop),fallen:list(view.fallen).filter(point),
-      events:list(view.events),skillCues:list(view.skillCues),ultimateCues:list(view.ultimateCues)};
+      troops:view.troops.filter(valid).map(troop),fallen:list(display.fallen).filter(point),
+      events:list(view.events),skillCues:list(display.skillCues),ultimateCues:list(display.ultimateCues)};
     state.castQueue=list(view.castQueue).filter(Boolean).map(q=>({...q,unit:units.get(q.unit)}));
     present(previous);
     const actors=[];
@@ -201,7 +205,7 @@ function remoteReader(){
       winner:view.winner??-1,time,clock:view.elapsed,left:Math.max(0,view.left||0),
       phase:view.phase,reason:view.endReason||'',houses:[home(0,time),home(1,time)],
       mines:cells(view.mines),obstacles:cells(list(view.obstacles)),workFaces:cells(list(view.mineFaces).flat()),
-      actors,signals:fieldSignals.filter(e=>e.at>=view.elapsed-.36&&
+      actors,signals:fieldSignals.filter(e=>(effects?.stamp(e.at)??e.at)>=view.elapsed-.36&&
         (!camera?.authored||['deploy','ultimate','fall','chip'].includes(e.kind))),hand:[],corps:[],canExchange:false});
     return true;
   }
@@ -275,10 +279,10 @@ export function attachRemote(source){
       'Math.'+(name==='atk'||name==='defense'?'round':'floor')+'((state.fieldPresentation?u.'+name+':'+stat+')');
   }
   once('let current=fresh();','let current=fresh(),local=current,nextFieldId=0;');
-  once('    Start(configJson){',`    BindField(view,paintedAt,camera){
+  once('    Start(configJson){',`    BindField(view,paintedAt,camera,effects){
       if(view==null){current=local;return true;}
       const field=current.BindField?current:fresh().remote.field;
-      if(!field.BindField(view,paintedAt,camera,()=>++nextFieldId))return false;
+      if(!field.BindField(view,paintedAt,camera,()=>++nextFieldId,effects))return false;
       current=field;return true;
     },
     BindRemote(view,act){

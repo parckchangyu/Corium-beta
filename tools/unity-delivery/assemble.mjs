@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {runInNewContext} from 'node:vm';
+import {installEffects} from './effect-clock.mjs';
 import {attachRemote} from './remote.mjs';
 import {recoverMiners} from './miner-recovery.mjs';
 import {updateTraining} from './squad-training.mjs';
@@ -52,8 +53,18 @@ const engine=hash(get('campaign-study.js'));
 const {generate}=await import(pathToFileURL(join(generator,'generate.mjs')));
 const tmp=join(root,'unity-beta/staged-rules.js');
 await generate(join(root,'campaign-study.js'),tmp);
-const rules=read(tmp,'utf8');
-if(process.env.CORIUM_JS)copyFileSync(tmp,process.env.CORIUM_JS);
+// The squad simulation reports a sequence of one-cell walks, without the
+// entry/exit flags used by elite paths. Keep a constant travel rate through
+// intermediate cells. The feet ease separately in squad-gait.mjs.
+function throughStep(text){
+  const old='const f=t<rampIn?',smooth='const f=troop||unit.motion?.autoMove&&chain&&!chain.regroup?t:t<rampIn?';
+  const next=text.replace(old,smooth);
+  assert.equal(next.split(smooth).length,2);
+  return next;
+}
+const rules=throughStep(read(tmp,'utf8'));
+put('territos/v17/combat-art.js',throughStep(get('territos/v17/combat-art.js')));
+if(process.env.CORIUM_JS)write(process.env.CORIUM_JS,rules);
 rmSync(tmp);
 const adapted=attachRemote(rules);
 const ctx={};
@@ -66,7 +77,14 @@ for(let stage=1;stage<=20;stage++){
   assert.equal(s.goal,5000);assert.equal(s.mines.length,3);assert.equal(s.houses.length,2);assert.equal(s.actors.length,2);
   assert.equal(s.stage,stage);
 }
-const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const landscapes=['coast','quarry','grove','core'].map(name=>{
+  const art=read(new URL('./terrain/'+name+'.webp',import.meta.url));
+  put('terrain-'+name+'.webp',art);
+  return hash(art);
+});
+const landmarks=src('landmarks.js').replace('__LANDMARK_DATA__',
+  read(new URL('./terrain/landmarks.bin',import.meta.url)).toString('base64'));
+const id=hash([hash(landmarks),...landscapes,hash(src('effect-clock.mjs')),u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
 const prefetch=[...rawUnity.matchAll(/(?:codeUrl|dataUrl):'([^']+)'/g)].map(m=>'./unity-beta/'+m[1]);
 assert.equal(prefetch.length,2);
@@ -113,7 +131,7 @@ const shell=base.replace('data-beta-pages','data-beta-pages data-corium-release=
   .replace(/battle-v15.js\?[^"]+/, 'battle-v15.js?rev='+id)
   .replace(/three-renderer.js\?[^"]+/, 'stage-renderer.js?rev='+id)
   .replace(/v16\/world.js\?[^"]+/, 'v16/stage-view.js?rev='+id)
-  .replace(/(tactics|skill-book|actives|expedition|season)\.js\?[^"]+/g,(_,script)=>script+'.js?rev='+id)
+  .replace(/(tactics|combat-art|skill-book|actives|expedition|season)\.js\?[^"]+/g,(_,script)=>script+'.js?rev='+id)
   .replace('</head>',()=>'<style id="corium-glass">'+src('glass.css')+src('entry.css')+'</style></head>')
   .replace(/<\/body>/,entry+'<script src="./online.js?rev='+id+'"></script></body>');
 assert(shell.includes('stage-renderer.js?rev=')&&shell.includes('stage-view.js?rev='));
@@ -284,7 +302,8 @@ put('territos/v16/stage-view.js',change(world,'  function drawNativeUnitHud(g,u,
   function paintDeployedHud(g,u,h,time,trooper,e){`));
 assert(get('beta-portal.js').includes("const build='"+version+"',endpoint="));
 const host=build(src('host.js')).replaceAll('__CAPABLE__',stage?'yes':'no').replace('__PREFETCH__',JSON.stringify(prefetch));
-put('online.js',['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
+put('online.js',landmarks+'\n;\n'+['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
+installEffects(root);
 put('command.html',shell.replace('<head>','<head>'+init));
 put('index.html',shell);
 put('sw.js',get('sw.js').replace('fetch(event.request).catch','fetch(event.request,{cache:"no-cache"}).catch'));

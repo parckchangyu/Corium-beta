@@ -93,8 +93,8 @@ export function guardWeapons(root){
     }`);
     once('const ranged=!strike?.melee;',
          'const ranged=!strike?.melee&&u.rng!==1&&role!==\'guard\'&&role!==\'rush\';');
-    once('flash.visible=!still&&!!(weld||action&&ranged&&elapsed<.092||mining&&chipAge>=0&&chipAge<.092||hit>.74);',
-         'flash.visible=!still&&!!(weld||mining&&chipAge>=0&&chipAge<.092||globalThis.CoriumSkillFX?.active!==true&&(action&&ranged&&elapsed<.092||hit>.74));');
+    once('const weaponFlash=action&&ranged&&flare<.092||hit>.74&&spark<.19;',
+         'const weaponFlash=globalThis.CoriumSkillFX?.active!==true&&(action&&ranged&&flare<.092||hit>.74&&spark<.19);');
     once('if(sh.eliteId){\n        // Withdrawn deployments',`if(coriumContact(sh)){
         const hit=sh.targetLane!=null?lanePoint(sh.tx,sh.ty,sh.targetLane):point(sh.tx,sh.ty,.40);
         pulse(i,hit,color,.22+t*.42,(1-t)*.84,true);

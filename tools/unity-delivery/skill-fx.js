@@ -101,19 +101,39 @@
       };
       if(!compact)band(w+3,1.5,ink,.78*a);band(w,0,c,a);band(w*.38,0,white,a);
     }
+    // Connect samples along the signed path of the cutting edge. Taper both
+    // colour and width at the end of the ribbon rather than rotating a decal.
+    function trail(p,heading,hand,reach,age,col,light){
+      if(compact||age>.92)return;
+      const sweep=out(age*1.14),travel=hand*(.39+.75*sweep);
+      const alpha=(1-age)**1.6,edge=[],inside=[];
+      for(let j=0;j<=9;j++){
+        const t=j/9,angle=heading-travel*(1-t);
+        const r=reach*(.76+.24*t),width=5.7*t*(1-age);
+        edge.push(ray(p,angle,r,.89));
+        inside.push(ray(p,angle,r-width,.89));
+      }
+      poly(edge.concat(inside.reverse()),col,.46*alpha);
+      poly([edge[6],edge[8],edge[9],inside[0],inside[2]],light,.72*alpha);
+    }
     function sparks(p,angle,t,c,a,seed,count=7,spread=TAU,length=26){
       if(compact)count=min(3,count);
       if(t>=1||a<.015)return;
       for(let j=0;j<count;j++){
         const f=(j+.5)/count,d=angle+(f-.5)*spread+.18*sin(seed+j*9.71);
         const r=(.55+.40*abs(sin(12.91*j+seed)))*length;
-        const head=offset(ray(p,d,(.22+.84*out(t))*r),0,9*t*t);
+        const u=clamp(t*(1.06+.19*cos(seed+j*4.17)));
+        const flight=z=>offset(ray(p,d,(.14+.98*z*(1.74-.74*z))*r),0,14*z*z-5*z);
+        const head=flight(u),tail=flight(max(0,u-.15*(1-u)));
         const col=j%3?c:white;
-        if(!compact)line(ray(head,d,-(1-t)*r*.27),head,1.6,col,.88*a*(1-t));
-        pixel(head,(j%3?3.5:5)*(1-.65*t),col,a);
+        if(!compact){
+          const normal=heading(tail,head)+PI/2;
+          poly([tail,ray(head,normal,1.35*(1-u)),ray(head,normal,-1.35*(1-u))],c,.88*a);
+        }
+        pixel(head,(j%3?2.4:3.5)*(1-.72*u),col,a*(1-u*u));
       }
     }
-    return {pixel,poly,line,glow,mark,cut,halo,crescent,sparks};
+    return {pixel,poly,line,glow,mark,cut,halo,crescent,sparks,trail};
   }
   // Cast reticles bind to committed skill cues. A cancelled wind-up fades
   // without ever entering the release path. Chain and blast links follow
@@ -433,6 +453,10 @@
     }
     if(melee){
       const k=id?1:.72,at=ray(target,d,-7*k);
+      if(!compact&&id&&kind!=='shield'&&kind!=='pole'&&kind!=='thrust'&&kind!=='slam'){
+        const swing=d+hand*(out(q)-.49)*(kind==='sweep'?1.67:.9);
+        art.trail(ray(at,d,-10*k),swing,hand,kind==='sweep'?24:17,q,col,light);
+      }
       if(kind==='sweep'){
         const turn=d+hand*(out(q)-.49)*1.67;
         const pivot=ray(at,d,-10*k),width=(1-.72*q)*k;
@@ -464,7 +488,11 @@
     const path=f=>offset(mix(src,target,f),0,kind==='lob'?-sin(PI*f)*min(27,r*.31):kind==='bow'?-sin(PI*f)*6:0);
     const tip=path(advance),basePos=path(tail);
     if(!compact&&!(member&&env.native)&&q<.41&&kind!=='bow'&&kind!=='spell'){
-      glow(src,10,col,.4*a);cut(ray(src,d+PI/2,-5),ray(src,d+PI/2,5),2.2,light,a);
+      const flame=1-q/.41,radius=(id?14:10)*flame;
+      glow(src,radius*1.35,col,.56*flame);
+      art.poly([ray(src,d,-1),ray(src,d+.62,radius*.49),ray(src,d,radius),
+        ray(src,d-.55,radius*.42)],light,.85*flame);
+      cut(ray(src,d+PI/2,-5*flame),ray(src,d+PI/2,5*flame),2.2*flame,white,flame);
     }
     if(kind==='aim'){
       const fade=(1-q)**1.8;
@@ -543,7 +571,13 @@
       return;
     }
     if(key==='intercept'||key==='blocked'){
-      crescent(p,d+PI,14+6*q,5,arcBlue,a,1.94);sparks(p,d+PI,q,arcBlue,a,3,5,1.7,16);return;
+      const wall=d+PI,front=ray(p,wall,11);
+      crescent(p,wall,14+6*q,5,arcBlue,a,1.94);
+      if(!compact){
+        glow(front,13,arcBlue,.4*a);
+        crescent(p,wall,16+9*q,1.1,white,.58*a,1.57);
+      }
+      sparks(front,wall,q,arcBlue,a,3,5,1.7,16);return;
     }
     if(key==='graze'){
       const at=ray(p,d+PI/2,8);
@@ -554,7 +588,27 @@
     const heavy=kind==='slam'||kind==='shield'||kind==='lob';
     const piercing=kind==='pole'||kind==='thrust'||kind==='bow'||kind==='aim';
     const axis=kind==='sweep'?d+hand*1.12:kind==='slam'?PI/2:d;
-    const seed=(data.take||0)+take*7;
+    const seed=(data.take||0)+take*7+where.x*1.137+where.y*1.81;
+    // A directional chip fan falls away from the receipt. Critical strikes
+    // leave a second thin hot edge during the decay, never a second flash.
+    if(!compact&&(heavy||crit||hull)){
+      const foot=offset(p,0,hull?13:9),heat=1-out(q);
+      glow(foot,15+13*q,crit?gold:col,.31*a);
+      const blast=heavy?-PI/2:axis;
+      for(let j=0;j<5;j++){
+        const angle=blast+(j-2)*.61+.18*sin(seed+j);
+        const length=9+9*abs(cos(j*4.7+seed));
+        const pos=offset(ray(foot,angle,length*out(q)),0,-32*q*(1-q)+10*q*q);
+        const spin=angle+q*(j%2?5:-4),size=(1.2+1.32*abs(sin(j+seed)))*a;
+        art.poly([ray(pos,spin,size*1.9),ray(pos,spin+2.4,size),ray(pos,spin-1.8,size)],
+          j%2?ink:col,.8*a);
+      }
+      if(crit){
+        const edge=axis+hand*1.06;
+        cut(ray(p,edge,-15*heat),ray(p,edge,16+9*q),1.85*a,gold,a);
+        glow(p,22*heat,white,.61*heat);
+      }
+    }
     glow(p,size*1.29,col,.54*a);
     if(heavy){
       const floor=offset(p,0,7),r=6+14*out(q);
@@ -576,6 +630,8 @@
   const validSkill=/^P[UBAM](0[1-9]|1[0-9]|20)$/;
   function draw(g,e,view,time,shots=[],renderer){
     if(!g||!e?.point||!view||!Number.isFinite(time))return;
+    const clock=globalThis.CoriumEffects?.forScene(view);
+    const since=cue=>clock?clock.age(cue,time):cue==null?Infinity:time-(cue.at??cue);
     const caps=view.captains||[],troops=view.troops||[],cues=view.skillCues||[];
     const scale=e.scale||1,options=globalThis.CORIUM_VIEW;
     const reduced=!!e.reduced,compact=reduced||options?.particles===false||options?.quality==='low'||shots?.length>18;
@@ -595,8 +651,8 @@
       for(const troop of troops){
         if(troop.hidden)continue;
         for(const m of troop.members||[]){
-          const r=m.strike,age=time-r?.at;
-          if(!(age>=0&&age<r.duration))continue;
+          const r=m.strike,age=since(r);
+          if(!r||!(age>=0&&age<r.duration))continue;
           const aid=troop.role==='support'&&troops.some(v=>v.side===troop.side&&v.healedAt===r.at&&v.x===r.tx&&v.y===r.ty);
           const shot=!aid&&troop.strike?.at===r.at?troop.strike:r;
           if(!aid&&troop.lane!=null){
@@ -618,17 +674,19 @@
           if(u?.hidden)continue;
           if(sameShot(shot,u?.strike,age))continue;
         }else if(!shot.counter&&issued.get(lane(shot))?.some(r=>sameShot(shot,r,age)))continue;
-        attack(shot,max(0,age),shot.eliteId,shot.counter?'carrier':null,shot.faction,env);
+        const visibleAge=age+(clock?.offset(shot)||0);
+        if(visibleAge<shot.duration)
+          attack(shot,max(0,visibleAge),shot.eliteId,shot.counter?'carrier':null,shot.faction,env);
       }
       for(const u of caps){
         const r=u.strike;
         if(!r||u.hidden||r.at<(u.entryAt??0))continue;
-        const age=time-r.at;
+        const age=since(r);
         if(age>=0&&age<(r.duration||.31))attack({...r,deployment:u.deployment},age,u.id,u.role,team(u),env);
       }
       for(const c of cues){
         if(!c||!validSkill.test(c.id)||!valid(c)||!['release','impact','cast'].includes(c.phase))continue;
-        const age=time-c.at;if(!(age>=0&&age<.85))continue;
+        const age=since(c);if(!(age>=0&&age<.85))continue;
         if(c.phase==='cast'&&cues.some(v=>v?.phase==='release'&&v.id===c.id&&v.side===c.side&&v.caster===c.caster&&v.at>=c.at&&v.at<=time))continue;
         signature(c,view,age,env,c.id==='PA05'&&c.phase==='release'&&isolated(c,view));
         if(c.phase==='release'&&(c.glyph==='heal'||globalThis.CoriumChoreography?.[c.id.slice(1)]?.glyph==='heal')){
@@ -636,7 +694,7 @@
         }
       }
       if(view.damageCues?.[Symbol.iterator])for(const [u,r] of view.damageCues){
-        const age=time-r?.at;
+        const age=since(r);
         if(!u||u.hidden||!(age>=0&&age<.46)||!(r.amount>0||r.sacrifice>0||r.protected))continue;
         received.add(u);
         const contacts=r.contacts?Object.values(r.contacts):[];
@@ -646,8 +704,8 @@
       for(const list of [caps,troops])for(const u of list){
         if(!u||u.hidden)continue;
         const h=u.impact;
-        if(h&&!received.has(u)&&h.at>=(u.entryAt??0)&&h.loss!==0)receipt(h,valid(h)?h:u,time-h.at,env);
-        const age=time-u.healedAt;
+        if(h&&!received.has(u)&&h.at>=(u.entryAt??0)&&h.loss!==0)receipt(h,valid(h)?h:u,since(h),env);
+        const age=since(u.healedAt);
         if(age>=0&&age<.58&&valid(u)&&!repaired.has(u.side+'/'+u.x+'/'+u.y+'/'+u.healedAt)){
           const q=age/.58,p=project(u,18+(reduced?0:17*out(q)));
           env.art.mark(p,'cross',mint,'#148776',1-q*q,1.45);
@@ -655,7 +713,7 @@
         }
       }
       for(const side of [0,1]){
-        const hit=view.hullHits?.[side],age=time-hit?.at,site=view.site?.[side];
+        const hit=view.hullHits?.[side],age=since(hit),site=view.site?.[side];
         if(!(age>=0&&age<.42&&hit.amount>0)||!Number.isInteger(site))continue;
         const mid=((view.boardSize||e.boardSize||10)-1)/2;
         const p={x:mid+[0,1,0,-1][site]*(mid+.92),y:mid+[1,0,-1,0][site]*(mid+.92)};

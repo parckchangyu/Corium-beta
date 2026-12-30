@@ -91,6 +91,8 @@ globalThis.CoriumCombatMotion=(()=>{
   const locked=new Set(['U07','U10','U11','U12','U14']);
   const aimed=new Set(['sight','barrage','fan','double','bow','lob']);
   const slices=new Set(['sweep','cross','echo','spin','drawcut','duel','crescent','shear']);
+  const wards=new Set(['wall','cover','root','lock']);
+  const gestures=new Set(['mend','weave','bloom','signal']);
   function pose(key,cast,t,rig,set,shift){
     if(key?.[0]!=='P')return;
     const id=key.slice(1),line=score[id],fit=globalThis.CoriumChoreography?.[id];
@@ -99,14 +101,26 @@ globalThis.CoriumCombatMotion=(()=>{
     const swipe=slices.has(style),heavy=style==='maul',aim=aimed.has(style);
     const back=style==='hook'||style==='draw',high=style==='bloom'||style==='signal';
     const hand=fit.hand,join=locked.has(id),multi=style==='cross'||style==='double'||style==='echo';
-    // Cast and release meet at the exact same sample. The simulation remains
-    // authoritative even for a frame that skips directly to the follow-through.
+    // Wind the hips before the shoulders and hands. Offsetting the apex,
+    // rather than delaying the start, keeps every link moving on contact.
+    const ward=wards.has(style),guide=gestures.has(style);
+    const servo=fit.faction==='monarch',soft=fit.faction==='astra';
+    const beat=.52+.018*(fit.period-4)+(heavy?.054:aim?-.051:ward?.029:0);
+    const spring=servo?.014:ward?.029:soft?.078:.055;
     const track=(a,b,c,lag=0)=>{
-      if(cast)return t<.65?mix(0,a,(t-lag)/(.65-lag)):mix(a,b,(t-.65-lag)/(.35-lag));
-      const stop=arrest+lag;
-      if(t<stop)return mix(b,c,(t-lag)/arrest);
-      const settle=stop+(1-stop)*.77;
-      return t<settle?mix(c,-.055*c,(t-stop)/(settle-stop)):mix(-.055*c,0,(t-settle)/(1-settle));
+      const top=beat+lag,stop=arrest+lag;
+      if(cast&&t<top)return mix(0,a,t/top);
+      if(!cast&&t>=stop){
+        const settle=stop+(1-stop)*.77;
+        return t<settle?mix(c,-spring*c,(t-stop)/(settle-stop)):mix(-spring*c,0,(t-settle)/(1-settle));
+      }
+      // Cubic Hermite, a shared bounded tangent at the release key.
+      // A change of direction comes to rest, a cut carries through.
+      const into=(b-a)/(1-top),out=(c-b)/stop;
+      const velocity=into*out>0?1.8*into*out/(into+out):0;
+      const q=clamp(cast?(t-top)/(1-top):t/stop);
+      return cast?mix(a,b,q)-velocity*(1-top)*q*q*(1-q):
+        mix(b,c,q)+velocity*stop*q*(1-q)*(1-q);
     };
     const pulse=(start,top,end)=>cast?0:ease((t-start)/(top-start))*(1-ease((t-top)/(end-top)));
     const second=multi?pulse(.05,.31,.63):0;
@@ -117,9 +131,15 @@ globalThis.CoriumCombatMotion=(()=>{
     const turn=track(coil,through*.54,through,.035)-second*through*1.6+burst*21;
     const bank=track(-coil*.29,through*.19,through*.22,.04)-second*through*.43;
     const step=track(back?6:-advance*.43,advance,advance*.47);
-    shift([.0009*turn,.01*step]);
-    set('pelvis',pitch*.29,turn*.37,bank*.24);
-    set('chest',pitch*.71,turn*.63,bank*.76);
+    // The shield closes into the rear knee. A guiding arm rises from the
+    // opposite hip. Long cuts carry the shoulder past a decelerating hip.
+    const resist=ward?pulse(0,.18,.6):0;
+    const reach=guide?track(-.57,.81,1):0;
+    const axis=swipe?track(-5,4,-2):0;
+    const transfer=hand*(4*resist-5*reach+axis);
+    shift([.0009*turn+.003*transfer,.01*step-.021*resist+.012*reach]);
+    set('pelvis',pitch*.29+3*resist-2*reach,turn*.37+hand*axis,bank*.24+transfer);
+    set('chest',pitch*.71-7*resist-3*reach,turn*.63-hand*axis,bank*.76-.83*transfer);
     set('head',-pitch*.68,-turn*(aim?.86:.57),-bank*.64);
     for(const s of [-1,1]){
       const main=s===hand,label=s===1?'left_':'right_',drive=main?arm:off;
@@ -130,14 +150,17 @@ globalThis.CoriumCombatMotion=(()=>{
       const sweep=swipe?(main?1:-.73)*track(-36,13,32,.06)-second*41:0;
       const push=track(lift,drive,drive*(high?.92:swipe?.74:.62),.058)+
         (main?1:-1)*(burst*23+second*15)+rebound;
-      const flex=track(style==='bow'&&!main?-67:-37,back?-51:-12,heavy?-9:-28,.085);
+      const fold=(main?1:.6)*resist;
+      const flex=track(style==='bow'&&!main?-67:-37,back?-51:-12,heavy?-9:-28,.085)
+        -11*fold+(main?6:-10)*reach;
       set(label+'upper_arm',w*push,w*(sweep+s*spread*.16),s*w*spread);
       set(label+'forearm',flex*w,w*s*(style==='weave'?turn*.59:spread*.12),w*bank*.39);
-      set(label+'hand',w*track(9,-10,6,.10),w*sweep*.31,w*s*spread*.28);
-      const knee=load*(main?1:.74),reach=(main?1:-1)*step*1.58,open=s*weight*(swipe?7:4);
-      set(label+'thigh',-knee-reach,-open*.62,open);
+      set(label+'hand',w*(track(9,-10,6,.10)+9*reach),w*sweep*.31,w*s*(spread*.28+13*reach));
+      const knee=load*(main?1:.74)+(main?1:6)*resist;
+      const stride=(main?1:-1)*step*1.58,open=s*weight*(swipe?7:4);
+      set(label+'thigh',-knee-stride,-open*.62,open);
       set(label+'shin',knee*1.78,0,0);
-      set(label+'foot',reach-.78*knee,0,-open);
+      set(label+'foot',stride-.78*knee,0,-open);
     }
     return id+'/'+style;
   }

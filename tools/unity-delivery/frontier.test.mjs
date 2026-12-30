@@ -4,7 +4,9 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const src=path=>readFileSync(new URL(path,import.meta.url),'utf8');
-const {sculpt,mount}=runInNewContext(src('frontier.js')+'\n;CoriumFrontier');
+const binary=readFileSync(new URL('terrain/landmarks.bin',import.meta.url)).toString('base64');
+const assets=src('landmarks.js').replace('__LANDMARK_DATA__',binary);
+const {sculpt,mount}=runInNewContext(assets+'\n'+src('frontier.js')+'\n;CoriumFrontier');
 
 test('the twenty district silhouettes are finite, seeded and clear all four docking corridors',()=>{
   const keys=new Set();
@@ -13,7 +15,7 @@ test('the twenty district silhouettes are finite, seeded and clear all four dock
     assert.equal(points.length,tones.length);
     assert.equal(points.length,motion.length*3);
     assert.equal(points.length%9,0);
-    assert.ok(points.length/9<65000);
+    assert.ok(points.length/9<65000&&points.length/9>1000);
     assert.ok(tones.every(Number.isFinite));
     for(let i=0;i<points.length;i+=3){
       const x=Math.abs(points[i]),z=Math.abs(points[i+2]);
