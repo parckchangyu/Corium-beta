@@ -156,7 +156,10 @@ test('Private redraw survives reconnect, charges once and resets on rematch',asy
   const ready={player:squad(18),revision:1};
   await a.call('ready',ready);await b.call('ready',ready);
   const first=await a.state();
-  assert.deepEqual(first.corium,[200,200]);
+  // The historic fixture and the staged worker must both pass while the
+  // player rolls over. The redraw fee stays 200 at either starting balance.
+  const opening=source.includes('openingCorium:270,')?270:200;
+  assert.deepEqual(first.corium,[opening,opening]);
   const act=(peer,seq,op)=>peer.call('act',{seq,match:1,op:{phase:'command',round:1,...op}});
   assert.equal((await act(a,1,{type:'exchange',id:first.hand[0]})).type,'error');
   assert.equal((await act(a,2,{type:'shuffle'})).type,'ok');
@@ -173,11 +176,12 @@ test('Private redraw survives reconnect, charges once and resets on rematch',asy
   assert.equal((await act(b,1,{type:'shuffle'})).type,'ok');
   const other=decode((await b.read(m=>m.type==='state'&&decode(m.data).handExchanges[0]===1)).data);
   assert.deepEqual(other.handExchanges,[1,0]);assert.deepEqual(other.coriumSpent,[0,200]);
+  assert.deepEqual(other.corium,[opening,opening-200]);
   await b.call('surrender',{match:1});
   for(const peer of [b,c])await peer.call('rematch',{match:1,accept:true});
   for(const peer of [b,c]){
     const fresh=decode((await peer.read(m=>m.type==='state'&&m.match===2)).data);
-    assert.deepEqual(fresh.handExchanges,[0,0]);assert.deepEqual(fresh.corium,[200,200]);
+    assert.deepEqual(fresh.handExchanges,[0,0]);assert.deepEqual(fresh.corium,[opening,opening]);
   }
 });
 
