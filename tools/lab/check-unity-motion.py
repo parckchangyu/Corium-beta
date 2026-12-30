@@ -32,11 +32,19 @@ PREPARE = """()=>{
 
 FIXTURE = """()=>{
   const w=motionWindow;
-  const ids=['A09','B16'],lanes=[4,5];
+  // The central crystal and the wall cache both block movement. Choose
+  // legal cells from this mission instead of editing its terrain. A09
+  // needs an axial shot, B16 can reach the diagonal from the next lane.
+  const ids=['A09','B16'],candidates=[];
+  for(let y=1;y<=7;y++)for(let x=1;x<=6;x++){
+    if([0,1,2].every(d=>valid(x+d,y)&&valid(x+d,y+1)))
+      candidates.push({x,y,cost:Math.abs(x-3.5)+Math.abs(y-4)});
+  }
+  if(!candidates.length)throw Error('No clear 3x2 area in this mission');
+  const {x,y}=candidates.sort((a,b)=>a.cost-b.cost)[0];
   state.troops=[];
-  state.obstacles=state.obstacles.filter(([x,y])=>x<3||x>5||y<4||y>5);
-  state.captains=ids.map((id,i)=>makeCaptain(id,0,3,lanes[i]));
-  const target=makeCaptain('U01',1,5,4);
+  state.captains=ids.map((id,i)=>makeCaptain(id,0,x,y+i));
+  const target=makeCaptain('U01',1,x+2,y);
   state.captains.push(target);
   state.elapsed=3;
   for(const cp of state.captains){
@@ -69,7 +77,8 @@ SERIES = """async()=>{
   const ctx=probe.getContext('2d',{willReadFrequently:true});
   const frames=[],stills=[];
   for(const cp of state.captains.slice(0,2)){
-    if(!planMove(cp,{x:4,y:cp.y}))throw Error('Could not place movement order '+cp.id);
+    if(!planMove(cp,{x:cp.x+1,y:cp.y}))
+      throw Error('Unexpected movement rejection '+[cp.id,cp.x,cp.y,state.phase,canPlan(cp),cp.mov]);
   }
   phaseAction();
   state.captains[2].autoShotsLeft=0;
