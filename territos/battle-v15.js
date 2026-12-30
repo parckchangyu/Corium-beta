@@ -318,7 +318,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     const hp=Math.round(health*power*(unit.durability??1)),atk=Math.round(attack*power*(team==='black_comet'?1.17:1))/2;
     return {role,tier,label,range,size,hp,atk,pace:1,
       cadence:(role==='sniper'?3.4:role==='control'?2.7:2.35)*(unit.cadence??1),work:unit.work??1,
-      cost:price(cost*[0,1,1.22,1.52][tier]),tierCost:price([null,115,215,null][tier])};
+      cost:price(cost*[0,1,1.22,1.52][tier]),tierCost:[null,500,1000,null][tier]};
   }
   const eligible=t=>!t.repairing&&t.hp>0&&t.hp*2<=t.maxhp;
   const list=(side,role)=>state.troops.filter(t=>t.side===side&&t.hp>0&&t.role===role);
@@ -1592,6 +1592,18 @@ function sailDuringAction(side,site){
   startCarrierVoyage({side,site});
   state.nextFrontAt=0;
   state.formationDirty=true;
+  return true;
+}
+function canReadySide(side){
+  return (side===0||side===1)&&canToggleReady()&&state.matchMode!=='tutorial'&&
+    state.left>1e-8&&state.carrierHP.every(n=>n>0)&&state.corium.every(n=>n<CFG.goal);
+}
+function readySide(side,cancel=false){
+  if(typeof cancel!=='boolean'||!canReadySide(side)||state.ready[side]!==cancel)return false;
+  // An acknowledgement is a fixed intent, not a toggle. A duplicate click
+  // or retransmit cannot unlock the orders someone has just committed.
+  state.ready[side]=!cancel;
+  if(state.ready[0]&&state.ready[1])phaseAction();
   return true;
 }
 function canToggleReady(){
@@ -4304,7 +4316,7 @@ function planTick(dt){
   if(state.corps&&state.troops.some(t=>t.hp<=0))TrooperCorps.replenish();
   if(state.carrierHP.some(h=>h<=0)||state.corium.some(n=>n>=CFG.goal)){end();return}
   if(state.left<CFG.command-4&&!state.ready[1])AIplan();
-  if(state.left<=1e-8)phaseAction();
+  if(state.left<=1e-8||state.matchMode!=='tutorial'&&state.ready[0]&&state.ready[1])phaseAction();
   else if(!state.settlingCommand)updateHUD();
 }
 function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min(dt,BATTLE_STEP);if(state.phase==='command')return planTick(dt);state.elapsed+=dt;state.left-=dt;state.fallen=state.fallen.filter(body=>state.elapsed-body.at<body.duration);
@@ -4768,7 +4780,24 @@ c.addEventListener('pointerup',e=>{
 });
 c.addEventListener('pointercancel',e=>{if(fieldGesture(e))return;if(selection?.targetSkillId==='C09')hidePanels();down=null;pointer.preview=null;pointer.active=false});
 c.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-if($('homeCam'))$('homeCam').onclick=()=>{resetBattleCamera();toast('기본 시점으로 복귀')};$('pauseBtn').onclick=()=>{if(!state)return;state.pause=!state.pause;if(popup==='captain'&&selection?.live)renderCaptain();updateHUD()};$('drawerClose').onclick=hidePanels;$('shuffleBtn').onclick=()=>{if(shuffleFieldHand())renderDrawer()};
+if($('homeCam'))$('homeCam').onclick=()=>{resetBattleCamera();toast('기본 시점으로 복귀')};$('pauseBtn').onclick=()=>{if(!state)return;state.pause=!state.pause;if(popup==='captain'&&selection?.live)renderCaptain();updateHUD()};function clickReady(event){
+  if(event.detail>1||!canReadySide(0)||$('readyBtn').disabled)return;
+  const cancel=state.ready[0];
+  if(state.matchMode==='friend'){
+    // The next server projection updates the check mark and phase. Never
+    // start the action clock in a single seat on a slow/reconnecting link.
+    if(!FriendField.send({type:'ready',cancel}))return;
+  }else{
+    if(!readySide(0,cancel))return;
+    if(state.phase==='command'){
+      hidePanels();
+      updateHUD();
+    }
+  }
+  uiSound(cancel?'close':'confirm');
+}
+$('readyBtn').onclick=clickReady;
+$('drawerClose').onclick=hidePanels;$('shuffleBtn').onclick=()=>{if(shuffleFieldHand())renderDrawer()};
 
 $('menuPlay').onclick=()=>{if(!state||state.winner!==null)showMenu('stages');else $('main').classList.add('hide')};$('menuDeck').onclick=()=>showMenu('deck');$('menuStages').onclick=()=>showMenu('stages');$('menuSettings').onclick=()=>showMenu('settings');
 

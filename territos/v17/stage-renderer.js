@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=74138b90c9405bfac7',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=74138b90c9405bfac7',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=74138b90c9405bfac7',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=32ca8112ae37f44660',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=32ca8112ae37f44660',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=32ca8112ae37f44660',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -3021,7 +3021,12 @@ function stageWalk(row,u,p,time){
   if(time===prev.at)return;
   const distance=Math.hypot(p.x-prev.x,p.y-prev.y);
   if(distance<1.48&&(p.moving||prev.mix>.55))prev.metres+=distance;
-  prev.mix=clamp(prev.mix+(time-prev.at)*(p.moving?8.2:-8.2));
+  // The authority can send a single stationary sample at the seam.
+  // Keep support through that instant, then settle on a real stop.
+  if(p.moving)prev.stop=null;
+  else prev.stop??=prev.at+.034;
+  const dt=p.moving?time-prev.at:Math.max(0,time-Math.max(prev.at,prev.stop));
+  prev.mix=clamp(prev.mix+dt*(p.moving?8.2:-8.2));
   prev.at=time;prev.x=p.x;prev.y=p.y;
 }
 function footfall(n,row,u){
@@ -3393,7 +3398,11 @@ function footfall(n,row,u){
       support?.19*follow-.16*prepare:control?.16*attack-.15*prepare:
       (sniper?.031:.079)*attack-.063*follow;
     const altitude=wing&&!dead?.084+(still?0:.038*inhale+.018*Math.sin(breath*1.81)):0;
-    const spring=!tank&&!wing?(beast?.022:.015)*loading*(planted-plantWeight):0;
+    // An upright soldier transfers load through the knee, not by
+    // rocking the entire deck. Retain the heavy push on four legs.
+    const spring=!tank&&!wing?(beast?.015:.005)*loading*(planted-plantWeight):0;
+    const change=row.unityGait&&alive?4*planted*(1-planted)*loading:0;
+    const takeOff=walking?change:0,brake=walking?0:change;
     // The base has regained its footing before the shoulder or barrel
     // finishes damping. Only the upper gesture continues into the hold.
     const pushThrough=smooth(release/.13)*(1-smooth((release-.15)/.32));
@@ -3411,15 +3420,15 @@ function footfall(n,row,u){
     const stagger=hit*(.037+.061*severity)*(severity>.5?1:-1);
     const cutAcross=style===0?.68:style===1?1.26:style===2?.94:1.13;
     const reach=style===0?1.21:style===1?.86:style===2?.99:.93;
-    let pitch=drive*(profile.lean+(rush?.074:.034))+.022*trail+
+    let pitch=drive*(.72*profile.lean+(rush?.054:.023))+.005*trail+.027*takeOff-.019*brake+
       press*(1+attack*(reach-1))-.092*kick+.038*settle+.188*dig-.136*frontHit+
       .051*catchHit*Math.cos(incoming)-.055*returnArm-.053*cock-.087*adjust+.049*guardLoad+
       .073*brace+.045*carry+.04*air*flex+.085*weightShift+
       (weld?.07+.16*wrench:0);
     let twist=glance*drift*n.hand+alternate*(sweep*cutAcross-.087*returnArm)+
-      patrol+.056*trail*flex+scoop+stagger*Math.cos(incoming)+
+      patrol+.019*trail*flex+scoop+stagger*Math.cos(incoming)+
       n.hand*(.127*dig-.092*wrench+.062*weightShift+.132*adjust)-.105*bankHit;
-    let bank=.052*transfer*flex+sway*1.17+.091*bankHit+.043*hit*n.hand+
+    let bank=.009*transfer*flex+sway*1.17+.091*bankHit+.043*hit*n.hand+
       n.hand*(.054*dig+.037*wrench-.071*adjust+.042*cock-.04*guardLoad)+
       alternate*(recoilBank*kick-.093*follow+.052*returnArm);
     // The shoulder, knee and trailing gear catch the same impulse in
@@ -3467,9 +3476,9 @@ function footfall(n,row,u){
     // shortens the counter-rotation. Rifles stay tucked in at the cheek.
     if(alive&&!tank&&!wing){
       const lock=1-.59*aim-.31*carry;
-      twist+=.058*lock*transfer-.043*trail*aim;
-      pitch+=.023*plantWeight*loading+.035*pushThrough*(guard||rush?1:.28);
-      bank+=.021*trail*lock-.027*alternate*accelerate;
+      twist+=.018*lock*transfer-.016*trail*aim;
+      pitch+=.006*plantWeight*loading+.035*pushThrough*(guard||rush?1:.28);
+      bank+=.004*trail*lock-.027*alternate*accelerate;
     }
     if(wing&&!dead){
       bank+=.103*air+.043*stride+.147*(hit-.48*attack);
@@ -3477,9 +3486,9 @@ function footfall(n,row,u){
       twist+=.077*air;
     }else if(beast){
       pitch+=.062*stride*stride+.041*air+.059*attack;
-      bank+=.038*trail;
+      bank+=.014*trail;
     }else if(raider&&alive){
-      bank+=n.hand*.034+.041*Math.sin(.7*breath)+.045*trail;
+      bank+=(n.hand*.034+.041*Math.sin(.7*breath))*(1-.88*planted)+.006*trail;
       pitch+=.046-.041*attack;
     }
     if(tank){
@@ -3491,11 +3500,11 @@ function footfall(n,row,u){
     const gaze=n.hand*(idle===2?-.24*inhale*shift:.34*scan);
     FieldRig.sample(n,clock,stride,inhale,drift*gaze+amount*.19*load+patrol,
       recoil,alternate,dig,hit,brace,wrench,tip,aim,weight);
-    const vertical=spring+.013*air*flex-.026*weightShift-.037*hit-lower-
+    const vertical=spring-.007*takeOff-.012*brake+.013*air*flex-.026*weightShift-.037*hit-lower-
       .019*prepare-.022*wrench-.024*Math.max(0,dig)+(support?.036*follow:0)-
       Math.abs(amount)*(.043*load+.026*stop)+.009*catchHit-.013*adjust-
       sinkBody-.063*observe+(support?.024*catchBody:0);
-    deck.position.set((tank?.22:1)*(sway-.019*transfer-.037*sideHit+
+    deck.position.set((tank?.22:1)*(sway-.004*transfer-.037*sideHit+
         amount*(.041*sweepTurn-.027*load)+catchSide-.112*ready+
         n.hand*.019*dig+alternate*(rush?.048*follow:.013*kick)),
       altitude+vertical*h*(tank?.32:1),
@@ -3673,7 +3682,7 @@ function footfall(n,row,u){
       const f=clamp(p.travel??p.progress??0);
       const staggerEnvelope=4*f*(1-f);
       const lag=!e.reduced&&started&&m.hp>0?
-        -staggerEnvelope*staggerEnvelope*(n.offset+.009*Math.sin(TAU*f+n.phase)):0;
+        -staggerEnvelope*staggerEnvelope*(row.unityGait?.23:1)*(n.offset+.009*Math.sin(TAU*f+n.phase)):0;
       n.travel=f-lag;
       const ax=(u.ix-u.x||0)*lag,az=(u.iy-u.y||0)*lag;
       const tx=c*ox+s*oz+ax,tz=c*oz-s*ox+az;

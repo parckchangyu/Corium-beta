@@ -4501,7 +4501,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     const hp=Math.round(health*power*(unit.durability??1)),atk=Math.round(attack*power*(team==='black_comet'?1.17:1))/2;
     return {role,tier,label,range,size,hp,atk,pace:1,
       cadence:(role==='sniper'?3.4:role==='control'?2.7:2.35)*(unit.cadence??1),work:unit.work??1,
-      cost:price(cost*[0,1,1.22,1.52][tier]),tierCost:price([null,115,215,null][tier])};
+      cost:price(cost*[0,1,1.22,1.52][tier]),tierCost:[null,500,1000,null][tier]};
   }
   const eligible=t=>!t.repairing&&t.hp>0&&t.hp*2<=t.maxhp;
   const list=(side,role)=>state.troops.filter(t=>t.side===side&&t.hp>0&&t.role===role);
@@ -5759,6 +5759,18 @@ function sailDuringAction(side,site){
   startCarrierVoyage({side,site});
   state.nextFrontAt=0;
   state.formationDirty=true;
+  return true;
+}
+function canReadySide(side){
+  return (side===0||side===1)&&canToggleReady()&&state.matchMode!=='tutorial'&&
+    state.left>1e-8&&state.carrierHP.every(n=>n>0)&&state.corium.every(n=>n<CFG.goal);
+}
+function readySide(side,cancel=false){
+  if(typeof cancel!=='boolean'||!canReadySide(side)||state.ready[side]!==cancel)return false;
+  // An acknowledgement is a fixed intent, not a toggle. A duplicate click
+  // or retransmit cannot unlock the orders someone has just committed.
+  state.ready[side]=!cancel;
+  if(state.ready[0]&&state.ready[1])phaseAction();
   return true;
 }
 function canToggleReady(){
@@ -8334,7 +8346,7 @@ function planTick(dt){
   if(state.corps&&state.troops.some(t=>t.hp<=0))TrooperCorps.replenish();
   if(state.carrierHP.some(h=>h<=0)||state.corium.some(n=>n>=CFG.goal)){end();return}
   if(state.left<CFG.command-4&&!state.ready[1])AIplan();
-  if(state.left<=1e-8)phaseAction();
+  if(state.left<=1e-8||state.matchMode!=='tutorial'&&state.ready[0]&&state.ready[1])phaseAction();
   else if(!state.settlingCommand)updateHUD();
 }
 function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min(dt,BATTLE_STEP);if(state.phase==='command')return planTick(dt);state.elapsed+=dt;state.left-=dt;state.fallen=state.fallen.filter(body=>state.elapsed-body.at<body.duration);
@@ -8982,11 +8994,7 @@ function Order(commandJson){
   if(!op||!state||!canManageField()||state.winner!==null||
      op.round!=null&&op.round!==state.round||op.phase&&op.phase!==state.phase)return false;
   const side=0,planning=state.phase==='command';
-  if(op.type==='ready'){
-    if(!canToggleReady())return false;
-    state.ready[side]=!state.ready[side];
-    return true;
-  }
+  if(op.type==='ready')return readySide(side,op.cancel);
   if(planning&&state.ready[side])return false;
   const {x=-1,y=-1}=op.target??op;
   const point=inBounds(x,y)?{x,y}:null;
@@ -9381,13 +9389,16 @@ function remoteReader(){
     if(!op||!canManageField()||state.winner!=null||op.round!=null&&op.round!==state.round||
        op.phase&&op.phase!==state.phase)return false;
     const plan=state.phase==='command';
-    if(plan&&state.ready[0])return false;
+    if(plan&&state.ready[0]&&op.type!=='ready')return false;
     const pass=(type,fields={})=>!!send({type,round:state.round,phase:state.phase,...fields});
     const {x=-1,y=-1}=op.target??op;
     const cell=inBounds(x,y)?{x,y}:null;
     const {id,index,role,action,key}=op;
     switch(op.type){
-      case 'ready':return false; // online command timers are shared
+      case 'ready':{
+        const cancel=op.cancel??false;
+        return plan&&typeof cancel==='boolean'&&state.ready[0]===cancel&&pass('ready',{cancel});
+      }
       case 'corps':
         if(!roleRuntime.includes(role)||!['buy','target','cap','tier','recall'].includes(action)||
            !plan&&state.phase!=='action')return false;

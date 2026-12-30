@@ -1,4 +1,4 @@
-import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
+import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=32ca8112ae37f44660';
 import {applyTurnStep} from './turn-step.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerPresence} from './field-presence.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerVolley} from './volley-motion.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
@@ -16,7 +16,7 @@ import {restCycle} from './crew-motion.js?rev=751dd88d307ce210188cd84eeefbde800b
 import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {guarding,preparing} from './elite-motion-events.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {lifeMotion} from './life-motion.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
+import {lifeMotion} from './stage-life.js?rev=32ca8112ae37f44660';
 import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 const rows={
@@ -2385,6 +2385,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  // A left-leading rig samples the opposite arm swing of the same loop.
  const sampleTime=plan.gait?((1+plan.gait.phase+(plan.gait.lead<0?.5:0))%1)*row.external.durations.walk:plan.t;
  for(const tr of r.samplers.get(plan.clip)||[]){
+   if(field&&plan.gait&&(tr.node.name==='chest'||tr.node.name==='head'))continue;
    if(motion.walk&&!lowerBody.has(tr.node.name)||plan.gait&&lowerBody.has(tr.node.name))continue;
    const v=tr.sample.evaluate(Math.max(0,sampleTime));tr.node[tr.prop].fromArray(v);if(tr.prop==='quaternion')tr.node.quaternion.normalize();
  }

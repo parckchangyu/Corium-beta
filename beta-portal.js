@@ -828,7 +828,7 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build+'&rev=9b00dbb2c5ac9093da');
+      worker=new Worker('./campaign-study.js?v='+build+'&rev=1eb81f08482e66bd44');
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
         stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
@@ -1677,7 +1677,7 @@ globalThis.AdvancedTraining=function(h){
       {title:'다시 3기가 모였어요',text:'전멸한 전투 분대는 새로 생산하세요. 채굴 분대가 전멸하면 한 분대를 무료로 받아요.'}
     ],
     upgrades:[
-      {checkpoint:true,...tab('up','업그레이드를 누르세요','채굴 분대의 정원과 등급을 올려 볼게요.'),enter(){h.start({funds:500});showCarrier()}},
+      {checkpoint:true,...tab('up','업그레이드를 누르세요','채굴 분대의 정원과 등급을 올려 볼게요.'),enter(){h.start({funds:750});showCarrier()}},
       {title:'분대 증원을 누르세요',text:'채굴 분대의 정원이 1에서 3으로 늘어나요. 증원할 때마다 2분대씩 늘어 최대 7분대까지 운용할 수 있어요.',focus:'[data-corps-action="cap"]',done:()=>info('mining').cap===3},
       {title:'뒤로 가기를 누르세요',text:'캐리어 명령으로 돌아갑니다.',focus:'[data-carrier-back]',done:()=>carrierPage==='home'},
       tab('buy','생산을 누르세요','늘어난 정원에 채굴 분대를 더할 수 있어요.'),

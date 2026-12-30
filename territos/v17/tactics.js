@@ -1093,6 +1093,22 @@ function updateHUD(){
   $('hud').dataset.step=phaseStep;
   $('hud').dataset.phase=action?'action':'command';
 
+  function showReady(){
+  const button=$('readyBtn');
+  const visible=state.phase==='command'&&state.matchMode!=='tutorial'&&state.winner===null;
+  button.hidden=!visible;
+  button.disabled=!visible||!canReadySide(0);
+  if(!visible)return;
+  const [mine,rival]=state.ready;
+  button.setAttribute('aria-pressed',String(mine));
+  const label=mine?'준비 취소':'준비 완료';
+  button.querySelector('b').textContent=label;
+  const status=mine?'상대 대기 중':rival?'상대 준비 완료':'';
+  button.querySelector('small').textContent=status;
+  button.setAttribute('aria-label',label);
+  button.title=mine?'준비를 취소하면 명령을 바꿀 수 있어요':'양쪽 모두 준비하면 즉시 액션을 시작해요';
+}
+  showReady();
   const pause=$('pauseBtn'),pauseLabel=state.pause?'재개':'일시정지';
   if(pause.textContent!==pauseLabel)pause.textContent=pauseLabel;
   pause.setAttribute('aria-pressed',String(!!state.pause));
@@ -1120,7 +1136,7 @@ const CorpsDock=(()=>{
   const glyph=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+art[k]+'"/></svg>';
   const names={buy:'생산',up:'업그레이드',sail:'이동'};
   const size=['','★','★★','★★★'];
-  const cost=n=>n==null?'최대':'◆ '+n;
+  const cost=n=>n==null?'최대':'◆ '+n.toLocaleString('ko-KR');
   const txt=(n,v)=>{if(n.textContent!==String(v))n.textContent=v};
   const voyage=()=>state.events.find(e=>e.type==='carrier'&&e.side===0)?.site;
   const adjacent=site=>Number.isInteger(site)&&site>=0&&site<4&&!state.site.includes(site)&&Math.abs(site-state.site[0])%2===1;
