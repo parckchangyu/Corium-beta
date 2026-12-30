@@ -1021,7 +1021,45 @@
       if(battle.phase==='action')attack(plan,u,now,spec);
     }else if(!globalThis.CoriumBearing)alert(plan,u,now,spec);
   }
-  return Object.freeze({apply,splice,settle});
+  // Raise the carried weapon at the end of an approach, without
+  // forecasting an attack. Only the public positions of visible enemies
+  // matter. The simulation still owns target selection, damage and VFX.
+  function approach(r,plan,u,battle,now,yaw){
+    const stepping=plan.name==='walk'&&plan.gait?.last;
+    const prior=r.approachGrip;
+    const arriving=plan.name==='idle'&&prior&&prior.at===u.stepAt&&
+      prior.serial===u.deployment&&prior.round===battle.round;
+    const age=now-u.stepAt-u.stepDuration;
+    if((!stepping&&!arriving)||!Number.isFinite(age)||age<-.16||age>=.15||
+       !Number.isFinite(yaw)||plan.rewind||plan.forced||plan.collapse||
+       plan.pivot||plan.turnStep||plan.status||plan.reaction||plan.relock||
+       plan.delivery?.attack||plan.delivery?.skill||plan.linked||
+       u.windup||u.autoShotsLeft===0||u.locomotion?.regroup||
+       u.stepAt==null||u.stepDuration<=0){
+      r.approachGrip=null;
+      return 0;
+    }
+    if(stepping){
+      const spec=globalThis.CoriumChoreography?.[u.id];
+      if(!spec||spec.fused||spec.mounted)return 0;
+      const sx=Math.sin(yaw),sy=Math.cos(yaw);
+      const facing=v=>{
+        if(v.side===u.side||v.live===false||v.hidden||v.moving||
+           (v.curhp??v.hp??1)<=0)return false;
+        const dx=v.x-u.x,dy=v.y-u.y,d=Math.hypot(dx,dy);
+        return d>0&&Math.max(Math.abs(dx),Math.abs(dy))<=(u.rng||spec.range)&&
+          dx*sx+dy*sy>.69*d;
+      };
+      if(!battle.captains?.some(facing)&&!battle.troops?.some(facing)){
+        r.approachGrip=null;
+        return 0;
+      }
+      if(!prior||prior.at!==u.stepAt||prior.serial!==u.deployment||prior.round!==battle.round)
+        r.approachGrip={at:u.stepAt,serial:u.deployment,round:battle.round};
+    }
+    return .4*span(age,-.16,0)*(1-span(age,.05,.15));
+  }
+  return Object.freeze({apply,splice,settle,approach});
 })();
 
 ;
@@ -3917,7 +3955,7 @@ globalThis.CoriumStagePoses=(()=>{
     const pos=bones[0].position;q.push(pos.x,pos.y,pos.z);
     return q;
   }
-  return function stagePoses(i,e){
+  return function stagePoses(i,e,time){
     const rows=[],mid=((e.boardSize||10)-1)*.5;
     for(const [u,row] of i.actorsByUnit){
       if(!row.g?.visible)continue;
@@ -3926,6 +3964,14 @@ globalThis.CoriumStagePoses=(()=>{
         rows.push({id:u.id,side:u.side,serial:u.deployment,member:-1,x,y,yaw:yaw*deg,
           lift:row.appearance?.lift||0,scale:row.appearance?Math.max(.001,row.appearance.size):0,
           roll:-(row.appearance?.bank||0)*deg,joints:palette(row.external?.scene)});
+        // Unity replays its own death/retreat scale when no launch is
+        // active. Fade the contact in that same interval, keeping the
+        // actual scale sentinel intact for the native rig.
+        if(row.exit&&Number.isFinite(time)&&Number.isFinite(row.exit.at)){
+          const leave=row.exit.name==='retreat',age=time-row.exit.at;
+          const t=Math.min(1,Math.max(0,(age-(leave?.52:.87))/(leave?.48:.33)));
+          rows[rows.length-1].contact=1-t*t*(3-2*t);
+        }
       }else if(row.platoon){
         const cs=Math.cos(yaw),sn=Math.sin(yaw);
         for(const n of row.platoon){
@@ -4068,7 +4114,7 @@ globalThis.CoriumStagePoses=(()=>{
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='70b55eefecb7ecdd48';
+  const activeBuild='3f8d3a086b6618bd4a';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have
@@ -4274,7 +4320,7 @@ globalThis.CoriumStagePoses=(()=>{
       camera.reduced=!!e.reduced;
       camera.authored=!!window.CoriumSkillFX?.active;
       camera.selected=typeof selection!=='undefined'&&selection?.id||'';
-      camera.poses=CoriumStagePoses(i,e);
+      camera.poses=CoriumStagePoses(i,e,time);
       globalThis.CoriumStageMotion?.(view,camera.poses,time,terrain?.air,e.reduced);
       sample={view,time,camera};
       if(!frame)open(i);
@@ -4415,6 +4461,13 @@ function CoriumContactField(){
   function track(x,y,r,k){
     remember(Math.round(x*96));remember(Math.round(y*96));remember(r);remember(k);
   }
+  // StageMotion uses scale=0 on an elite to keep its normal animated
+  // transform. A crew member uses scale=0 for a fully collapsed body.
+  // Use the same interpretation for cache invalidation and rasterization.
+  function footprint(v){
+    const scale=v.contact??(v.member===-1&&v.scale===0?1:v.scale??1);
+    return Math.max(0,Math.min(1,scale));
+  }
   function update(poses,cover,mines){
     index=0;changed=false;
     if(cover)for(const p of cover)track(p[0],p[1],0,1);
@@ -4422,7 +4475,7 @@ function CoriumContactField(){
     for(const v of poses){
       const hull=v.member===-2;
       track(v.x,v.y,hull?Math.round(v.yaw*2):Math.round((v.lift||0)*24),
-        hull?-1:(v.member===-1?64:0)+Math.round(Math.min(1,v.scale??1)*30));
+        hull?-1:(v.member===-1?64:0)+Math.round(footprint(v)*30));
     }
     if(!changed&&index===count)return false;
     count=index;pixels.fill(0);
@@ -4442,7 +4495,7 @@ function CoriumContactField(){
         spot(x+.1,y-.09,.99,1.89,Math.sin(theta),Math.cos(theta),.84);
         continue;
       }
-      const elite=v.member===-1,pressure=Math.max(0,Math.min(1,v.scale??1))/
+      const elite=v.member===-1,pressure=footprint(v)/
         (1+3.8*Math.max(0,v.lift||0));
       if(pressure<=.02)continue;
       const stride=elite?1:.67;

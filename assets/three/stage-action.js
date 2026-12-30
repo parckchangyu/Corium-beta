@@ -1,4 +1,4 @@
-import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=70b55eefecb7ecdd48';
+import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=3f8d3a086b6618bd4a';
 import {applyTurnStep} from './turn-step.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerPresence} from './field-presence.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerVolley} from './volley-motion.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
@@ -16,7 +16,7 @@ import {restCycle} from './crew-motion.js?rev=751dd88d307ce210188cd84eeefbde800b
 import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {guarding,preparing} from './elite-motion-events.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {lifeMotion} from './stage-life.js?rev=70b55eefecb7ecdd48';
+import {lifeMotion} from './stage-life.js?rev=3f8d3a086b6618bd4a';
 import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 const rows={
@@ -2453,6 +2453,12 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  // Fit to the actual sampled bones, leaving the lower-body solve untouched.
  recover785(r,plan,u,p,now,battle,motion,field);
  if(field)settleUpperBody(T,r,plan,u,p,now,row.g);
+ const approaching=field&&!motion.skillId&&globalThis.CoriumEliteAction?.approach?.(r,plan,u,battle,now,row.g.rotation.y);
+ if(approaching>0){
+   const index=attackPose(r.id,u.deployment,(u.strike?.take??-1)+1);
+   deliver(T,r,{...attackFitting(r.id,index,u.rng),i:index,attack:true,prep:true,t:0,
+     e:approaching,drive:.92,kick:0,release:0});
+ }
  globalThis.CoriumEliteAction?.settle(r,plan,u,now,livePose);
  if(plan.arrival)landStep(r,plan.arrival);
  else if(plan.pivot&&plan.pivot.kind!=='cast')landStep(r,plan.pivot);
