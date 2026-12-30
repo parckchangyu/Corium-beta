@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#091725"><title>CORIUM · 2.000</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#08111a;color:#eee;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 90%,#153549 0%,transparent 65%),linear-gradient(140deg,#07111a,#101d2b 60%,#050e14)}strong{font-size:clamp(32px,6vw,68px);letter-spacing:.26em;padding-left:.26em;text-shadow:0 1px 1px #000,0 0 24px #75ccf522}progress{width:100%;height:5px;accent-color:#59cce9}small{color:#a1cfe4;letter-spacing:.2em;margin:1rem 0}</style></head>
 <body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.000</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
-<script src="battle.js?rev=202b5be35e8fcafa3c"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
+<script src="battle.js?rev=70b55eefecb7ecdd48"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
 <script data-unified-boot>
 // BattlePixels groups 2x2 texels at 920 lines. Stay on the sharp side of
 // that transition on phones. The camera and hit tests stay in CSS pixels.
@@ -22,7 +22,7 @@ function coriumStageRatio(w,h,dpr,low){
   let ok=false;
   try{
     ok=parent!==window&&parent.location.origin===location.origin&&
-      new URLSearchParams(location.search).get('stage')==='202b5be35e8fcafa3c'&&
+      new URLSearchParams(location.search).get('stage')==='70b55eefecb7ecdd48'&&
       parent.CoriumAttachStage?.(window)===true;
   }catch{}
   if(!ok){
@@ -134,10 +134,19 @@ function coriumStrideSource(s){
   const code=`
         if(_Gait<.5){
           float width=abs(rest.x);
-          float side=2.*smoothstep(-.085,.085,rest.x)-1.;
+          // Blend across the upper legs more gradually than at the soles.
+          float span=.126+.076*smoothstep(.055,.15,rest.y);
+          float side=2.*smoothstep(-span,span,rest.x)-1.;
           float arm=smoothstep(.12,.32,width)*smoothstep(.15,.42,rest.y)*(1.-smoothstep(.73,.94,rest.y));
           float legs=(1.-arm)*(1.-smoothstep(.22,.49,rest.y))*smoothstep(.004,.116,width);
           float upper=1.-smoothstep(.17,.45,rest.y);
+          // Subtract the lateral head shear. Rotate a bounded angle
+          // around the neck so opposite sides of a helmet turn together.
+          float head=(1.-arm-legs)*smoothstep(.739,.886,rest.y);
+          float yaw=.36*_Step.z*inversesqrt(.63+_Step.z*_Step.z);
+          float bend=-.5*yaw*yaw;
+          u_xlat4.x+=head*((rest.z-.03)*(yaw-_Step.z)+rest.x*bend);
+          u_xlat4.z+=head*((rest.z-.03)*bend-rest.x*yaw);
           float advance=_Step.x*side;
           float flight=max(0.,_Travel.x*side);
           float lift=flight*flight*(2.-flight);
@@ -160,6 +169,9 @@ function coriumStrideSource(s){
           float rank=clamp((fittedHeight-.6696)/.3024,0.,2.);
           float mass=(1.+.13*rank)*(1.+.1*_Step.w);
           float reach=clamp(.109*sqrt(mass)/max(.001,fittedDepth),.105,.39);
+          // Keep the original limb mask for subtracting Unity's movement
+          // above. The new signed stride already eases across the midline.
+          legs=(1.-arm)*(1.-smoothstep(.22,.49,rest.y));
           u_xlat4.z+=legs*reach*((.33+.67*upper)*advance+.26*knee*lift);
           u_xlat4.y+=legs*(.055*lift*heel+.010*advance*advance*upper);
         }
@@ -544,7 +556,7 @@ const statusLine=document.querySelector('p');
 if(!window.CoriumStage){}else if(!window.CoriumGame||typeof createUnityInstance!=='function'){window.coriumStageFailed=1;statusLine.textContent='게임 파일을 읽을 수 없습니다. 연결 상태를 확인해 주세요.'}
 else createUnityInstance(document.querySelector('canvas'),{
   dataUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.data',frameworkUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.framework.js',
-  codeUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.wasm',streamingAssetsUrl:'art-7283b9c864d4',
+  codeUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.wasm',streamingAssetsUrl:'art-98bf7c3558b2',
   autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.000',devicePixelRatio:window.CoriumFieldRatio()
 },p=>document.querySelector('progress').value=p).then(window.CoriumStageStarted)
 .catch(()=>{window.coriumStageFailed=1});
