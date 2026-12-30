@@ -106,9 +106,16 @@ def exercise(page, session, size, stage, unity):
         nonlocal total, maximum
         page.evaluate('renderGate.pending=true')
         page.wait_for_function(SYNC, arg=unity, polling=120, timeout=145000 if not total else 30000)
+        # A synchronized Unity frame can still be under the launch cover
+        # until the next animation frame. Test real hit targets once exposed.
+        page.wait_for_function("()=>document.getElementById('coriumEntry').hidden", timeout=12000)
+        if unity:
+            assert page.evaluate("!!document.getElementById('corium-match').contentWindow.coriumBedReady")
         page.evaluate("renderGate.pending=false")
         row = page.evaluate(INSPECT)
         assert row['err'] < .05 and row['visible'] > 10, row
+        if not total:
+            assert row['visible'] == 100, ('HUD overlaps the initial field', size, row)
         assert row['pageScale'] == 1 and not row['busy'] and not row['selected'], row
         total += row['count']
         maximum = max(maximum, row['err'])

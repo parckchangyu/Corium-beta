@@ -8,6 +8,7 @@ import {runInNewContext} from 'node:vm';
 import {attachRemote} from './remote.mjs';
 import {recoverMiners} from './miner-recovery.mjs';
 import {updateTraining} from './squad-training.mjs';
+import {tenGrid} from './ten-grid.mjs';
 import {lockedTraining} from './locked-training.mjs';
 import {guardWeapons} from './weapon-guards.mjs';
 import {stepSeconds} from './pace.mjs';
@@ -21,6 +22,7 @@ const get=file=>read(join(root,file),'utf8'),put=(file,body)=>write(join(root,fi
 const src=file=>read(new URL(file,import.meta.url),'utf8');
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const json=file=>JSON.parse(get(file));
+tenGrid(root);
 await enablePhaseOrders(root);
 const manifest=json('assets/identity/beta/manifest.webmanifest');
 assert.equal(manifest.id,'../../../?app=corium-beta');
@@ -64,7 +66,7 @@ for(let stage=1;stage<=20;stage++){
   assert.equal(s.goal,5000);assert.equal(s.mines.length,3);assert.equal(s.houses.length,2);assert.equal(s.actors.length,2);
   assert.equal(s.stage,stage);
 }
-const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','camera.js','poses.js','pinch.js','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
 const prefetch=[...rawUnity.matchAll(/(?:codeUrl|dataUrl):'([^']+)'/g)].map(m=>'./unity-beta/'+m[1]);
 assert.equal(prefetch.length,2);
@@ -75,7 +77,7 @@ const change=(s,needle,repl)=>{
 };
 const clean=rawUnity.replace(/src="r-[\da-f]{40}-\d+\/CoriumGame\.js[^"]*"/,'src="battle.js?rev='+id+'"');
 assert.notEqual(clean,rawUnity);
-let boot=change(clean,'<script>\nconst statusLine=', '<script data-unified-boot>\n'+build(src('boot.js'))+'\n</script>\n<script>\nconst statusLine=');
+let boot=change(clean,'<script>\nconst statusLine=', '<script data-unified-boot>\n'+build(src('boot.js')+'\n'+src('ground-material.js'))+'\n</script>\n<script>\nconst statusLine=');
 boot=change(boot,'devicePixelRatio:Math.min(1.5,devicePixelRatio)','devicePixelRatio:window.CoriumFieldRatio()');
 boot=change(boot,".then(()=>document.querySelector('main').remove())",".then(window.CoriumStageStarted)");
 boot=change(boot,'if(!window.CoriumGame||', 'if(!window.CoriumStage){}else if(!window.CoriumGame||');
@@ -111,7 +113,7 @@ const shell=base.replace('data-beta-pages','data-beta-pages data-corium-release=
   .replace(/battle-v15.js\?[^"]+/, 'battle-v15.js?rev='+id)
   .replace(/three-renderer.js\?[^"]+/, 'stage-renderer.js?rev='+id)
   .replace(/v16\/world.js\?[^"]+/, 'v16/stage-view.js?rev='+id)
-  .replace(/(tactics|skill-book|actives|expedition)\.js\?[^"]+/g,(_,script)=>script+'.js?rev='+id)
+  .replace(/(tactics|skill-book|actives|expedition|season)\.js\?[^"]+/g,(_,script)=>script+'.js?rev='+id)
   .replace('</head>',()=>'<style id="corium-glass">'+src('glass.css')+src('entry.css')+'</style></head>')
   .replace(/<\/body>/,entry+'<script src="./online.js?rev='+id+'"></script></body>');
 assert(shell.includes('stage-renderer.js?rev=')&&shell.includes('stage-view.js?rev='));
@@ -140,6 +142,10 @@ const line=loop.indexOf('\n',begin);
 put('territos/battle-v15.js',loop.slice(0,line+1)+src('pinch.js').trimEnd()+loop.slice(end));
 let renderer=change(polishSquadGait(get('territos/v17/three-renderer.js')),'new T.WebGLRenderer({canvas,antialias:true,alpha:false,',
   "new T.WebGLRenderer({canvas,antialias:true,alpha:input.id==='stage',");
+renderer=change(renderer,'i.headlands=i.scenery&&isCoast(e.stage)?',`
+    i.frontier=i.input.id==='stage'&&!e.preview&&e.master&&e.boardSize===10&&e.stage>=1&&e.stage<=20
+      ?globalThis.CoriumFrontier?.mount(T,i,e,ownMesh,cliffTexture):null;
+    i.headlands=i.scenery&&isCoast(e.stage)?`);
 renderer=change(renderer,'actorPixelPass(i,w,h);i.lastSubmitMs=',`
           i.stagePresented=!showcase&&!e.preview&&input.id==='stage'&&
              !!globalThis.CoriumPaintStage?.(i,e,current,time,w,h);
@@ -278,7 +284,7 @@ put('territos/v16/stage-view.js',change(world,'  function drawNativeUnitHud(g,u,
   function paintDeployedHud(g,u,h,time,trooper,e){`));
 assert(get('beta-portal.js').includes("const build='"+version+"',endpoint="));
 const host=build(src('host.js')).replaceAll('__CAPABLE__',stage?'yes':'no').replace('__PREFETCH__',JSON.stringify(prefetch));
-put('online.js',['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','tile-art.js','return-pose.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
+put('online.js',['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
 put('command.html',shell.replace('<head>','<head>'+init));
 put('index.html',shell);
 put('sw.js',get('sw.js').replace('fetch(event.request).catch','fetch(event.request,{cache:"no-cache"}).catch'));

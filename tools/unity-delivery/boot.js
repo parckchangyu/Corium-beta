@@ -23,6 +23,7 @@ function coriumStageRatio(w,h,dpr,low){
   }
   window.CoriumStage=true;window.CoriumOnline=true;
   const c=document.querySelector('canvas');
+  const freeBed=coriumGroundMaterial(c,window.coriumFieldBed);
   window.CoriumFieldRatio=()=>coriumStageRatio(c.clientWidth,c.clientHeight,devicePixelRatio,
     parent.CORIUM_VIEW?.quality==='low'||navigator.connection?.saveData);
   window.CoriumStageStarted=instance=>{
@@ -31,6 +32,7 @@ function coriumStageRatio(w,h,dpr,low){
     window.addEventListener('resize',resize);
     window.CoriumQuit=()=>{
       window.removeEventListener('resize',resize);
+      freeBed?.();
       return instance.Quit();
     };
     document.querySelector('main').remove();

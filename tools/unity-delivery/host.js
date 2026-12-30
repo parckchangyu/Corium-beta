@@ -10,12 +10,12 @@
   // Keep compatibility mode for this match only. A later sortie may have
   // a healthy WebGL context. Never start a new player on every failed frame.
   const failed=new WeakSet();
-  let frame=null, board=null, active=false, sample=null;
+  let frame=null, board=null, active=false, sample=null, onlinePreview=false;
   let lastPaint=0, stopTimer, preload=false;
   function stop(){
     clearTimeout(stopTimer);
     const old=frame;
-    frame=null;active=false;sample=null;board=null;delete doc.dataset.coriumStage;
+    frame=null;active=false;sample=null;board=null;onlinePreview=false;delete doc.dataset.coriumStage;
     if(!old)return;
     try{
       const player=old.contentWindow;
@@ -49,7 +49,17 @@
     const timeout=()=>{
       if(active||!frame)return;
       if(document.hidden){stopTimer=setTimeout(timeout,1000);return}
-      if(!ready(frame.contentWindow))fallback();
+      const player=frame.contentWindow;
+      if(ready(player))return;
+      // Two WebGL players can take longer to warm on a shared GPU. Release
+      // input at the normal deadline. Keep a healthy, pending player around
+      // until the solo deadline so the polished map can still take over.
+      if(online&&!onlinePreview&&player?.CoriumStage&&!player.coriumStageFailed){
+        onlinePreview=true;
+        stopTimer=setTimeout(timeout,33000);
+        return;
+      }
+      fallback();
     };
     stopTimer=setTimeout(timeout,online?12000:45000);
   }
@@ -60,11 +70,14 @@
     if(!frame||active||sample?.view!==view)return null;
     const child=frame.contentWindow;
     if(child?.coriumStageFailed||ready(child))return 'paint';
-    return 'pending';
+    return onlinePreview?null:'pending';
   };
   window.CoriumAttachStage=w=>{
     if(!capable||!frame||w!==frame.contentWindow||!sample)return false;
-    try{return push(w)}catch{return fallback()}
+    try{
+      w.coriumFieldBed=globalThis.CoriumTileArt?.surface(sample.view.stageId);
+      return push(w);
+    }catch{return fallback()}
   };
   // An elite can be deployed after the field opened. The first frame
   // still reports the PREVIOUS population until the player consumes our
@@ -116,7 +129,9 @@
       if(!push(child))return fallback();
       // Never replace a responsive running board with loading placeholders.
       if(!active&&ready(child)){
-        clearTimeout(stopTimer);active=true;frame.style.opacity='1';doc.dataset.coriumStage='unity';
+        child.coriumFinishGround?.();
+        if(child.coriumStageFailed)return fallback();
+        clearTimeout(stopTimer);onlinePreview=false;active=true;frame.style.opacity='1';doc.dataset.coriumStage='unity';
       }
       return active;
     }catch(ex){console.warn('CORIUM field fallback',ex.name);return fallback()}
@@ -128,18 +143,27 @@
   window.CoriumTacticalLayer=(i,e,view)=>{
     const r=i.renderer,s=i.scene,hidden=[],bg=s.background,alpha=r.getClearAlpha();
     try{
+      const relief=i.frontier;
       s.background=null;r.setClearAlpha(0);
-      for(const obj of s.children)if(obj.visible&&!obj.isLight&&obj!==i.actors&&obj!==i.fx){
+      if(relief){
+        relief.step(e);
+        for(const obj of i.ground.children)if(obj.visible&&obj!==relief.mesh){
+          obj.visible=false;hidden.push(obj);
+        }
+        relief.mesh.visible=true;
+      }
+      for(const obj of s.children)if(obj.visible&&!obj.isLight&&obj!==i.actors&&obj!==i.fx&&(!relief||obj!==i.ground)){
         obj.visible=false;hidden.push(obj);
       }
       for(const obj of i.actors.children)if(obj.visible&&!obj.userData.plannedGhost&&!i.launchModels?.has(obj)){
         obj.visible=false;hidden.push(obj);
       }
       r.setRenderTarget(null);
-      if(i.stageArrival||i.launchModels?.size||i.planGhosts.size||view?.skillCues?.length||view?.ultimateCues?.length||e.sequence)
+      if(relief||i.stageArrival||i.launchModels?.size||i.planGhosts.size||view?.skillCues?.length||view?.ultimateCues?.length||e.sequence)
         r.render(s,i.camera);
       else r.clear();
     }finally{
+      if(i.frontier)i.frontier.mesh.visible=false;
       for(const obj of hidden)obj.visible=true;
       s.background=bg;r.setClearAlpha(alpha);
     }
@@ -149,7 +173,8 @@
   window.CoriumStraightGrid=(ctx,e,style)=>{
     const size=e.boardSize||10;
     ctx.save();
-    globalThis.CoriumTileArt?.draw(ctx,e,style);
+    if(!active||!frame?.contentWindow?.coriumBedReady)globalThis.CoriumTileArt?.draw(ctx,e,style);
+    globalThis.CoriumFrontier?.atmosphere(ctx,e);
     ctx.lineWidth=Math.max(.65,Math.min(1.12,e.scale*.82));
     const ink=e.stage>=16?'242,214,183':e.stage>=6?'27,22,35':'21,39,34';
     for(const rim of [false,true]){

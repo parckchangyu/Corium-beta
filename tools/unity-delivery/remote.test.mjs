@@ -194,7 +194,7 @@ test('BindField mirrors a live window without authority over any orders, clocks 
     assert.ok(g.BindField(s,2.037,camera));
     const f=JSON.parse(g.Start('{"stage":18}'));
     assert.ok(f.fieldId>previousId);previousId=f.fieldId;
-    assert.equal(f.boardSize,mode==='tutorial'?8:10);
+    assert.equal(f.boardSize,10);
     assert.equal(f.matchMode,mode);
     assert.equal(f.viewSide,s.viewSide);
     assert.equal(f.captain,s.squadIds[s.viewSide][0]);
@@ -250,6 +250,10 @@ test('Friend and squad tutorial frames preserve member identities and never forw
   assert.equal(seat.frame().fieldId,initial.fieldId);
   const {state:s}=launch('tutorial',true);
   assert.ok(g.BindField(s));
+  assert.equal(seat.frame().boardSize,10);
+  assert.equal(g.BindField({...s,boardSize:8}),false);
+  assert.ok(g.BindField({...s,boardSize:undefined}));
+  assert.equal(seat.frame().boardSize,10);
   assert.equal(seat.frame().actors[0].members.length,3);
   assert.ok(seat.bind());
   assert.equal(seat.frame().captain,'A01');

@@ -134,8 +134,8 @@ function remoteReader(){
     if(!view||!finite(view.elapsed)||!Array.isArray(view.captains)||!Array.isArray(view.troops)||
        !Array.isArray(view.teams)||view.teams.length!==2||!view.teams.every(t=>factions.includes(t))||
        !Array.isArray(view.site)||!Array.isArray(view.mines))return false;
-    const size=view.boardSize??(view.matchMode==='tutorial'?8:10);
-    if(size!==8&&size!==10)return false;
+    const size=view.boardSize??10;
+    if(size!==10)return false;
     const mode=view.matchMode||'campaign',side=view.viewSide===1?1:0;
     const time=finite(paintedAt)?paintedAt:view.elapsed;
     const changed=!state||state.matchMode!==mode||state.stageId!==(view.stageId||1)||
@@ -155,7 +155,7 @@ function remoteReader(){
       return v;
     }
     function troop(t){
-      // Older eight-cell training scripts still use individual miners.
+      // Scripted exercises still use individual miners.
       // A single actor keeps the same HP, cargo and event timestamps.
       const members=Array.isArray(t.members)?t.members.filter(Boolean):[{
         index:0,hp:t.hp,maxhp:t.maxhp,progress:t.progress,impact:t.impact,

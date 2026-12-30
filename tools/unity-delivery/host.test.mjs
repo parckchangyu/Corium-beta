@@ -3,6 +3,46 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
+test('a slow online field accepts input at 12s and can finish the same Unity scene without reopening it',()=>{
+  const source=readFileSync(new URL('host.js',import.meta.url),'utf8')
+    .replaceAll('__CAPABLE__','yes').replaceAll('__PREFETCH__','[]');
+  let timer,opened=0,closed=0,linked=0;
+  const doc={dataset:{}},player={coriumView:'battle',coriumExpected:8,coriumLoaded:0,
+    CoriumStage:true,CoriumGame:{BindField:()=>true},coriumFinishGround(){linked++}};
+  const document={documentElement:doc,createElement(){
+    opened++;
+    return {contentWindow:player,setAttribute(){},style:{},remove(){closed++}};
+  }};
+  const app={document,state:{matchMode:'friend'},location:{search:''},URLSearchParams,performance,
+    addEventListener(){},setInterval(){},setTimeout(f,ms){return timer={f,ms}},
+    clearTimeout(t){if(t===timer)timer=null},CoriumStageCamera:()=>({}),CoriumStagePoses:()=>[]};
+  app.window=app;
+  runInNewContext(source,app);
+  const i={input:{id:'stage'},canvas:{style:{},parentNode:{insertBefore(){}}}};
+  const render=()=>app.CoriumPaintStage(i,{},app.state,1,640,320);
+  assert.equal(render(),false);
+  assert.equal(timer.ms,12000);
+  assert.equal(app.CoriumStageWait(app.state),'pending');
+  timer.f();
+  assert.equal(app.CoriumStageWait(app.state),null);
+  assert.equal(timer.ms,33000);
+  assert.equal(render(),false);
+  player.coriumLoaded=8;
+  assert.equal(render(),true);
+  assert.equal(doc.dataset.coriumStage,'unity');
+  assert.equal(timer,null);
+  assert.deepEqual([opened,closed,linked],[1,0,1]);
+  player.coriumLoaded=0;
+  app.state={matchMode:'duel'};
+  assert.equal(render(),false);
+  assert.equal(app.CoriumStageWait(app.state),'pending');
+  timer.f();
+  timer.f();
+  assert.equal(doc.dataset.coriumStage,'compatibility');
+  assert.equal(render(),false);
+  assert.deepEqual([opened,closed,linked],[2,2,1]);
+});
+
 test('an unavailable Unity player falls back once per battle and can recover on the next sortie',()=>{
   const source=readFileSync(new URL('host.js',import.meta.url),'utf8')
     .replaceAll('__CAPABLE__','yes').replaceAll('__PREFETCH__','[]');

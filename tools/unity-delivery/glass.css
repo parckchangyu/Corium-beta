@@ -245,6 +245,15 @@ dialog[open]:not(.authScreen):not(#outcomeLayer),#app #battleTools,#app #formati
 }
 #app #battleFeed :is(header,#feedTabs){background:#061d3029}
 #app #battleFeedRows{font-weight:620}
+/* Leave the two far berths tappable beside the live feed on compact
+   landscape screens. Preserve the scroll container, tabs and fold control. */
+@media (orientation:landscape) and (max-width:735px){
+  #app #battleFeed:not(.folded){
+    max-width:105px;
+    max-height:max(78px,calc(41dvh - max(8px,env(safe-area-inset-top)) - 43px))
+  }
+  #app #battleFeedRows>*{line-height:1.26;padding-block:.06em}
+}
 #app #modal.corpsDock .squadStrip .troopArt img{filter:brightness(1.35) drop-shadow(0 1px 1px #011420e6)}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
   #app :is(#modal.open.actionDock,#squadInspect,#battleFeed,#battleTools,#manifestPanel,#drawer .drawerActions,#elitePopover){
