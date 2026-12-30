@@ -1,6 +1,6 @@
 {
   "version": "2.000",
-  "release": "688cc6bfb9dbc6b73d",
+  "release": "6e7b8ab91107ffadfc",
   "art": "art-98bf7c3558b2",
   "goal": 5000,
   "stepSeconds": 1,
@@ -10,7 +10,7 @@
   "renderer": "unity",
   "unity": "c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c",
   "run": 52497108833,
-  "web": "751dd88d307ce210188cd84eeefbde800b72ea05",
+  "web": "77b4dbadfd2e38395822bad0ef871338489042de",
   "engine": "9aeceac1978a9bca31be23a595a55225468c081a8300aa4792e93c877398db00",
   "friend": {
     "engine": "9aeceac1978a9bca31be23a595a55225468c081a8300aa4792e93c877398db00",

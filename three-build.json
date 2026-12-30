@@ -1,5 +1,5 @@
 {
-  "source": "751dd88d307ce210188cd84eeefbde800b72ea05",
+  "source": "77b4dbadfd2e38395822bad0ef871338489042de",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
   "version": "2.000",
   "renderer": "three",
@@ -263,7 +263,7 @@
     "eliteRevival": false
   },
   "webVersion": "1.798",
-  "release": "688cc6bfb9dbc6b73d",
+  "release": "6e7b8ab91107ffadfc",
   "engine": "9aeceac1978a9bca31be23a595a55225468c081a8300aa4792e93c877398db00",
   "unity": "c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c"
 }

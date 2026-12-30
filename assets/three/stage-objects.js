@@ -1,13 +1,13 @@
-export {crewTraffic,crewAwareness} from './crew-motion.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-export {makeSquire,poseSquire} from './monarch-squire.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {finishField} from './field-finish.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-export {returnPath} from './field-finish.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {drawImpacts} from './impact-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {fitting} from './armament.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {stageArrivals} from './stage-deployment.js?rev=688cc6bfb9dbc6b73d';
-export {flight} from './stage-deployment.js?rev=688cc6bfb9dbc6b73d';
-import {sculpture,surface} from './skill-sculptures.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
+export {crewTraffic,crewAwareness} from './crew-motion.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
+export {makeSquire,poseSquire} from './monarch-squire.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
+import {finishField} from './field-finish.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
+export {returnPath} from './field-finish.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
+import {drawImpacts} from './impact-art.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
+import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
+import {fitting} from './armament.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
+import {stageArrivals} from './stage-deployment.js?rev=6e7b8ab91107ffadfc';
+export {flight} from './stage-deployment.js?rev=6e7b8ab91107ffadfc';
+import {sculpture,surface} from './skill-sculptures.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.
