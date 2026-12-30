@@ -334,7 +334,12 @@ const world=change(framed,'    return {boardSize,scale,zoom,rotation,time,reduce
         gridSegments:(x,y)=>{const p=outline(x,y);return p.map((a,k)=>[a,p[(k+1)%4]])}};
     }
     return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};`);
-const intelTiles=change(world,'      globalThis.DockWatch?.draw(g,e,current);',
+// Keep the canvas marks as a fallback if the ground pass is unavailable.
+const groundDocks=change(change(world,'        const at=dockedSite(current,side);',
+  '        if(e.groundMarks)break;\n        const at=dockedSite(current,side);'),
+  'if(selectedTag)for(const v of border(current.site[0]))',
+  'if(selectedTag&&!e.groundMarks)for(const v of border(current.site[0]))');
+const intelTiles=change(groundDocks,'      globalThis.DockWatch?.draw(g,e,current);',
   '      globalThis.CoriumIntel?.ranges(g,e,current,tileLine);\n      globalThis.DockWatch?.draw(g,e,current);');
 const intelHud=change(intelTiles,'      fieldSignals.draw(g,e,current,time,selection,w,h);',
   '      globalThis.CoriumIntel?.shipments(g,e,current,w,h);\n      fieldSignals.draw(g,e,current,time,selection,w,h);');

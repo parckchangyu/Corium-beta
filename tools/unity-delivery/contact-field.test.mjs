@@ -151,3 +151,70 @@ test('economy materials keep inlays and contact but reuse the same border taps',
     }
   }
 });
+
+test('Web terrain supports the alternate Unity register layout without disturbing shadow coordinates or mine selection',()=>{
+  const patch=runInNewContext(ground+';coriumGroundSource');
+  const light='u_xlat0.xyz = u_xlat4.xyz * vec3(vs_TEXCOORD2);';
+  const textures='uniform mediump sampler2D _MainTex; // _StageGrid _ShadowMapTexture _Cells _ViewA _ViewB vs_TEXCOORD4\n';
+  const shadow='u_xlat30 = texture(_ShadowMapTexture, u_xlat1.xy).x;';
+  const decal='if(u_xlatb7.w){u_xlat30 = u_xlat6.x * 255.0 + 0.5;'+
+    'u_xlat4.x = max(abs(u_xlat22.y), abs(u_xlat22.x));'+
+    'u_xlat22.x = dot(u_xlat22.xy, _Bearing.zw);u_xlat22.x = u_xlat4.x + 0.0109999999;'+
+    'u_xlat22.x = u_xlat31 + 0.0139999986;'+
+    'u_xlat0.xyz = vec3(u_xlat30) * u_xlat3.xzw + u_xlat5.xyz;}';
+  const input=textures+'void main(){'+light+shadow+decal+'applySelection();}';
+  for(let i=1;i<=20;i++)for(const low of [true,false]){
+    const out=patch(input,i,low);
+    assert.ok(out.includes('u_xlat4.xyz*=1.-shade*occlusion;'));
+    assert.ok(out.includes(light+shadow));
+    assert.ok(out.includes('.51*u_xlat31,'));
+    assert.ok(out.includes('u_xlat22.xy*=1.23;'));
+    assert.ok(out.includes('aa,u_xlat30);'));
+    assert.ok(!out.includes('u_xlat1.xyz*=1.-shade'));
+    assert.ok(out.includes('applySelection();'));
+    assert.equal(patch(out,i,low),out);
+  }
+  const duplicate=input.replace(light,light+light);
+  assert.equal(patch(duplicate),duplicate);
+  assert.ok(patch(input.replace(decal,decal+decal)).includes(decal+decal));
+  assert.ok(!patch(input.replace('_Bearing.zw','_Bearing.yz')).includes('float occupancy='));
+});
+
+test('shore geometry extends the last coastal strip with either compiler layout, exactly once',()=>{
+  const patch=runInNewContext(ground+';coriumShoreSource');
+  for(const layout of ['xzxz','xzz']){
+    const s='in highp vec4 in_POSITION0; out highp vec2 vs_TEXCOORD4; uniform vec4 _AxisA,_AxisB,_StageGrid; uniform float _Region;'+
+      'void main(){ vec2 xy = in_POSITION0.xz * vec2(1.0, -1.0); vec3 raw = in_POSITION0.'+layout+'; }';
+    const out=patch(s);
+    assert.ok(out.includes('if(_Region<.5)'));
+    assert.ok(out.includes('vec2 xy = tidalPoint.xz'));
+    assert.ok(out.includes('raw = tidalPoint.'+layout));
+    assert.equal(patch(out),out);
+    for(const k of ['_StageGrid','_AxisB','_Region','out highp vec2 vs_TEXCOORD4;']){
+      const other=s.replace(k,'');
+      assert.equal(patch(other),other);
+    }
+  }
+});
+
+test('dock paint follows all bearings and actual landings, not an unreached destination',()=>{
+  const ctx={dockedSite:(v,i)=>v.site[i],border:i=>Array.from({length:4},(_,slot)=>({slot,i})),
+    deploymentCell:(side,p)=>!side&&p.slot%2===0,popup:'',selectedTag:null};
+  const fn=runInNewContext(host.slice(host.indexOf('function deckPaint('),host.indexOf('function open(i)'))+';deckPaint',ctx);
+  const field={},v={phase:'command',site:[0,2]};
+  fn(field,v,{preview:true});assert.equal(field.deck,undefined);
+  fn(field,v,{});
+  const deck=field.deck;
+  assert.deepEqual([...deck],[1,3,1,0]);
+  ctx.selectedTag='U09';
+  for(let home=0;home<4;home++){
+    v.site=[home,(home+2)%4];fn(field,v,{gridMode:'targeting'});
+    assert.equal(field.deck,deck);
+    assert.deepEqual([...deck],[home+1,(home+2)%4+1,3,7]);
+  }
+  v.site=[null,0];fn(field,v,{});
+  assert.deepEqual([...deck],[0,1,1,2]);
+  ctx.selectedTag=null;ctx.popup='carrier';v.phase='action';v.site=[2,null];
+  fn(field,v,{});
+  assert.deepEqual([...deck],[3,0,2,1]);
+});
