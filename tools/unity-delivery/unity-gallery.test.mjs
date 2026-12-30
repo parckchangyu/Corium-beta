@@ -38,7 +38,7 @@ test('gallery upgrade is byte-stable and keeps the lobby recovery, pair and play
 
 test('all 80 public turntables use an isolated field, face the camera and release the player',()=>{
   const game=player(),roster=JSON.parse(game.Lobby()).units;
-  let update,tick,closed=0,wrapper,control;
+  let update,tick,closed=0,opened=0,wrapper,control;
   const child={CoriumGame:game,CoriumQuit(){closed++},document:{querySelector:()=>true},
     CoriumStage:true,coriumView:'battle',coriumExpected:1,coriumLoaded:0};
   class Node extends EventTarget{
@@ -58,8 +58,11 @@ test('all 80 public turntables use an isolated field, face the camera and releas
   host.isConnected=true;
   host.querySelector=q=>q==='[data-model-stage]'?stage:new Node();
   host.dataset={promoted:'true',uniformLevel:'5'};
-  const root={document:{createElement:()=>({contentWindow:child,style:{}}),body:{append(){}}}};
+  const root={document:{createElement:()=>({contentWindow:child,style:{}}),body:{append(){opened++}}}};
+  let display;
   const realm={URL,AbortController,ResizeObserver:Observer,MutationObserver:Observer,
+    CoriumPlayers:{observe(node,change){display=change;return ()=>change(false)},
+      retire(frame,outer){frame.contentWindow.CoriumQuit();outer?.remove()}},
     document:{body:{},createElement:()=>Object.assign(new Node(),{contentWindow:root})},
     requestAnimationFrame:fn=>{update=fn;return 1},cancelAnimationFrame(){},
     setInterval:fn=>{tick=fn;return 1},clearInterval(){},addEventListener(){}};
@@ -73,6 +76,8 @@ test('all 80 public turntables use an isolated field, face the camera and releas
     child.coriumLoaded=0;
     viewer.mount(host,unit.id);
     wrapper.dispatchEvent(new Event('load'));
+    assert.equal(opened,closed);
+    display(true);
     assert.equal(root.CoriumAttachStage({}),false);
     assert.equal(root.CoriumAttachStage(child),true);
     const s=snapshot();
@@ -93,6 +98,49 @@ test('all 80 public turntables use an isolated field, face the camera and releas
     assert.equal(root.CoriumAttachStage(child),false);
   }
   assert.equal(closed,80);
+});
+
+test('an offscreen lesson never opens Unity and a paused exercise survives loss of its WebGL slot',()=>{
+  const demo=get(path+'skill-demo.js'),worker=get('campaign-study.js');
+  const events={},idle=[],frames=new Map(),paints=[];
+  let notify,seq=0,released=0,showing=false;
+  const stage={
+    begin(canvas,w,h,dpr,e,state,time){paints.push(time);showing=true},
+    state:()=>({mode:'unity'}),actorInfo:()=>showing?[{},{}]:[],
+    fieldAvailability:()=>showing?'painted':'ready',
+    dispose(){if(showing)released++;showing=false}
+  };
+  const frameElement={isConnected:true,dataset:{}};
+  const realm={self:{},frameElement,structuredClone,devicePixelRatio:1,CoriumStage:stage,
+    setTimeout(){},clearTimeout(){},performance:{now:()=>0},CORIUM_SKILL_PREVIEW:true,
+    matchMedia:()=>({matches:false}),addEventListener:(name,fn)=>{events[name]=fn},
+    requestAnimationFrame(fn){frames.set(++seq,fn);return seq},cancelAnimationFrame:id=>frames.delete(id),
+    parent:{CoriumPlayers:{observe(node,fn){assert.equal(node,frameElement);notify=fn;return ()=>fn(false)}}},
+    player:{contentWindow:{CoriumPreviewIdle:paused=>idle.push(paused)}}};
+  const api=runInNewContext(worker+`
+    mute=true; Math.random=seeded(12);c.clientWidth=360;c.clientHeight=180;
+    document.getElementById=()=>player;document.addEventListener=addEventListener;
+    ${demo}
+    SkillDemo
+  `,realm);
+  function tick(ms){for(const [key,fn] of [...frames]){frames.delete(key);fn(ms)}}
+  api.mount({kind:'active',id:'PM06',holder:'M06',template:'damage',preferences:{},
+    onStatus(){},landscape:{matches:true,removeEventListener(){}}});
+  events.resize();events['corium-unity-ready']();
+  assert.equal(paints.length,0);
+  notify(true);tick(100);tick(200);tick(300);
+  api.playback('pause');
+  assert.equal(idle.at(-1),true);
+  const held=paints.at(-1);
+  notify(false);events.resize();tick(5100);
+  assert.equal(showing,false);assert.equal(released,1);
+  notify(true);tick(5200);
+  assert.ok(showing);assert.equal(paints.at(-1),held);
+  assert.equal(idle.at(-1),true);
+  api.playback('advance');assert.ok(paints.at(-1)>held);
+  api.playback('pause');assert.equal(idle.at(-1),false);
+  events.pagehide();
+  assert.equal(released,2);assert.equal(frames.size,0);
 });
 
 test('real action, passive, pair and ultimate demos wait for Unity and bind complete snapshots through playback',()=>{

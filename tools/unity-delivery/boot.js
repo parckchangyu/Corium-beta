@@ -26,17 +26,54 @@ function coriumStageRatio(w,h,dpr,low){
   const freeBed=coriumGroundMaterial(c,window.coriumFieldBed);
   window.CoriumFieldRatio=()=>coriumStageRatio(c.clientWidth,c.clientHeight,devicePixelRatio,
     parent.CORIUM_VIEW?.quality==='low'||navigator.connection?.saveData);
+  let player,quitting=false,startedQuit=false,resolveQuit,paused=false,idleFrame=0;
+  const finished=new Promise(resolve=>{resolveQuit=resolve});
+  const resize=()=>{if(player?.Module)player.Module.devicePixelRatio=window.CoriumFieldRatio()};
+  // An explicit preview pause holds the existing pixels. A manual step and
+  // a resize each permit a fresh Unity frame before holding the canvas again.
+  window.CoriumPreviewIdle=hold=>{
+    cancelAnimationFrame(idleFrame);
+    const engine=player?.Module;
+    if(!engine?.pauseMainLoop||!engine.resumeMainLoop)return;
+    if(paused){paused=false;engine.resumeMainLoop()}
+    if(!hold||quitting)return;
+    idleFrame=requestAnimationFrame(()=>{
+      idleFrame=requestAnimationFrame(()=>{
+        if(quitting||paused)return;
+        engine.pauseMainLoop();
+        paused=true;
+      });
+    });
+  };
+  function cleanup(){
+    try{freeBed?.()}catch{}
+    window.CoriumGame?.BindField(null);
+    resolveQuit();
+  }
+  function quit(){
+    quitting=true;
+    if(!player||startedQuit)return finished;
+    startedQuit=true;
+    window.removeEventListener('resize',resize);
+    window.CoriumPreviewIdle(false);
+    try{Promise.resolve(player.Quit()).then(cleanup,cleanup)}catch{cleanup()}
+    return finished;
+  }
+  // Register before createUnityInstance completes. Navigation can remove
+  // an entire srcdoc before its parent MutationObserver sees the detach.
+  window.CoriumQuit=quit;
+  window.addEventListener('pagehide',()=>{
+    quit();
+    // A detached document cannot service the last engine tick.
+    try{player?.Module?.ctx?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}
+  },{once:true});
   window.CoriumStageStarted=instance=>{
-    const resize=()=>{if(instance.Module)instance.Module.devicePixelRatio=window.CoriumFieldRatio()};
+    player=instance;
+    if(quitting){quit();return}
     resize();
     window.addEventListener('resize',resize);
-    window.CoriumQuit=()=>{
-      window.removeEventListener('resize',resize);
-      freeBed?.();
-      return instance.Quit();
-    };
     document.querySelector('main').remove();
   };
-  c.addEventListener('webglcontextlost',()=>{window.coriumStageFailed=1});
+  c.addEventListener('webglcontextlost',()=>{if(!quitting)window.coriumStageFailed=1});
   window.addEventListener('error',()=>{window.coriumStageFailed=1});
 })();

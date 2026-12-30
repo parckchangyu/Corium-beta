@@ -14,6 +14,78 @@ test('the Unity player owns all bodies, the HUD sends no joint array, mesh, came
   assert.equal(typeof stage.bodyHit,'function');
   assert.equal(stage.ghostHit(0,0,[]),null);
 });
+test('the native standing surface follows deployment and elevation while the entire picking grid stays flat',()=>{
+  const child={},body={side:0,id:'A09',live:true,faction:'astra'};
+  const world={boardSize:10,teams:['astra','union'],captains:[body],troops:[],phase:'action'};
+  const packet={side:0,id:'A09',member:-1,x:4.5,y:4.5,lift:.17};
+  const drawing={setTransform(){},clearRect(){}};
+  const input={getContext:()=>drawing},events=[];
+  let displayed=false;
+  const sandbox={document:{getElementById:id=>id==='corium-match'?{contentWindow:child}:null},
+    queueMicrotask(){},CoriumNativePoses:()=>[packet],CoriumSkillFX:{
+      draw(g,e,s,t,shots,i){events.push(i.stagePresented)}
+    },
+    CoriumPaintStage(i,e,s,t){
+      assert.equal(i.stagePresented,false);
+      sandbox.CoriumStage.poses(i,e,s,t,0);
+      return displayed;
+    }};
+  sandbox.window=sandbox;
+  runInNewContext(source,sandbox);
+  const api=sandbox.CoriumStage,logical=api.surfaceAPI;
+  assert.equal(logical.surface(11,10),null);
+  const n=97,heights=new Float32Array(n*n);
+  heights[48*n+48]=.21;
+  child.coriumTerrainBed={stage:11,samples:n,heights};
+  assert.equal(logical.surface(16,10),null);
+  assert.equal(logical.surface(11,8),null);
+  const bed=logical.surface(11,10);
+  const rise=42*Math.SQRT2*Math.sqrt(1-(23/42)**2);
+  assert.ok(Math.abs(bed.standingHeight(4.5,4.5)-.21*rise)<1e-5);
+  assert.equal(bed.standingHeight(10,4.5),0);
+  const plane=(x,y)=>({x:380+(x-y)*84,y:300+(x+y-9)*46});
+  const env={stage:11,boardSize:10,scale:2,preview:true,point:plane,plane};
+  assert.equal(api.begin(input,760,600,1,env,world,0,false,[]),null);
+  assert.deepEqual(events,[]);
+  displayed=true;
+  assert.equal(api.begin(input,760,600,1,env,world,0,false,[]),drawing);
+  assert.deepEqual(events,[true]);
+  const hp=api.unitHud(body).bar;
+  assert.ok(Math.abs(hp.y-(300-2*((.21+.17)*rise+52)))<1e-5);
+  assert.equal(api.bodyHit(input,world,380,hp.y+12),body);
+  const inverse=(x,y)=>({x:4.5+(x-380)/168+(y-300)/92,y:4.5-(x-380)/168+(y-300)/92});
+  const grid=logical.regularGrid(plane,inverse,10);
+  for(let y=0;y<10;y++)for(let x=0;x<10;x++){
+    const pos=api.projected(x,y),hit=grid.pick(pos.x,pos.y);
+    assert.equal(pos.y,plane(x,y).y);
+    assert.equal(hit.x,x);assert.equal(hit.y,y);
+  }
+});
+
+test('native coastal easing and both plateau triangles interpolate signed heights at fractional steps',()=>{
+  const child={};
+  const sandbox={queueMicrotask(){},document:{getElementById:()=>({contentWindow:child})}};
+  runInNewContext(source,sandbox);
+  const {surface}=sandbox.CoriumStage.surfaceAPI;
+  const n=97,rise=42*Math.SQRT2*Math.sqrt(1-(23/42)**2);
+  for(const stage of [1,5,6,11,20]){
+    const heights=new Float32Array(n*n);
+    const coast=stage<=5,stride=coast?12:1,index=coast?18:32,k=index*(n+1);
+    heights[k]=.125;heights[k+stride]=-.125;heights[k+n*stride]=.25;heights[k+(n+1)*stride]=.125;
+    child.coriumTerrainBed={stage,samples:n,heights};
+    const bed=surface(stage);
+    const point=t=>(index+stride*t)/9.6-.5;
+    const at=(a,b)=>bed.standingHeight(point(a),point(b))/rise;
+    assert.ok(Math.abs(at(.5,.5)-(coast?.09375:.0625))<1e-10);
+    if(coast){
+      assert.ok(Math.abs(at(.11,.11)-.125)<1e-10);
+      assert.ok(Math.abs(at(.91,.11)+.125)<1e-10);
+    }else{
+      assert.ok(Math.abs(at(.25,.25)-.09375)<1e-10);
+      assert.ok(Math.abs(at(.75,.75)-.09375)<1e-10);
+    }
+  }
+});
 test('carrier tap targets and the Unity packet share the same 10x10 berth and heading through every rotation',()=>{
   for(const faction of ['union','black_comet','astra','monarch'])for(let j=0;j<16;j++)for(let k=0;k<32;k++){
     const phase=k*Math.PI/16,a=j*Math.PI/8,c=Math.cos(a),s=Math.sin(a);

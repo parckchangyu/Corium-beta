@@ -38,11 +38,24 @@ export function effectClock(){
       return shift?{...e,at:e.at-shift}:e;
     }
     function unit(u){
+      if(!u)return u;
       const strike=cue(u.strike),impact=cue(u.impact),energyPulse=cue(u.energyPulse);
       if(!extra)return u;
       const v={...u,strike,impact,energyPulse};
       for(const k of ['fellAt','chippedAt','healedAt','evadedAt','boardAt'])if(u[k]!=null)v[k]=stamp(u[k]);
       if(u.members)v.members=u.members.map(unit);
+      return v;
+    }
+    function casualty(b){
+      if(!b)return b;
+      // An earlier casualty can be halfway through its fall when the
+      // last soldier goes down. Keep each death's original separation.
+      const shown=cue(b),lastHit=cue(b.lastHit);
+      if(!extra)return b;
+      if(!b.members&&lastHit===b.lastHit)return shown;
+      const v={...shown};
+      if(lastHit)v.lastHit=lastHit;
+      if(Array.isArray(b.members))v.members=b.members.map(unit);
       return v;
     }
     function scene(s,listsOnly=false){
@@ -54,7 +67,8 @@ export function effectClock(){
       for(const k of ['skillCues','passiveCues','ultimateCues','fallen','hullHits']){
         const a=s[k];
         if(!Array.isArray(a)||!a.length)continue;
-        if(extra)v[k]=a.map(cue);else a.forEach(cue);
+        const shift=k==='fallen'?casualty:cue;
+        if(extra)v[k]=a.map(shift);else a.forEach(shift);
       }
       return v;
     }

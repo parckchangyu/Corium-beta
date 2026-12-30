@@ -6,7 +6,37 @@
   const slots=[[],[[.246,.246],[-.251,.135],[.181,-.249]],[[-.246,.110],[.246,-.110]],[[0,0]]];
   const extent={union:[3.05,1.733,1.242],black_comet:[3.096,1.387,1.793],astra:[3.02,1.13,1.048],monarch:[3.18,2.096,.719]};
   const cache=new WeakMap();
+  const beds=new WeakMap();
   let last,failed='',sequence=0;
+  // Match Battlefield.Height on the native field. The parent samples the
+  // same 97×97 bed for health bars, hit targets, muzzle and impact anchors.
+  // Only height is returned in CSS pixels at scale 1. The picking plane
+  // stays flat through zoom, pan, carrier travel and fractional orbit.
+  function surface(stage,size=10){
+    if(size!==10)return null;
+    const bed=globalThis.document?.getElementById('corium-match')?.contentWindow?.coriumTerrainBed;
+    if(!bed||bed.stage!==stage||bed.samples!==97||bed.heights?.length!==97*97)return null;
+    if(beds.has(bed))return beds.get(bed);
+    const q=bed.heights,n=bed.samples;
+    const ease=t=>{t=max(0,min(1,(t-.15)/.7));return t*t*(3-2*t)};
+    function standingHeight(x,y){
+      if(!(x>-.5&&y>-.5&&x<9.5&&y<9.5))return 0;
+      const u=(x+.5)*9.6,v=(y+.5)*9.6;
+      if(stage<=5){
+        const a=u/12-.5,b=v/12-.5;
+        if(a<=0||b<=0||a>=7||b>=7)return 0;
+        const i=Math.floor(a),j=Math.floor(b),k=6+12*i+(6+12*j)*n,next=k+12*n;
+        const fx=ease(a-i),fy=ease(b-j);
+        return unitHeight*((q[k]*(1-fx)+q[k+12]*fx)*(1-fy)+(q[next]*(1-fx)+q[next+12]*fx)*fy);
+      }
+      const i=min(n-2,Math.floor(u)),j=min(n-2,Math.floor(v)),a=u-i,b=v-j,k=j*n+i;
+      return unitHeight*(a+b<=1?(1-a-b)*q[k]+a*q[k+1]+b*q[k+n]:
+        (a+b-1)*q[k+n+1]+(1-a)*q[k+n]+(1-b)*q[k+1]);
+    }
+    const data={standingHeight,tileHeight:()=>0};
+    beds.set(bed,data);
+    return data;
+  }
   function hull(points){
     const sorted=points.slice().sort((a,b)=>a.x-b.x||a.y-b.y);
     function half(list){
@@ -78,7 +108,8 @@
       const pos=u.id?list.find(v=>v.side===u.side&&v.id===u.id):CombatArt.position(u,t);
       if(!pos)continue;
       const pt=e.point(pos.x,pos.y),scale=e.scale;
-      let top=pt.y-(u.id?(u.faction==='astra'?52:45):[0,45,59,69][u.tier||1])*scale;
+      const foot=pt.y-(u.id?pos.lift||0:0)*unitHeight*scale;
+      const top=foot-(u.id?(u.faction==='astra'?52:45):[0,45,59,69][u.tier||1])*scale;
       const width=(u.id?28:15)*scale,height=max(2.1,3*scale);
       const icons=[];
       if(u.id&&view.squadIds?.[u.side]?.[0]===u.id)
@@ -86,7 +117,7 @@
       if(u.id&&!u.side&&view.phase==='command'&&u.commands?.length)
         icons.push({text:'✓',size:12*scale,color:'#88ffe4',x:pt.x+7*scale,y:top-10*scale});
       const bar={x:pt.x-width/2,y:top,width,height};
-      const body={left:pt.x-15*scale,right:pt.x+15*scale,top:top+height+1,bottom:pt.y+3*scale};
+      const body={left:pt.x-15*scale,right:pt.x+15*scale,top:top+height+1,bottom:foot+3*scale};
       i.hud.set(u,{bar,body,rect:body,x:pt.x,headY:body.top+5*scale,headRadius:5*scale,icons});
       if(u.id)continue;
       // Native member transforms own gait, recoil, death, and support.
@@ -104,7 +135,7 @@
     i.poses=list;return list;
   }
   const surfaceAPI={
-    modeFor:()=>true,resolveRotation:(_,r)=>r,surface:()=>null,
+    modeFor:()=>true,resolveRotation:(_,r)=>r,surface,
     regularGrid(point,unproject,size){
       const tileOutline=(x,y)=>[point(x-.5,y-.5),point(x+.5,y-.5),point(x+.5,y+.5),point(x-.5,y+.5)];
       return {tileOutline,segments:(x,y)=>{const a=tileOutline(x,y);return a.map((p,j)=>[p,a[(j+1)%4]])},
@@ -118,11 +149,20 @@
     if(input.width!==Math.round(w*ratio))input.width=Math.round(w*ratio);
     if(input.height!==Math.round(h*ratio))input.height=Math.round(h*ratio);
     g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,w,h);
-    const i=last={canvas:input,input,w,h,e,view,active:false,frames:++sequence};
+    const i=last={canvas:input,input,w,h,e,view,active:false,stagePresented:false,frames:++sequence};
     try{
       if(!e.plane)e={...e,plane:e.gridPoint||e.point};
+      // Skill exhibits supply a standalone, flat projection. Their grid
+      // still uses that projection while bodies share the terrain datum.
+      if(e.preview&&!e.surface){
+        const bed=surface(e.stage,e.boardSize),plane=e.plane;
+        if(bed)e={...e,surface:bed,point:(x,y)=>{
+          const p=plane(x,y);return {x:p.x,y:p.y-bed.standingHeight(x,y)*e.scale};
+        }};
+      }
+      i.e=e;
       if(!window.CoriumPaintStage(i,e,view,t,w,h))return null;
-      i.active=true;
+      i.active=true;i.stagePresented=true;
       if(!e.preview&&!showcase){
         const mode=e.gridMode==='targeting'?'targeting':view.phase==='action'?'action':'idle';
         window.CoriumStraightGrid(g,e,{mode,outer:.23,inner:mode==='targeting'?.14:.042});

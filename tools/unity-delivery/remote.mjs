@@ -62,7 +62,7 @@ function remoteReader(){
     return s;
   }
 
-  function present(previous){
+  function present(previous,effects){
     const now=state.elapsed;
     // Suppress old one-shots when first joining, resuming or receiving an
     // acknowledgement with the same clock. Unity plays member fire itself.
@@ -106,8 +106,13 @@ function remoteReader(){
       const id=key(b),last=known.get(id);
       if(!last)continue;
       keep.add(id);
-      const u={...last,live:false,hp:b.id?last.hp:0,members:last.members,
-        impact:b.lastHit||last.impact};
+      // Prefer the actual final contacts. Older projections can omit
+      // those fields, so also age a cached soldier rather than holding
+      // the last rendered pre-death pose for the whole command.
+      const members=Array.isArray(b.members)&&b.members.length?b.members.filter(Boolean):
+        effects&&last.members?last.members.map(effects.unit):last.members;
+      const u={...last,live:false,hp:b.id?last.hp:0,members,
+        impact:b.lastHit||(effects?effects.cue(last.impact):last.impact)};
       fallenActors.set(b,u);
       show('fall',u,b,{x:b.sx,y:b.sy});
     }
@@ -176,7 +181,7 @@ function remoteReader(){
       troops:view.troops.filter(valid).map(troop),fallen:list(display.fallen).filter(point),
       events:list(view.events),skillCues:list(display.skillCues),ultimateCues:list(display.ultimateCues)};
     state.castQueue=list(view.castQueue).filter(Boolean).map(q=>({...q,unit:units.get(q.unit)}));
-    present(previous);
+    present(previous,effects);
     const actors=[];
     for(const u of state.captains)if(u.live)actors.push(actor(u,time));
     for(const t of state.troops)if(t.hp>0)actors.push(actor(t,time));

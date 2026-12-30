@@ -12,17 +12,96 @@
   const failed=new WeakSet();
   let frame=null, board=null, active=false, sample=null, onlinePreview=false;
   let lastPaint=0, stopTimer, preload=false;
+  // The command application owns the sole WebGL slot. Book and treasury
+  // srcdocs register their *outer* frame here, as does the dossier. A stage
+  // never waits for an old preview's next IntersectionObserver notification.
+  const preview=!!globalThis.CORIUM_SKILL_PREVIEW;
+  const players=preview?parent.CoriumPlayers:(window.CoriumPlayers=playerOwner());
+  function playerOwner(){
+    const views=new Set();
+    let showing=null,closing=0,watch;
+    function deactivate(){
+      const old=showing;
+      showing=null;
+      if(old)old.change(false);
+    }
+    function refresh(){
+      const main=document.getElementById?.('main');
+      const blocked=document.hidden||main?.classList.contains('hide');
+      const modal=document.querySelector?.('dialog[open]');
+      let next=null;
+      for(const item of views){
+        if(!item.node.isConnected){item.remove();continue}
+        if(!blocked&&item.inView&&item.media?.matches!==false&&
+           (!modal||modal.contains(item.node)))next=item;
+      }
+      if(showing===next)return;
+      deactivate();
+      if(!next||closing)return;
+      // Going to the menu can leave a warm board for up to a second.
+      if(frame)stop();
+      if(closing||!views.has(next))return;
+      showing=next;
+      next.change(true);
+    }
+    function observe(node,change,media){
+      const item={node,change,media,inView:typeof IntersectionObserver==='undefined'};
+      const observer=item.inView?null:new IntersectionObserver(([entry])=>{
+        item.inView=entry.isIntersecting;
+        refresh();
+      });
+      item.remove=()=>{
+        if(!views.delete(item))return;
+        observer?.disconnect();
+        media?.removeEventListener('change',refresh);
+        if(showing===item)deactivate();
+        if(!views.size){
+          watch?.disconnect();watch=null;
+          document.removeEventListener('visibilitychange',refresh);
+        }
+        queueMicrotask(refresh);
+      };
+      if(!views.size){
+        document.addEventListener('visibilitychange',refresh);
+        watch=new MutationObserver(refresh);
+        watch.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','open','hidden']});
+      }
+      views.add(item);
+      media?.addEventListener('change',refresh);
+      observer?.observe(node);
+      refresh();
+      return item.remove;
+    }
+    function retire(child,container=child){
+      if(!child)return;
+      child.id='';
+      child.style.opacity='0';
+      let done;
+      try{done=child.contentWindow?.CoriumQuit?.()}catch{}
+      if(!done?.then||container.isConnected===false){container.remove();return}
+      // Unity's Quit() finishes on the next engine tick. Keep the owning
+      // document around for that tick but never trap someone on a lost GPU.
+      closing++;
+      let settled=false;
+      function finish(){
+        if(settled)return;
+        settled=true;
+        clearTimeout(timer);
+        container.remove();
+        closing--;
+        refresh();
+      }
+      const timer=setTimeout(finish,850);
+      done.then(finish,finish);
+    }
+    return {observe,retire,allowed:node=>showing?.node===node&&!closing,
+      battle(){deactivate();return !closing}};
+  }
   function stop(){
     clearTimeout(stopTimer);
     const old=frame;
     terrain=null;frame=null;active=false;sample=null;board=null;onlinePreview=false;delete doc.dataset.coriumStage;
-    if(!old)return;
-    try{
-      const player=old.contentWindow;
-      player.CoriumGame?.BindField(null);
-      player.CoriumQuit?.();
-    }catch{}
-    old.remove();
+    if(old)players.retire(old);
   }
   function fallback(){
     if(sample?.view)failed.add(sample.view);
@@ -125,6 +204,7 @@
     if(!capable||!view||failed.has(view)||view!==state||e.preview||i.input.id!=='stage'||!w||!h)return false;
     try{
       if(board&&(board!==i.canvas||sample?.view!==view))stop();
+      if(!frame&&!(preview?players.allowed(frameElement):players.battle()))return false;
       const stamp=performance.now();
       if(terrain&&!view.pause&&!e.reduced&&!document.hidden)
         terrain.air+=Math.max(0,Math.min(100,stamp-lastPaint))*.001;
@@ -213,6 +293,11 @@
     ctx.restore();
   };
   function maintain(){
+    if(preview)return;
+    if(frame&&(!state||!board?.isConnected||(!document.hidden&&performance.now()-lastPaint>750&&
+       !document.getElementById('main')?.classList.contains('hide')))){
+      stop();
+    }
     if(!frame&&!state&&doc.dataset.coriumStage==='compatibility')delete doc.dataset.coriumStage;
     if(!window.FriendLink)return;
     if(wantsRoom&&FriendLink.available()&&!document.querySelector('#coriumBoot,dialog[open]')&&!FriendField.active()){
@@ -220,10 +305,6 @@
       if(!FriendLink.room()&&!FriendLink.code()&&!document.querySelector('.friendLobby')){
         showMenu('stages');Expedition.friendsScreen();
       }
-    }
-    if(frame&&(!state||!board?.isConnected||(!document.hidden&&performance.now()-lastPaint>750&&
-       !document.getElementById('main')?.classList.contains('hide')))){
-      stop();
     }
     if(capable&&!frame&&!preload&&!navigator.connection?.saveData&&
        (FriendLink.room()?.seat!=null||document.getElementById('main')?.dataset.screen==='stages')){
@@ -234,7 +315,7 @@
       }
     }
   }
-  setInterval(maintain,330);
+  if(!preview)setInterval(maintain,330);
   addEventListener('pagehide',stop);
 })();
 

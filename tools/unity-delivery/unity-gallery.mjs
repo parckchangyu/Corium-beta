@@ -71,12 +71,9 @@ function dossier(build){
     v.size.disconnect();
     cancelAnimationFrame(v.raf);
     clearInterval(v.timer);
-    try{
-      const player=v.frame?.contentWindow;
-      player?.CoriumGame?.BindField(null);
-      player?.CoriumQuit?.();
-    }catch{}
-    v.wrapper.remove();
+    v.unsubscribe?.();
+    if(v.frame)CoriumPlayers.retire(v.frame,v.wrapper);
+    else v.wrapper.remove();
     v.control.remove();
   }
   function mount(host,id){
@@ -119,7 +116,7 @@ function dossier(build){
       if(!v.raf&&v.view)v.raf=requestAnimationFrame(present);
     }
     function attach(w){
-      if(current!==v||w!==v.frame.contentWindow)return false;
+      if(current!==v||w!==v.frame?.contentWindow)return false;
       try{
         const unit=JSON.parse(w.CoriumGame.Lobby()).units.find(u=>u.id===id);
         if(!unit)throw Error('Elite missing');
@@ -139,8 +136,23 @@ function dossier(build){
     }
     // Own the child handshake in a separate same-origin window. An open
     // battle's CoriumAttachStage and its private state stay untouched.
-    function open(){
-      if(v!==current||v.frame)return;
+    function display(enabled){
+      if(v!==current)return;
+      if(!enabled){
+        clearInterval(v.timer);
+        cancelAnimationFrame(v.raf);
+        v.raf=0;
+        const old=v.frame;
+        v.frame=null;v.view=null;
+        wrapper.style.opacity='0';
+        stage.classList.remove('ready');
+        status.hidden=false;
+        status.textContent='모델 불러오는 중';
+        host.dataset.modelState='loading';
+        if(old)CoriumPlayers.retire(old);
+        return;
+      }
+      if(v.frame)return;
       const root=wrapper.contentWindow,d=root.document;
       root.CORIUM_VIEW={quality:globalThis.CORIUM_VIEW?.quality};
       root.CoriumAttachStage=attach;
@@ -148,13 +160,32 @@ function dossier(build){
       frame.src=new URL('../../unity-beta/?stage='+build,import.meta.url).href;
       frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:none';
       d.body.append(frame);
+      let left=45000;
+      v.timer=setInterval(()=>{
+        if(document.hidden||current!==v||v.frame!==frame)return;
+        const w=frame.contentWindow;
+        if(w?.coriumStageFailed||left<=0)return fail();
+        left-=100;
+        if(!w?.CoriumStage||w.coriumView!=='battle'||!(w.coriumExpected>0)||w.coriumExpected!==w.coriumLoaded)return;
+        clearInterval(v.timer);
+        wrapper.style.opacity='1';
+        host.dataset.modelState='ready';
+        host.dataset.modelKind='unity';
+        stage.classList.add('ready');
+        status.hidden=true;
+        status.textContent='';
+      },100);
     }
     wrapper.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:none;pointer-events:none;opacity:0';
     wrapper.setAttribute('inert','');
     wrapper.setAttribute('aria-hidden','true');
     wrapper.title=id+' 3D 모델';
     wrapper.tabIndex=-1;
-    listen(wrapper,'load',open);
+    listen(wrapper,'load',()=>{
+      if(v!==current||v.unsubscribe)return;
+      if(!globalThis.CoriumPlayers)return fail();
+      v.unsubscribe=CoriumPlayers.observe(stage,display);
+    });
     wrapper.srcdoc='<!doctype html><html lang="ko"><meta charset="UTF-8"><body style="margin:0;overflow:hidden"></body></html>';
     control.style.cssText='position:absolute;inset:0;z-index:1;touch-action:pan-y;user-select:none;cursor:grab';
     control.tabIndex=0;
@@ -190,7 +221,7 @@ function dossier(build){
     });
     v.watch=new MutationObserver(records=>{
       if(current!==v)return;
-      if(!host.isConnected||host.closest('#main')?.classList.contains('hide'))return close();
+      if(!host.isConnected)return close();
       if(records.some(r=>r.target===host&&r.attributeName?.startsWith('data-')))schedule();
     });
     v.watch.observe(document.body,{childList:true,subtree:true,attributes:true,
@@ -201,21 +232,6 @@ function dossier(build){
     host.dataset.modelState='loading';
     stage.append(wrapper,control);
     schedule();
-    let left=45000;
-    v.timer=setInterval(()=>{
-      if(document.hidden)return;
-      const w=v.frame?.contentWindow;
-      if(w?.coriumStageFailed||left<=0)return fail();
-      left-=100;
-      if(!w?.CoriumStage||w.coriumView!=='battle'||!(w.coriumExpected>0)||w.coriumExpected!==w.coriumLoaded)return;
-      clearInterval(v.timer);
-      wrapper.style.opacity='1';
-      host.dataset.modelState='ready';
-      host.dataset.modelKind='unity';
-      stage.classList.add('ready');
-      status.hidden=true;
-      status.textContent='';
-    },100);
   }
   addEventListener('pagehide',close);
   return {mount,close};
@@ -255,6 +271,7 @@ export function installUnityGallery(get,put,id){
   put('beta-portal.js',lobby(get('beta-portal.js')).replace('Three.js BETA builder','BETA builder'));
   let book=bridge(get(path+'skill-book.js')).replace('three-renderer|stage-renderer','stage-renderer')
     .replace('figures|world|stage-view','figures|stage-view')
+    .replace('    globalThis.CoriumStage?.release(c);\n','')
     .replace('for(const key of ["CoriumChoreography","CoriumAttackPose","CoriumSkillFX","CoriumCombatMotion"])globalThis[key]=parent[key];','');
   // Keep the HUD canvas transparent above the Unity child frame.
   book=replace(book,'overflow:hidden;background:#10232c}</style>',
@@ -277,7 +294,7 @@ export function installUnityGallery(get,put,id){
   demo=replace(demo,"    if(!cycle&&globalThis.CoriumStage)send('loading','전장을 준비하는 중');",
     `    if(!globalThis.CoriumStage){send('unavailable','시연 전장을 불러오지 못했습니다');return}
     if(!cycle)send('loading','전장을 준비하는 중');`);
-  demo=replace(demo,'    if(!visible()||paused)return;',
+  if(!demo.includes('globalThis.CoriumStage.fieldAvailability?.(c,state)'))demo=replace(demo,'    if(!visible()||paused)return;',
     `    if(!visible()||paused)return;
     if(globalThis.CoriumStage.fieldAvailability?.(c,state)==='failed'){
       send('unavailable','시연 전장을 불러오지 못했습니다');return;
@@ -286,6 +303,50 @@ export function installUnityGallery(get,put,id){
     "if(info.mode==='failed'){");
   demo=replace(demo,"if(info.mode==='three'&&models.length>=all().length&&models.every(a=>a.visible&&!a.awaitingExternal))startCycle();",
     "if(info.mode==='unity'&&models.length>=all().filter(targetAlive).length)startCycle();");
+  // The outer document sees the dialog, scrolling viewport and match layer.
+  // Keep the exercise and its controls, but never keep an invisible player.
+  demo=replace(demo,`    config.landscape.addEventListener('change',resume);
+    if(typeof IntersectionObserver!=='undefined'&&frameElement){
+      observer=new parent.IntersectionObserver(([entry])=>{inView=entry.isIntersecting;resume()});
+      observer.observe(frameElement);
+    }
+    reset();
+    if(!state)return;`,`    observer?.disconnect();
+    inView=false;
+    reset();
+    if(!state||phase==='unavailable')return;
+    observer={disconnect:parent.CoriumPlayers.observe(frameElement,enabled=>{
+      inView=enabled;
+      if(!enabled){
+        cancelAnimationFrame(raf);raf=0;previous=0;
+        globalThis.CoriumStage.dispose();
+        return;
+      }
+      warming=cycle>0;
+      resume();
+    },config.landscape)};`);
+  demo=replace(demo,'  function paint(){\n    const width=c.clientWidth',
+    '  function paint(){\n    if(!visible())return;\n    const width=c.clientWidth');
+  demo=replace(demo,'  let rate=1,paused=false;',`  let rate=1,paused=false,warming=false;
+  function holdFrame(){
+    if(!visible()||warming)return;
+    document.getElementById('corium-match')?.contentWindow?.CoriumPreviewIdle?.(paused);
+  }`);
+  demo=replace(demo,'    if(!paused)wake();',`    holdFrame();
+    if(!paused||warming)wake();`);
+  demo=replace(demo,'    if(!visible()||paused)return;',
+    '    if(!visible()||paused&&!warming)return;');
+  demo=replace(demo,"    if(phase==='loading'){\n      const renderer=globalThis.CoriumStage,info=renderer.state();",
+    `    if(warming){
+      paint();
+      if(CoriumStage.fieldAvailability(c,state)!=='painted'){wake();return}
+      warming=false;
+      if(paused){holdFrame();return}
+    }
+    if(phase==='loading'){
+      const renderer=globalThis.CoriumStage,info=renderer.state();`);
+  demo=replace(demo,"  addEventListener('resize',()=>{if(spec&&state)paint()});",
+    "  addEventListener('resize',()=>{if(spec&&state){paint();if(paused)holdFrame()}});");
   put(path+'skill-demo.js',demo);
   put(path+'elite-dossier-viewer.js','export const {mount,close}=('+dossier.toString()+')('+JSON.stringify(id)+');\n');
 }

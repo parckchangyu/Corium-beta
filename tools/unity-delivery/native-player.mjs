@@ -45,6 +45,7 @@ host=host.replace('const failed=new WeakSet','let failed=new WeakSet')
   .replace('board!==i.canvas||sample?.view!==view','board!==i.canvas||!e.preview&&sample?.view!==view')
   .replace('contacts.update(camera.poses','contacts.update(i.contacts')
   .replace('launchModels(i,child,camera.poses,time);','')
+  .replace('if(!frame)open(i);','if(!frame){open(i);camera.low=!!terrain?.low;}')
   .replace('if(!frame&&!state&&','if(!frame&&!globalThis.CORIUM_SKILL_PREVIEW&&!state&&')
   .replace(/^\s*.*(?:CoriumTileArt|CoriumFrontier).*$/gm,'')
   .replace("console.warn('CORIUM field fallback',ex.name)","console.warn('CORIUM field fallback',ex)");
@@ -68,7 +69,18 @@ installUnityGallery(get,put,id);
 for(const path of ['index.html','command.html'])put(path,get(path)
   .replace(/elite-dossier-loader\.js\?[^"]+/g,'elite-dossier-loader.js?rev='+id)
   .replace('</head>','<style id="unity-stage-css">canvas#stage{background:transparent!important}</style></head>'));
-put('unity-beta/index.html',child.replace('parent.location.origin===location.origin','parent.origin===location.origin'));
+let player=child.replace('parent.location.origin===location.origin','parent.origin===location.origin');
+if(child.includes('name="corium-actors" content="1"')){
+  // The native materials own pose, atlas filtering, rank, rim light and
+  // geology. Do not patch generated GLSL names or compound the hull scale.
+  player=clip(player,'// Retain native ore,','function coriumSampling(s){');
+  player=clip(player,'// Diffuse bounce and a narrow','function coriumMineInlay(source){');
+  player=player.replace('coriumSampling(coriumStrideSource(coriumRimSource(coriumShoreSource(raw),source.stage)))',
+      'coriumSampling(coriumShoreSource(raw))')
+    .replace('return submit.call(gl,shader,coriumFigureSource(scene,source.stage));','return submit.call(gl,shader,scene);');
+  assert.doesNotMatch(player,/corium(?:StrideSource|RimSource|FigureSource|Enamel)\(/);
+}
+put('unity-beta/index.html',player);
 put('unity-beta/battle.js',get('unity-beta/battle.js')
   .replace('if(camera?.authored){','if(camera?.authored&&!camera.unityActor){')
   .replace('fieldId=newId();known.clear();',"if(mode!=='skill-demo'||!state)fieldId=newId();known.clear();"));

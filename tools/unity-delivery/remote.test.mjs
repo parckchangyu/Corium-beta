@@ -226,6 +226,44 @@ test('command drains Unity tracers without replaying old skills or discarding a 
   assert.deepEqual(render().signals,[]);
 });
 
+test('a squad wiped on the last tick keeps individual fall ages through command and quick ready',()=>{
+  for(const legacy of [false,true]){
+    const g=client(),{state:s}=launch('arena'),fx=effectClock(),troop=s.troops[0];
+    const render=()=>{
+      assert.ok(g.BindField(s,s.elapsed,{authored:true},fx.forScene(s)));
+      return JSON.parse(g.Snapshot()).actors.find(a=>a.side===troop.side&&a.serial===troop.serial);
+    };
+    Object.assign(s,{phase:'action',round:1,elapsed:29.95,left:.05});
+    Object.assign(troop.members[0],{hp:0,fellAt:29.85,impact:{at:29.85,loss:5}});
+    assert.equal(render().members[0].deathAt,29.85);
+    const {side,serial,role,tier,x,y}=troop;
+    const body={side,serial,role,tier,x,y,at:30,lastHit:{at:30,loss:3}};
+    if(!legacy)body.members=troop.members.map(m=>({
+      ...m,hp:0,fellAt:m.fellAt??30,impact:m.impact??body.lastHit
+    }));
+    const original=JSON.stringify(body);
+    s.troops.shift();
+    Object.assign(s,{phase:'command',round:2,elapsed:30,left:30,fallen:[body]});
+    for(const age of [0,.25,.5,.8]){
+      s.left=30-age;
+      const u=render();
+      assert.equal(u.hp,0);
+      assert.equal(u.deathAt,30-age);
+      assert.equal(u.hitAt,30-age);
+      assert.equal(u.members[0].deathAt,29.85-age);
+      assert.equal(u.members[0].hitAt,29.85-age);
+      if(!legacy)assert.deepEqual(u.members.slice(1).map(m=>[m.hp,m.deathAt,m.hitAt]),
+        [[0,30-age,30-age],[0,30-age,30-age]]);
+      assert.deepEqual(render(),u);
+    }
+    Object.assign(s,{phase:'action',left:30});
+    assert.equal(render().members[0].deathAt,29.85-.8);
+    s.elapsed=30.41;
+    assert.equal(render(),undefined);
+    assert.equal(JSON.stringify(body),original);
+  }
+});
+
 test('BindField mirrors a live window without authority over any orders, clocks or account data',()=>{
   const g=client(),offline=g.Start('{"stage":7}');
   let previousId=0;
