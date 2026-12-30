@@ -186,7 +186,7 @@ function finish(file,faction,id,role,tier){
     const joints=read(attrs.JOINTS_0,'VEC4',Uint16Array),weights=read(attrs.WEIGHTS_0,'VEC4');
     if(joints.length!==p.length/3*4||weights.length!==joints.length||bind.length!==15*16)
       throw Error('Unexpected elite rig '+id);
-    repairEliteSkin(p,idx,bind,joints,weights);
+    repairEliteSkin(p,idx,bind,joints,weights,id);
   }
   const mask=shape(p,doc.accessors[attrs.POSITION],faction,id,role,tier,bind);
   finishNormals(p,n,idx,mask,faction,!id);

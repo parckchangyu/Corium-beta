@@ -2,7 +2,7 @@
 // auto-painted weights crossed the gap between a hanging weapon, a coat
 // and a boot. A Euclidean blur would cross that same gap. Work on welded
 // triangle neighbours, keeping the original mesh and UV splits intact.
-export function repairEliteSkin(p,idx,bind,joints,weights){
+export function repairEliteSkin(p,idx,bind,joints,weights,id){
   const count=p.length/3;
   if(bind.length!==15*16||joints.length!==count*4||weights.length!==count*4)
     throw Error('Expected Corium elite skin');
@@ -66,6 +66,19 @@ export function repairEliteSkin(p,idx,bind,joints,weights){
     }
   }
 
+  // B16 holds the rod in front of his left fist. The back seam of the
+  // sleeve was bound to that fist, including points behind the shoulder.
+  // Return it gradually to the upper arm, leaving the grip untouched.
+  if(id==='B16')for(const v of points){
+    if(v.x<=0||v.z>=0.02||v.y<.49||!v.w[8])continue;
+    const t=Math.min(1,(0.02-v.z)/0.122);
+    const cuff=Math.min(1,(v.y-.49)/.054);
+    const move=v.w[8]*t*t*(3-2*t)*cuff*cuff*(3-2*cuff);
+    v.original??=v.w.slice();
+    v.taper=1;
+    v.w[8]-=move;
+    v.w[6]+=move;
+  }
   // Fill completely misassigned islands inward from valid surface
   // weights. A round reads only already resolved neighbours, making
   // the result independent of triangle visitation order.
@@ -99,6 +112,11 @@ export function repairEliteSkin(p,idx,bind,joints,weights){
   for(const v of points){
     if(!v.original)continue;
     const w=v.w;
+    // Keep the authored weights at the outer edge of the repair.
+    // Half the L1 distance is the mass moving to other bones.
+    let transfer=0;
+    for(let j=0;j<15;j++)transfer+=Math.abs(w[j]-v.original[j]);
+    if(transfer<0.005)continue;
     const top=Array.from(w.keys()).sort((a,b)=>w[b]-w[a]).slice(0,4);
     const sum=top.reduce((s,j)=>s+w[j],0);
     v.top=top;
@@ -121,7 +139,7 @@ export function repairEliteSkin(p,idx,bind,joints,weights){
 // subtree's weight difference and its lever arm. Only soften outliers.
 function softenSeams(points,bind){
   const parent=[-1,0,1,1,3,4,1,6,7,0,9,10,0,12,13];
-  const candidates=[],d=new Float64Array(15);
+  const d=new Float64Array(15);
   for(let pass=0;pass<5;pass++){
     const changed=[];
     for(const a of points)for(const b of a.links){

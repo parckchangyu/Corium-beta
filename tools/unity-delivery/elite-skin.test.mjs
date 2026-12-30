@@ -63,9 +63,9 @@ function peakStretch(mesh,skin,angles){
 for(const [id,angles] of Object.entries(poses))test(id+' separates weapon, clothing and leg motion without changing the rig',()=>{
   const a=load(original,id),b=load(rendered,id);
   const before=peakStretch(b,a,angles),after=peakStretch(b,b,angles);
-  assert.ok(before>.24&&after<.115&&after<before*.4,id+' '+before+' to '+after);
+  assert.ok(before>.24&&after<(id==='B16'?.075:.1)&&after<before*.4,id+' '+before+' to '+after);
   const saved=a.p.slice();
-  repairEliteSkin(a.p,a.indices,a.bind,a.joints,a.weights);
+  repairEliteSkin(a.p,a.indices,a.bind,a.joints,a.weights,id);
   assert.deepEqual(a.p,saved);
   for(const key of ['indices','bind','joints','weights'])assert.deepEqual(a[key],b[key],id+' '+key);
 });
