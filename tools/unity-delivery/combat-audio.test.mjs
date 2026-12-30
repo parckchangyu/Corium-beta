@@ -182,3 +182,66 @@ test('only confirmed direct elite damage emits a local squad response',()=>{
     assert.deepEqual(events.splice(0),expected);
   }
 });
+
+test('four rooms throw a quiet short return across the projected screen and mute cancels it',async()=>{
+  const {mixer,ctx,advance,layers}=await rig();
+  const shot={...center,x:680};
+  const times=[];
+  for(const [stage,surface] of [[1,'sweep'],[6,'rock'],[11,'leaves'],[16,'rumble']]){
+    const base=layers.length;
+    ctx.state.stageId=stage;
+    assert.ok(mixer.play('weapon/cannon',shot,{side:1,id:'U11'}));
+    advance(250);
+    const events=layers.slice(base);
+    assert.equal(events.length,3);
+    const echo=events.find(l=>l.name.startsWith(surface+'/'));
+    assert.ok(echo&&echo.pan<0&&events[0].pan>0&&echo.level<events[0].level*.40,surface);
+    times.push(echo.start-events[0].start);
+    mixer.silence();
+  }
+  assert.ok(times[2]<times[1]&&times[1]<times[0]&&times[0]<times[3]);
+  mixer.play('weapon/cannon',shot);
+  const before=layers.length;
+  mixer.silence();
+  advance(300);
+  assert.equal(layers.length,before);
+});
+
+test('trooper faction and tier supply weight while a graze never plays a body strike',async()=>{
+  const {mixer,layers,advance}=await rig();
+  for(const [faction,detail] of [['union','latch'],['black_comet','links'],['astra','leaves'],['monarch','plate']]){
+    const speeds=[];
+    for(const tier of [1,3]){
+      const before=layers.length;
+      mixer.play('rifle',center,{side:0,tier,faction,strike:{take:1}});
+      advance(150);
+      assert.equal(layers.length,before+2,faction);
+      assert.ok(layers[before+1].name.startsWith(detail+'/'),faction);
+      speeds.push(layers[before].rate);
+      mixer.silence();
+    }
+    assert.ok(speeds[0]>speeds[1]);
+  }
+  const offset=layers.length;
+  mixer.play('receive/graze',center,contact('U06'));
+  advance(160);
+  assert.deepEqual(layers.slice(offset).map(x=>x.name.split('/')[0]),['edge','cloth']);
+});
+
+test('dense volleys leave room for a confirmed opening hit and skip optional world tails',async()=>{
+  const {mixer,layers,advance,ctx}=await rig();
+  ctx.state.stageId=16;
+  mixer.play('weapon/cannon',center);
+  const plain=layers[0].level;
+  mixer.silence();
+  for(const cue of ['rifle','slash','step','weapon/fist','weapon/blade','weapon/scope','weapon/twin','weapon/optic'])
+    mixer.play(cue,center);
+  const before=layers.length;
+  mixer.play('weapon/cannon',center);
+  assert.ok(layers[before].level<plain*.8);
+  assert.ok(mixer.play('read/impact',center,contact('U06')));
+  assert.equal(layers.at(-1).name,'smash');
+  advance(250);
+  assert.ok(mixer.status().activeLayers<=24);
+  assert.ok(!layers.some(x=>x.name.startsWith('rumble/')&&x.pan<0));
+});

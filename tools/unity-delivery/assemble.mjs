@@ -313,10 +313,14 @@ lockedTraining(root);
 for(const file of ['beta-portal.js','territos/v17/expedition.js'])put(file,recoverMiners(get(file)));
 // Keep staging on a single flat tactical coordinate system. The scenery and
 // posed units retain the original surface height. Picks invert that same plane.
-// Expose the bottom of the diorama at the default zoom. The shared camera
-// still drives Unity, picking, trajectory overlays and manual zoom together.
-const framed=change(change(get('territos/v16/world.js'),
-  '(h-top-bottom)/492','(h-top-bottom)/563'),'(top+h-bottom)*.5+fit*12','(top+h-bottom)*.5-fit*19');
+// Let the diamond occupy more of a landscape screen. Keep the far tile
+// below the health bars and move the right corner away from the log. The
+// shared projection drives Unity, decals, picks, film moves and pinch.
+const framed=change(change(change(get('territos/v16/world.js'),
+  '(w-left-right)/870,(h-top-bottom)/492','(w-left-right)/844,(h-top-bottom)/514'),
+  'const x=(left+w-right)*.5,y=(top+h-bottom)*.5+fit*12;',
+  'const x=w*.5+(left-right)*.30,y=(top+h-bottom)*.5-fit*7;'),
+  'defaultZoom:1.10,introZoom:1}', 'defaultZoom:1.10,introZoom:.94}');
 const world=change(framed,'    return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};',`
     if(!showcase && !globalThis.CORIUM_SKILL_PREVIEW){
       const flat=(x,y)=>{

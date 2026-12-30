@@ -58,6 +58,112 @@ function combatPalette(){
   return {prepare,voices,arrival,backgroundHit};
 }
 
+// These layers share one Howler voice per public event, including its
+// cancellation timers. Reuse the two decoded first-party SFX banks. No
+// wet bus, music routing, sample fetch, per-frame triggers or combat RNG.
+function battlefieldSound(){
+  // Faction, armour contact, mechanism after firing, weight, recovery.
+  const body={
+    union:['plate','latch',1.12,48],
+    black_comet:['links','links',.91,66],
+    astra:['bark','leaves',1.14,37],
+    monarch:['bronze','plate',.89,81]
+  };
+  // The first reflection comes back from the opposite side of the screen.
+  // Open shore, hard quarry wall, dense canopy and subterranean chamber.
+  // Use short, decorrelated debris rather than a delayed copy of the shot.
+  const rooms=[
+    ['sweep',1.34,84,.047,.36],['rock',1.17,59,.083,.65],
+    ['leaves',1.11,42,.054,.23],['rumble',.93,122,.069,.52]
+  ];
+  const heavy=new Set(['weapon/hammer','weapon/cannon','weapon/scope']);
+  const crew=new Set(['rifle','slash','guardBlade','guardShot']);
+  const timing=[1,.968,1.042,.987,1.027,.952];
+  function profile(kind,actor,sp,fresh,tail){
+    const release=kind.startsWith('cin/P')&&kind.endsWith('/release');
+    const strike=kind.startsWith('weapon/')||kind.startsWith('guard/');
+    const receive=kind.startsWith('receive/');
+    const squad=crew.has(kind)&&actor?.side!=null&&!actor.id;
+    const precision=kind==='read/impact'||kind==='receive/predicted';
+    if(!strike&&!squad&&!release&&!receive&&!precision&&kind!=='armorHit')return tail;
+    const fit=globalThis.CoriumChoreography?.[release?kind.slice(5,8):actor?.id];
+    const faction=actor?.faction||fit?.faction||(typeof state!=='undefined'&&state?.teams?.[actor?.side]);
+    const material=body[faction];
+    const take=receive?actor?.impact?.take:actor?.strike?.take;
+    const inflect=timing[take%timing.length]||1;
+    const tier=Number.isFinite(actor?.tier)?Math.min(3,Math.max(actor.tier,1)):1;
+    const mass=fit?.mounted?.88:squad?1.08-.105*(tier-1):1;
+    const far=clamp(sp.distance/1.65);
+    if(fresh){
+      // Avoid repeated identical burst envelopes without re-syncing the
+      // rounds inside a burst. The release and recovery share one take.
+      const automatic=/^(?:burst|pair)/.test(fresh.sprite);
+      if(!automatic)fresh.speed*=mass*inflect*(1-.045*far);
+      if(squad){
+        const cut=kind==='slash'||kind==='guardBlade';
+        if(faction==='astra'){
+          fresh.sprite=cut?'rip':'bark';
+          fresh.speed=(cut?1.24:1.32)*mass*inflect;
+        }else if(faction==='monarch'&&cut)fresh.sprite='edge';
+        else if(faction==='black_comet'&&!cut)fresh.speed*=.85;
+        fresh.level*=.91+.10*(tier-1);
+      }
+      // A graze is a scraping edge, never the low end of a full contact.
+      if(kind==='receive/graze')Object.assign(fresh,{sprite:'edge',speed:1.30*inflect,level:.195});
+      if(kind==='receive/intercept')fresh.level=.245;
+      if(fresh.sprite==='cannon'||fresh.sprite==='pulse')fresh.level*=.84;
+    }
+    if(!fieldBank||fieldBank.state()!=='loaded'||!Howler.usingWebAudio)return tail;
+    const layer=(key,speed,level,delay)=>({howl:fieldBank,sprite:fieldSprite(key),
+      speed:speed*inflect,level,delay,pan:sp.pan});
+    if(precision)return layer('rock',.91,.234,47);
+    if(kind==='receive/intercept'||kind==='armorHit')return layer('plate',.89,.17,19);
+    if(kind==='receive/graze')return layer('cloth',1.35,.083,28);
+    if(kind==='receive/hit'){
+      // A sharp weapon on a metal target needs a midrange body under the
+      // edge, whereas a heavy blow needs the armour's upper partials.
+      const sharp=fresh?.sprite==='edge';
+      const plate=material?.[0]||'plate';
+      return layer(sharp?'body':plate,sharp?.90:material?.[2]||1,
+        sharp?.195:plate==='bronze'?.112:.15,sharp?17:26);
+    }
+    if(squad&&material)return {...layer(material[1],material[2]*mass,.079,material[3]),optional:true};
+    if(release&&fit&&tail){
+      tail.speed*=inflect;
+      tail.delay=fit.effect==='heal'?101:fit.melee?32:fit.kind==='lob'?86:55;
+      tail.level*=fit.effect==='heal'?.93:1.12;
+    }
+    if(strike&&tail){
+      tail.speed*=mass*inflect;
+      if(heavy.has(kind))tail.level*=1.15;
+    }
+    return tail;
+  }
+  function response(kind,sp,accent){
+    const stage=typeof state==='undefined'?null:state?.stageId;
+    if(!Number.isInteger(stage)||stage<1||stage>20||!sp.world||
+       !fieldBank||fieldBank.state()!=='loaded'||!Howler.usingWebAudio||
+       volume()===0||density>=.3||alarmPressure>0||layerCount()>=MAX_LAYERS-9)return accent;
+    const skill=kind.startsWith('cin/P')&&kind.endsWith('/release');
+    if(skill&&globalThis.CoriumChoreography?.[kind.slice(5,8)]?.effect!=='damage')return accent;
+    if(!heavy.has(kind)&&!skill&&kind!=='ultimate/impact'&&kind!=='ultimate/crush')return accent;
+    const [surface,speed,ms,level,width]=rooms[Math.floor((stage-1)/5)];
+    const far=clamp(sp.distance/1.65);
+    return {howl:fieldBank,sprite:fieldSprite(surface),speed:speed*(1-.09*far),
+      delay:Math.round(ms+42*far),level:level*(1-.50*far),pan:-sp.pan*width,optional:true};
+  }
+  function headroom(kind,rank,at){
+    // A full volley can land before the first animation-frame mix tick.
+    // Trim simultaneous transients by power, keeping alerts/front hits clear.
+    if(rank>=4||phaseSwitch(kind))return 1;
+    let overlap=0;
+    for(const v of active)if(v.battle&&v.started<=at&&at-v.started<.092)
+      overlap+=(1-(at-v.started)/.092)*(v.rank>=3?1.4:1);
+    return 1/Math.sqrt(1+overlap*(rank>=3?.09:rank===2?.16:.27));
+  }
+  return {profile,response,headroom};
+}
+
 export function installCombatAudio(get,put,id){
   assert.match(id,/^[a-f0-9]{18}$/);
   const patches=[];
@@ -113,11 +219,38 @@ export function installCombatAudio(get,put,id){
     voice.kind.startsWith('receive/')?(voice.rank===1?.54:.14):`);
     edit("if(at-lastFire<=.72&&at-lastFar>=2.42&&density<.54&&layerCount()<MAX_LAYERS-6){",
       "if(at-lastFire<=.72&&at-lastFar>=2.42&&density<.33&&layerCount()<MAX_LAYERS-10){");
+    // Install after the existing 2.002 palette so a repack also upgrades
+    // previously assembled sound.js without duplicating event handlers.
+    edit("  let engagementBank=null,", "  const battlefield=("+battlefieldSound.toString()+")();\n  let engagementBank=null,");
+    edit("if(!hit||hit.at!==clock||hit.result!=='hit'", "if(!hit||!(clock>=hit.at&&clock-hit.at<=.18)||hit.result!=='hit'");
+    edit("    lastSpatial={kind,...sp};", `    const naturalMix=battle&&inMatch&&!globalThis.CORIUM_SKILL_PREVIEW&&
+      !override&&!manifest?.cues[kind]&&!manifest?.cues[cueKey(kind)];
+    if(naturalMix)sp.gain*=battlefield.headroom(kind,rank,at);
+    lastSpatial={kind,...sp};`);
+    edit('    const roomTail=tail?', '    const dryTail=tail?');
+    edit('    const roomAccent=!override&&battle&&inMatch', `    const roomTail=naturalMix?battlefield.profile(kind,actor,sp,fresh,dryTail):dryTail;
+    const nearAction=!override&&battle&&inMatch`);
+    edit('    const travel=!override&&',`    const roomAccent=naturalMix?battlefield.response(kind,sp,nearAction):nearAction;
+    const travel=!override&&`);
+    edit("    schedule('accent',field&&kind==='read/impact'",`    if(roomAccent)roomAccent.delay+=travel;
+    schedule('accent',field&&kind==='read/impact'`);
+    edit("layer(engagementBank,'far'+farPlayed%3,1,sp.reflection??.134);",
+      "layer(engagementBank,'far'+farPlayed%3,1,(sp.reflection??.134)*[.86,.41,1][farPlayed%3]);");
+    // Match the original 60 Hz release on 30/60/120 Hz devices.
+    edit("  let alarmPressure=0,density=0;", "  let alarmPressure=0,density=0,lastMixAt=0;");
+    edit("    const level=target>density?target:Math.max(target,density-.035);",`    const level=target>density?target:Math.max(target,density-2.1*Math.max(0,at-lastMixAt));
+    lastMixAt=at;`);
   });
 
   patch('territos/battle-v15.js',edit=>{
     edit("kind==='field/gear'||kind==='receive/hit'?position:null",
       "kind==='field/gear'||kind.startsWith('receive/')||kind==='read/impact'?position:null");
+    edit('  FieldSound.play(kind,spatial,',`  if(position&&typeof position==='object'&&(kind==='armorHit'||kind==='rifle'||kind==='slash'||
+    kind==='guardBlade'||kind==='guardShot'||kind.startsWith('weapon/')||kind.startsWith('guard/'))){
+    FieldSound.play(kind,spatial,position);
+    return;
+  }
+  FieldSound.play(kind,spatial,`);
     edit("      audio('read/impact',target);",`      audio('read/impact',{x:target.x,y:target.y,impact:{at:state.elapsed,weaponId:source.id,
         serial:source.deployment,stroke:source.strike?.take}});`);
     edit("    if(lost>0&&target.id)audio(berthProtection(target)?'armorHit':",
@@ -138,8 +271,12 @@ export function installCombatAudio(get,put,id){
       if(phase!=='release'||!delayed||s.effect!=='burst'){`);
   });
   patch('beta-portal.js',edit=>{
-    edit("      sound('hit/'+who,hit.at,'receive/'+hit.result,receipt);",
-      "      sound('hit/'+who,hit.at,'receive/'+hit.result,{x:receipt.x,y:receipt.y,id:u.id,impact:hit});");
+    const original=get('beta-portal.js').includes("id:u.id,impact:hit}")
+      ?"{x:receipt.x,y:receipt.y,id:u.id,impact:hit}":"receipt";
+    edit("      sound('hit/'+who,hit.at,'receive/'+hit.result,"+original+");",
+      "      sound('hit/'+who,hit.at,'receive/'+hit.result,{x:receipt.x,y:receipt.y,id:u.id,side:u.side,faction:u.faction,impact:hit});");
+    edit("      sound('fire/'+who,r.at,cue,{x:r.sx,y:r.sy});",
+      "      sound('fire/'+who,r.at,cue,{x:r.sx,y:r.sy,id:u.id,side:u.side,faction:u.faction,tier:u.tier,strike:r});");
     edit('      sound(key,c.at,kind,c);',`      const release=fit?.skill===c.id&&c.phase==='release';
       sound(key,c.at,release?'cin/'+c.id+'/release':kind,c);`);
   });

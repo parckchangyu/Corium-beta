@@ -102,6 +102,21 @@
       for(let i=inner.length-2;i>=0;i-=2)g.lineTo(inner[i],inner[i+1]);
       g.closePath();g.fill();
     }
+    // A single tapered facet. Use the continuous edge of the projection
+    // for fast, thin strokes; snapping both ends erases small units' wakes.
+    function facet(tail,tip,width,bend,c,a){
+      if(a<.017||width<.16)return;
+      const dx=tip.x-tail.x,dy=tip.y-tail.y,len=hypot(dx,dy);
+      if(len<.65)return;
+      const nx=-dy/len,ny=dx/len;
+      tint(c,a);g.beginPath();g.moveTo(tail.x,tail.y);
+      const corner=(t,w)=>{
+        const z=bend*4*t*(1-t)+w;
+        g.lineTo(tail.x+dx*t+nx*z,tail.y+dy*t+ny*z);
+      };
+      corner(.34,.55*width);corner(.74,width);g.lineTo(tip.x,tip.y);
+      corner(.74,-.46*width);corner(.34,-.27*width);g.closePath();g.fill();
+    }
     function ground(p,r,c,a){
       if(compact||a<=.01||r<1)return;
       // Compress a local pool of reflected light to the pitch of the floor.
@@ -174,7 +189,7 @@
         pixel(head,(j%3?2.9:4.1)*(1-.72*u),col,a*(1-u*u));
       }
     }
-    return {pixel,poly,line,glow,mark,cut,halo,crescent,sparks,trail,ribbon,ground};
+    return {pixel,poly,line,glow,mark,cut,halo,crescent,sparks,trail,ribbon,ground,facet};
   }
   // The grip is available after the actor matrix update. Only follow the
   // live wrist during anticipation. Fired rounds have immutable endpoints.
@@ -244,6 +259,61 @@
       const b=ray(tip,spin,-w),t=ray(tip,spin,w*1.3);
       poly([b,ray(tip,spin-1.5,w*.63),t,ray(tip,spin+1.25,w*.51)],mid,.93*a);
       if(j%2===0)line(b,t,1,light,.77*a);
+    }
+  }
+  // One signature per skill, never one per victim. These are open, broken
+  // silhouettes in the wake of the release, not extra target/range markers.
+  function signatureWake(env,base,family,hot,edge,light,d,hand,q,seed,glyph){
+    if(q<=.035||q>=.96)return;
+    const {facet,line,poly}=env.art;
+    const u=(q-.035)/.925,b=out(u),lift=sin(PI*u);
+    const fade=out(6*u)*(1-u*u)*.85;
+    const gentle=glyph==='heal'||glyph==='shield'||glyph==='boost';
+    const size=gentle?.82:glyph==='burst'?1.17:1;
+    const turn=d+hand*(seed*.28+.67*b);
+    if(family==='U'){
+      // Two counter-sliding rail pairs, cut from light reflected off the bed.
+      for(const sign of [-1,1]){
+        const angle=d+sign*PI/2;
+        const rail=ray(base,angle,(12+12*b)*size,.50);
+        const heel=ray(rail,d,-(5+12*b)*size,.50),toe=ray(rail,d,(12-6*u)*size,.50);
+        facet(heel,toe,3.4*(1-u),sign*.85,edge,fade);
+        facet(mix(heel,toe,.28),toe,1.6*(1-u),sign*.55,light,fade);
+        const tab=ray(toe,angle,3.5,.50);
+        line(tab,ray(tab,d,-5,.50),1.75,hot,fade);
+      }
+    }else if(family==='B'){
+      // Pressure exhaust breaks into short curling ribbons and cooling cinders.
+      for(let j=0;j<4;j++){
+        const dir=d+(j%2?1:-1)*(.63+j*.37)+.18*cos(seed+j);
+        const r=(9+14*b+4*sin(seed+j*11))*size;
+        const tail=offset(ray(base,dir,r*.69,.54),0,-lift*6);
+        const tip=offset(ray(base,dir,r,.54),hand*5*u,-lift*(14+8*cos(seed+j)));
+        facet(tail,tip,3.1*(1-u),hand*(j%2?3:-3),j%2?hot:edge,.82*fade);
+        facet(mix(tail,tip,.56),tip,1.47*(1-u),hand,light,fade);
+      }
+    }else if(family==='A'){
+      // Curl away from the stem on a sloping helix. Each leaf has two faces.
+      for(let j=0;j<4;j++){
+        const angle=turn+j*PI*.5;
+        const r=(12+12*b+2*sin(seed+j))*size;
+        const stalk=offset(ray(base,angle,r,.54),0,-lift*(4+j*3));
+        const tip=offset(ray(base,angle+.46*hand,r+2,.54),0,-lift*(10+j*3));
+        const spin=hand*3.7*cos(angle+2*u);
+        facet(stalk,tip,4*(1-u),spin,hot,.86*fade);
+        facet(stalk,tip,1.3*(1-u),spin-.4,light,fade);
+      }
+    }else{
+      // Faceted brass shutters hinge up and reveal their violet undersides.
+      for(let j=0;j<4;j++){
+        const angle=turn+j*PI*.5,r=(15+9*b)*size;
+        const pivot=ray(base,angle,r,.51);
+        const tip=offset(ray(base,angle,r+6*lift,.51),0,-lift*9);
+        const left=ray(pivot,angle+PI/2,4*lift,.52);
+        const right=ray(pivot,angle-PI/2,4*lift,.52);
+        poly([left,tip,right,pivot],j%2?edge:hot,fade);
+        line(left,tip,1.6,light,.91*fade);
+      }
     }
   }
   // Cast reticles bind to committed skill cues. A cancelled wind-up fades
@@ -450,6 +520,8 @@
         const tint=tracer(spec,hot),flash=(1-q)**3;
         glow(p,22,tint,.25*flash);
         art.ground(base,14+17*b,hot,.38*flash);
+        if(c.phase==='release')signatureWake(env,base,family,hot,edge,light,d,
+          spec?.hand||side,q,seed,c.glyph||spec?.glyph);
         // The caster vents the charge as the skill is released. Only the
         // original owner gets the light, never a second chain recipient.
         if(c.phase==='release'&&dist>20&&q<.28){
@@ -573,6 +645,23 @@
     if(result==='graze')return ray(p,d+PI/2,11);
     return p;
   }
+  // Thin off-axis vapour follows the tracer. No extra projectile, flash,
+  // or extension beyond either end, including when shooting into a block.
+  function slipstream(art,path,d,gain,family,hand,phase,shadow,col,light){
+    if(phase>=.82)return;
+    const u=phase/.82,fade=1-u*u;
+    const start=.035+.43*out(u),end=.93-.15*u;
+    for(const sign of [-1,1]){
+      const dir=sign*hand;
+      const at=(f,h)=>ray(path(f),d+PI/2,dir*h*gain);
+      const k=sign>0?1:.71;
+      const begin=at(start,1.8+2*u),tip=at(end*k,2+u);
+      const lift=family==='A'?4.6:family==='B'?2.8:family==='M'?1.7:.45;
+      const bend=dir*lift*gain*fade;
+      art.facet(begin,tip,2.7*gain*k*fade,bend,shadow,.5*fade);
+      art.facet(at(start+.06,2.3+u),tip,1.24*gain*k*fade,bend,sign===1?light:col,.84*fade);
+    }
+  }
   function attack(event,age,id,role,team,env,heal=false,member,contact){
     const {art,project,reduced,compact}=env;
     const {pixel,line,cut,halo,sparks,crescent,glow}=art;
@@ -585,7 +674,8 @@
     if(!valid(from)||!valid(to))return;
     const origin=member??project(from,id?21:role==='carrier'?22:14),p=project(to,id?17:14);
     const d=heading(origin,p),r=hypot(p.x-origin.x,p.y-origin.y);
-    const [base,shadow,light]=colors[id?.[0]]||colors[teams[team]]||colors.U;
+    const family=id?.[0]||teams[team]||'U';
+    const [base,shadow,light]=colors[family]||colors.U;
     const col=heal?mint:base,span=event.duration||(melee?.31:.25),q=age/span,a=1-q*q;
     if(!(q>=0&&q<1))return;
     const src=ray(ray(origin,d,min(id?11:6,r*.25)),d+PI/2,hand*(id?4:2));
@@ -643,13 +733,28 @@
       }else{
         cut(ray(at,d+.36*hand,-12*k),ray(at,d,8*k),4.3*k,col,a);
       }
+      if(!compact&&!miss&&q<.81){
+        // Form the negative edge of a cut, including close-range squad weapons.
+        const u=q/.81,force=(1-u*u)*k;
+        const across=kind==='sweep'||kind==='close';
+        const dir=kind==='slam'?PI/2:d;
+        for(const sign of [-1,1]){
+          const bend=hand*(across?8:2)*force;
+          const side=sign*(across?6:4)*k;
+          const h=ray(ray(at,dir,-(13-7*u)*k),dir+PI/2,side);
+          const z=ray(ray(at,dir,(3+8*out(u))*k),dir+PI/2,side*1.4);
+          art.facet(h,z,2.65*force,bend,sign===hand?light:col,.83*(1-u));
+        }
+      }
       // Debris only comes from the resolved receipt. A blade passing an
       // empty cell or deflecting off guard cannot emit a second hit.
       return;
     }
     // Direct fire lands on the stamped simulation tick. An after-trace
     // closes behind it. Arrows, orbs and shells get a brief visible arc.
-    const delay=flightTime(kind),arc=delay>0;
+    // Squad damage and its audio are stamped on discharge. Show the
+    // ballistic after-trace immediately; only elite shells have flight time.
+    const delay=id?flightTime(kind):0,arc=delay>0;
     const t=arc?clamp(age/delay):1,advance=arc?t*(1.24-.24*t):1;
     const tail=arc?max(0,advance-.62*(1-q)):out(q*1.34);
     const height=kind==='lob'?min(27,r*.31):kind==='bow'?6:0;
@@ -660,6 +765,14 @@
     };
     const tip=path(advance),basePos=path(tail);
     const metal=tracer(spec,light);
+    if(!compact&&!miss&&r>32&&kind!=='lob'&&!arc){
+      slipstream(art,path,d,gain,family,hand,q,shadow,col,light);
+    }
+    if(!compact&&!id&&kind==='lob'&&!miss&&q<.76){
+      const fade=1-q/.76;
+      art.ribbon(path,tail,advance,8,7.4*gain,shadow,.65*fade);
+      art.ribbon(path,tail,advance,8,4.7*gain,col,.94*fade);
+    }
     if(!compact&&id&&arc){
       const part=mix(project(from,0),project(to,0),advance);
       if(t<1)art.ground(part,6*gain,ink,.29*(1-.61*sin(t*PI)));
@@ -679,12 +792,22 @@
         }
       }
     }
-    if(!compact&&!(member&&env.native)&&q<.41&&kind!=='bow'&&kind!=='spell'){
+    if(!compact&&!((member||id)&&env.native)&&q<.41&&kind!=='bow'&&kind!=='spell'){
       const flame=1-q/.41,radius=(id?14:10)*flame*gain;
       glow(src,radius*1.35,col,.56*flame);
       art.poly([ray(src,d,-1),ray(src,d+.62,radius*.49),ray(src,d,radius),
         ray(src,d-.55,radius*.42)],light,.85*flame);
       cut(ray(src,d+PI/2,-5*gain*flame),ray(src,d+PI/2,5*gain*flame),2.2*gain*flame,white,flame);
+    }
+    if(!compact&&env.native&&(member||id)&&kind!=='bow'&&kind!=='spell'&&q<.48){
+      // The Unity muzzle mesh owns the ignition. Strip two jets off its
+      // flanks and leave the core transparent, even in a three-rifle salvo.
+      const u=q/.48,f=1-u*u;
+      for(const sign of [-1,1]){
+        const theta=d+sign*(.43+.31*u);
+        const z=ray(src,theta,min(r*.48,(8+10*out(u))*gain));
+        art.facet(ray(src,theta,3+3*u),z,2.7*gain*f,sign*1.55,sign===hand?light:col,.89*f);
+      }
     }
     if(kind==='aim'){
       const fade=(1-q)**1.8;
@@ -864,6 +987,23 @@
         art.ribbon(edge,.68*q,1,4,4.6*(1-q),col,.86*a);
       }
     }
+    if(!compact&&q>.012&&q<.9){
+      // A broken pressure front skims the surface and separates as the
+      // flash dies. Keep the body, health bar and hit symbol unobscured.
+      const foot=project(where,hull?12:2);
+      const lift=out(q),force=crit?1.42:heavy||hull?1.23:1;
+      const r=(7+20*lift)*force,fade=out(8*q)*(1-(q/.9)**2);
+      const spray=crit?gold:col;
+      if(!(heavy||crit||hull))art.ground(foot,r*.91,spray,.32*fade);
+      for(const sign of [-1,1]){
+        const drift=axis+sign*(.77+.27*q),far=ray(foot,drift,r,.52);
+        const heel=ray(foot,drift+sign*.83,r*.8,.52);
+        art.facet(heel,far,4.1*force*fade,-sign*1.64,ink,.58*fade);
+        art.facet(heel,far,2.35*force*fade,-sign*1.82,spray,fade);
+        const shard=ray(p,axis+sign*(piercing?.29:.61),r*1.19,.9);
+        art.facet(mix(p,shard,.42+.5*q),shard,2.3*force*fade,sign,white,.92*fade);
+      }
+    }
     if(hot>0)art.poly([ray(p,axis,-radius),ray(p,axis+PI/2,radius*.61),
       ray(p,axis,radius*1.35),ray(p,axis-PI/2,radius*.61)],white,hot);
     sparks(p,heavy?-PI/2:axis,q,crit?gold:col,a,seed,crit?9:heavy?7:5,
@@ -890,6 +1030,17 @@
       if(pressure>=8)break;
       const age=since(r);
       if(u&&!u.hidden&&age>=0&&age<.3)pressure++;
+    }
+    // Remote snapshots can omit shots entirely. Count actual member
+    // discharges too; held commands and stale strikes add no pressure.
+    if(pressure<8)for(const unit of troops){
+      if(!unit||unit.hidden)continue;
+      for(const m of unit.members||[]){
+        if(!m?.strike)continue;
+        const age=since(m.strike);
+        if(age>=0&&age<m.strike.duration)pressure++;
+      }
+      if(pressure>=8)break;
     }
     const crowded=pressure>=8||shots?.length>12;
     const compact=crowded||reduced||options?.particles===false||options?.quality==='low';

@@ -128,6 +128,32 @@ test('guest delivery and regional challenges still offer a reachable objective',
   }
 });
 
+test('landscape play enlarges the board without losing the far and near cell tips',()=>{
+  const world=read('territos/v16/stage-view.js');
+  const envFor=runInNewContext(`
+    ${part(world,'const clamp=t=>Math.max(0,Math.min(1,t));','function tacticalView(')}
+    ;envFor`,{fieldSize:api.fieldSize,TerrainRelief:{forStage(){return {max:0}}}});
+  const s=api.train.start();
+  for(const [w,h] of [[568,320],[844,390],[915,412],[1280,720],[1024,768]]){
+    for(let orbit=0;orbit<4;orbit++){
+      const e=envFor(w,h,s,1,false,{dx:0,dy:0,orbit,zoom:1.1});
+      const corners=[-.5,9.5].flatMap(x=>[-.5,9.5].map(y=>e.plane(x,y)));
+      const xs=corners.map(p=>p.x),ys=corners.map(p=>p.y);
+      const width=Math.max(...xs)-Math.min(...xs);
+      const compact=h<535;
+      const previous=840*Math.min((w-Math.min(w*.105,compact?63:96)-(compact?13:25))/870,(h-(compact?45:73))/563);
+      assert.ok(width>previous*1.02&&width<previous*1.11);
+      if(w===844)assert.ok(width>560&&width<567);
+      assert.ok(Math.min(...xs)>0&&Math.max(...xs)<w);
+      assert.ok(Math.min(...ys)>(compact?35:58)&&Math.max(...ys)<h-20);
+      for(const x of [0,9])for(const y of [0,9]){
+        const p=e.plane(x,y);
+        assert.deepEqual(pos(e.pick(p.x,p.y)),[x,y]);
+      }
+    }
+  }
+});
+
 test('all 100 projected cells map back to the same movement and attack targets during orbit',()=>{
   const world=read('territos/v16/stage-view.js');
   const envFor=runInNewContext(`
