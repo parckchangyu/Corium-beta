@@ -178,11 +178,12 @@ namespace Corium.V2
                     player.Stop();
                     foreach (AnimationState state in player)
                         if (state.clip!=null) v.clips[state.clip.name]=state.clip;
-                    v.clipRoot=player.gameObject;
                     player.enabled=false;
-                    v.rig=new EliteRig(player.transform);
                 }
-                if (!v.clips.ContainsKey("idle")) Debug.LogWarning("No legacy animation clips on "+v.key);
+                // Packed rigs have a complete native score. A stripped
+                // legacy Animation component must not leave them in bind pose.
+                v.clipRoot=player?player.gameObject:v.center.gameObject;
+                v.rig=new EliteRig(v.clipRoot.transform);
             }
             foreach (var r in v.renderers)
             {

@@ -85,7 +85,7 @@ namespace Corium.V2
                     throw new InvalidDataException("Incomplete native island");
             }
             Draw("Coastal relief",sand.Mesh("V022 terrain"),ground,land);
-            Draw("Tidal rocks and headlands",shore.Mesh("V022 coast"),detail,land);
+            if(!frontierEnabled) Draw("Tidal rocks and headlands",shore.Mesh("V022 coast"),detail,land);
             if(!sea)
             {
                 sea=Surface("Surf");

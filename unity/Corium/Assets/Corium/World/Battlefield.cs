@@ -76,6 +76,8 @@ namespace Corium.V2
                 filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "Mining pads and cover"
             };
             owned.Add(cells);
+            // Empty previews have no dirty marks. Upload transparent texels on the first frame.
+            Plan(null,0);
             ground.SetTexture("_Cells", cells);
             SetFocus();
             Pose();
@@ -229,9 +231,14 @@ namespace Corium.V2
             if (frame == null || !Camera) return;
             int nextStage = Mathf.Clamp(frame.stage,1,20);
             var home = frame.houses != null && frame.houses.Length > 0 ? frame.houses[0] : null;
-            bool reload = stage != nextStage || builtSize != boardSize;
+            bool withRim = webCamera && boardSize == Size;
+            bool low = withRim && frame.camera?.low == true;
+            bool reload = stage != nextStage || builtSize != boardSize ||
+                withRim != frontierEnabled || low != frontierLow;
             if (reload)
             {
+                frontierEnabled = withRim;
+                frontierLow = low;
                 builtSize = boardSize;
                 stage = nextStage;
                 region = (stage-1)/5;
@@ -244,6 +251,7 @@ namespace Corium.V2
                 ground.SetFloat("_Region",region);
                 Array.Clear(views,0,views.Length);
                 if (region == 0) Coast(); else Plateau();
+                if (frontierEnabled) DrawFrontier();
                 SetClimate();
             }
             // Read the animated carrier position, not the target berth. This
@@ -258,6 +266,7 @@ namespace Corium.V2
                 Populate();
             }
             UpdateClimate(frame.time);
+            if (frontierEnabled) StepFrontier(frame);
             Reveal(frame);
         }
 

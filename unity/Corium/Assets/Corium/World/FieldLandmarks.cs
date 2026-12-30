@@ -185,7 +185,7 @@ namespace Corium.V2
             }
             var scenery=new Sculpt(3103*stage);
             // The middle four columns of every side stay open for the fleet.
-            for(int s=0;s<4;s++)
+            for(int s=0;!frontierEnabled && s<4;s++)
             {
                 float a=s*1.5707963f;
                 var outward=Wheel(a,1);var lateral=Wheel(a+1.5707963f,1);

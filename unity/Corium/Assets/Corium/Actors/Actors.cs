@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace Corium.V2
 {
-    // Owns scene instances. Battle time is the only clock used for poses,
-    // including paused commands, repeated network frames and replay seeks.
+    // Gameplay stays on battle time. Only idle and transition samples can
+    // advance on a visible, unpaused command screen.
     public sealed partial class Actors : MonoBehaviour
     {
         [Serializable] sealed class Catalog { public Entry[] models=Array.Empty<Entry>(); }
@@ -24,8 +24,8 @@ namespace Corium.V2
         static readonly float[] Length = { 0, .432f, .767f, .95f };
         static readonly Vector2[][] Slots = {
             Array.Empty<Vector2>(),
-            new [] { new Vector2(0,.235f), new Vector2(-.227f,-.151f), new Vector2(.227f,-.151f) },
-            new [] { new Vector2(-.252f,0), new Vector2(.252f,0) },
+            new [] { new Vector2(.246f,.246f), new Vector2(-.251f,.135f), new Vector2(.181f,-.249f) },
+            new [] { new Vector2(-.246f,.110f), new Vector2(.246f,-.110f) },
             new [] { Vector2.zero }
         };
 
@@ -49,8 +49,9 @@ namespace Corium.V2
             public int seen, tier, seed, strikes;
             public string key, faction, role, gait;
             public bool retired, ready, selected, loaded, hasFacing;
-            public float delay, rate, height, width, depth, lastTime, yaw, slotYaw;
-            public Vector2 lastCell;
+            public float delay, rate, height, width, depth, lastTime, yaw, route, stopAt=-1;
+            public Vector2 lastCell,memberPoint;
+            public bool fallen;
             public float travelled, walkBlend, aimBlend, lastAttack=-100;
             public EliteRig rig;
             public Vector3 muzzle;
@@ -72,6 +73,7 @@ namespace Corium.V2
         readonly List<Id> removed = new List<Id>();
         readonly Dictionary<(string,string,int),Entry> specs = new Dictionary<(string,string,int),Entry>();
         int generation;
+        float idleOffset,lastAir=-1,lastBattleTime=-1;
         bool stopped, initialized;
         public int VisibleCount => live.Count;
         public int LoadedCount { get { int n=0; foreach (var v in live.Values) if (v.ready) n++; return n; } }
@@ -110,6 +112,16 @@ namespace Corium.V2
             Initialize();
             generation++;
             float t = frame.time;
+            bool planning=frame.camera!=null&&frame.phase=="command";
+            bool reduced=frame.camera!=null&&frame.camera.reduced;
+            float air=frame.camera!=null?frame.camera.air:0;
+            float commandDt=0;
+            if(t<lastBattleTime||air<lastAir)idleOffset=0;
+            else if(planning&&lastAir>=0&&!frame.paused&&!reduced&&frame.winner<0)
+                commandDt=Mathf.Clamp(air-lastAir,0,.10f);
+            idleOffset+=commandDt;
+            lastAir=air;lastBattleTime=t;
+            float bodyTime=t+idleOffset;
             bool focus = false;
             Vector3 focusPoint = default;
             var units = frame.actors ?? Array.Empty<Combatant>();
@@ -128,7 +140,7 @@ namespace Corium.V2
                     Mathf.Abs(u.tx-u.x)+Mathf.Abs(u.ty-u.y)>.01f)
                     heading=Mathf.Atan2(u.tx-u.x,u.ty-u.y)*Mathf.Rad2Deg;
                 Face(v,point,heading,t,u.attackAt);
-                PoseElite(v,u,t);
+                PoseElite(v,u,t,bodyTime,planning,reduced);
             }
             foreach (var u in units)
             {
@@ -141,22 +153,34 @@ namespace Corium.V2
                     if (m.hp<=0 && (m.deathAt<0 || t-m.deathAt>=1.16f)) continue;
                     var id = new Id(Kind.Member,u.side,u.serial,m.index,null);
                     var v = Require(id,u.faction,u.role,tier);
-                    Advance(v,u,t);
-                    float a=v.slotYaw*Mathf.Deg2Rad;
-                    float cs=Mathf.Cos(a), sn=Mathf.Sin(a);
-                    var p = spots[m.index];
-                    float irregular = u.faction=="black_comet" ? .028f : u.faction=="astra" ? .014f : .004f;
-                    p.x += (Noise(v.seed,6)-.5f)*irregular;
-                    p.y += (Noise(v.seed,7)-.5f)*irregular;
-                    float x = u.x+cs*p.x+sn*p.y, y = u.y+cs*p.y-sn*p.x;
-                    float heading = u.heading;
-                    if (Recent(t,m.attackAt,u.moving?.23f:1.22f) || u.mode=="mining")
-                        if (Mathf.Abs(m.tx-x)+Mathf.Abs(m.ty-y)>.01f)
-                            heading = Mathf.Atan2(m.tx-x,m.ty-y)*Mathf.Rad2Deg;
-                    var point = field.Point(x,y);
+                    Advance(v,u,t,commandDt);
+                    // A turn rotates each soldier on its own feet. It may
+                    // never drag the other two around the centre of the cell.
+                    var offset=spots[m.index]*(u.side==0?1f:-1f);
+                    var cell=new Vector2(u.x,u.y)+offset;
+                    bool dead=m.hp<=0||u.hp<=0;
+                    if(!dead||!v.fallen){
+                        float dt=t-v.lastTime;
+                        if(dead&&v.hasFacing&&dt>0&&dt<.25f){
+                            float at=m.deathAt>=0?m.deathAt:u.deathAt;
+                            cell=Vector2.Lerp(v.memberPoint,cell,(at-v.lastTime)/dt);
+                        }
+                        v.memberPoint=cell;v.fallen=dead;
+                    }
+                    cell=v.memberPoint;
+                    float heading=u.moving?v.route:u.heading;
+                    if(dead&&v.hasFacing)heading=180-v.yaw;
+                    else if(Recent(t,m.attackAt,u.moving?.34f:1.22f)||u.mode=="mining"){
+                        if(Mathf.Abs(m.tx-cell.x)+Mathf.Abs(m.ty-cell.y)>.01f)
+                            heading=Mathf.Atan2(m.tx-cell.x,m.ty-cell.y)*Mathf.Rad2Deg;
+                    }else if(!reduced&&u.mode!="combat"&&tier<3){
+                        float edge=spots[m.index].x-spots[m.index].y;
+                        if(Mathf.Abs(edge)>.01f)heading+=Mathf.Sign(edge)*(9+3*Noise(v.seed,13))*(1-.82f*Smooth(v.walkBlend));
+                    }
+                    var point=field.Point(cell.x,cell.y);
                     Face(v,point,heading,t,m.attackAt);
                     float dim = focus ? 1f-Smooth((point-focusPoint).magnitude/1.68f) : 0f;
-                    PoseMember(v,u,m,t,dim);
+                    PoseMember(v,u,m,t,dim,bodyTime);
                 }
             }
             if (frame.houses != null)
@@ -255,7 +279,7 @@ namespace Corium.V2
 
         // Integrate only the simulated centre of the squad. Turning in place,
         // a member changing lanes and a repeated paused frame are not strides.
-        static void Advance(View v,Combatant u,float t)
+        static void Advance(View v,Combatant u,float t,float commandDt=0)
         {
             var cell=new Vector2(u.x,u.y);
             float dt=t-v.lastTime;
@@ -264,8 +288,8 @@ namespace Corium.V2
             if (start)
             {
                 v.hasFacing=false;
-                v.slotYaw=u.heading;
-                v.travelled=u.moving?Mathf.Clamp01(u.step):0;
+                v.route=u.heading;v.fallen=false;v.stopAt=-1;
+                v.travelled=u.moving?Mathf.Clamp01(u.step)*(u.carry>0?.9534626f:1f):0;
                 v.walkBlend=u.moving?1:0;
                 v.aimBlend=aim?1:0;
                 v.lastAttack=-100;
@@ -274,11 +298,22 @@ namespace Corium.V2
             else if (dt>0)
             {
                 float distance=Vector2.Distance(v.lastCell,cell);
-                if (distance<1.48f && (u.moving||v.walkBlend>.55f)) v.travelled+=distance;
-                v.walkBlend=Mathf.MoveTowards(v.walkBlend,u.moving?1:0,dt*8.2f);
+                if (distance<1.48f && (u.moving||v.walkBlend>.55f)){
+                    // A load changes only future steps, never the phase of
+                    // the entire journey. 1/sqrt(1.10) is the loaded rate.
+                    v.travelled+=distance*(u.carry>0?.9534626f:1f);
+                    if(u.moving&&distance>.0001f)v.route=Mathf.Atan2(cell.x-v.lastCell.x,cell.y-v.lastCell.y)*Mathf.Rad2Deg;
+                }
+                if(u.moving)v.stopAt=-1;
+                else if(v.stopAt<0)v.stopAt=v.lastTime+.034f;
+                float strideDt=u.moving?dt:Mathf.Max(0,t-Mathf.Max(v.lastTime,v.stopAt));
+                v.walkBlend=Mathf.MoveTowards(v.walkBlend,u.moving?1:0,strideDt*8.2f);
                 float ready=u.role=="sniper"?3.6f:u.role=="rush"?8.4f:5.1f;
                 v.aimBlend=Mathf.MoveTowards(v.aimBlend,aim?1:0,dt*ready/v.delay*.215f);
-                v.slotYaw=Mathf.LerpAngle(v.slotYaw,u.heading,1-Mathf.Exp(-dt*16));
+            }
+            if(commandDt>0){
+                v.walkBlend=Mathf.MoveTowards(v.walkBlend,0,commandDt*8.2f);
+                v.aimBlend=Mathf.MoveTowards(v.aimBlend,0,commandDt*5.1f);
             }
             v.lastCell=cell;
         }
@@ -288,13 +323,16 @@ namespace Corium.V2
             // Simulation +Y runs towards Unity -Z. A confirmed strike must
             // already be facing its target, even on the first rendered frame.
             float target=180f-boardHeading;
-            if (!v.hasFacing || (attackAt!=v.lastAttack && Recent(t,attackAt,.32f))) v.yaw=target;
+            // Command presentation ages existing shots by shifting their
+            // timestamp backwards. Only a new positive edge is a strike.
+            bool fresh=attackAt>=0 && attackAt>v.lastAttack;
+            if (!v.hasFacing || (fresh && Recent(t,attackAt,.32f))) v.yaw=target;
             else
             {
                 float turn=v.gait=="wheel"||v.gait=="track"?12:v.faction=="union"?26:20;
                 v.yaw=Mathf.LerpAngle(v.yaw,target,1-Mathf.Exp(-(t-v.lastTime)*turn));
             }
-            if (attackAt>=0 && attackAt!=v.lastAttack) v.strikes++;
+            if (fresh) v.strikes++;
             v.hasFacing=true; v.lastAttack=attackAt; v.lastTime=t;
             v.root.SetPositionAndRotation(point,Quaternion.Euler(0,v.yaw,0));
         }
@@ -317,6 +355,7 @@ namespace Corium.V2
 
         public void Clear()
         {
+            idleOffset=0;lastAir=lastBattleTime=-1;
             foreach (var v in live.Values) Retire(v);
             live.Clear();
             removed.Clear();

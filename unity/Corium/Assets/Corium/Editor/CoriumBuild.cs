@@ -57,7 +57,7 @@ namespace Corium.V2.Editor
             if(!Resources.Load<Font>("Corium/NanumGothic-Bold"))throw new InvalidDataException("Campaign font not imported");
             foreach(string name in new[]{"Elites","Troops","quay","quarry","grove","core"})
                 if(!Resources.Load<Texture2D>("Corium/Atlas/"+name))throw new InvalidDataException("Missing campaign atlas "+name);
-            foreach(string name in new[]{"ActorTroop","ActorRim","ActorMarker","V2Field/Ground","V2Field/Surf","V2Field/Facets","V2Field/Weather","BattlePixels","BattleInk"}){
+            foreach(string name in new[]{"ActorTroop","ActorRim","ActorMarker","V2Field/Ground","V2Field/Surf","V2Field/Facets","V2Field/Weather","V2Field/Frontier","BattlePixels","BattleInk"}){
                 var shader=Resources.Load<Shader>("Corium/"+name);
                 if(!shader)throw new InvalidDataException("Missing shader resource "+name);
                 if(ShaderUtil.ShaderHasError(shader)){

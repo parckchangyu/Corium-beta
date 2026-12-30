@@ -10,14 +10,18 @@ namespace Corium.V2
         static readonly int GaitId=Shader.PropertyToID("_Travel");
         static readonly int DimId=Shader.PropertyToID("_Dim");
 
-        void PoseElite(View v,Combatant u,float t)
+        void PoseElite(View v,Combatant u,float t,float bodyTime,bool planning,bool reduced)
         {
             string clip=u.motion;
             float age=t-u.motionAt;
             float receipt=EliteRig.HitSpan(u.impactResult);
             bool struck=Recent(t,u.hitAt,receipt);
-            bool winding=u.windupSpan>0 && Recent(t,u.windupAt,u.windupSpan+.05f)
+            bool winding=!planning && u.windupSpan>0 && Recent(t,u.windupAt,u.windupSpan+.05f)
                 && u.windupAt>u.attackAt;
+            // The last confirmed shot, release or hit can finish. A queued
+            // preparation cannot start or hold the body during planning.
+            if(planning&&(clip=="guard"||clip=="cast"||clip=="wind"||clip=="walk"||clip=="deploy"))
+                clip="idle";
             if (u.hp<=0) { clip="death"; age=t-u.deathAt; }
             else if (clip!="retreat" && clip!="dodge" && clip!="cast" && clip!="skill")
             {
@@ -34,7 +38,7 @@ namespace Corium.V2
                 else if (struck && (clip=="idle"||clip=="walk"||clip=="hit"||clip=="guard"))
                 {clip="hit";age=t-u.hitAt;}
                 else if (string.IsNullOrEmpty(clip)||clip=="idle"||clip=="hit")
-                    clip=u.moving?"walk":"idle";
+                    clip=u.moving&&!planning?"walk":!planning&&u.mode=="guard"?"guard":"idle";
             }
             bool gone=clip=="retreat" || clip=="death";
             int mark=v.selected ? 2 : u.side;
@@ -63,11 +67,11 @@ namespace Corium.V2
             float jolt=Recent(t,u.hitAt,flashSpan)?1-Smooth((t-u.hitAt)/flashSpan):0;
             if (v.ready && v.clipRoot)
             {
-                v.rig.Play(v,u,clip,age,t);
+                v.rig.Play(v,u,clip,age,t,bodyTime,reduced);
                 v.props.SetVector(ActionId,new Vector4(0,jolt,0,0));
                 foreach (var r in v.renderers) r.SetPropertyBlock(v.props);
             }
-            bool shot=!gone&&Recent(t,u.attackAt,.096f);
+            bool shot=!gone&&!reduced&&Recent(t,u.attackAt,.096f);
             bool close=u.rng==1;
             v.muzzle=new Vector3(v.width*.11f,v.height*(close?.54f:.65f),v.depth*.49f);
             Flash(v,shot&&!close,v.muzzle,.06f*(1-.55f*Smooth((t-u.attackAt)/.096f)),fireInk);
@@ -121,7 +125,7 @@ namespace Corium.V2
             }
         }
 
-        void PoseMember(View v,Combatant u,Soldier m,float t,float dim)
+        void PoseMember(View v,Combatant u,Soldier m,float t,float dim,float bodyTime)
         {
             bool dead=m.hp<=0||u.hp<=0;
             bool pirate=u.faction=="black_comet", precise=u.faction=="monarch", wild=u.faction=="astra";
@@ -132,7 +136,8 @@ namespace Corium.V2
             bool rush=u.role=="rush", shield=u.role=="guard", close=rush||shield;
             bool cannon=u.role=="fire", healer=u.role=="support", rifle=u.role=="sniper";
             var weapon=Weapon(u.role);
-            float mass=weapon.mass*(.87f+.13f*v.tier)*(loaded?1.10f:1);
+            float unloadedMass=weapon.mass*(.87f+.13f*v.tier);
+            float mass=unloadedMass*(loaded?1.10f:1);
             float local=(t+v.delay)*v.rate;
             float fall=t-(m.deathAt>=0?m.deathAt:u.deathAt);
             float tip=dead?Smooth(fall/(.45f+.13f*mass)):0;
@@ -145,7 +150,9 @@ namespace Corium.V2
             float release=(.18f+v.delay*.45f)*mass/v.rate;
             float fire=!dead&&Recent(t,m.attackAt,hold+release)?1-Smooth((elapsed-hold)/release):0;
             float recovery=fire*Mathf.Sin(Mathf.PI*Mathf.Clamp01(elapsed/release));
-            float kick=fire>0?Mathf.Exp(-elapsed*(pirate?7.8f:13f)/mass)*fire:0;
+            float recoilTime=.034f*mass;
+            float kick=fire>0?(.47f+.53f*Smooth(elapsed/recoilTime))*
+                Mathf.Exp(-Mathf.Max(0,elapsed-recoilTime)*(pirate?7.8f:13f)/mass)*fire:0;
             float hand=((v.strikes+v.seed)&1)==0?1:-1;
             float response=(t-m.hitAt)*v.rate/(.21f+.32f*v.delay);
             float hit=!dead&&Recent(t,m.hitAt,.44f)?1-Smooth(response):0;
@@ -157,7 +164,7 @@ namespace Corium.V2
             // Distance drives the supporting foot. The paired lift changes sign
             // when the foot reverses, not halfway through its contact phase.
             float walking=dead?0:Smooth(v.walkBlend);
-            float cadence=(beast?1.84f:hull?2.87f:2.34f)/Mathf.Sqrt(mass);
+            float cadence=(beast?1.84f:hull?2.87f:2.34f)/Mathf.Sqrt(unloadedMass);
             float phase=Mathf.Repeat(v.travelled*cadence*v.rate+v.delay*(pirate?2.6f:1.72f),1);
             float stride=(1-4*Mathf.Abs(phase-.5f))*walking;
             float sweep=Mathf.Sin(phase*Mathf.PI*2)*walking;
@@ -167,8 +174,9 @@ namespace Corium.V2
 
             float drift=pirate?1.29f:precise?.36f:wild?1.12f:.54f;
             float rest=dead||mine||repair||combat?0:(1-walking)*(1-fire);
-            float scan=IdleSignal(v,local,out float shift);
-            float breathe=dead?0:Mathf.Sin(local*(wild?3.86f:pirate?3.11f:2.46f)+v.id.member);
+            float idle=(bodyTime+v.delay)*v.rate;
+            float scan=IdleSignal(v,idle,out float shift);
+            float breathe=dead?0:Mathf.Sin(idle*(wild?3.86f:pirate?3.11f:2.46f)+v.id.member);
             float air=breathe*(rifle?1-.92f*aim:1);
             if (precise) { scan=Latch(scan); air=Latch(air)*.47f; }
             float look=rest*scan*drift;
@@ -188,9 +196,11 @@ namespace Corium.V2
             if (mine && m.progress>=5-(u.members.Length-1-m.index)*.18f-.0001f) work=0;
             float service=Mathf.Repeat(local/(.79f+v.delay),1);
             float weld=repair?Smooth(service/.20f)*(1-Smooth((service-.57f)/.39f)):0;
-            float lean=walking*(pirate?6.1f:precise?1.15f:rush?6.2f:2.6f);
+            float lean=walking*(pirate?3.2f:precise?1.15f:rush?4.2f:2.3f);
             float pitch=lean+work*6.4f-flinch*7.2f+weld*7.4f+(loaded?3.5f:0);
-            float roll=stride*drift*2.24f+sway*72f+flinch*5*side;
+            // Transfer weight in the knees. The whole body should not rock
+            // left and right at the foot shader's full stride amplitude.
+            float roll=sweep*drift*.64f+sway*51f+flinch*5*side;
             float yaw=look*7.2f+hand*fire*(close?13.2f:2.8f);
             float lift=hover?.105f+.025f*air:0;
             float drive=close?fire:-kick;
@@ -206,14 +216,14 @@ namespace Corium.V2
             {
                 // Shoulder and haunch rise out of phase. Airborne animals
                 // bank into the wing stroke rather than riding a ground bounce.
-                pitch+=beast?2.1f*air+3.1f*plant+5.7f*fire:1.35f*air;
-                roll+=hover?4.8f*air:2.6f*lag;
-                yaw+=lag*(beast?3.6f:1.1f);
+                pitch+=beast?1.3f*air+1.25f*plant+5.7f*fire:1.05f*air;
+                roll+=hover?4.8f*air:.74f*lag;
+                yaw+=lag*(beast?1.8f:.65f);
                 if (hover) lift+=.024f*Mathf.Sin(local*6.41f);
             }
             else if (pirate)
             {
-                roll+=side*(1.8f+kick*9.1f)+2.6f*lag+air*1.9f;
+                roll+=side*(1.2f+kick*9.1f)+.69f*lag+air*(1.2f-.84f*walking);
                 yaw-=side*(kick*6.1f+walking*1.2f);
                 if (v.vent)
                 {
@@ -233,7 +243,7 @@ namespace Corium.V2
                 pitch-=1.8f*Latch(kick);
                 roll*=.72f;
             }
-            else if (beast) roll+=lag*1.65f; // Union quadruped suspension.
+            else if (beast) roll+=lag*.66f; // Union quadruped suspension.
             if (hull)
             {
                 pitch=pitch*.30f+(wheel?1.86f:.69f)*sweep;

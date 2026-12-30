@@ -1,48 +1,39 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Corium.V2
 {
     public sealed partial class Actors
     {
-        // A stage sample is taken AFTER the original character's action,
-        // interruption, equipment and secondary-motion layers have mixed.
-        // The GLBs have the same joint names. glTFast reflects local X.
+        // Shared by the baked motion banks and the optional QA reader.
         static readonly string[] StageJoints = {
             "pelvis","chest","head","right_upper_arm","right_forearm","right_hand",
             "left_upper_arm","left_forearm","left_hand","right_thigh","right_shin",
             "right_foot","left_thigh","left_shin","left_foot"
         };
-        readonly Dictionary<View,Transform[]> stageRigs=new Dictionary<View,Transform[]>();
-        readonly List<View> expiredRigs=new List<View>();
-
-        void ReplayJoints(View v,float[] q)
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern void CoriumBeginRigSample();
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern void CoriumReadRig(string id,int side,int serial,float time,float x,float y,float yaw,float[] palette);
+        float[] inspection;
+        void InspectRigs(BattleFrame frame)
         {
-            if(!v.ready || !v.center || q==null || q.Length!=StageJoints.Length*4+3)return;
-            if(!stageRigs.TryGetValue(v,out var bones)){
-                bones=new Transform[StageJoints.Length];
-                foreach(var bone in v.center.GetComponentsInChildren<Transform>(true)){
-                    int index=System.Array.IndexOf(StageJoints,bone.name);
-                    if(index>=0 && !bones[index]) bones[index]=bone;
-                }
-                stageRigs.Add(v,bones);
+            CoriumBeginRigSample();
+            if(inspection==null)inspection=new float[StageJoints.Length*4+3];
+            float mid=(frame.boardSize-1)*.5f;
+            foreach(var pair in live){
+                var v=pair.Value;
+                if(v.id.kind!=Kind.Elite||!v.ready||v.retired||v.rig==null||!v.root||!v.rig.Inspect(inspection))continue;
+                var pos=v.root.position;
+                CoriumReadRig(v.id.AssetId,v.id.side,v.id.serial,frame.time,mid+pos.x,mid-pos.z,
+                    180f-v.root.eulerAngles.y,inspection);
             }
-            for(int j=0,k=0;j<bones.Length;j++,k+=4){
-                if(!bones[j])continue;
-                var rot=new Quaternion(q[k],-q[k+1],-q[k+2],q[k+3]);
-                float norm=Quaternion.Dot(rot,rot);
-                if(norm>.98f && norm<1.02f)bones[j].localRotation=rot;
-            }
-            if(bones[0])bones[0].localPosition=new Vector3(-q[60],q[61],q[62]);
         }
+#endif
         public void FollowStage(BattleFrame frame,Battlefield field)
         {
             var poses=frame.camera?.poses;
-            if(poses==null)return;
-            foreach(var pair in stageRigs)if(pair.Key.retired)expiredRigs.Add(pair.Key);
-            foreach(var v in expiredRigs)stageRigs.Remove(v);
-            expiredRigs.Clear();
-            foreach(var p in poses){
+            if(poses!=null)foreach(var p in poses){
                 if(p==null || p.side<0 || p.side>1)continue;
                 var k=p.member==-2?Kind.Carrier:p.member==-1?Kind.Elite:Kind.Member;
                 var id=new Id(k,p.side,p.serial,k==Kind.Member?p.member:0,k==Kind.Elite?p.id:null);
@@ -52,8 +43,8 @@ namespace Corium.V2
                 v.yaw=180f-p.yaw;
                 v.root.SetPositionAndRotation(point,Quaternion.Euler(0,v.yaw,0));
                 if(k==Kind.Elite){
-                    ReplayJoints(v,p.joints);
-                    // Landing and boarding follow the authored carrier-to-cell flight.
+                    // Only deployment and boarding change the model transform.
+                    // Native rig playback has already resolved the skeleton.
                     if(p.scale>0){
                         v.pose.localScale=Vector3.one*p.scale;
                         v.pose.localPosition=Vector3.zero;
@@ -70,6 +61,9 @@ namespace Corium.V2
                     v.pose.localRotation=Quaternion.Euler(p.pitch,0,-p.roll);
                 }
             }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(frame.camera!=null&&frame.camera.inspect)InspectRigs(frame);
+#endif
         }
     }
 }

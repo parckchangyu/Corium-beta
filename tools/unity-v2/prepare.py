@@ -62,6 +62,7 @@ for k,p in pool.items():
     with p.open('rb') as f:assert f.read(4)==b'glTF',p
     put(p,stream/(k+'.glb'))
 assert {p.stem for p in stream.glob('*.glb')}==set(pool)
+subprocess.run(['node',str(here/'bake-districts.mjs')],check=True,cwd=root)
 engine=assets/'WebGLTemplates/Corium/CoriumGame.js'
 subprocess.run(['node',str(here/'generate.mjs'),str(here/'reference.js'),str(engine)],check=True,cwd=root)
 put(engine,res/'Rules.txt')

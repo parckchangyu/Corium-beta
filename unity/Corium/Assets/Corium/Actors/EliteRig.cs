@@ -6,9 +6,8 @@ namespace Corium.V2
 {
     public sealed partial class Actors
     {
-        // Offline counterpart to FollowStage. Each score was played on the
-        // corresponding approved skeleton by applyPolishedPose, including its
-        // grip constraints, foot solver and contact poses. No combat RNG here.
+        // Native playback for both shared and standalone fields. Every score
+        // belongs to one skeleton and includes hand grips and planted feet.
         sealed class EliteRig
         {
             const int FrameBytes=51;
@@ -17,7 +16,8 @@ namespace Corium.V2
             readonly Quaternion[] rest=new Quaternion[BoneCount];
             readonly Vector3[] offsets=new Vector3[BoneCount];
             readonly Quaternion[] from=new Quaternion[BoneCount];
-            Vector3 fromHip;
+            readonly Quaternion[] shown=new Quaternion[BoneCount];
+            Vector3 fromHip,shownHip;
             string lastClip;
             float previous=-1,transition=-1,blendSpan;
             Dictionary<string,Curve> score;
@@ -36,6 +36,21 @@ namespace Corium.V2
                     bones[n]=bone;rest[n]=bone.localRotation;offsets[n]=bone.localPosition;
                 }
             }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Return the joint values that will actually be rendered, in
+            // glTF coordinates. Sampling never edits a Transform.
+            public bool Inspect(float[] palette)
+            {
+                for(int j=0,k=0;j<BoneCount;j++,k+=4){
+                    if(!bones[j])return false;
+                    var q=bones[j].localRotation;
+                    palette[k]=q.x;palette[k+1]=-q.y;palette[k+2]=-q.z;palette[k+3]=q.w;
+                }
+                var hip=bones[0].localPosition;
+                palette[60]=-hip.x;palette[61]=hip.y;palette[62]=hip.z;
+                return true;
+            }
+#endif
             static Dictionary<string,Curve> Load(string id)
             {
                 if(loaded.Add(id[0])){
@@ -75,8 +90,7 @@ namespace Corium.V2
                     int raw=data[i]+256*data[i+1];
                     return (raw<32768?raw:raw-65536)*.0001f;
                 }
-                // glTFast reflects local X. Rotations use the same reflection
-                // as ReplayJoints, including forearm and boot axes.
+                // glTFast reflects local X, including forearm and boot axes.
                 Quaternion Rotation(int i){
                     var axis=new Vector3(Log(i),-Log(i+1),-Log(i+2));
                     float angle=axis.magnitude*180f;
@@ -104,12 +118,12 @@ namespace Corium.V2
                 }
             }
 
-            public void Play(View v,Combatant u,string clip,float age,float t)
+            public void Play(View v,Combatant u,string clip,float age,float t,float bodyTime,bool reduced)
             {
                 if(!initialized){score=Load(u.id);initialized=true;}
-                float local=t+Noise(v.seed,12)*9f;
-                // The web solver has already positioned both heel strikes in
-                // travel space. One right/left pair per tile, never per second.
+                float local=(reduced?0f:bodyTime)+Noise(v.seed,12)*9f;
+                // Transport is measured in cells. The two heel contacts stay
+                // attached to the travelled distance at every battle speed.
                 float walk=Mathf.Clamp01(u.step);
                 string key=clip;
                 float f;
@@ -150,16 +164,19 @@ namespace Corium.V2
                 }
 
                 bool contact=clip=="attack"||clip=="critical"||clip=="skill"||clip=="hit";
-                if(t<previous||previous<0||t-previous>.25f)blendSpan=0;
-                else if(lastClip!=key){
+                float dt=bodyTime-previous;
+                bool changed=lastClip!=key;
+                bool cut=dt<0||previous<0||dt>.25f;
+                if(cut)blendSpan=0;
+                else if(changed){
                     // A confirmed contact must be visible even after a skipped
                     // frame. Only the non-impact transitions borrow a pose.
-                    transition=t;
+                    transition=bodyTime;
                     blendSpan=contact?0:clip=="idle"?.115f:clip=="walk"?.055f:.05f;
                     for(int j=0;j<BoneCount;j++)if(bones[j])from[j]=bones[j].localRotation;
                     if(bones[0])fromHip=bones[0].localPosition;
                 }
-                lastClip=key;previous=t;
+                lastClip=key;previous=bodyTime;
                 pose.Apply(bones,f);
                 if(clip=="idle"&&f>.964f){
                     // Crossfade the sampled idle phrase back into its first key.
@@ -174,7 +191,19 @@ namespace Corium.V2
                 }
                 if(u.moving&&!u.forced&&(contact||clip=="cast"||clip=="heal"||clip=="wind"))
                     score["walk"].Apply(bones,walk,true);
-                if(blendSpan>0&&t-transition<blendSpan)Blend(from,fromHip,Smooth((t-transition)/blendSpan));
+                if(blendSpan>0&&bodyTime-transition<blendSpan)
+                    Blend(from,fromHip,Smooth((bodyTime-transition)/blendSpan));
+
+                // The guard clip ends in a braced stance. Let the chest and
+                // eyes keep moving there without moving either foot or hand.
+                if(!reduced&&clip=="guard"&&age>.18f){
+                    float phase=local*(1.62f+.24f*v.rate);
+                    float weight=Smooth((age-.18f)/.30f);
+                    float breath=weight*Mathf.Sin(phase)*(v.faction=="monarch"?.38f:1.18f);
+                    float scan=weight*Mathf.Sin(phase*.55f)*Smooth(Mathf.Cos(phase*.88f)*.5f+.5f);
+                    if(bones[1])bones[1].localRotation*=Quaternion.Euler(breath,0,0);
+                    if(bones[2])bones[2].localRotation*=Quaternion.Euler(-.65f*breath,4.4f*scan,0);
+                }
 
                 // The sampled receipt faces forward. Turn chest and gaze into
                 // the actual incoming direction. Keep a concurrent strike and
@@ -189,6 +218,35 @@ namespace Corium.V2
                     else if(u.impactResult=="intercept")kick*=.55f;
                     if(bones[1])bones[1].localRotation*=Quaternion.Euler(clip=="hit"?0:-5*kick,side*13*kick,side*8*kick);
                     if(bones[2])bones[2].localRotation*=Quaternion.Euler(2*kick,-side*9*kick,side*6*kick);
+                }
+                Settle(dt,cut,changed,u.moving&&!u.forced,reduced);
+            }
+            // A strike can interrupt an unrelated clip without a windup.
+            // Preserve its hit time and bound only discontinuities in the
+            // displayed rig. Never filter the walking pelvis or either boot.
+            void Settle(float dt,bool cut,bool changed,bool walking,bool reduced)
+            {
+                bool smooth=!cut&&!reduced&&dt<.12f;
+                float seconds=changed?Mathf.Max(dt,.008f):dt;
+                float limit=Mathf.Min(46f,seconds*1740f);
+                float threshold=Mathf.Cos(limit*Mathf.Deg2Rad*.5f);
+                for(int j=0;j<BoneCount;j++){
+                    var bone=bones[j];
+                    if(!bone)continue;
+                    var q=bone.localRotation;
+                    if(smooth&&(!walking||(j>0&&j<9))&&Mathf.Abs(Quaternion.Dot(shown[j],q))<threshold){
+                        q=Quaternion.RotateTowards(shown[j],q,limit);
+                        bone.localRotation=q;
+                    }
+                    shown[j]=q;
+                }
+                if(bones[0]){
+                    var hip=bones[0].localPosition;
+                    if(smooth&&!walking){
+                        hip=Vector3.MoveTowards(shownHip,hip,seconds*5.4f);
+                        bones[0].localPosition=hip;
+                    }
+                    shownHip=hip;
                 }
             }
             readonly Quaternion[] fromIdle=new Quaternion[BoneCount];

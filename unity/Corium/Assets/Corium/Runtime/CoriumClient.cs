@@ -138,6 +138,10 @@ namespace Corium.V2
             if(sharedStage){
                 var v=frame.camera;
                 if(v==null||v.width<=0||v.height<=0)throw new InvalidOperationException("Stage projection missing");
+                if(frame.matchMode=="dossier"){
+                    ShowDossier(v);
+                    return;
+                }
                 selected=v.selected??"";
                 field.StageCamera(v.turn,v.x,v.y,v.width,v.height,frame.boardSize);
             }
@@ -145,6 +149,29 @@ namespace Corium.V2
             if(!sharedStage)Preview();
             actors.Show(frame,field,selected);
             if(sharedStage)actors.FollowStage(frame,field);
+        }
+        // A dossier is a standalone, read-only WebGL player. Do not build
+        // a terrain, a carrier or a tactical selection underneath the model.
+        void ShowDossier(StageView v){
+            v.air=v.reduced?0:Time.unscaledTime;
+            var lens=field.Camera;
+            lens.aspect=v.width/v.height;
+            lens.orthographicSize=Mathf.Max(.56f,v.height*.5f);
+            lens.backgroundColor=new Color(.037f,.079f,.111f);
+            var pivot=new Vector3(0,.421f,0);
+            var ray=Quaternion.Euler(0,v.turn*Mathf.Rad2Deg,0)*new Vector3(0,.208f,-.978f);
+            lens.transform.SetPositionAndRotation(pivot+ray*8f,Quaternion.LookRotation(-ray,Vector3.up));
+            if(RenderSettings.sun){
+                RenderSettings.sun.transform.rotation=Quaternion.Euler(42f,34f,0f);
+                RenderSettings.sun.color=new Color(1,.94f,.84f);
+                RenderSettings.sun.intensity=1.12f;
+            }
+            RenderSettings.ambientSkyColor=new Color(.62f,.76f,.89f);
+            RenderSettings.ambientEquatorColor=new Color(.38f,.42f,.51f);
+            RenderSettings.ambientGroundColor=new Color(.2f,.18f,.22f);
+            frame.houses=Array.Empty<House>();
+            actors.Show(frame,field,"");
+            actors.FollowStage(frame,field);
         }
         void ChooseStage(int n){
             if(online)return;
@@ -177,6 +204,7 @@ namespace Corium.V2
             previousPlan=null;arena=new GameObject("테리토스 "+stage);
             field=arena.AddComponent<Battlefield>();actors=arena.AddComponent<Actors>();
             PaintField();
+            if(sharedStage&&frame.matchMode=="dossier")return;
             field.Camera.gameObject.AddComponent<BattlePixels>();
             effects=arena.AddComponent<BattleEffects>();
             effects.Init(field,actors,sounds);
@@ -290,7 +318,7 @@ namespace Corium.V2
         }
         void Update(){
             if(sharedStage){
-                if(error!=""||frame==null||Portrait)return;
+                if(error!=""||frame==null||Portrait&&frame.matchMode!="dossier"&&frame.matchMode!="skill-demo")return;
                 try{
                     BattleFrame next=game.Snapshot();
                     if(next?.camera==null)return;
@@ -300,7 +328,7 @@ namespace Corium.V2
                     }else{
                         frame=next;
                         PaintField();
-                        effects.Present(frame);
+                        if(effects)effects.Present(frame);
                     }
                 }catch(Exception e){Fail(e);}
                 return;
