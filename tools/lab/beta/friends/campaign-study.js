@@ -4906,7 +4906,7 @@ function tileFire305(cp,hits){
   orderedStrike(cp,impact,aim,hits,volleyPower(cp,order.budget));
 }
 
-const CFG={openingCorium:200,command:30,action:30,actionSafety:60,goal:5000,tokenSwapCost:200,carrierMaxLevel:10,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={openingCorium:270,command:30,action:30,actionSafety:60,goal:5000,tokenSwapCost:200,carrierMaxLevel:10,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+(state?.stageId??stage)*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*fieldSize()+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<fieldSize()&&y>=0&&y<fieldSize()&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{
   const n=fieldSize(),out=[];
   for(let i=n/2-2;i<n/2+2;i++){
@@ -6799,7 +6799,12 @@ function orderEliteAI(cp,interdict=false,plan=null){
   const allies=activeTroops(cp.side);
   const objective=plan?.mode==='contest'&&plan.target!==null?plan.target:plan?.route[0]?.i;
   const mine=state.mines[objective??state.environment.current??(cp.faction==='union'&&state.captains.some(u=>u.live&&u!==cp&&u.side===cp.side)?0:null)??((cp.id.charCodeAt(0)+FactionRegistry.index(cp.id)+1+state.round)%state.mines.length)];
-  const raid=plan?plan.mode==='raid':cp.side===1&&state.round>=3&&undefendedCampaignDock();
+  const mobilizeLead=cp.side===1&&state.corps&&storyBattle()&&!plan?.dockWatch&&
+    (state.round===1||state.time<=BATTLE_STEP+1e-8)&&
+    !state.captains.some(v=>v.live&&v.side===cp.side&&v.id<cp.id)&&
+    !carrierAim(cp,0,cp)&&![...opponents,...miners].some(v=>
+      basicAttackInRange(cp,v,range)&&basicAttackSight(cp,v));
+  const raid=mobilizeLead&&state.round>1||(plan?plan.mode==='raid':cp.side===1&&state.round>=3&&undefendedCampaignDock());
   const intercept=plan?.mode==='defend'?oreDistance('defend'+state.site[1],border(state.site[1])):null;
   const dock=raid?oreDistance('raid'+state.site[0],border(state.site[0])):null;
   const faces=state.mineFaces[state.mines.indexOf(mine)]||[];
@@ -6882,6 +6887,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
       basicAttackInRange(at,v,range)&&basicAttackSight(at,v,false,null,cp))){
       // In a prolonged losing standoff, assess the same approach cost on
       // the dock as in the field. No funds, actions or damage are changed.
+      if(mobilizeLead)score-=fieldSize()**2;
       if(plan?.breakout&&opponents.length){
         const foe=opponents.slice().sort((a,b)=>attackDistance(a,at)-attackDistance(b,at)||a.curhp-b.curhp||a.id.localeCompare(b.id))[0];
         if(!basicAttackInRange(at,foe,range)||!basicAttackSight(at,foe,false,null,cp)){
@@ -6942,6 +6948,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
   }
   const roll=(salt)=>rand(state.round*97+FactionRegistry.index(cp.id)*23+salt+31*cp.side);
   const hullUnderFire=storyBattle()&&state.carrierHP[1]<state.carrierMaxHP&&plan?.dockWatch?.some(u=>u.firing);
+  if(mobilizeLead&&chosen.path.length&&planMove(cp,chosen.path.at(-1)))return;
   if(campaignSeat(cp.side)&&!hullUnderFire&&roll(17)>(storyBattle()&&plan?.profile?.mission?plan.profile.accuracy:campaignProfile().accuracy)){
     // Spend a turn repositioning or watching the dock; no free attacks or resources.
     if(chosen.path.length&&roll(31)<.65)planMove(cp,chosen.path[0]);else planGuard(cp);
@@ -7204,7 +7211,8 @@ function campaignOrders(interdict){
   if(!state.corps&&activeTroops(1).length<2)produceTrooper(1);
   // On the second mission, commit the last reserve once the library is empty.
   const lastReserve=!profile.mission&&profile.level===3&&!state.enemyLibrary.length&&state.enemyHand.length===1;
-  const planned=(profile.level===1&&state.round<4?0:profile.escorts)+Number(lastReserve||profile.level===10&&mode==='raid');
+  const planned=Math.max(state.corps&&storyBattle()?1:0,
+    (profile.level===1&&state.round<4?0:profile.escorts)+Number(lastReserve||profile.level===10&&mode==='raid'));
   // Near insolvency keep one intercepting squad in play and reserve a
   // recruit. Never limit an emergency screen or the finale's raid itself.
   const austere=storyBudget(1)?.overextended&&mode!=='defend'&&mode!=='raid';
