@@ -46,6 +46,6 @@ node --test tools/unity-v2/*.test.mjs
 
 도구가 원본 GLB와 지도, 폰트, Jint 및 의존 DLL을 구성하고 양쪽 전투 규칙 사본을 생성합니다. 폰트와 NuGet 파일은 고정된 SHA-256으로 검사합니다. `tools/unity-v2/reference.js`는 1.796 캠페인 규칙의 기준 사본입니다. 생성 시 분대 로직은 웹과 같은 `tools/lab/beta/trooper/core-runtime.js`로 교체합니다. 규칙을 바꾸면 두 실행 환경을 함께 다시 생성하고 참조 전투를 확인합니다. 제3자 라이선스는 `Assets/StreamingAssets/Notices`에 있습니다.
 
-## Windows 자동 빌드와 배포
+## macOS와 Windows 자동 빌드 및 배포
 
-개발 브랜치는 `unity-v2000`입니다. [CORIUM Link 사용법](https://github.com/parckchangyu/Corium-beta/tree/unity-v2000/tools/unity-v2/connector)을 참조하세요. 이 경로에서는 새 복사본에 한해 Unity Hub 기본 설치 위치의 6000.6.12f1과 6000.3.30f1을 차례로 탐색합니다. 버전 변환은 전용 작업 폴더에서 진행합니다. 현재 사용하는 Hub 로그인과 라이선스가 필요합니다. GitHub의 소스 검사 성공과 실제 Unity 빌드·베타 게시 성공은 별도 기록으로 나뉩니다.
+개발 브랜치는 `unity-v2000`입니다. [CORIUM Link 사용법](https://github.com/parckchangyu/Corium-beta/tree/unity-v2000/tools/unity-v2/connector)을 참조하세요. 맥은 Corium-Link-macOS.zip을 풀고 Corium-Link.command를 실행합니다. M 시리즈와 인텔 맥이 같은 실행 파일을 사용합니다. 윈도우는 Corium-Link.exe를 실행합니다. 이 경로에서는 새 복사본에 한해 Unity Hub 기본 설치 위치의 6000.6.12f1과 6000.3.30f1을 차례로 탐색합니다. 버전 변환은 전용 작업 폴더에서 진행합니다. 현재 사용하는 Hub 로그인과 라이선스가 필요합니다. GitHub의 소스 검사 성공과 실제 Unity 빌드·베타 게시 성공은 별도 기록으로 나뉩니다.
