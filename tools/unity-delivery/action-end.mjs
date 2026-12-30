@@ -60,7 +60,40 @@ function settlePredictions(){
   }
 }
 
+// A gather-only opener used to get thirty seconds of free mining. It gets
+// one tick now. Use a real first deployment, paid for out of the same hand
+// and balance as a human, before planning normal squad purchases.
+function campaignOpening(s){
+  if(s.includes('const mobilizeLead='))return s;
+  function edit(from,to){
+    if(s.split(from).length!==2)throw Error('Unexpected campaign planner: '+from);
+    s=s.replace(from,()=>to);
+  }
+  edit("const planned=(profile.level===1&&state.round<4?0:profile.escorts)+Number(lastReserve||profile.level===10&&mode==='raid');",
+    `const planned=Math.max(state.corps&&storyBattle()?1:0,
+    (profile.level===1&&state.round<4?0:profile.escorts)+Number(lastReserve||profile.level===10&&mode==='raid'));`);
+  // Only the lead takes initiative. Do not inspect opposing orders. Keep
+  // existing firing positions, carrier defence and normal accuracy rolls.
+  edit("const raid=plan?plan.mode==='raid':cp.side===1&&state.round>=3&&undefendedCampaignDock();",
+    `const mobilizeLead=cp.side===1&&state.corps&&storyBattle()&&!plan?.dockWatch&&
+    (state.round===1||state.time<=BATTLE_STEP+1e-8)&&
+    !state.captains.some(v=>v.live&&v.side===cp.side&&v.id<cp.id)&&
+    !carrierAim(cp,0,cp)&&![...opponents,...miners].some(v=>
+      basicAttackInRange(cp,v,range)&&basicAttackSight(cp,v));
+  const raid=mobilizeLead&&state.round>1||(plan?plan.mode==='raid':cp.side===1&&state.round>=3&&undefendedCampaignDock());`);
+  edit('      if(plan?.breakout&&opponents.length){',
+    '      if(mobilizeLead)score-=fieldSize()**2;\n      if(plan?.breakout&&opponents.length){');
+  edit('  if(campaignSeat(cp.side)&&!hullUnderFire&&roll(17)>',
+    '  if(mobilizeLead&&chosen.path.length&&planMove(cp,chosen.path.at(-1)))return;\n  if(campaignSeat(cp.side)&&!hullUnderFire&&roll(17)>');
+  return s;
+}
+
 export function actionEnd(s){
+  // Either opening hand must be playable without first earning mining income.
+  // Scenario-specific funding (including scripted exercises) still wins.
+  s=s.replace('const CFG={openingCorium:200,','const CFG={openingCorium:270,');
+  if(!s.includes('const CFG={openingCorium:270,'))throw Error('Unexpected starting balance');
+  s=campaignOpening(s);
   if(s.includes('function fieldActionsPending(){'))return s;
   function edit(from,to){
     if(s.split(from).length!==2)throw Error('Unexpected action clock: '+from);
