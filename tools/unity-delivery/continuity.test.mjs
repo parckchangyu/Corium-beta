@@ -35,11 +35,11 @@ test('100 uninterrupted cells preserve travel, phase and shared Unity/web coordi
   }
 });
 test('command stays planted, breathing is independent, pause and reduced motion are still',()=>{
-  const s={phase:'command',round:4,captains:[{side:0,deployment:3,id:'U06',curhp:12}],
+  const s={phase:'command',round:4,captains:[{side:0,deployment:3,id:'U06',curhp:12,awaitLaunch:true}],
     troops:[{side:0,serial:2,members:[{hp:11,index:0},{hp:11,index:1},{hp:0,index:2}]}]};
   const fixture=()=>[pose(),soldier(0),soldier(1),soldier(2)];
   const before=structuredClone(s);
-  pass(s,fixture(),4,0,false);
+  pass(s,fixture(),4,undefined,false);
   let rows;
   for(let j=1;j<=40;j++)rows=pass(s,fixture(),4,j/30,false);
   assert.deepEqual(before,s);
