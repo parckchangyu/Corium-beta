@@ -2008,6 +2008,241 @@
 })();
 
 ;
+// Only the visible field owns an arrival. An order can be confirmed in the
+// command phase, where battle seconds are stationary and entryAt is in the
+// past. Each live deployment gets a single presentation clock across ready.
+;globalThis.CoriumIngress=(()=>{
+  const books=new WeakMap();
+  const {cos,sin,PI,sqrt,min,max}=Math,rad=PI/180,TAU=2*PI;
+  const height=42*Math.SQRT2*sqrt(1-(23/42)**2);
+  const unitKey=u=>u.side+'/'+u.id+'/'+(u.deployment??u.serial);
+  const clamp=x=>min(1,max(0,x));
+  const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+  const craft={
+    union:       {touch:.81,open:.52,end:1.14,brace:.75,sound:'boarding',cue:.53,ink:'#69dfff',hot:'#e2fbff'},
+    black_comet: {touch:.76,open:.51,end:1.08,brace:.48,sound:'thrust',cue:.21,ink:'#ff7738',hot:'#fff4b4'},
+    astra:       {touch:.86,open:.16,end:.89, brace:.71,sound:'resonance',cue:.24,ink:'#54ecbc',hot:'#daffda'},
+    monarch:     {touch:.67,open:.64,end:1.00,brace:.58,sound:'docking',cue:.81,ink:'#f2af4e',hot:'#fff4cd'}
+  };
+
+  function travel(r,a,p){
+    const f=clamp(a/r.model.touch),arc=f===1?0:sin(PI*f),smooth=ease(f);
+    const angle=r.yaw*rad;
+    let lean=0,ahead=0;
+    p.x=r.x;p.y=r.y;p.lift=0;p.scale=1;p.roll=0;p.yaw=r.yaw;
+    switch(r.faction){
+      case 'union':{
+        // The winch crosses a little past the mark before the boots plant.
+        const brake=ease((f-.12)/.88);
+        p.lift=1.47*(1-brake)+.08*arc;
+        lean=-.19*arc;ahead=-.65*(1-smooth)+.10*sin(PI*f*1.8)*arc;
+        p.roll=8*sin(f*TAU)*arc;
+        break;
+      }
+      case 'black_comet':{
+        const flight=.80*ease(min(1,f*1.18))+.20*smooth;
+        p.x+=(r.origin.x-r.x)*(1-flight);p.y+=(r.origin.y-r.y)*(1-flight);
+        p.lift=.52*(1-smooth)+.88*arc;lean=.24*arc;
+        p.roll=13*sin(f*TAU-.6)*arc;
+        break;
+      }
+      case 'astra':
+        // Unfurl inside the 3D sepals, lift, then lower at full scale.
+        p.scale=max(.001,ease((f-.09)/.37));
+        p.lift=.34*ease(f/.52)*(1-ease((f-.52)/.48));
+        p.yaw-=25*(1-ease(f/.82));
+        break;
+      case 'monarch':
+        p.lift=2.12*(1-f**2.15);ahead=-.22*(1-smooth);
+        p.roll=-5*arc;
+        break;
+    }
+    p.x+=lean*cos(angle)+ahead*sin(angle);
+    p.y+=ahead*cos(angle)-lean*sin(angle);
+    return p;
+  }
+
+  function begin(view,time,air,reduced,env){
+    if(env?.preview||view.matchMode==='skill-demo')return;
+    let b=books.get(view);
+    if(!b||view.elapsed<b.elapsed||view.round<b.round||b.stage!==view.stageId)
+      books.set(view,b={units:new Map(),stage:view.stageId});
+    b.elapsed=view.elapsed;b.round=view.round;
+    for(const [id,r] of b.units)if(r.seen===false)b.units.delete(id);else r.seen=false;
+    return function sample(u,p,origin,yaw,faction){
+      if(u.hidden)return;
+      const id=unitKey(u);
+      let r=b.units.get(id);
+      if(!r){
+        const command=u.awaitLaunch===true;
+        // A newly revealed public seat need not disclose a purchase cost.
+        const revealed=view.matchMode==='friend'&&view.phase==='action';
+        const liveDrop=Number.isFinite(u.entryAt)&&time-u.entryAt>=-.05&&time-u.entryAt<.65&&
+          (revealed||Number.isFinite(u.deploymentCost)||u.waitingRound===view.round&&u.waitingRound!=null);
+        if(!craft[faction]||(!command&&!liveDrop))return;
+        r={model:craft[faction],faction,x:u.x,y:u.y,origin:{x:origin.x,y:origin.y},yaw,
+          age:0,air,wait:0,serial:p.serial,shown:false,landed:false};
+        b.units.set(id,r);
+      }
+      r.seen=true;
+      p.ingress=-1;
+      if(r.done)return r;
+      // Never delay combat, and never move an actor back to its launch cell.
+      if(reduced||view.winner!=null||u.stepAt!=null||u.impact||u.strike||u.windup||
+        u.boardAt!=null||u.x!==r.x||u.y!==r.y||view.castQueue?.some(q=>q?.unit===u)||
+        view.skillCues?.some(c=>c?.side===u.side&&c.caster===p.serial&&c.phase==='release')){
+        r.done=true;
+        return r;
+      }
+      const dt=view.pause||globalThis.document?.hidden?0:clamp(air-r.air);
+      r.air=air;
+      // A new GLB can finish streaming after a pointer-up. Keep the
+      // fittings closed briefly while it loads. A missing asset elsewhere
+      // on the board cannot strand an unrelated deployment in mid-air.
+      const child=globalThis.document?.getElementById?.('corium-match')?.contentWindow;
+      const loading=child?.coriumLoaded<child?.coriumExpected;
+      if(loading&&r.age<.18&&r.wait<1.3)r.wait+=dt;
+      else if(!child||r.shown)r.age+=dt;
+      const a=r.age,m=r.model,f=clamp(a/m.touch),after=a-m.touch;
+      if(after>.62){r.done=true;return r}
+      if(after>.36)return r;
+      // These are fractions of the original hand-authored deploy score,
+      // not offsets added to individual bones. Hold the brace at contact.
+      const brace=m.brace;
+      p.ingress=max(.0001,brace*f+(1-brace)*ease(after/.36));
+      p.shellRelease=clamp((a-m.open)/(m.end-m.open));
+      travel(r,a,p);
+      p.contact=p.scale*(1-.8*clamp(p.lift/.8));
+      return r;
+    };
+  }
+  function owns(view,u){return !!u&&!!books.get(view)?.units.has(unitKey(u))}
+  function hud(view,u){
+    const r=books.get(view)?.units.get(unitKey(u));
+    if(r)return r.done?1:ease((r.age-r.model.touch-.03)/.17);
+  }
+
+  // These are projected particles only. The unit, its equipment, the
+  // carrier and every moving part of the transport remain native meshes.
+  function mist(g,x,y,size,color,alpha){
+    if(!(size>0&&alpha>0))return;
+    g.globalAlpha=alpha;
+    const plume=g.createRadialGradient(x,y,0,x,y,size);
+    plume.addColorStop(0,color);plume.addColorStop(1,color+'00');
+    g.fillStyle=plume;g.fillRect(x-size,y-size,size*2,size*2);
+  }
+  function dash(g,x,y,u,v,width,color,alpha){
+    g.globalAlpha=alpha;g.strokeStyle=color;g.lineWidth=width;
+    g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();
+  }
+  // Project the two nozzles from the same port/starboard pivots and
+  // launch path as the native model. The trails survive an orbit change.
+  function engine(e,r,x,y,side,age){
+    const p=travel(r,max(0,age),{}),a=p.yaw*rad,m=r.model;
+    const k=clamp((age-m.open)/(m.end-m.open));
+    const open=ease(k/.68),away=ease((k-.32)/.68),size=1-ease((k-.48)/.52);
+    const crane=r.faction==='union';
+    const dx=side*(crane?.13+.32*open+.13*size:.28+.34*open);
+    const dz=crane?-.08-.45*away-.08*size:-.10-.58*away;
+    const lift=crane?.85+.76*away-.2*size:.45+.08*open+.35*away-.30*size;
+    const q=e.point(p.x+cos(a)*dx+sin(a)*dz,p.y-sin(a)*dx+cos(a)*dz);
+    return {x:(q.x-x)/e.scale,y:(q.y-y)/e.scale-height*(p.lift+lift)};
+  }
+  function thrusters(g,e,r,x,y){
+    const a=r.age,{end,hot,ink}=r.model,crane=r.faction==='union';
+    const intensity=(1-ease((a-end+.24)/.21))*(.88+.12*sin(a*58));
+    if(intensity<=0)return;
+    for(const side of [-1,1]){
+      const p=engine(e,r,x,y,side,a);
+      let tail=p;
+      for(let i=1;i<=5;i++){
+        const s=i*.2,prev=engine(e,r,x,y,side,a-s*(crane?.08:.135));
+        prev.y+=s*(crane?23:15);
+        dash(g,tail.x,tail.y,prev.x,prev.y,7-5*s,ink,.60*intensity*(1-s));
+        if(i<3)dash(g,tail.x,tail.y,prev.x,prev.y,3.6-4*s,hot,.95*intensity);
+        tail=prev;
+      }
+      mist(g,p.x,p.y+2,9,ink,.59*intensity);
+      dash(g,p.x,p.y,p.x,p.y+2,3,hot,intensity);
+    }
+  }
+  function petals(g,r){
+    const k=clamp(r.age/.99),glow=ease(k/.3)*(1-ease((k-.63)/.37));
+    for(let j=0;j<14;j++){
+      const f=(j*.379+k*.7)%1,a=j*2.4+k*3.7;
+      const ring=14+7*sin(PI*f);
+      const x=ring*cos(a),y=-f*46+ring*.43*sin(a);
+      dash(g,x,y,x-sin(a)*3,y-2.4,2,j%3?r.model.ink:r.model.hot,glow*sin(PI*f));
+    }
+    mist(g,0,-2,22,r.model.ink,glow*.55);
+  }
+  function descent(g,r,p){
+    const t=clamp(r.age/r.model.touch),f=1-ease((t-.81)/.19);
+    for(let j=0;j<7;j++){
+      const x=sin(j*2.37)*15,y=-height*p.lift-18+cos(j*3.73)*6;
+      const d=(10+15*t)*(.72+.28*sin(r.age*37+j));
+      dash(g,x,y-5,x+2,y-5-d,j%2?2:1.2,j%3?'#ffe3a0':'#bb9aff',.78*f*t);
+    }
+  }
+
+  function impact(g,e,r,d){
+    // Dust picks up a little of the local ground colour. Use a fixed seed
+    // per deployment, ballistic grit and fast horizontal dissipation.
+    const dirt=['#e0c28d','#af8e76','#92b281','#9d8290'][Math.floor((e.stage-1)/5)]||'#c3ab95';
+    const strength=r.faction==='monarch'?1.17:r.faction==='astra'?.77:1;
+    const n=e.low?10:15,m=r.model;
+    const shock=clamp(d/.33),ring=6+32*(1-(1-shock)**3)*strength;
+    g.globalAlpha=.8*(1-shock)**2;g.strokeStyle=m.hot;g.lineWidth=2.6-2*shock;
+    g.beginPath();g.ellipse(0,0,ring,ring*.54,0,0,PI);g.stroke();
+    mist(g,0,-3,25,m.ink,.68*(1-shock)**3);
+    for(let j=0;j<n;j++){
+      const a=j*2.4+r.serial*.317;
+      const t=clamp(d/(.4+.21*(.5+.5*sin(j*3.79))));
+      const radius=(6+(1-(1-t)**3)*(18+8*sin(j*7.2))*strength);
+      const x=cos(a)*radius,y=sin(a)*radius*.55,fade=(1-t)**1.7;
+      if(!(j%2))mist(g,x,y-7*t,7+10*t,dirt,.72*fade);
+      const lift=(9+3*cos(j*8.3))*4*t*(1-t);
+      dash(g,x,y-lift,x+cos(a)*3,y-lift+2*t-1,j%3?1.5:2.3,j%4?m.hot:m.ink,fade);
+    }
+  }
+
+  function draw(g,e,view,i){
+    const book=books.get(view);
+    if(!book?.units.size||e.reduced)return;
+    for(const u of view.captains){
+      const r=book.units.get(unitKey(u));
+      if(!r||r.done||!u.live||u.hidden||!r.seen)continue;
+      const p=i.poses.find(p=>p.member===-1&&p.serial===r.serial&&p.side===u.side&&p.id===u.id);
+      if(!p)continue;
+      r.shown=true;
+      const {x,y}=e.point(r.x,r.y),d=r.age-r.model.touch;
+      if(d>=0&&!r.landed){
+        r.landed=true;
+        if(typeof audio==='function')audio('landing',u);
+      }
+      if(r.age>=r.model.cue&&!r.sounded){
+        r.sounded=true;
+        if(typeof audio==='function')audio(r.model.sound,u);
+      }
+      g.save();
+      g.translate(x,y);g.scale(e.scale,e.scale);
+      g.lineCap='round';
+      if(d<0){
+        const weight=ease(1+d/r.model.touch);
+        g.globalAlpha=.10+.27*weight;g.fillStyle='#25252d';
+        g.beginPath();g.ellipse(0,0,16-5*weight,8-2*weight,0,0,TAU);g.fill();
+        if(r.faction==='monarch')descent(g,r,p);
+      }
+      if(r.faction==='union'||r.faction==='black_comet')thrusters(g,e,r,x,y);
+      else if(r.faction==='astra')petals(g,r);
+      if(d>=0)impact(g,e,r,d);
+      g.restore();
+    }
+  }
+  return {begin,owns,hud,draw};
+})();
+
+;
 // Only the root in board coordinates crosses the frame boundary. Unity
 // samples its own skeletons and motion banks. Never read a queued command,
 // private target, or the other seat's intended destination for facing.
@@ -2077,6 +2312,7 @@
     const prior=before&&time>=before.time&&(view.round??0)>=before.round?before:null;
     const dt=prior?Math.max(0,plan?air-prior.air:time-prior.time):0;
     const rows=[],next=new Map(),ports=[];
+    const ingress=globalThis.CoriumIngress?.begin(view,time,air,reduced,environment);
     function add(u,exit){
       if(!valid(u)||!u.id||!exit&&u.live===false)return;
       const id=u.side+'/'+u.id,last=prior?.actors.get(id);
@@ -2093,17 +2329,18 @@
       const p={side:u.side,id:u.id,serial,member:-1,x:pos.x,y:pos.y,
         yaw:prev?.yaw??outbound,lift:0,roll:0,scale:0,contact:1};
       const state={serial,origin,entry:u.entryAt,yaw:p.yaw};
+      if(!exit)ingress?.(u,p,origin,outbound,faction);
       if(exit==='death'){
         p.contact=1-ease((finish-.87)/.33);
       }else if(exit){
         depart(p,port,finish,u.recalledAt===u.boardAt?'astra':faction,reduced);
         p.contact=p.scale;
-      }else if(!plan&&!u.awaitLaunch&&landing>=0&&landing<.58&&u.stepAt==null&&!u.strike&&!u.impact){
+      }else if(!p.ingress&&!plan&&!u.awaitLaunch&&landing>=0&&landing<.58&&u.stepAt==null&&!u.strike&&!u.impact){
         p.yaw=outbound;
         if(reduced)p.scale=1;
         else arrive(p,origin,landing,faction);
         p.contact=p.scale;
-      }else{
+      }else if(!(p.ingress>0)){
         // A committed attack takes the aim exactly on contact. Before
         // that, interpolate from one latched angle across the plant.
         const strike=u.strike,wind=u.windup,ago=age(strike);
@@ -2270,6 +2507,7 @@
       const bar={x:pt.x-width/2,y:top,width,height};
       const body={left:pt.x-15*scale,right:pt.x+15*scale,top:top+height+1,bottom:foot+3*scale};
       i.hud.set(u,{bar,body,rect:body,x:pt.x,headY:body.top+5*scale,headRadius:5*scale,icons});
+      if(u.id&&pos.ingress)i.hud.get(u).ingressAlpha=globalThis.CoriumIngress?.hud(view,u);
       if(u.id)continue;
       // Native member transforms own gait, recoil, death, and support.
       // Only the projected squad formation is needed for HUD selection.
@@ -2318,6 +2556,7 @@
         const mode=e.gridMode==='targeting'?'targeting':view.phase==='action'?'action':'idle';
         window.CoriumStraightGrid(g,e,{mode,outer:.23,inner:mode==='targeting'?.14:.042});
       }
+      if(!e.preview&&!showcase)globalThis.CoriumIngress?.draw(g,e,view,i);
       globalThis.CoriumSkillFX?.draw(g,e,view,t,shots,i);
       if(!e.preview&&!showcase)globalThis.CoriumSquadInspector?.frame(i,e,view,g);
       return g;
@@ -2396,7 +2635,7 @@
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='63f1e229989a6869ce';
+  const activeBuild='aaffbdb4c7a43f7f7e';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have
@@ -2513,6 +2752,75 @@
     pic.src='terrain-'+name+'.webp?rev='+activeBuild;
     const low=globalThis.CORIUM_VIEW?.quality==='low'||!!globalThis.navigator?.connection?.saveData;
     return {pic,stage,low,deadline:performance.now()+14000,air:0,contacts:CoriumContactField()};
+  }
+  // Three short-range pools of indirect light. Sample only public, confirmed
+  // events; follow the same time and projectile delay as the foreground FX.
+  // Each lamp is [x,z,1/r^2,gain,red,green,blue,rim fraction].
+  function surfaceLamps(terrain,view,e,time,poses){
+    if(!terrain)return;
+    const dst=terrain.lamps??=new Float32Array(24);
+    dst.fill(0);
+    if(e.reduced||terrain.low||globalThis.CORIUM_VIEW?.particles===false)return;
+    const clock=globalThis.CoriumEffects?.forScene(view);
+    const age=c=>clock?clock.age(c,time):time-c.at;
+    const limit=3;
+    function spot(p,r,intensity,tone,wave){
+      if(!p||p.hidden||!Number.isFinite(p.x)||!Number.isFinite(p.y)||!(intensity>.009&&intensity<=1))return;
+      const x=p.x-4.5,z=p.y-4.5;
+      if(Math.abs(x)>5.5||Math.abs(z)>5.5)return;
+      let place=0,weak=Infinity;
+      for(let i=0;i<limit;i++){
+        const k=8*i;
+        if(dst[k+3]&&(dst[k]-x)**2+(dst[k+1]-z)**2<.0625){
+          if(dst[k+3]>=intensity)return;
+          place=k;break;
+        }
+        if(dst[k+3]<weak){weak=dst[k+3];place=k}
+      }
+      if(dst[place+3]>=intensity)return;
+      dst[place]=x;dst[place+1]=z;dst[place+2]=1/(r*r);dst[place+3]=intensity;
+      dst[place+4]=(tone>>16)/255;dst[place+5]=((tone>>8)&255)/255;
+      dst[place+6]=(tone&255)/255;dst[place+7]=wave;
+    }
+    function house(v){return v==='U'?0x61dcff:v==='B'?0xff6834:v==='A'?0x86ff98:0xffc056}
+    for(const cue of view.skillCues||[]){
+      if(!cue||cue.hidden||!/^P[UBAM]\d\d$/.test(cue.id)||!['release','impact'].includes(cue.phase))continue;
+      const t=age(cue)/.448;
+      if(!(t>=0&&t<1))continue;
+      const tone=cue.glyph==='heal'?0x62ffb0:house(cue.id[1]);
+      const spread=1-(1-t)**3;
+      spot(cue,.88+.86*spread,.68*(1-t)**1.54,tone,spread);
+      if(cue.points?.length)for(const pt of cue.points)spot(pt,.75+.46*spread,.37*(1-t)**2,tone,spread);
+    }
+    const contact=(hit,u,fallback,elapsed)=>{
+      if(!hit||u.hidden||hit.loss===0||!(hit.loss>0||hit.amount>0||hit.protected)||hit.result==='miss'||hit.result==='evade')return;
+      const spec=globalThis.CoriumChoreography?.[hit.weaponId];
+      const take=spec?globalThis.CoriumAttackPose?.(hit.weaponId,hit.serial,hit.stroke||0):0;
+      const kind=spec?.kinds?.[take]||spec?.kind;
+      const t=elapsed-(kind==='lob'?.065:kind==='bow'||kind==='spell'?.045:0);
+      const big=hit.result==='predicted',metal=hit.result==='blocked'||hit.result==='intercept';
+      const q=t/(big?.355:metal?.264:.20);
+      if(!(q>=0&&q<1))return;
+      const where=Number.isFinite(hit.x)&&Number.isFinite(hit.y)?hit:Number.isFinite(fallback.x)?fallback:u;
+      spot(where,(big?1.04:metal?.8:.64)*(.76+.48*q),
+        (big?.56:metal?.28:hit.result==='graze'?.111:.257)*(1-q)**2,
+        big?0xff6743:metal?0x74eaff:0xffc56e,0);
+    };
+    if(view.damageCues?.size&&view.damageCues.entries)for(const [u,c] of view.damageCues){
+      if(!u||u.hidden||!c)continue;
+      const elapsed=age(c);
+      if(!(elapsed>=0&&elapsed<.46))continue;
+      if(c.contacts)for(const key in c.contacts)contact(c.contacts[key],u,c,elapsed);
+      else contact(u.impact?.at===c.at?u.impact:c,u,c,elapsed);
+    }
+    for(const group of [view.captains,view.troops])if(group)for(const u of group){
+      if(!u||u.hidden||!u.impact||view.damageCues?.has?.(u)||u.impact.at<(u.entryAt??0))continue;
+      contact(u.impact,u,u,age(u.impact));
+    }
+    for(const p of poses||[])if(p?.member===-1&&p.ingress>0&&p.shellRelease>=0&&p.shellRelease<1){
+      const t=p.shellRelease,h=Math.max(0,p.lift||0);
+      spot(p,.77+.47*t,.44*(1-t)/(1+5*h*h),house(p.id?.[0]),t);
+    }
   }
   // The dock and grid are floor paint. Upload only the two PUBLIC occupied
   // sites, local selection mode and a four-bit mask of legal home cells.
@@ -2703,6 +3011,7 @@
       // Never sample queued orders or destination ghosts. Only the body
       // transforms about to be displayed and the currently surviving cover.
       deckPaint(terrain,view,e);
+      surfaceLamps(terrain,view,e,time,camera.poses);
       terrain?.contacts.update(i.contacts,view.obstacles,view.mines);
       const child=frame.contentWindow;
       if(child.coriumStageFailed)return fallback();

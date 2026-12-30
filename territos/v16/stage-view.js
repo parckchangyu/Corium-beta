@@ -307,7 +307,7 @@ function createFieldSignals(landing){
       const left=Math.min(w*.105,compact?63:96),right=compact?13:25;
       const fit=Math.max(.10,Math.min((w-left-right)/844,(h-top-bottom)/514));
       const x=w*.5+(left-right)*.30,y=(top+h-bottom)*.5-fit*7;
-      return {x,y,wideX:x,wideY:y,scale:fit/1.10,defaultZoom:1.10,introZoom:.94};
+      return {x,y,wideX:x,wideY:y,scale:fit/1.10,defaultZoom:1.14,introZoom:.96};
     }
     if(showcase){
       const compact=h<530, left=w*(compact ? .33 : .35);
@@ -614,6 +614,12 @@ function predictionBrackets(g,e,tile){
   // The native actor provides a projected animated silhouette and one shared
   // layout for health, commander status, and feedback. No legacy sprite offset.
   function drawNativeUnitHud(g,u,h,time,trooper,e){
+    if(Number.isFinite(h.ingressAlpha)){
+      if(h.ingressAlpha<=0)return;
+      g.save();g.globalAlpha*=h.ingressAlpha;
+      try{paintDeployedHud(g,u,h,time,trooper,e)}finally{g.restore()}
+      return;
+    }
     // Keep the pack's climb and summoning circle clear for a fraction
     // of a second. Real damage, targeting and selection stay readable.
     if(!trooper&&!e.reduced&&!e.preview&&u.live!==false&&u.curhp>=u.hp&&

@@ -4361,7 +4361,7 @@ function advanceMotionCues(){
     pending.splice(i,1);
     const u=e.unit;
     if(e.kind==='boarding'&&!state.boarders.includes(u))continue;
-    if(e.kind==='landing'&&(!u.live||u.stepAt!=null||u.impact||u.strike))continue;
+    if(e.kind==='landing'&&(globalThis.CoriumIngress?.owns(state,u)||!u.live||u.stepAt!=null||u.impact||u.strike))continue;
     if(e.kind==='step'&&(u.id?!u.live||u.locomotion?.at!==e.stepAt:u.hp<=0))continue;
     audio(e.kind,u||border(state.site[e.side??0])[1]);
     if(e.effect)vfx(e.effect,u.x,u.y,e.side);

@@ -335,6 +335,27 @@ const FieldSound = (() => {
   };
   for(const [type,recipe] of Object.entries(pairs))dress('weapon/'+type,...recipe);
 })();
+  function treadSurface(kind,original,actor){
+  const stage=typeof state==='undefined'?null:state?.stageId;
+  if(!original||!Number.isInteger(stage)||stage<1||stage>20||globalThis.CORIUM_SKILL_PREVIEW)return original;
+  const region=Math.floor((stage-1)/5);
+  if(kind==='step'){
+    const incoming=actor?.locomotion?.entry;
+    const stride=actor?.locomotion?.at??actor?.stepAt??0;
+    const alternate=Math.floor(stride*13+(actor?.side||0))%2===0;
+    const key=['cloth','rock','leaves','plate'][region];
+    const pitch=[.948,1.38,1.315,.93][region]*(alternate?1.034:.971);
+    const gain=[1.12,.83,.96,.98][region]*(incoming?1.07:1.);
+    return [key,pitch,original[2]*gain,...original.slice(3)];
+  }
+  if(kind==='departure'||kind==='thrust'){
+    const tail=['sweep','links','leaves','rumble'][region];
+    const close=kind==='departure';
+    return [original[0],original[1],original[2],tail,close?1.09:.854,
+      close?.086:.054,close?.068:.133];
+  }
+  return original;
+}
   function fieldRecipe(kind,actor){
     if(kind==='sinking'&&typeof state!=='undefined'&&state?.winner!=null&&state.winner!==2){
       const dead=state.carrierHP?.findIndex(hp=>hp<=0);
@@ -721,10 +742,12 @@ function laneMix(voices,at,sp,kind,rank){
     }).then(data=>{
       manifest=validateManifest(data);
       // Decode the two short switches before the first live phase change.
-      for(const name of ['phaseUp','phaseDown']){
+      for(const name of ['phaseUp','phaseDown','deposit','docking']){
         const item=manifest.cues[name]?.main;
         if(item)customSource(item.asset);
       }
+      const strike=manifest.cues['read/impact']?.accent;
+      if(strike)customSource(strike.asset);
       return manifest;
     })
       .catch(error=>{manifestFailedAt=now();console.warn('[CORIUM optional SFX]',error);return null}).finally(()=>{manifestLoading=null});
@@ -1037,7 +1060,7 @@ function weight303(fresh,kind,unit,clock,gear){
     const nextStep=walking&&actor.locomotion?.entry&&actor.deployment===lastStep?.deployment&&actor.stepAt>lastStep.at;
     const gap=squadHit?.115:workGap[kind]??(kind==='step'?(nextStep?.09:.26):kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045);
     if(battle&&keys.some(key=>at-(last.get(key)??-Infinity)<gap)){dropped++;return false}
-    const field=fieldBank?.state()==='loaded'?fieldRecipe(kind,actor):null;
+    const field=fieldBank?.state()==='loaded'?treadSurface(kind,fieldRecipe(kind,actor),actor):null;
     if(kind.startsWith('field/')&&!field)return false;
     let source=field?fieldBank:makeBank(),clip=field?fieldSprite(field[0]):sampleName(mix?.[0]||kind,kind);
     if(!clip){
@@ -1132,7 +1155,7 @@ function weight303(fresh,kind,unit,clock,gear){
       if(!item&&!fallbackLayer)return;
       // Warm an override now; only play it if ready at the actual scheduled cue.
       if(item)warm.push(item.asset);
-      const delay=item?.delayMs??fallbackLayer.delay;
+      const delay=item?item.delayMs+(kind==='read/impact'?travel:0):fallbackLayer.delay;
       voice.pending++;
       const timer=setTimeout(()=>{
         voice.timers.delete(timer);voice.pending--;

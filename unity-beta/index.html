@@ -4,19 +4,18 @@
 <meta name="corium-stage" content="1">
 <meta name="corium-native" content="1">
 <meta name="corium-actors" content="1">
-<meta name="theme-color" content="#091725"><title>CORIUM · 2.004</title>
+<meta name="theme-color" content="#091725"><title>CORIUM · 2.005</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#08111a;color:#eee;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 90%,#153549 0%,transparent 65%),linear-gradient(140deg,#07111a,#101d2b 60%,#050e14)}strong{font-size:clamp(32px,6vw,68px);letter-spacing:.26em;padding-left:.26em;text-shadow:0 1px 1px #000,0 0 24px #75ccf522}progress{width:100%;height:5px;accent-color:#59cce9}small{color:#a1cfe4;letter-spacing:.2em;margin:1rem 0}</style></head>
-<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.004</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
-<script src="battle.js?rev=63f1e229989a6869ce"></script><script src="r-22013cc2c5f874f454abe2d1236e45cf41cc4a42-52853306164/Build/Build-Web.loader.js"></script>
+<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.005</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
+<script src="battle.js?rev=aaffbdb4c7a43f7f7e"></script><script src="r-22013cc2c5f874f454abe2d1236e45cf41cc4a42-52853306164/Build/Build-Web.loader.js"></script>
 <script data-unified-boot>
-// BattlePixels groups 2x2 texels at 920 lines. Stay on the sharp side of
-// that transition on phones. The camera and hit tests stay in CSS pixels.
+// BattlePixels now keeps every texel. Scale continuously by framebuffer
+// area while all finger, camera and HUD coordinates remain in CSS pixels.
 function coriumStageRatio(w,h,dpr,low){
   const native=Math.max(1,dpr||1);
   if(!(w>0&&h>0))return Math.min(native,1.5);
-  if(h>=920)return Math.min(native,1.5);
   const area=low?960000:1860000;
-  return Math.min(native,low?1.5:2.25,Math.max(1,Math.min(912/h,Math.sqrt(area/(w*h)))));
+  return Math.min(native,low?1.5:2.25,Math.max(1,Math.sqrt(area/(w*h))));
 }
 (()=>{
   // The first standalone Unity player used separate local victories. Keep its
@@ -24,7 +23,7 @@ function coriumStageRatio(w,h,dpr,low){
   let ok=false;
   try{
     ok=parent!==window&&parent.origin===location.origin&&
-      new URLSearchParams(location.search).get('stage')==='63f1e229989a6869ce'&&
+      new URLSearchParams(location.search).get('stage')==='aaffbdb4c7a43f7f7e'&&
       parent.CoriumAttachStage?.(window)===true;
   }catch{}
   if(!ok){
@@ -88,6 +87,340 @@ function coriumStageRatio(w,h,dpr,low){
   c.addEventListener('webglcontextlost',()=>{if(!quitting)window.coriumStageFailed=1});
   window.addEventListener('error',()=>{window.coriumStageFailed=1});
 })();
+
+// CORIUM terrain material. The Unity height mesh, the painted district bed
+// and the flat pick datum each have their own coordinates. Keep the rock
+// strata and the growing surfaces in the former, cut the tile lips on the
+// latter, and leave marks, occupation and the shadow map to the native pass.
+function coriumBiomeSurface(stage,low=false){
+  const mission=Math.max(0,Math.min(19,(stage|0)-1));
+  const district=Math.floor(mission/5);
+  const seed=((mission%5)*3.741+1.317).toFixed(3);
+  // Match the sun elevation/azimuth pairs from FieldClimate.SetClimate.
+  // Resolve this per stage at link time, never in the fragment loop.
+  const [elevation,azimuth]=[
+    [49,46],[55,48],[62,53],[51,55],[40,60],
+    [52,49],[59,46],[65,42],[45,37],[39,40],
+    [58,44],[60,39],[54,55],[47,61],[42,52],
+    [57,44],[51,54],[59,48],[50,46],[42,39]
+  ][mission].map(n=>n*Math.PI/180);
+  const power=1.64*Math.cos(elevation);
+  const sunlight=[Math.sin(azimuth),Math.cos(azimuth)].map(f=>(f*power).toFixed(4)).join(',');
+  const coast=`
+  // A tide-cut shelf lined in chalk. Thin, firm sand at low tide, long
+  // olive blades on the sheltered side and salt pools at the water's edge.
+  float grass=smoothstep(-.058,.085,raw.g-raw.r)
+      *smoothstep(.042,.215,raw.g-raw.b);
+  float shore=smoothstep(.022,.17,raw.b-raw.r);
+  float tuft=vapour(vec2(s.x*13.8+3.1*curl,21.7*s.y+5.*curve));
+  float stroke=${low?'tuft':'vapour(vec2(s.x*7.6+2.5*curve,36.6*s.y+4.*curl))'};
+  float dune=smoothstep(.23,.78,.43*curve+.43*pick.y+.23*grit);
+  ${low?'':'detail+=fine*reliefOf(.29*pocket+.228*grit+.106*tuft+grass*.094*stroke,grid);'}
+  float salt=smoothstep(.23,.83,.42*grit+.41*(1.-grass)+.25*corner+.13*curl);
+  float pool=knot*smoothstep(.51,.84,cseed.z)*smoothstep(1.93,4.26,limit);
+  float chalk=.16+.47*salt+.33*dune;
+  float cut=min(edge-.009-.04*pool,.67*(.81+.145*corner-.16*pool-along));
+  cut+=.054*(grit-.52)+.041*(tuft-.5)+.038*relief+.029*(stroke-.46)*grass;
+  float rise=.021+.065*chalk+.044*pool;
+  float seat=cut-rise*nearSide;
+  float toe=1.-smoothstep(-.007-aa,.013+aa,cut);
+  float wall=smoothstep(-aa,aa,cut+.013)*(1.-smoothstep(-aa,aa,seat));
+  float lip=ledge(seat,.015,.012,aa);
+  float shadow=1.-smoothstep(.005,.082,seat);
+  float warmth=clamp((broad-.26)*1.26+.24*(curve-.5)+.18*(pick.x-.5),0.,1.);
+  vec3 turf=mix(vec3(.078,.338,.294),vec3(.751,.756,.296),warmth);
+  turf=mix(turf,raw*vec3(.754,.968,.928)+vec3(.014,.041,.105),.38);
+  vec3 shell=mix(vec3(.424,.416,.376),vec3(.891,.822,.661),smoothstep(.324,.847,broad));
+  shell=mix(shell,raw*vec3(.964,.986,1.12),.36);
+  vec3 top=mix(shell,turf,grass);
+  top+=vec3(.123,.096,.051)*(.1+tuft*.61+.39*stroke-.54)*grass;
+  top=mix(top,raw,.84*max(shore,smoothstep(.03,.21,raw.b-raw.g)));
+  vec3 bank=mix(vec3(.168,.272,.201),shell*.68,salt);
+  bank=mix(bank,mix(vec3(.035,.29,.311),vec3(.236,.732,.666),grit+.09*sin(19.*cut+t*1.8)),pool);
+  top*=1.-shadow*(.06+.13*dune);
+  top=mix(top,bank,toe*(.23+.28*dune+.45*pool));
+  float stain=smoothstep(-.046,.01,seat);
+  top=mix(top,shell*(.42+.18*key+.34*stain),wall*chalk);
+  top+=vec3(.192,.152,.083)*ledge(seat,-.029,.006,aa)*chalk*wall;
+  float grassLip=grass*ledge(seat,.062,.048,aa);
+  top+=vec3(.198,.194,.076)*grassLip*(.31+stroke-.38*tuft)*(.51+.54*key);
+  top+=vec3(.208,.185,.132)*lip*(.46+.62*key)*chalk;
+  top+=vec3(.111,.133,.048)*grass*smoothstep(.65,.87,stroke)*dune;
+  top+=vec3(.191,.199,.138)*pool*ledge(cut,-.033,.011,aa);
+  top+=vec3(.082,.085,.038)*(pick.x-.5)*(.42+.58*dune);
+  // Small bands of polished shingle collect where the sand gives way.
+  vec2 beach=(joinUV+.32*(cseed.xy-.5))*vec2(1.,1.64);
+  float debris=min(length(beach)-.057,length(beach-vec2(.085,-.082))-.026);
+  float pebbles=(1.-grass)*smoothstep(.31,.76,cseed.x+grit*.17);
+  float dome=1.-smoothstep(-.006,.008+aa,debris);
+  top*=1.-.56*pebbles*(1.-smoothstep(.0,.047+aa,debris));
+  top=mix(top,mix(vec3(.408,.348,.272),vec3(.991,.917,.747),smoothstep(-.03,.015,beach.y-.55*beach.x+.027*grit)),dome*pebbles);
+  top+=vec3(.116,.145,.121)*wear*(stroke*stroke*stroke*stroke)*grass*fine;
+  // Wind combs the turf into short clumps. The tips taper and cast a
+  // soft-edged crease on the next row without animating the tile shape.
+  ${low?'':`vec2 comb=vec2(7.1*s.x,9.43*s.y)+vec2(1.12*curve,.63*curl);
+  vec2 blade=fract(comb)-.5;
+  float frond=blade.y-.21*blade.x+.13*blade.x*blade.x;
+  float spread=max(0.,.13-.74*blade.x*blade.x);
+  float tuftMask=smoothstep(.33,.86,tuft*.66+.45*grit)*grass*fine;
+  float leafAA=aa*4.;
+  float trace=1.-smoothstep(.023,.089+leafAA,abs(frond)-spread);
+  top+=vec3(.156,.192,.027)*trace*spread*7.*tuftMask*smoothstep(-.08,.16,frond);
+  top*=1.-trace*.19*tuftMask*(1.-smoothstep(-.18,.04,frond));`}
+  // Anchor a few tiny ivory flowers to the sheltered corners.
+  vec2 bloom=joinUV-.319*(cseed.zx-.5);
+  float petal=min(length(bloom),min(length(bloom-vec2(.068,-.034)),length(bloom+.067)));
+  float lightBud=(1.-smoothstep(.011,.029+aa,petal))*smoothstep(.66,.89,cseed.z)*grass;
+  top=mix(top,mix(vec3(.83,.512,.194),vec3(.992,.98,.793),smoothstep(.003,.016,petal)),lightBud);
+  top+=weather*.32+vec3(.702,.85,.642)*detail;
+  `;
+  const quarry=`
+  // Bedding planes continue across the run. A vein of oxidized copper is
+  // visible only where the broken sandstone has sheared clear of it.
+  float layer=s.y+.25*sin(1.8*s.x+3.3*curve)+.38*(curl-.49)+.125*(grit-.5);
+  float flake=vapour(vec2(2.35*s.x,16.*layer));
+  float split=${low?'curl':'vapour(vec2(3.8*s.x+2.8*curve,9.4*layer))'};
+  float band=abs(fract(.22*layer+.176*curve+.132*operation)-.5);
+  // Expose intermittent, split facets of a buried blue-green lode.
+  // The narrow oxidised seam weathers more quickly than its host rock.
+  float mineral=.14*grit+.52*curve+.2*split+.26*flake;
+  float oxide=(1.-smoothstep(.021,.094,band))*smoothstep(.37,.86,mineral);
+  float seam=ledge(band,.014+.017*flake,.006+.004*grit,aa*.46)*smoothstep(.4,.82,mineral);
+  float inclusion=smoothstep(.27,.79,.22*grit+.63*split+.23*pick.z);
+  oxide*=.43+.57*inclusion;
+  ${low?'':'detail+=fine*reliefOf(.29*pocket+.229*grit+.128*flake+.152*split,grid);'}
+  float sand=smoothstep(.4,.69,.32*pick.z+.23*curl+.55*broad);
+  float chip=.42*gap.x+.87*gap.y-.146*(1.-corner);
+  float ledgeWidth=.705*(.755+.217*corner-along);
+  float notch=max(0.,.28-abs(local.y-.12+pick.x*.28)-gap.x*1.76);
+  vec2 diagonal=mix(local.yx,local.xy,step(.51,pick.z));
+  float fault=diagonal.y+diagonal.x*(.25+pick.y*.47)+.097*grit-.311;
+  float splitDepth=smoothstep(.46,.77,pick.x)*smoothstep(.115,.376,along);
+  float shear=abs(fault)*.86;
+  float fragment=.51*splitDepth*smoothstep(.035,.126,fault);
+  float cut=min(edge-.011-.266*notch*pick.y,min(ledgeWidth,chip));
+  cut-=.256*splitDepth*max(0.,.133-shear);
+  cut+=.048*(grit-.432)+.016*(flake-.34)+.037*relief;
+  float exposed=smoothstep(.22,.81,.69*curve+.27*pick.x+.19*grit);
+  float rise=.052+.076*exposed-.054*fragment;
+  float seat=cut-rise*nearSide;
+  float shade=1.-smoothstep(-.026,.096,seat);
+  float sole=1.-smoothstep(-.014-aa,.013+aa,cut);
+  float wall=smoothstep(-aa,aa,cut+.013)*(1.-smoothstep(-aa,aa,seat));
+  float cap=ledge(seat,.021,.014,aa);
+  vec3 clay=mix(vec3(.408,.219,.208),vec3(.89,.647,.379),smoothstep(.32,.89,broad));
+  vec3 top=mix(clay,raw*vec3(.928,.951,1.054),.53);
+  top+=vec3(.168,.127,.072)*(pick.z-.438);
+  top+=vec3(.096,.061,.051)*(.69*flake+.31*split-.49);
+  vec3 shale=mix(vec3(.201,.193,.225),vec3(.432,.423,.365),sand);
+  top=mix(top,shale,oxide*.84);
+  top*=1.-.26*oxide;
+  top=mix(top,vec3(.136,.452,.397)+vec3(.146,.189,.216)*flake,.81*oxide*seam);
+  top+=vec3(.091,.217,.224)*oxide*ledge(band,.023,.006,aa*.53)*smoothstep(.52,.78,grit+.29*split);
+  // The two sides of a split break at different levels. Put an iron
+  // shadow in the gap and pick out the exposed upper edge in sunlight.
+  float breakage=(1.-smoothstep(.003,.031+aa,shear))*splitDepth;
+  top*=1.-.21*fragment-.466*breakage;
+  top+=vec3(.25,.162,.113)*ledge(fault,-.038,.008,aa)*splitDepth;
+  top+=vec3(.221,.126,.063)*oxide*seam*wear;
+  float striation=ledge(abs(flake-.52),.22,.047,aa*4.)*smoothstep(.49,.772,split+.19*grit);
+  top+=vec3(.092,.063,.047)*striation*(1.-.83*oxide)*fine;
+  top*=1.-(.087+.121*exposed)*shade;
+  top=mix(top,vec3(.313,.173,.163)+vec3(.113,.078,.05)*flake,sole*(.32+.49*exposed));
+  float stepLight=.28*flake+.17*split+.17*key+.44*smoothstep(-.068,.009,seat);
+  vec3 sideFace=mix(vec3(.222,.092,.097),vec3(.617,.294,.167),stepLight);
+  top=mix(top,sideFace,wall*(.57+.41*exposed));
+  top+=vec3(.343,.253,.177)*cap*(.52+.51*key)*(.48+.52*exposed);
+  top+=vec3(.236,.131,.083)*wall*ledge(seat,-.046+.023*flake,.008,aa)*(.27+.73*solid);
+  top+=weather*.36+vec3(.901,.791,.631)*detail;
+  `;
+  const grove=`
+  // Rounded moss cushions. Damp corners become quiet hollows where the
+  // neighbouring roots meet. The same pool is shared by four tiles.
+  float spill=sin(1.18*s.x+.41*s.y+.31*operation)+.41*sin(1.91*s.y+2.5*curve);
+  float pool=smoothstep(.41,1.11,.843*mix(.32,cseed.y,knot)+.36*spill+.29*curve);
+  vec2 pad=abs(local)+vec2(.016);
+  float radius=.099+.167*corner+.233*pool;
+  vec2 hump=max(vec2(0.),pad-.5+radius);
+  float fern=vapour(vec2(9.8*s.x+2.3*curl,12.*s.y+1.7*curve));
+  float moss=smoothstep(.18,.71,.31*fern+.47*curve+.38*pick.x);
+  ${low?'':'detail+=fine*reliefOf(.275*pocket+.248*grit+.27*fern,grid);'}
+  float cut=min(edge+.003,radius-length(hump))-.049*pool;
+  cut+=.087*(grit-.47)+.053*(curl-.5)+.022*relief+.044*(fern-.48);
+  float seat=cut-nearSide*(.029+.049*moss);
+  float bank=1.-smoothstep(-.032,.09,seat);
+  float cap=ledge(seat,.043,.029,aa);
+  float depth=1.-smoothstep(-.052-aa,.007+aa,cut);
+  vec3 shade=mix(vec3(.063,.185,.201),vec3(.121,.396,.217),smoothstep(.16,.573,broad));
+  float sunny=smoothstep(.442,.793,.73*broad+.22*haze+.158*fern);
+  vec3 cushion=mix(shade,vec3(.616,.733,.233),sunny);
+  vec3 top=mix(cushion,raw*vec3(.518,.849,.737)+vec3(.028,.042,.097),.36);
+  top*=.889+.182*pick.z+.116*(moss-.49);
+  float ripple=sin(8.1*s.y+4.5*fern+1.87*t+sin(5.3*s.x+.71*t));
+  vec3 water=mix(vec3(.043,.231,.273),vec3(.066,.721,.711),.31+.19*ripple+.29*fern);
+  top=mix(top,vec3(.042,.122,.124),bank*(.28+.39*moss));
+  float wet=pool*(.39*bank+.61*depth);
+  float runner=ledge(cut,.021+.019*curl,.012,aa)*smoothstep(.41,.86,grit+.26*fern);
+  float hollow=ledge(cut,-.052+.033*grit,.016,aa);
+  water*=1.+.16*hollow-.11*fern;
+  top=mix(top,vec3(.304,.261,.136)+.103*fern,runner*bank*.65);
+  top+=vec3(.157,.161,.096)*runner*cap;
+  top+=vec3(.073,.15,.043)*ledge(seat,.082,.036,aa)*(.29+.72*fern)*moss;
+  top=mix(top,water,wet);
+  top+=vec3(.156,.194,.067)*cap*(.43+.57*key)*moss;
+  float glint=ledge(cut,-.039,.009,aa)*pool*smoothstep(.41,.87,ripple);
+  top+=vec3(.149,.372,.372)*glint;
+  top=mix(top,raw,.82*smoothstep(.009,.21,raw.b-raw.g));
+  top+=weather*.31+vec3(.72,.851,.641)*detail;
+  // Fern rosettes grow at the join, below the unit and effect layer.
+  vec2 sprig=joinUV+(cseed.xz-.5)*.333;
+  vec2 axis=cseed.yz-vec2(.4142,.5311);
+  axis*=inversesqrt(max(.0001,dot(axis,axis)));
+  vec2 leaflet=vec2(dot(sprig,axis),dot(sprig,vec2(-axis.y,axis.x)));
+  float leafLength=.094+.122*corner;
+  float stem=dot(leaflet,leaflet);
+  float undergrowth=smoothstep(.51,.88,cseed.x+.179*curl);
+  float footprint=(1.-smoothstep(.34,1.64,stem/(leafLength*leafLength)))*undergrowth;
+  // Vary age, spread and orientation inside each whorl. Fold the three
+  // petals into a common frame for the central vein and the shaded plane.
+  vec2 other=mat2(-.23,.973,-.973,-.23)*leaflet;
+  vec2 third=mat2(-.713,-.701,.701,-.713)*leaflet;
+  vec2 leaf=leaflet.x>other.x?leaflet:other;
+  float age=leaflet.x>other.x?.873:1.264+.32*cseed.z;
+  age=leaf.x>third.x?age:1.04+.603*cseed.y;
+  leaf=leaf.x>third.x?leaf:third;
+  vec2 spine=leaf*age/leafLength;
+  float width=(.162+.182*cseed.y)*max(0.,1.-4.*(spine.x-.51)*(spine.x-.51));
+  float folded=spine.y-.124*spine.x*spine.x;
+  float foliage=1.-smoothstep(-.01,.014+aa,(abs(folded)-width)*leafLength);
+  float underside=smoothstep(-.021,.043,folded);
+  float sun=.059+.25*underside+.31*spine.x+.28*grit+.18*wear+.163*cseed.y;
+  sun=mix(sun,sun*.62,wet);
+  vec3 pigment=mix(vec3(.052,.286,.203),vec3(.622,.834,.279),sun);
+  top*=1.-.47*footprint;
+  top=mix(top,pigment,foliage*footprint);
+  top+=vec3(.115,.128,.061)*foliage*footprint*ledge(folded*leafLength,.0,.006,aa)*fine;
+  float bud=footprint*smoothstep(.43,.84,cseed.y)*(1.-smoothstep(.013,.041+aa,length(leaflet)));
+  top=mix(top,mix(vec3(.893,.353,.414),vec3(.998,.841,.651),smoothstep(-.024,.023,sprig.y)),bud);
+  `;
+  const core=`
+  // Broken columns of volcanic glass. The rock stays still. Heat and
+  // reflected fire move in the exposed crack, never across its rim.
+  float pressure=smoothstep(.27,.76,.59*curve+.31*curl+.2*grit);
+  float strip=vapour(vec2(13.8*s.x+1.25*curl,5.51*s.y+2.12*curve));
+  vec2 cleave=mix(local.xy,local.yx,step(.5,pick.z));
+  float fault=cleave.x-cleave.y*(.23+pick.x*.54)-.067-.145*curl+.051*(strip-.53);
+  float split=abs(fault);
+  float scar=(1.-smoothstep(.004,.018+aa,split))*smoothstep(.07,.48,abs(cleave.y));
+  ${low?'':'detail+=fine*reliefOf(.241*pocket+.179*grit+.069*strip,grid);'}
+  float gapCut=.719*(.749+.214*corner-along);
+  float fracture=.056*(grit-.51)+.046*(curl-.53)+.028*relief+.026*(strip-.49);
+  float cornerCut=.86*gap.x+.52*gap.y-.111*(1.-corner);
+  float cut=min(edge-.005-.016*pressure,min(gapCut,cornerCut))+fracture-.052*scar;
+  float seat=cut-nearSide*(.047+.052*pick.z);
+  float socket=1.-smoothstep(-.014-aa,.01+aa,cut);
+  float rimLight=ledge(seat,.021,.014,aa);
+  float shatter=ledge(fault,-.029,.009,aa);
+  float facet=smoothstep(.54,.709,along+.094*curl);
+  float basalt=max(.0,fract(.51*cleave.y+.22*strip+.41*curl+.06)-.71);
+  float face=smoothstep(.021,.081,basalt)*solid;
+  float flank=smoothstep(-aa,aa,cut+.013)*(1.-smoothstep(-aa,aa,seat));
+  vec3 slate=mix(vec3(.153,.156,.236),vec3(.566,.528,.566),smoothstep(.233,.672,broad));
+  vec3 top=mix(slate,raw*vec3(.871,.919,1.026),.481);
+  top+=vec3(.126,.094,.132)*(pick.y-.453);
+  top+=vec3(.112,.101,.155)*facet*key;
+  top+=vec3(.088,.071,.102)*(strip-.5);
+  top+=vec3(.062,.073,.091)*face*(.24+.43*wear+.26*solid);
+  top*=1.-.409*(1.-smoothstep(-.008,.095,seat))-.31*scar;
+  vec3 ember=vec3(.98,.267,.018);
+  vec3 fissure=vec3(.067,.031,.083);
+  float current=sin(s.y*1.8+curl+1.19*t);
+  // Geothermal currents take the path of least resistance. At a joint
+  // one fracture takes the extra flow and its cross seam cools to glass.
+  float vent=smoothstep(.58,.97,pressure*.44+.54*curl+.42*grit-.19);
+  float pull=smoothstep(.25,.68,curve+.21*(strip-.5));
+  float stream=mix(1.-pull,pull,smoothstep(-.08,.08,gap.y-gap.x));
+  float heat=vent*(.82+.263*current+.17*grit)*(.47+.69*stream);
+  heat*=1.-.58*knot*smoothstep(.12,.78,corner);
+  // Cooling fractures bridge the gaps on a larger scale than one cell.
+  float currentLine=s.y-.372*s.x+.148*grit+.062*strip+.427*curl+.621*curve+.13*operation;
+  float lava=abs(fract(.33*currentLine)-.5);
+  float tongue=(1.-smoothstep(.001,.01+aa*.38,lava))*smoothstep(.371,.84,pressure+.23*grit);
+  float fractureLight=(1.-smoothstep(.012,.032,lava))*tongue;
+  top*=1.-.31*tongue;
+  top+=vec3(.473,.126,.049)*fractureLight*(.3+.88*vent);
+  top+=vec3(.389,.144,.032)*ledge(lava,.01,.004,.41*aa)*tongue*fine;
+  top=mix(top,fissure,socket*.788);
+  top=mix(top,vec3(.063,.067,.148)+vec3(.115,.083,.102)*strip,flank*.61);
+  top+=vec3(.241,.172,.115)*flank*ledge(seat,-.037,.009,aa)*(heat+.36*solid);
+  top+=vec3(.143,.142,.179)*rimLight*(.56+.82*key)*(.34+.66*solid);
+  top+=vec3(.14,.116,.137)*shatter*pressure*smoothstep(.07,.48,abs(cleave.y));
+  top+=ember*heat*(.66*socket+.41*rimLight+.75*scar+.052);
+  top+=vec3(.85,.478,.072)*socket*smoothstep(.63,.99,heat);
+  top+=vec3(.24,.047,.016)*smoothstep(.0,.89,heat)*(1.-smoothstep(.02,.22,cut));
+  top=mix(top,land,smoothstep(.032,.29,raw.r-raw.b));
+  top+=weather*.34+vec3(.862,.845,1.)*detail;
+  `;
+  return `
+float ledge(float d,float centre,float halfWidth,float softness){
+  return 1.-smoothstep(halfWidth-softness,halfWidth+softness,abs(d-centre));
+}
+vec3 terrainSeed(vec2 site){
+  vec3 k=fract(site.xyx*vec3(.1223,.1079,.1687));
+  k+=dot(k,k.yzx+19.19);
+  return fract((k.xxy+k.yzz)*k.zyx);
+}
+// Differentiate only continuous height fields. The inverse grid Jacobian
+// keeps highlights tied to the district sun at any camera zoom or bearing.
+${low?'':`float reliefOf(float height,vec2 grid){
+  vec2 dx=dFdx(grid),dy=dFdy(grid);
+  float det=dx.x*dy.y-dx.y*dy.x;
+  vec2 slope=dFdx(height)*vec2(dy.y,-dy.x)+dFdy(height)*vec2(-dx.y,dx.x);
+  vec2 axis=vec2(${sunlight})*vec2(1.,-1.);
+  return clamp(dot(slope,axis)*sign(det)*.032/max(.000001,abs(det)),-.105,.097);
+}`}
+vec3 districtStone(vec2 p,vec3 land,float wear,float relief,float t,float haze,vec2 uv,vec3 raw){
+  const float operation=${seed};
+  vec2 grid=vs_TEXCOORD4.xy;
+  vec2 extent=abs(grid);
+  float limit=max(extent.x,extent.y);
+  vec2 cell=floor(grid);
+  vec2 local=fract(grid)-.5;
+  vec2 gap=.5-abs(local);
+  float along=abs(local.x)+abs(local.y);
+  float edge=min(gap.x,gap.y);
+  vec3 pick=terrainSeed(cell+operation);
+  vec3 cseed=terrainSeed(floor(grid+.5)+operation*1.3);
+  // Share the same erosion seed on each side of a corner. Carry it only
+  // as far as the shoulder so there is no discontinuity down a tile.
+  vec2 joinUV=fract(grid+.5)-.5;
+  float knot=1.-smoothstep(.18,.465,max(gap.x,gap.y));
+  float corner=mix(.51,cseed.x,knot);
+  vec2 side=mix(vec2(0.,sign(local.y)),vec2(-sign(local.x),0.),smoothstep(-.068,.068,gap.y-gap.x));
+  float key=dot(side,vec2(${sunlight}));
+  float nearSide=max(0.,dot(side*vec2(-1.,1.),_Bearing.zw));
+  float aa=clamp(max(fwidth(grid.x),fwidth(grid.y))*.48,.003,.031);
+  // As the camera pulls back, roll off only subpixel grain. Chips,
+  // stratification and major colour changes stay in place.
+  float fine=1.-.63*smoothstep(.009,.028,aa);
+  vec2 place=(uv-.5)*15.;
+  vec2 s=mat2(.862,.507,-.507,.862)*place;
+  float curve=vapour(s*vec2(.58,.72)+operation);
+  float curl=vapour(s*vec2(1.48,2.2)+vec2(.67*curve,operation));
+  float grit=vapour(s*vec2(6.7,7.84)+vec2(curl,curve));
+  float solid=smoothstep(.19,.7,.55*grit+.41*curl+.12*pick.z);
+  const vec3 luma=vec3(.239,.657,.104);
+  float broad=dot(textureLod(coriumBed,uv,3.35).rgb,luma);
+  float value=dot(raw,luma);
+  float pocket=clamp(value-broad,-.146,.137);
+  float grain=${low?'pocket*.52':'clamp(value-dot(textureLod(coriumBed,uv,1.55).rgb,luma),-.12,.12)'};
+  float detail=${low?'.52*pocket+.48*grain+.38*relief':'.43*pocket+.41*grain+.23*relief'};
+  vec3 weather=clamp(land-raw,vec3(-.184),vec3(.183));
+  ${[coast,quarry,grove,core][district]}
+  float shelf=1.-smoothstep(4.82,5.3,max(limit,max(abs(p.x),abs(p.y))));
+  return mix(land,clamp(top,.023,.969),shelf);
+}`;
+}
 
 // Vertex and fragment edits apply only to the approved Unity materials.
 // The tenth cell still ends at 5. Only extend the last strip of sand, so
@@ -172,8 +505,20 @@ function coriumGroundSource(source,stage=1,low=false){
   return coriumMineInlay(source).replace('void main()',`uniform mediump sampler2D coriumBed;
 uniform mediump sampler2D coriumContact;
 uniform highp float coriumAir;
-uniform highp vec2 coriumOre[3];
+// Reuse the three existing light locations. On WebGL the Unity
+// reflection table has no slots for six additional active vectors.
+// Per lamp, col 0 is a mine, col 1 a temporary source, col 2 its colour.
+uniform highp mat4 coriumOre[3];
 uniform highp vec4 coriumDeck;
+vec3 tileReflection(vec2 p,vec4 sourcePoint,vec4 hue,float grit){
+  vec2 delta=p-sourcePoint.xy;
+  float d2=dot(delta,delta)*sourcePoint.z;
+  float falloff=max(0.,1.-d2);
+  float emission=falloff*falloff;
+  float annulus=abs(d2-hue.w*hue.w);
+  emission+=.21*(1.-smoothstep(.0,.21,annulus))*smoothstep(.01,.29,hue.w);
+  return hue.rgb*(emission*sourcePoint.w*(.97+1.46*grit));
+}
 // The grid projection is the same height-compensated plane used by Unity's
 // selection stamp. Scene depth now occludes the entire marking, including
 // when three adjacent miners, a crystal and a banner overlap on screen.
@@ -186,12 +531,26 @@ vec3 tacticalPaint(vec3 land,vec2 grid){
   vec2 local=abs(fract(cell)-.5);
   vec2 dist=(.5-local)/pix;
   float d=min(dist.x,dist.y);
-  float width=clamp(.012/max(pix.x,pix.y),.6,1.45);
+  // Fine inlaid course with a material-specific joint at the crossings.
+  // Never draw an independent floating outline over a foot or an occluder.
+  float aim=step(2.5,coriumDeck.z);
+  float battle=step(1.5,coriumDeck.z)*(1.-aim);
+  float width=clamp((.010+.004*aim)/max(pix.x,pix.y),.54,1.45);
   float line=1.-smoothstep(.01,width+.49,d);
   float rim=min((5.-edge.x)/pix.x,(5.-edge.y)/pix.y);
-  float opacity=coriumDeck.z>2.5?.23:coriumDeck.z>1.5?.135:.177;
-  vec3 ink=_Region>2.5?vec3(.91,.82,.72):vec3(.064,.085,.104);
-  land=mix(land,ink,max(.32*(1.-smoothstep(.06,1.58,rim)),line*opacity));
+  float opacity=.157+.166*aim-.081*battle;
+  vec3 ink=_Region>2.5?vec3(.88,.68,.58):_Region>1.5?vec3(.031,.187,.133):
+    _Region>.5?vec3(.243,.084,.052):vec3(.071,.152,.158);
+  vec3 lip=_Region>2.5?vec3(1.,.51,.195):_Region>1.5?vec3(.758,.967,.553):
+    _Region>.5?vec3(1.,.757,.365):vec3(.928,.884,.657);
+  vec2 joint=.5-local;
+  float jointSize=_Region>2.5?max(joint.x,joint.y)+.414*min(joint.x,joint.y):
+    _Region>1.5?length(joint*vec2(1.,1.33)):_Region>.5?max(joint.x,joint.y):joint.x+joint.y;
+  float corner=1.-smoothstep(.018,.047+max(pix.x,pix.y),jointSize);
+  float slot=max(smoothstep(.30,.433,local.x),smoothstep(.30,.433,local.y));
+  float endCap=max(.5+.5*aim,.71+.29*slot);
+  land=mix(land,ink,max(.32*(1.-smoothstep(.06,1.58,rim)),line*opacity*endCap));
+  land=mix(land,lip,corner*(.24+.46*aim-.14*battle));
   if(limit<4.||min(edge.x,edge.y)>=2.)return land;
   bool row=edge.y>=4.;
   float berth=row?(grid.y>0.?1.:3.):(grid.x>0.?2.:4.);
@@ -205,7 +564,10 @@ vec3 tacticalPaint(vec3 land,vec2 grid){
   float rail=1.-smoothstep(.014,.018+pix.x,abs(limit-4.864));
   float end=smoothstep(.22,.41,min(local.x,local.y));
   float cleat=(1.-smoothstep(.017,.029+pix.x,abs(max(local.x,local.y)-.415)))*end;
-  float border=max(cleat,rail*.45);
+  // Recesses along the rail repeat at the four legal landing bays.
+  float notch=1.-smoothstep(.044,.071+pix.x,abs(fract(lane)-.5));
+  float chase=1.-smoothstep(.003,.007+pix.x,abs(limit-4.914));
+  float border=max(cleat,max(rail*.57,chase*.5*notch));
   float wash=available?.25:focus?.115:.037;
   float trim=available?.94:focus?.73:.55;
   float edgeInk=available?.80:focus?.45:.10;
@@ -223,122 +585,7 @@ float vapour(vec2 v){
   f=f*f*(3.-2.*f);
   return mix(mix(seed.x,seed.y,f.x),mix(seed.z,seed.w,f.x),f.y);
 }
-// The face of a slab is cut in field coordinates. Only the material is
-// displaced. Grid, depth, pick rays and the highlight pass stay planar.
-vec3 districtStone(vec2 p,vec3 land,float wear,float relief,float t,float haze){
-  vec2 a=abs(p);
-  float r=max(a.x,a.y);
-  vec2 cell=floor(p),v=fract(p)-.5,q=abs(v);
-  float pick=vapour(cell*2.+.31);
-  float grit=vapour(p*3.1+1.9);
-  float damp=vapour(p*1.27-3.1);
-  float randEdge=.029*(grit-.42)+.024*(wear-.42)+.011*relief;
-  float hewn=.819+.095*pick+.073*wear;
-  float cut=min(.5-max(q.x,q.y),.706*(hewn-q.x-q.y))+randEdge;
-  float aa=clamp(fwidth(p.x)+fwidth(p.y),.006,.061);
-  float joint=1.-smoothstep(.003,.003+aa*.55,cut);
-  float bevel=smoothstep(.006,.016+aa*.23,cut)*(1.-smoothstep(.022,.05+aa*.35,cut));
-  float edgeLight=q.x>q.y?(-v.x*1.75):(v.y*1.88);
-  float rough=clamp(.47*wear+.3*grit+.36*damp-.075,.0,1.);
-  float light=.76+.14*pick+.22*rough+.09*haze+relief*.53;
-  float curb=smoothstep(4.64,4.84,r)*(1.-smoothstep(5.02,5.24,r));
-  float d=length(p);
-  vec2 sector=vec2(max(a.x,a.y),min(a.x,a.y));
-  float diag=abs(sector.x-sector.y)*.7071;
-  float axis=min(diag,sector.y);
-  float vein=vapour(p*vec2(1.12,3.55)+vec2(6.,.6))+.24*relief;
-  float broken=smoothstep(.27,.57,grit*.4+damp*.45+.28*wear);
-  vec3 stone;
-  vec3 metal;
-  float fill,trim,signal;
-  if(_Region<.5){
-    // Sea-worn limestone causeways, salt-edged masonry and inlaid brass.
-    float strand=sin(1.7*p.y+.61*p.x+1.2*damp);
-    float pier=1.-smoothstep(.64,1.57,abs(diag-.28+.17*strand));
-    float shelf=1.-smoothstep(1.5,2.08,d);
-    float lane=smoothstep(3.93,4.86,r);
-    fill=clamp(.95*pier+shelf+.74*lane+.46*pick+.35*grit-.58,.0,1.);
-    fill=mix(fill,1.,curb);
-    vec3 pale=mix(vec3(.49,.54,.47),vec3(.84,.763,.562),.26+.44*pick+.25*strand);
-    stone=mix(pale,vec3(.27,.422,.381),.53*smoothstep(.36,.78,damp+.27*vein));
-    stone=mix(stone,land,.22+.16*grit);
-    land*=vec3(.85,.96,.934)*(.866+.216*rough);
-    land+=vec3(.075,.046,.006)*max(.0,strand)*grit;
-    metal=vec3(.955,.735,.367);
-    trim=min(abs(d-1.81),abs(d-1.665));
-    trim=min(trim,abs(r-4.81));
-    trim=min(trim,max(abs(d-1.48)-.21,abs(axis-.53*(1.71-d))));
-    signal=smoothstep(.82,1.,pick)*curb;
-  }else if(_Region<1.5){
-    // Veined iron flagstone with recessed brass survey rails.
-    float strata=sin(5.2*p.x-2.3*p.y+grit*.81+sin(2.3*p.y)+2.1*damp);
-    float rail=abs(min(abs(a.x-3.),abs(a.y-3.))-.115);
-    float quarry=smoothstep(1.82,2.96,r);
-    fill=clamp(.19+.44*pick+.4*quarry+.51*rough-.24*grit,.0,.94);
-    stone=mix(vec3(.412,.234,.218),vec3(.86,.577,.311),.26+.45*pick+.27*damp);
-    stone+=vec3(.08,.078,.057)*strata*vein;
-    stone=mix(stone,land,.26);
-    land*=vec3(.962,.876,.897);
-    metal=vec3(1.,.759,.327);
-    trim=min(rail,abs(r-4.85));
-    trim=min(trim,max(abs(sector.x+sector.y-2.3)*.71,sector.x-1.83));
-    signal=(1.-smoothstep(.012,.063,abs(vein-.46)))*smoothstep(.64,.96,grit)*quarry;
-  }else if(_Region<2.5){
-    // A submerged garden with greenstones and light in the water joints.
-    float pond=smoothstep(.4,.835,damp+.11*sin(3.*d))*(.45+.55*wear);
-    float path=1.-smoothstep(.14,.96,abs(d-2.72+.25*sin(p.x*.97+p.y*.8)));
-    fill=clamp(.65*path+.47*pick+.46*pond+.36*grit-.36+curb*.31,.0,.93);
-    stone=mix(vec3(.164,.335,.314),vec3(.555,.659,.408),.23+.43*pick+.21*grit);
-    stone=mix(stone,land,.15+.24*rough);
-    land=mix(land*vec3(.78,.957,.956),vec3(.108,.42,.389)+land*.33,pond*.8);
-    metal=vec3(.577,.915,.635);
-    float petal=abs(length(vec2(sector.x-1.51,sector.y))-.99);
-    trim=min(petal,abs(d-2.55));
-    trim=min(trim,abs(r-4.81));
-    signal=pond*(.51+.26*sin(3.5*p.x-2.4*p.y+1.52*t));
-  }else{
-    // Segmented volcanic plates expose light from below at broken joints.
-    float radial=abs(d-2.56);
-    float spur=min(abs(diag-.31),abs(sector.y-.31));
-    float seam=smoothstep(.36,.86,.53*grit+.47*wear+.22*vein);
-    fill=clamp(.75+.24*pick+.09*wear-.32*seam,.0,.96);
-    stone=mix(vec3(.177,.157,.238),vec3(.412,.338,.472),pick*.61+.36*rough);
-    stone=mix(stone,land,.29);
-    land*=vec3(.95,.88,.92);
-    metal=vec3(1.,.406,.125);
-    trim=min(abs(radial-.081),abs(r-4.82));
-    trim=min(trim,max(spur,d-2.38));
-    signal=seam*(.67+.26*sin(4.6*d+grit*1.7-1.4*t));
-  }
-  float exposure=smoothstep(.21,.63,rough+.09*pick+.14*curb);
-  float amount=_Region<.5?.854:_Region<1.5?.684:_Region<2.5?.87:.94;
-  fill*=amount*mix(.38,1.,exposure);
-  vec3 ground=mix(land,stone*light,fill);
-  float lip=max(fill,.18+.24*pick);
-  ground*=1.-joint*(.04+.34*lip)*(.41+.59*broken);
-  ground*=1.-(.02+.067*lip)*(1.-smoothstep(.014,.085,cut));
-  float crack=abs(vein+.12*grit+.07*sin(p.x*8.+.2*p.y)-.596);
-  float split=(1.-smoothstep(.002,.023,crack))*smoothstep(.52,.84,grit)*fill;
-  ground*=1.-split*.53;
-  ground+=lip*bevel*(.04+.115*edgeLight)*vec3(.98,.938,.81);
-  float score=1.-smoothstep(.007,.02+aa*.67,trim);
-  float socket=1.-smoothstep(.029,.05+aa*.4,trim);
-  float face=(1.-joint)*(.16+.69*broken)*(.45+.5*exposure);
-  ground=mix(ground,ground*vec3(.35,.33,.37),face*socket*.55);
-  ground=mix(ground,metal*(.78+.27*grit),face*score*.81);
-  vec3 coreLight=_Region<.5?vec3(.086,.634,.652):_Region<1.5?vec3(.125,.575,.551):
-    _Region<2.5?vec3(.13,.567,.362):vec3(.966,.216,.02);
-  ground+=coreLight*signal*(joint+.2*bevel);
-  ground+=score*signal*metal*.18;
-  if(_Region>2.5)ground+=vec3(.91,.223,.041)*split*(.62+.38*sin(t*.95+p.x));
-  // Rounded and chipped corner plugs catch light on exposed paving.
-  vec2 bolt=q-vec2(.403);
-  float rivet=length(bolt);
-  float rimStud=(1.-smoothstep(.027,.055,rivet))*fill*smoothstep(.61,.86,pick);
-  ground=mix(ground,mix(metal,vec3(.076,.10,.107),smoothstep(.014,.035,rivet)),rimStud);
-  ground+=vec3(.15,.133,.084)*max(.0,relief+.1)*broken;
-  return mix(land,ground,1.-smoothstep(5.02,5.36,r));
-}
+${coriumBiomeSurface(stage,low)}
 void main()`).replace(light,`
     vec2 p=vs_TEXCOORD1.xy;
     vec2 face=${basis};
@@ -355,6 +602,7 @@ void main()`).replace(light,`
     vec2 farPoint=face+horizon*warp;
     vec2 paintUV=1.-abs(mod(farPoint/${span}+.5,2.)-1.);
     vec3 bed=texture(coriumBed,paintUV,-.54).rgb;
+    vec3 rawBed=bed;
     vec2 lightUV=vec2(face.x-.48*face.y,face.y+.36*face.x);
     float cloud=vapour(.49*lightUV+vec2(.073*t,-.024*t));
     float filigree=vapour(lightUV*vec2(1.57,.62)+vec2(.081*t,.077*t));
@@ -418,10 +666,10 @@ void main()`).replace(light,`
     vec3 detail=${low?'nearEdge':'bed-texture(coriumBed,paintUV+px,-.41).rgb'};
     bed+=clamp(detail,vec3(-.059),vec3(.046))*.46;
     bed+=relief*vec3(.263,.225,.167);
-    if(rim<5.4)bed=districtStone(p,bed,filigree,relief,t,haze);
+    if(rim<5.4)bed=districtStone(p,bed,filigree,relief,t,haze,paintUV,rawBed);
     // The glow is cast by the three actual deposits. It remains coherent
     // across cell boundaries and does not tint selection and order marks.
-    float dist2=min(.64*oreDist(p-coriumOre[0]),min(oreDist(p-coriumOre[1]),oreDist(p-coriumOre[2])));
+    float dist2=min(.64*oreDist(p-coriumOre[0][0].xy),min(oreDist(p-coriumOre[1][0].xy),oreDist(p-coriumOre[2][0].xy)));
     float glow=1.-smoothstep(.02,.96,dist2);
     float bounce=glow*glow*(.91+.09*sin(2.17*t+.58*face.y));
     bed=mix(bed,vec3(.295,.119,.486)+bed*.55,bounce*.83);
@@ -458,6 +706,12 @@ void main()`).replace(light,`
     // in shade, with a warmer reflected edge over the magma.
     float occlusion=texture(coriumContact,p*.0625+.5).r;
     vec3 shade=_Region>2.5?vec3(.37,.48,.46):vec3(.49,.455,.369);
+    if(coriumOre[0][1].w>.001){
+      vec3 glow=tileReflection(p,coriumOre[0][1],coriumOre[0][2],relief);
+      if(coriumOre[1][1].w>.001)glow+=tileReflection(p,coriumOre[1][1],coriumOre[1][2],relief);
+      if(coriumOre[2][1].w>.001)glow+=tileReflection(p,coriumOre[2][1],coriumOre[2][2],relief);
+      ${diffuse}+=min(glow,vec3(.62))*(vec3(1.)-.63*${diffuse});
+    }
     ${diffuse}=tacticalPaint(${diffuse},vs_TEXCOORD4.xy);
     ${diffuse}*=1.-shade*occlusion;
     `+light);
@@ -515,7 +769,12 @@ function coriumGroundMaterial(canvas,source){
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
           gl.generateMipmap(gl.TEXTURE_2D);
           gl.useProgram(program);gl.uniform1i(key,slot);
-          gl.uniform2fv(gl.getUniformLocation(program,'coriumOre[0]'),coriumMineLights(source.mines));
+          const flash=gl.getUniformLocation(program,'coriumOre[0]');
+          const params=new Float32Array(48),ore=coriumMineLights(source.mines);
+          for(let j=0;j<3;j++){
+            params[j*16]=ore[j*2];params[j*16+1]=ore[j*2+1];
+          }
+          gl.uniformMatrix4fv(flash,false,params);
           const contacts=source.contacts,contactKey=gl.getUniformLocation(program,'coriumContact');
           gl.activeTexture(gl.TEXTURE0+contactSlot);
           if(!contacts||!contactKey||gl.getParameter(gl.TEXTURE_BINDING_2D))throw Error('Contact layout');
@@ -529,8 +788,17 @@ function coriumGroundMaterial(canvas,source){
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
           gl.uniform1i(contactKey,contactSlot);
           const deck=gl.getUniformLocation(program,'coriumDeck');
+          const lit=new Float32Array(24);
           const prior=new Float32Array(4);
           const paint=()=>{
+            if(source.lamps&&flash!=null){
+              for(let j=0;j<lit.length;j++){
+                if(lit[j]===source.lamps[j])continue;
+                lit.set(source.lamps);
+                for(let k=0;k<3;k++)for(let n=0;n<8;n++)params[k*16+4+n]=lit[k*8+n];
+                gl.uniformMatrix4fv(flash,false,params);break;
+              }
+            }
             const value=source.deck;
             if(!value||deck==null||prior[0]===value[0]&&prior[1]===value[1]&&prior[2]===value[2]&&prior[3]===value[3])return;
             gl.uniform4fv(deck,value);
@@ -590,8 +858,8 @@ const statusLine=document.querySelector('p');
 if(!window.CoriumStage){}else if(!window.CoriumGame||typeof createUnityInstance!=='function'){window.coriumStageFailed=1;statusLine.textContent='게임 파일을 읽을 수 없습니다. 연결 상태를 확인해 주세요.'}
 else createUnityInstance(document.querySelector('canvas'),{
   dataUrl:'r-22013cc2c5f874f454abe2d1236e45cf41cc4a42-52853306164/Build/Build-Web.data',frameworkUrl:'r-22013cc2c5f874f454abe2d1236e45cf41cc4a42-52853306164/Build/Build-Web.framework.js',
-  codeUrl:'r-22013cc2c5f874f454abe2d1236e45cf41cc4a42-52853306164/Build/Build-Web.wasm',streamingAssetsUrl:'art-02943b10ab5e',
-  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.004',devicePixelRatio:window.CoriumFieldRatio()
+  codeUrl:'r-22013cc2c5f874f454abe2d1236e45cf41cc4a42-52853306164/Build/Build-Web.wasm',streamingAssetsUrl:'art-fd7cdf2b42f7',
+  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.005',devicePixelRatio:window.CoriumFieldRatio()
 },p=>document.querySelector('progress').value=p).then(window.CoriumStageStarted)
 .catch(()=>{window.coriumStageFailed=1});
 </script></body></html>

@@ -1,8 +1,8 @@
 {
-  "version": "2.004",
-  "release": "63f1e229989a6869ce",
-  "delivery": "e53f7ab7acea140d0190ebe00d28995224b7a3e9",
-  "art": "art-02943b10ab5e",
+  "version": "2.005",
+  "release": "aaffbdb4c7a43f7f7e",
+  "delivery": "f95b234e20826bc35a4d1885c4625bbf57ecb346",
+  "art": "art-fd7cdf2b42f7",
   "goal": 5000,
   "stepSeconds": 1,
   "eliteStepSeconds": 0.6666666666666666,
