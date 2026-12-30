@@ -10,6 +10,20 @@ namespace Corium.V2
         static readonly int GaitId=Shader.PropertyToID("_Travel");
         static readonly int DimId=Shader.PropertyToID("_Dim");
 
+        static readonly int InlayId=Shader.PropertyToID("_Inlay");
+        static readonly int BraidId=Shader.PropertyToID("_Braid");
+        static void Uniform(View v,Combatant u,StageView camera){
+            int n=camera.uniformLevel;
+            int grade=camera.promoted?4:n>=30?3:n>=20?2:n>=10?1:0;
+            var accent=v.faction=="union"?new Vector3(.33f,.79f,1f):
+                       v.faction=="black_comet"?new Vector3(1f,.35f,.24f):
+                       v.faction=="astra"?new Vector3(.32f,.88f,.67f):new Vector3(.69f,.75f,1f);
+            float seam=u.role=="수호"?.62f:u.role=="돌격"?.54f:u.role=="저격"?.75f:
+                       u.role=="화력"?.51f:u.role=="제어"?.68f:u.role=="지원"?.73f:.60f;
+            v.props.SetVector(InlayId,new Vector4(accent.x,accent.y,accent.z,grade));
+            v.props.SetFloat(BraidId,seam);
+        }
+
         void PoseElite(View v,Combatant u,float t,float bodyTime,bool planning,bool reduced)
         {
             string clip=u.motion;
@@ -54,7 +68,7 @@ namespace Corium.V2
                 }
                 v.lastMark=mark;
             }
-            v.ring.gameObject.SetActive(!gone);
+            v.ring.gameObject.SetActive(!gone&&gallery==null);
             float rise=clip=="deploy" ? .53f*(1f-Smooth(age/.58f)) :
                 clip=="retreat" ? .86f*Smooth(age/.94f) : 0;
             v.pose.localPosition=Vector3.up*rise;
@@ -68,6 +82,7 @@ namespace Corium.V2
             if (v.ready && v.clipRoot)
             {
                 v.rig.Play(v,u,clip,age,t,bodyTime,reduced);
+                if(gallery!=null)Uniform(v,u,gallery);
                 v.props.SetVector(ActionId,new Vector4(0,jolt,0,0));
                 foreach (var r in v.renderers) r.SetPropertyBlock(v.props);
             }

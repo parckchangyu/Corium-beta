@@ -75,6 +75,7 @@ namespace Corium.V2
         int generation;
         float idleOffset,lastAir=-1,lastBattleTime=-1;
         bool stopped, initialized;
+        StageView gallery;
         public int VisibleCount => live.Count;
         public int LoadedCount { get { int n=0; foreach (var v in live.Values) if (v.ready) n++; return n; } }
 
@@ -110,6 +111,7 @@ namespace Corium.V2
             if (stopped) return;
             if (frame == null || field == null) { Clear(); return; }
             Initialize();
+            gallery=frame.matchMode=="dossier"?frame.camera:null;
             generation++;
             float t = frame.time;
             bool planning=frame.camera!=null&&frame.phase=="command";

@@ -15,6 +15,8 @@ Shader "Corium/ActorTroop"
         _Action ("Attack, hit, mining, guard", Vector) = (0,0,0,0)
         _Duty ("Aim, service, hand, fall", Vector) = (0,0,0,0)
         _Dim ("Selection proximity", Float) = 0
+        _Inlay ("House enamel and rank", Vector) = (0,0,0,0)
+        _Braid ("Armour seam", Float) = 0.6
     }
     SubShader
     {
@@ -25,6 +27,33 @@ Shader "Corium/ActorTroop"
         float4 _MainTex_ST, _Center, _Size, _Badge;
         half4 _Color, _Step, _Action, _Duty, _Style, _Travel;
         half _Dim, _Gait;
+        #ifdef CORIUM_EXHIBIT
+        half4 _Inlay;
+        half _Braid;
+        half3 uniformPaint(half3 cloth,half y)
+        {
+            half luma=dot(cloth,half3(.213,.715,.072));
+            half chroma=max(cloth.r,max(cloth.g,cloth.b))-min(cloth.r,min(cloth.g,cloth.b));
+            half metal=(1-smoothstep(.12,.46,chroma/max(.04,luma)))*smoothstep(.06,.34,luma);
+            half cool=smoothstep(-.026,.022,max(cloth.g,cloth.b)-cloth.r)*smoothstep(.012,.18,luma);
+            half seam=y-_Braid;
+            half threadDist=abs(seam);
+            if(_Inlay.w>1.5)threadDist=min(threadDist,abs(seam-.046));
+            if(_Inlay.w>2.5)threadDist=min(threadDist,abs(seam+.046));
+            half stitch=(1-smoothstep(.009,.017,threadDist))*step(.5,_Inlay.w);
+            half panel=1-smoothstep(.012,.108,abs(seam));
+            half3 glaze=_Inlay.rgb;
+            if(_Inlay.w>3.5){
+                half dye=(1-smoothstep(.02,.18,cloth.r-cloth.b))*smoothstep(.008,.09,chroma);
+                cloth=lerp(cloth,cloth*(.56+glaze*1.65),.78*dye);
+                cloth=lerp(cloth,luma*half3(1.49,.88,.29),metal*.93);
+                glaze=half3(1.14,.67,.19);
+                cool=max(cool,metal);
+            }
+            cloth+=cool*_Inlay.rgb*(.026+.22*luma)*(.42+panel);
+            return lerp(cloth,glaze,.69*stitch*cool);
+        }
+        #endif
 
         float3 normalizedPoint(float3 p)
         {
@@ -108,6 +137,9 @@ Shader "Corium/ActorTroop"
             o.normal=UnityObjectToWorldNormal(v.normal);
             o.uv=TRANSFORM_TEX(v.texcoord,_MainTex);
             o.badge=float3(q.x*_Badge.x+.5,(q.y-_Badge.z)*_Badge.y+.5,abs(v.normal.z));
+            #ifdef CORIUM_EXHIBIT
+            o.badge.y=q.y;
+            #endif
             return o;
         }
 
@@ -121,6 +153,9 @@ Shader "Corium/ActorTroop"
                           tex2D(_MainTex,i.uv+dy).rgb+tex2D(_MainTex,i.uv-dy).rgb)*(.25*_Color.rgb);
             #ifndef UNITY_COLORSPACE_GAMMA
             albedo=LinearToGammaSpace(albedo);
+            #endif
+            #ifdef CORIUM_EXHIBIT
+            albedo=uniformPaint(albedo,i.badge.y);
             #endif
             half3 n=normalize(i.normal);
             half light=dot(n,half3(-.428,.806,-.407))*.76+n.y*.24;
@@ -159,6 +194,7 @@ Shader "Corium/ActorTroop"
             Stencil { Ref 32 ReadMask 32 Comp NotEqual }
             CGPROGRAM
             #pragma target 3.0
+            #pragma multi_compile_local __ CORIUM_EXHIBIT
             #pragma vertex poseColor
             #pragma fragment regular
             ENDCG
@@ -171,6 +207,7 @@ Shader "Corium/ActorTroop"
             Stencil { Ref 32 ReadMask 32 Comp Equal }
             CGPROGRAM
             #pragma target 3.0
+            #pragma multi_compile_local __ CORIUM_EXHIBIT
             #pragma vertex poseColor
             #pragma fragment overlap
             ENDCG

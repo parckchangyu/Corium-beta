@@ -107,7 +107,7 @@ namespace Corium.V2
             switch(faction)
             {
                 case "union": return new Vector3(1.732f,1.242f,3.05f);
-                case "black_comet": return new Vector3(1.155f,1.494f,2.58f);
+                case "black_comet": return new Vector3(1.387f,1.793f,3.096f);
                 case "astra": return new Vector3(1.129f,1.049f,3.02f);
                 default: return new Vector3(2.096f,.718f,3.18f);
             }

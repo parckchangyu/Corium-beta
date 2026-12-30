@@ -152,7 +152,7 @@ namespace Corium.V2
             float sy=v.height/size.y;
             if (hull)
             {
-                float l=v.faction=="union"?3.05f:v.faction=="black_comet"?2.58f:v.faction=="astra"?3.02f:3.18f;
+                float l=v.faction=="union"?3.05f:v.faction=="black_comet"?3.096f:v.faction=="astra"?3.02f:3.18f;
                 sy=l/size.z;
             }
             else if (tier>0 && (v.gait=="track" || v.gait=="wheel") && !(spec!=null && spec.height>0))
@@ -227,6 +227,11 @@ namespace Corium.V2
                     // At +75 the hull uses the same per-pixel overlap pass as
                     // squads without fading the entire ship or its shadow.
                     mat.SetFloat("_Gait",-1);
+                    if(gallery!=null&&v.id.kind==Kind.Elite){
+                        mat.EnableKeyword("CORIUM_EXHIBIT");
+                        mat.SetVector("_Size",mesh.bounds.size);
+                        mat.SetVector("_Center",mesh.bounds.center);
+                    }
                     mat.renderQueue=(int)RenderQueue.Geometry+(v.id.kind==Kind.Carrier?75:0);
                     mats[n]=mat;
                     continue;
