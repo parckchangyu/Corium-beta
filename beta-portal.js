@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='2.000',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='2.001',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -828,7 +828,7 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build+'&rev=9aeceac1978a9bca31');
+      worker=new Worker('./campaign-study.js?v='+build+'&rev=9773500e019f26a199');
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
         stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
@@ -4141,7 +4141,7 @@ function friendEffects(){
       if(!hit||hit.at!==receipt.at||!(hit.loss>0)||
         !['intercept','graze','hit','predicted'].includes(hit.result))continue;
       const who=u.side+'/'+(u.id?'e'+u.deployment:'t'+u.serial);
-      sound('hit/'+who,hit.at,'receive/'+hit.result,receipt);
+      sound('hit/'+who,hit.at,'receive/'+hit.result,{x:receipt.x,y:receipt.y,id:u.id,impact:hit});
     }
     for(const c of s.skillCues||[]){
       if(c.phase!=='release'&&c.phase!=='impact')continue;
@@ -4157,7 +4157,8 @@ function friendEffects(){
         if(!actor||c.phase!=='release')continue;
         kind='cin/C09/'+actor.faction+'/'+(actor.role==='수호'?'heavy':'light');
       }
-      sound(key,c.at,kind,c);
+      const release=fit?.skill===c.id&&c.phase==='release';
+      sound(key,c.at,release?'cin/'+c.id+'/release':kind,c);
     }
     for(const c of s.ultimateCues||[])
       sound('ultimate/'+c.side+'/'+c.caster,c.at,'ultimate/'+c.faction,c);

@@ -1090,7 +1090,7 @@ function updateHUD(){
   const clock=state.matchMode==='tutorial'&&!action?'제한 없음':live?'진행 중':'00:'+padded(remaining);
   if($('timerText').textContent!==clock)$('timerText').textContent=clock;
   $('hud').dataset.clock=live?'live':action?'response':'plan';
-  const phaseName=action?(EnergyHUD.active()||live?'액션':state.actionMinimum?'경계':'스킬 대응'):'커맨드';
+  const phaseName=action?(!remaining&&state.left<=1e-8?'행동 마무리':EnergyHUD.active()||live?'액션':state.actionMinimum?'경계':'스킬 대응'):'커맨드';
   const phaseText=state.matchMode==='tutorial'?(action?'액션':'커맨드'):`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':phaseName}`;
   if($('phaseLabel').textContent!==phaseText)$('phaseLabel').textContent=phaseText;
   const phaseStep=action?(section===1?'move':'attack'):'command';

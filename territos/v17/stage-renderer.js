@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=6e7b8ab91107ffadfc',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=77b4dbadfd2e38395822bad0ef871338489042de',root).href),import(new URL('strike-art.js?rev=77b4dbadfd2e38395822bad0ef871338489042de',root).href),import(new URL('stage-objects.js?rev=6e7b8ab91107ffadfc',root).href),import(new URL('battle-life.js?rev=77b4dbadfd2e38395822bad0ef871338489042de',root).href),import(new URL('stage-weather.js?rev=6e7b8ab91107ffadfc',root).href),import(new URL('field-light.js?rev=77b4dbadfd2e38395822bad0ef871338489042de',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=0fbaa345aa70315c8f',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=77b4dbadfd2e38395822bad0ef871338489042de',root).href),import(new URL('strike-art.js?rev=77b4dbadfd2e38395822bad0ef871338489042de',root).href),import(new URL('stage-objects.js?rev=0fbaa345aa70315c8f',root).href),import(new URL('battle-life.js?rev=77b4dbadfd2e38395822bad0ef871338489042de',root).href),import(new URL('stage-weather.js?rev=0fbaa345aa70315c8f',root).href),import(new URL('field-light.js?rev=77b4dbadfd2e38395822bad0ef871338489042de',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -2456,7 +2456,7 @@ function fieldRatio(i,scene,ratio,now,target,playing){
       (p.roll||0)+(trim?.roll||0)+(keel?.roll||0)+(kick?.roll||0)],euler=new T.Euler(...rotation);
     // Scale the entire GLB hull and its attached effects together. Projection,
     // grid clearance and picking must use the same scale as the rendered ship.
-    const scale=COAST_HULL_SCALE*(faction==='black_comet'&&externalCarriers.has(faction)?1.085:1);
+    const scale=COAST_HULL_SCALE*(faction==='black_comet'&&externalCarriers.has(faction)?(1.2/COAST_HULL_SCALE):1);
     const corners=localShipCorners(faction).map(v=>v.clone().multiplyScalar(scale).applyEuler(euler));
     // Convert the projection of the *entire* bounding volume onto the exact
     // board datum, using the same inverse projection as tactical picking.
@@ -3250,12 +3250,15 @@ function footfall(n,row,u){
     const {h,deck,pivot,swing,device,seed,index,delay,tank,model}=n;
     const f=row.faction,profile=motion[f],role=u.role;
     const dead=!(m.hp>0)||!!exit,deathAt=m.fellAt??exit?.at;
-    const fall=(time-deathAt)*n.rate;
+    const fall=(m.fellAt!=null&&row.effects?row.effects.age(m.fellAt,time):time-deathAt)*n.rate;
     pivot.visible=!dead||(!e.reduced&&fall>=0&&fall<1.16);
     if(!pivot.visible){n.activity='down';return}
     const still=e.reduced,alive=!dead&&!still,walking=alive&&(p.moving||row.unityGait&&row.stepClock.mix===1&&
       time<=row.stepClock.stop),loaded=!!u.carry;
-    const strike=m.strike,elapsed=time-(strike?.at??-100),impact=time-(m.impact?.at??-100);
+    const strike=m.strike,visualAge=row.effects?.age;
+    const elapsed=visualAge?visualAge(strike,time):time-(strike?.at??-100);
+    const impact=visualAge?visualAge(m.impact,time):time-(m.impact?.at??-100);
+    const planning=current.phase==='command';
 
     // Shared public clock, separate lungs and handling. The quick soldier
     // snaps into place; the steady one rolls through a longer recovery.
@@ -3288,7 +3291,7 @@ function footfall(n,row,u){
     // Extraction progress determines the actual tool contact. Each worker
     // raises the tool at a different speed, then catches its weight.
     const work=mining?((m.progress||0)+index*.19+Math.min(.05,Math.max(0,time-current.elapsed))*(u.workRate||0))/.86:0;
-    const cut=fraction(work),chip=time-(m.chippedAt??-100);
+    const cut=fraction(work),chip=visualAge?visualAge(m.chippedAt,time):time-(m.chippedAt??-100);
     const digging=mining&&m.progress<5-(u.members.length-1-index)*.18-1e-8;
     const stroke=Math.floor(work),ore=hash(seed,stroke+75);
     const hoist=.17+.09*ore,drop=.68+.11*ore+.14*n.pace;
@@ -3343,7 +3346,7 @@ function footfall(n,row,u){
     const alternate=planned&&!action?((Math.floor(planned/interval)+seed)&1?1:-1):hand;
     const loadTime=(sniper?.68:guard?.39:support?.48:.32)*mass/speed*
       (.90+.23*hash(seed,Math.round(planned*20)+21));
-    const readyAt=alive&&combat&&until>0&&!action?clamp(1-until/loadTime):0;
+    const readyAt=alive&&!planning&&combat&&until>0&&!action?clamp(1-until/loadTime):0;
     const windup=readyAt+n.handling*readyAt*readyAt*(1-readyAt)*(1-readyAt);
     // Uncoil before contact without moving the base through the target.
     // A cancelled preparation cannot trigger a lunge, flash or recoil.
@@ -3525,15 +3528,16 @@ function footfall(n,row,u){
     // catch the jump from the preceding pose over a very short compression.
     // Contact itself, weapon trails and damage still use the original tick.
     const impactTime=Math.max(action?strike.at:-Infinity,hit?m.impact.at:-Infinity);
+    const contactAge=impactTime===strike?.at?elapsed:impact;
     const previous=row.postures[index];
     if(alive&&previous?.sample&&Number.isFinite(impactTime)&&
-       impactTime!==previous.contact&&time-impactTime<.09){
+       impactTime!==previous.contact&&contactAge<.09){
       previous.contact=impactTime;
       previous.caught=previous.sample.slice();
     }
     if(alive&&previous?.caught&&previous.contact===impactTime){
       const span=hit?.065:ranged?.052:guard?.077:.086;
-      const weight=(hit?.49:ranged?.43:.64)*(1-smooth((time-impactTime)/span));
+      const weight=(hit?.49:ranged?.43:.64)*(1-smooth(contactAge/span));
       const from=previous.caught,r=deck.rotation,d=deck.position;
       r.x+=(from[0]-r.x)*weight;
       r.y+=(from[1]-r.y)*weight;
@@ -3546,20 +3550,54 @@ function footfall(n,row,u){
     // Carry a cancelled wind-up, a worker's last downstroke or a guard's
     // lowered stance into the new mode. Confirmed contacts own their tick.
     const pose=row.postures[index]??={};
-    const mode=walking?'step':weld?'repair':mining?'mine':combat?'combat':'rest';
+    const mode=planning?'command':walking?'step':weld?'repair':mining?'mine':combat?'combat':'rest';
     const r=deck.rotation,d=deck.position;
+    if(dead&&pose.fallen){
+      // Keep the last lean, recoil or hover height through the impact.
+      // The original fall and removal clocks continue underneath.
+      const {start,source}=pose.fallen;
+      const keep=1-smooth(fall/(wing?.29:tank?.17:.23));
+      if(start&&keep){
+        r.x+=start[0]*keep;r.y+=start[1]*keep;r.z+=start[2]*keep;
+        d.x+=start[3]*keep;d.y+=start[4]*keep;d.z+=start[5]*keep;
+      }
+      if(source!=null){
+        const side=Math.sin(source-goal),front=Math.cos(source-goal);
+        const force=tank?.28:beast?.74:1;
+        const push=force*smooth(fall/.145);
+        const impulse=force*smooth(fall/.096)*(1-smooth((fall-.096)/.22));
+        d.x-=.037*side*push;d.z-=.043*front*push;
+        r.x-=.106*front*impulse;r.y-=.068*side*impulse;
+        r.z+=.148*side*impulse;
+        if(side<-.22)r.z-=2*tip*(wing?.48:.26);
+      }
+    }
     if(!alive||action||hit)pose.from=null;
     else if(pose.sample&&pose.mode&&
         (pose.mode!==mode||pose.preparing&&pose.due!==m.nextAt)){
       pose.from=pose.sample.slice();pose.at=time;
-      if(mode==='step'&&u.stepAt<=time)pose.at=u.stepAt;
+      if(mode==='step'&&pose.mode!=='command'&&u.stepAt<=time)pose.at=u.stepAt;
     }
     if(pose.from){
-      const blend=1-smooth((time-pose.at)*speed/(mode==='step'?.099:row.unityGait&&mode==='combat'?.214:.16)),v=pose.from;
+      const blend=1-smooth((time+row.settling-pose.at)*speed/(mode==='step'?.099:row.unityGait&&mode==='combat'?.214:.16)),v=pose.from;
       if(!blend)pose.from=null;
       else{
         r.x+=(v[0]-r.x)*blend;r.y+=(v[1]-r.y)*blend;r.z+=(v[2]-r.z)*blend;
         d.x+=(v[3]-d.x)*blend;d.y+=(v[4]-d.y)*blend;d.z+=(v[5]-d.z)*blend;
+      }
+    }
+    if(planning&&alive){
+      // Recoil and deflection finish on the cue clock. Release any
+      // remaining march, aim or tool posture into the common idle layer.
+      // No stride, mining progress or queued attack advances here.
+      const recent=time-strike?.at<span||time-m.impact?.at<.38;
+      const quiet=smooth(row.settling/(recent?.47:.31));
+      const keep=1-quiet;
+      if(keep){
+        r.x*=keep;r.y*=keep;r.z*=keep;
+        d.x*=keep;d.z*=keep;d.y=d.y*keep+(wing?.084:0)*quiet;
+      }else{
+        r.set(0,0,0);d.set(0,wing?.084:0,0);n.activity='idle-'+idle;
       }
     }
     pose.mode=alive?mode:null;
@@ -3611,13 +3649,19 @@ function footfall(n,row,u){
     if(prior?.faced&&prior!==row){
       // An arriving GLB replaces the offline body in its current turn.
       row.g.rotation.y=prior.g.rotation.y;
-      for(const k of ['faced','target','lastTime','slotX','slotZ','tight','bearings','arcs','postures','stepClock'])row[k]=prior[k];
+      for(const k of ['faced','target','lastTime','slotX','slotZ','tight','bearings','arcs','postures','stepClock','settling'])row[k]=prior[k];
     }
     row.exit=exit;row.cargo.visible=!!u.carry;
 
     // The formation follows the route. Each member faces its own work.
     if(current.phase==='command'&&Number.isFinite(current.elapsed))time=current.elapsed;
     row.effects=globalThis.CoriumEffects?.forScene(current);
+    // Only release a turn already in progress. The step, target search
+    // and order deadlines stay on the shared simulation clock.
+    const planning=current.phase==='command';
+    const settling=planning?(row.effects?.offset(time)||0):0;
+    const finishTurn=Math.max(0,settling-(row.settling||0));
+    row.settling=settling;
     const reset=!row.faced||e.reduced||time<row.lastTime||time-row.lastTime>.75;
     const previousTime=row.lastTime;
     const dt=reset?0:time-previousTime;
@@ -3669,7 +3713,7 @@ function footfall(n,row,u){
     let report=null;
     if(u.mode==='combat')for(const friend of u.members){
       const r=friend.strike;
-      if(r&&time>=r.at&&time-r.at<.38&&(!report||r.at>report.at))report=r;
+      if(r&&time>=r.at&&(row.effects?.age(r,time)??time-r.at)<.38&&(!report||r.at>report.at))report=r;
     }
     const c=Math.cos(row.g.rotation.y),s=Math.sin(row.g.rotation.y);
     const base=row.g.position.y,profile=motion[faction];
@@ -3711,9 +3755,29 @@ function footfall(n,row,u){
         tx=clamp(dx+tx,-spanX,spanX)-dx;
         tz=clamp(dz+tz,-spanZ,spanZ)-dz;
       }
+      // A squad can finish its crossing after one member falls. Keep the
+      // casualty on the ground where the hit landed, even if the surviving
+      // members turn, leave the tile or receive a new network snapshot.
+      const state=row.postures[n.index]??={};
+      const px=p.x+dx,pz=p.y+dz;
+      if(m.hp>0){
+        state.groundX=px+tx;state.groundZ=pz+tz;
+        state.fallen=null;
+      }else if(Number.isFinite(m.fellAt)&&time>=m.fellAt){
+        if(state.fallen?.at!==m.fellAt){
+          const k=dt>0?clamp((time-m.fellAt)/dt):0;
+          const x=px+tx,z=pz+tz;
+          const struck=Math.abs(m.impact?.at-m.fellAt)<.001&&
+            Number.isFinite(m.impact.sx)&&Number.isFinite(m.impact.sy);
+          state.fallen={at:m.fellAt,x:x+k*((state.groundX??x)-x),
+            z:z+k*((state.groundZ??z)-z),start:state.sample?.slice(),
+            source:struck?Math.atan2(m.impact.sx-x,m.impact.sy-z):null};
+        }
+        tx=state.fallen.x-px;tz=state.fallen.z-pz;
+      }
       n.pivot.position.set(c*tx-s*tz,height(e,p.x+dx+tx,p.y+dz+tz)-base,s*tx+c*tz);
 
-      const shot=m.strike,age=time-(shot?.at??-100);
+      const shot=m.strike,age=row.effects?.age(shot,time)??time-(shot?.at??-100);
       // A shot briefly takes priority over the march. Never rotate the
       // other two members to follow it or sample a future shot.
       const focus=age>=0&&age<(started?.34:u.mode==='combat'?(u.cadence||2.35):.86);
@@ -3738,9 +3802,9 @@ function footfall(n,row,u){
       let goal=old??wanted;
       if(!free||old==null){
         row.arcs[n.index]=track=null;
-      }else if(dt>0){
+      }else if(dt>0||finishTurn&&track){
         const urgent=focus&&!ready&&(age<.16||shot.at>=previousTime);
-        const redirect=!track||Math.abs(arc(wanted-track.to))>.16;
+        const redirect=dt>0&&(!track||Math.abs(arc(wanted-track.to))>.16);
         if(redirect&&amount<=.115)row.arcs[n.index]=track=null;
         if(amount>.115&&redirect){
           const weight=n.tank?1.22:n.model.locomotion==='beast'?.94:1;
@@ -3755,11 +3819,13 @@ function footfall(n,row,u){
             span:length*(urgent?.78:1),rush:urgent};
         }
         if(track){
+          if(finishTurn)track.at-=finishTurn;
           const q=clamp((time-track.at)/track.span);
           const lead=track.rush?0:.13;
           const rotate=smooth((q-lead)/(.84-lead));
           const settle=smooth((q-.42)/.58);
-          const adjust=arc(wanted-track.to);
+          if(!planning)track.adjust=arc(wanted-track.to);
+          const adjust=track.adjust||0;
           goal=track.from+track.gap*rotate+adjust*settle;
           if(q===1)row.arcs[n.index]=track=null;
         }else{
@@ -3799,7 +3865,10 @@ function footfall(n,row,u){
   return {catalog,elite,reconcile,frame,info,release,freeGpu,dispose};
 })();
 
+
   function actors(i,e,current,time,showcase){
+    const onStage=i.input.id==='stage'&&!showcase&&!e.preview&&current.winner==null;
+    const poseTail=onStage?globalThis.CoriumPoseClock.frame(current):0;
     if(!e.preview&&!showcase&&!current.convoyTrial&&i.warmedMatch!==current){
       i.warmedMatch=current;
       unitArt.prefetch?.([...(current.hand||[]),...(current.enemyHand||[]),...(current.squadIds||[]).flat()]);
@@ -3828,7 +3897,7 @@ function footfall(n,row,u){
     }
     const positions=!e.preview&&!showcase&&current.winner==null&&
       (current.phase==='command'||current.phase==='action')
-      ?movement.fieldPositions(live,terminal,time,CombatArt.position,statuses,current.teams):null;
+      ?movement.fieldPositions(live,terminal,time+poseTail,CombatArt.position,statuses,current.teams):null;
     const traffic=!e.reduced&&!showcase&&current.troops?.length>1?crewTraffic(current.troops,time):null;
     const companyFrame=!e.reduced&&!showcase&&!e.preview&&current.phase==='command'?
       {rig:v=>i.actorsByUnit.get(v)?.external?.durations}:null;
@@ -4030,7 +4099,11 @@ function footfall(n,row,u){
       if(!e.preview&&!showcase&&!e.reduced&&p.moving&&row.external&&e.surface?.standingHeight){
         p.footRelief=footRelief(e,row.g);
       }
-      if(row.monarch)animateRoyal(i,row,u,time,null,p,e.reduced);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);
+      if(row.monarch)animateRoyal(i,row,u,time,null,p,e.reduced);else {
+        const display=onStage&&fieldElite&&!launch?globalThis.CoriumPoseClock.sample(u,p,time,current,poseTail):null;
+        if(display)unitArt.animate(row,display.u,display.p,display.time,e.reduced,showcase,display.battle);
+        else unitArt.animate(row,u,p,time,e.reduced,showcase,current);
+      }
       if(!e.preview&&!showcase)globalThis.CoriumBattleArt?.pose(row,u,p,time,e.reduced,current,e.reduced&&fieldElite?movement.missedBeat(u,time):p.miss);
       if(row.appearance){
         row.body.scale.setScalar(Math.max(.001,row.appearance.size));

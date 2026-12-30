@@ -163,6 +163,7 @@ const FieldAbilities = (() => {
     return dropped;
   }
   function request(side,u,target,id){
+    if(state?.phase==='action'&&state.left<=1e-8)return false;
     if(CoriumEnergy.enabled()&&id!=='C09')return false;
     if(isAutomatic(id))return playerSkill(side,u,null,id);
     if(!valid(side,u,target,id))return false;
@@ -244,6 +245,7 @@ function quickTarget(u,id){
   return pick;
 }
   function playerSkill(side,u,target,id){
+    if(state?.phase==='action'&&state.left<=1e-8)return false;
     if(CoriumEnergy.enabled()&&id!=='C09')return false;
     if(state?.matchMode==='friend'&&id==='C09')return !side&&state.phase==='action'&&status(u,id).name==='READY'&&FriendField.order(u,'evade');
     if(state?.matchMode==='friend')return !side&&(FieldAbilities.isAutomatic(id)||valid(side,u,target,id,state.phase==='command'))&&FriendField.skill(u,target,id);

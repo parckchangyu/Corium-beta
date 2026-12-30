@@ -2,10 +2,10 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="corium-online" content="1">
 <meta name="corium-stage" content="1">
-<meta name="theme-color" content="#091725"><title>CORIUM · 2.000</title>
+<meta name="theme-color" content="#091725"><title>CORIUM · 2.001</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#08111a;color:#eee;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 90%,#153549 0%,transparent 65%),linear-gradient(140deg,#07111a,#101d2b 60%,#050e14)}strong{font-size:clamp(32px,6vw,68px);letter-spacing:.26em;padding-left:.26em;text-shadow:0 1px 1px #000,0 0 24px #75ccf522}progress{width:100%;height:5px;accent-color:#59cce9}small{color:#a1cfe4;letter-spacing:.2em;margin:1rem 0}</style></head>
-<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.000</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
-<script src="battle.js?rev=6e7b8ab91107ffadfc"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
+<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.001</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
+<script src="battle.js?rev=0fbaa345aa70315c8f"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
 <script data-unified-boot>
 // BattlePixels groups 2x2 texels at 920 lines. Stay on the sharp side of
 // that transition on phones. The camera and hit tests stay in CSS pixels.
@@ -22,7 +22,7 @@ function coriumStageRatio(w,h,dpr,low){
   let ok=false;
   try{
     ok=parent!==window&&parent.location.origin===location.origin&&
-      new URLSearchParams(location.search).get('stage')==='6e7b8ab91107ffadfc'&&
+      new URLSearchParams(location.search).get('stage')==='0fbaa345aa70315c8f'&&
       parent.CoriumAttachStage?.(window)===true;
   }catch{}
   if(!ok){
@@ -133,68 +133,78 @@ function coriumStrideSource(s){
   if(pos<0)return s;
   const code=`
         if(_Gait<.5){
+          // These troops are single static meshes. A signed cut down the
+          // centre splits equipment carried across the body, especially
+          // when the first recoil frame overlaps a running step. Sample
+          // one continuous rest-space pose for each coincident vertex.
           float width=abs(rest.x);
-          // Blend across the upper legs more gradually than at the soles.
-          float span=.126+.076*smoothstep(.055,.15,rest.y);
-          float side=2.*smoothstep(-span,span,rest.x)-1.;
-          float arm=smoothstep(.12,.32,width)*smoothstep(.15,.42,rest.y)*(1.-smoothstep(.73,.94,rest.y));
-          float legs=(1.-arm)*(1.-smoothstep(.22,.49,rest.y))*smoothstep(.004,.116,width);
-          float upper=1.-smoothstep(.17,.45,rest.y);
-          // Subtract the lateral head shear. Rotate a bounded angle
-          // around the neck so opposite sides of a helmet turn together.
-          float head=(1.-arm-legs)*smoothstep(.739,.886,rest.y);
-          float yaw=.36*_Step.z*inversesqrt(.63+_Step.z*_Step.z);
-          float bend=-.5*yaw*yaw;
-          u_xlat4.x+=head*((rest.z-.03)*(yaw-_Step.z)+rest.x*bend);
-          u_xlat4.z+=head*((rest.z-.03)*bend-rest.x*yaw);
+          float span=.195+.105*smoothstep(.035,.32,rest.y);
+          float side=mix(clamp(rest.x/span,-1.,1.),2.*smoothstep(-span,span,rest.x)-1.,.14);
+          float upper=smoothstep(.25,.69,rest.y);
+          float head=smoothstep(.68,.92,rest.y)*(1.-smoothstep(.17,.43,width));
+          float arm=smoothstep(.095,.415,width)*smoothstep(.24,.55,rest.y)
+            *(1.-smoothstep(.71,.91,rest.y));
           float advance=_Step.x*side;
-          float flight=max(0.,_Travel.x*side);
-          float lift=flight*flight*(2.-flight);
-          float knee=1.-smoothstep(.06,.23,abs(rest.y-.225));
-          float heel=clamp(.95-.53*rest.z,.73,1.16);
-          // Remove the original sharp split and large, depth-dependent arm
-          // swing, retaining mining, aiming, recoil and repair in full.
-          float oldSwing=-.21*sign(rest.x)*_Step.x;
-          float change=-.115*advance-oldSwing;
-          u_xlat4.y+=arm*rest.z*change;
-          u_xlat4.z+=arm*(.695-rest.y)*change;
-          u_xlat4.x-=.016*arm*sign(rest.x)*_Step.y;
-          u_xlat4.z-=legs*(.47-rest.y)*.49*sign(rest.x)*_Step.x;
-          u_xlat4.y-=legs*.105*max(0.,sign(rest.x)*_Travel.x);
-          // Unity caps depth separately for each tier. Use the fitted
-          // dimensions in cells, not the aspect of the source GLB. A
-          // triangular step covers four reaches in one gait cycle.
+          float yaw=.18*_Step.z*inversesqrt(.85+_Step.z*_Step.z);
+          float bend=-.5*yaw*yaw;
+          // Couple the carried weapon to both shoulders. Limit combined
+          // swing before rotating around the grip instead of stretching
+          // the mesh by the sum of every action channel.
+          float swing=-.072*advance+.057*_Action.x+.077*_Action.z+.046*_Action.w
+            +.041*_Duty.x-.089*_Duty.y+.043*_Step.w
+            +(.5+.5*side*_Duty.z)*(.047*_Travel.z-.036*_Travel.w)
+            +.024*_Style.z*_Travel.y;
+          float pitch=clamp(swing,-.125,.125)*arm;
+          float dip=.009*_Step.y-.027*_Action.y-.021*_Action.w;
+          u_xlat4.x=head*((rest.z-.03)*yaw+rest.x*bend)
+            +arm*side*(.009*_Step.y+.011*_Action.x*_Duty.z)
+            +_Style.x*upper*(.015*_Travel.y+.011*_Step.y);
+          u_xlat4.y=rest.z*pitch+upper*dip+head*rest.z*(.048*_Step.y+.064*_Duty.y);
+          u_xlat4.z=(.695-rest.y)*pitch+arm*.026*_Travel.z
+            +upper*((rest.y-.49)*(.077*_Action.z-.068*_Action.y+.071*_Duty.y)+.013*_Travel.z)
+            +head*((rest.z-.03)*bend-rest.x*yaw);
+          // Monarch light walkers use the same clock as infantry. Keep
+          // the mechanical casings rigid as the short struts transfer load.
+          u_xlat4.xyz*=1.-.52*_Style.y;
           float fittedHeight=length(hlslcc_mtx4x4unity_ObjectToWorld[1].xyz)*_Size.y;
           float fittedDepth=length(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz)*_Size.z;
           float rank=clamp((fittedHeight-.6696)/.3024,0.,2.);
           float mass=(1.+.13*rank)*(1.+.1*_Step.w);
           float reach=clamp(.109*sqrt(mass)/max(.001,fittedDepth),.105,.39);
-          // Keep the original limb mask for subtracting Unity's movement
-          // above. The new signed stride already eases across the midline.
-          legs=(1.-arm)*(1.-smoothstep(.22,.49,rest.y));
-          u_xlat4.z+=legs*reach*((.33+.67*upper)*advance+.26*knee*lift);
-          u_xlat4.y+=legs*(.055*lift*heel+.010*advance*advance*upper);
+          float flight=max(0.,_Travel.x*side);
+          float lift=flight*flight*(2.-flight);
+          float support=(1.-.62*_Style.y)*(1.-smoothstep(.032,.452,rest.y));
+          u_xlat4.z+=support*reach*(advance+.14*smoothstep(.062,.23,rest.y)*lift);
+          u_xlat4.y+=support*(.044*lift*clamp(.95-.42*rest.z,.8,1.1)+.008*advance*advance);
         }else if(_Gait<1.5){
-          // On broad beasts, a hard split through the belly pulls the
-          // two diagonal pairs apart. Redistribute only the stride and
-          // lift, preserving recoil, mining, tail and spine displacement.
-          float h=max(.001,length(hlslcc_mtx4x4unity_ObjectToWorld[1].xyz)*_Size.y);
+          // The hind and front feet of a beast cross under its belly.
+          // Bound the slope of their opposing travel below one so the
+          // surface between them cannot fold back on itself.
           float d=max(.001,length(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz)*_Size.z);
-          float broad=smoothstep(.83,1.05,d/h);
-          float compact=1.-smoothstep(.52,.767,d);
           float reach=clamp(.156/d,.165,.235);
-          float sx=.085+.031*broad*compact;
-          float sz=.098+.044*compact+.026*broad+.014*compact*broad
-            -.021*(1.-smoothstep(.05,.14,rest.y))*smoothstep(.70,.76,d)*(1.-smoothstep(.8,.91,d));
-          float lower=1.-smoothstep(.16,.47,rest.y);
-          float oldPair=lower*smoothstep(.018,.13,abs(rest.x))*sign(rest.x)*(1.-2.*smoothstep(-.109,.109,rest.z));
-          // The Black Comet packs shift the saddle behind the limb centre.
+          float lower=1.-smoothstep(.11,.48,rest.y);
+          float oldPair=(1.-smoothstep(.16,.47,rest.y))*smoothstep(.018,.13,abs(rest.x))
+            *sign(rest.x)*(1.-2.*smoothstep(-.109,.109,rest.z));
           float split=rest.z+.028*_Style.z;
-          float pair=lower*sign(-rest.x*split)*min(1.,min(abs(rest.x)/sx,abs(split)/sz));
+          float pair=-lower*clamp(rest.x/.22,-1.,1.)*clamp(split/(1.52*reach),-1.,1.);
+          u_xlat4.x*=.55;
           u_xlat4.z+=_Step.x*(reach*pair-.196*oldPair);
-          u_xlat4.y+=.107*(max(0.,pair*_Travel.x)-max(0.,oldPair*_Travel.x));
+          u_xlat4.y+=.074*max(0.,pair*_Travel.x)-.107*max(0.,oldPair*_Travel.x);
+        }else{
+          // The stage supplies the chassis turn and the bank of a flier.
+          // Let the vanes and turret follow with a smaller local flex.
+          u_xlat4.xyz*=_Gait<2.5?.61:.44;
         }
         `;
+  // The normalized Comet hull is fitted to 2.58 units by the pinned
+  // player. Match the rigid model's world basis, independent of berth,
+  // camera or yaw. Use the same keel pivot for depth, shadow and colour.
+  s=s.replace(/(u_xlat[01]\.xyz) = in_POSITION0\.xyz;/, `
+        $1 = in_POSITION0.xyz;
+        float hullLength=length(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz);
+        if(abs(hullLength-2.58)<.0008){
+          $1 = in_POSITION0.xyz*1.20+vec3(0.,.05789688,0.);
+        }`);
   return (s.slice(0,pos)+code+s.slice(pos)).replace(/void main\(\)\s*\{/, `
 ${color?'out highp vec3 coriumLocal;':''}
 void main(){
@@ -348,6 +358,122 @@ float vapour(vec2 v){
   f=f*f*(3.-2.*f);
   return mix(mix(seed.x,seed.y,f.x),mix(seed.z,seed.w,f.x),f.y);
 }
+// The face of a slab is cut in field coordinates. Only the material is
+// displaced. Grid, depth, pick rays and the highlight pass stay planar.
+vec3 districtStone(vec2 p,vec3 land,float wear,float relief,float t,float haze){
+  vec2 a=abs(p);
+  float r=max(a.x,a.y);
+  vec2 cell=floor(p),v=fract(p)-.5,q=abs(v);
+  float pick=vapour(cell*2.+.31);
+  float grit=vapour(p*3.1+1.9);
+  float damp=vapour(p*1.27-3.1);
+  float randEdge=.029*(grit-.42)+.024*(wear-.42)+.011*relief;
+  float hewn=.819+.095*pick+.073*wear;
+  float cut=min(.5-max(q.x,q.y),.706*(hewn-q.x-q.y))+randEdge;
+  float aa=clamp(fwidth(p.x)+fwidth(p.y),.006,.061);
+  float joint=1.-smoothstep(.003,.003+aa*.55,cut);
+  float bevel=smoothstep(.006,.016+aa*.23,cut)*(1.-smoothstep(.022,.05+aa*.35,cut));
+  float edgeLight=q.x>q.y?(-v.x*1.75):(v.y*1.88);
+  float rough=clamp(.47*wear+.3*grit+.36*damp-.075,.0,1.);
+  float light=.76+.14*pick+.22*rough+.09*haze+relief*.53;
+  float curb=smoothstep(4.64,4.84,r)*(1.-smoothstep(5.02,5.24,r));
+  float d=length(p);
+  vec2 sector=vec2(max(a.x,a.y),min(a.x,a.y));
+  float diag=abs(sector.x-sector.y)*.7071;
+  float axis=min(diag,sector.y);
+  float vein=vapour(p*vec2(1.12,3.55)+vec2(6.,.6))+.24*relief;
+  float broken=smoothstep(.27,.57,grit*.4+damp*.45+.28*wear);
+  vec3 stone;
+  vec3 metal;
+  float fill,trim,signal;
+  if(_Region<.5){
+    // Sea-worn limestone causeways, salt-edged masonry and inlaid brass.
+    float strand=sin(1.7*p.y+.61*p.x+1.2*damp);
+    float pier=1.-smoothstep(.64,1.57,abs(diag-.28+.17*strand));
+    float shelf=1.-smoothstep(1.5,2.08,d);
+    float lane=smoothstep(3.93,4.86,r);
+    fill=clamp(.95*pier+shelf+.74*lane+.46*pick+.35*grit-.58,.0,1.);
+    fill=mix(fill,1.,curb);
+    vec3 pale=mix(vec3(.49,.54,.47),vec3(.84,.763,.562),.26+.44*pick+.25*strand);
+    stone=mix(pale,vec3(.27,.422,.381),.53*smoothstep(.36,.78,damp+.27*vein));
+    stone=mix(stone,land,.22+.16*grit);
+    land*=vec3(.85,.96,.934)*(.866+.216*rough);
+    land+=vec3(.075,.046,.006)*max(.0,strand)*grit;
+    metal=vec3(.955,.735,.367);
+    trim=min(abs(d-1.81),abs(d-1.665));
+    trim=min(trim,abs(r-4.81));
+    trim=min(trim,max(abs(d-1.48)-.21,abs(axis-.53*(1.71-d))));
+    signal=smoothstep(.82,1.,pick)*curb;
+  }else if(_Region<1.5){
+    // Veined iron flagstone with recessed brass survey rails.
+    float strata=sin(5.2*p.x-2.3*p.y+grit*.81+sin(2.3*p.y)+2.1*damp);
+    float rail=abs(min(abs(a.x-3.),abs(a.y-3.))-.115);
+    float quarry=smoothstep(1.82,2.96,r);
+    fill=clamp(.19+.44*pick+.4*quarry+.51*rough-.24*grit,.0,.94);
+    stone=mix(vec3(.412,.234,.218),vec3(.86,.577,.311),.26+.45*pick+.27*damp);
+    stone+=vec3(.08,.078,.057)*strata*vein;
+    stone=mix(stone,land,.26);
+    land*=vec3(.962,.876,.897);
+    metal=vec3(1.,.759,.327);
+    trim=min(rail,abs(r-4.85));
+    trim=min(trim,max(abs(sector.x+sector.y-2.3)*.71,sector.x-1.83));
+    signal=(1.-smoothstep(.012,.063,abs(vein-.46)))*smoothstep(.64,.96,grit)*quarry;
+  }else if(_Region<2.5){
+    // A submerged garden with greenstones and light in the water joints.
+    float pond=smoothstep(.4,.835,damp+.11*sin(3.*d))*(.45+.55*wear);
+    float path=1.-smoothstep(.14,.96,abs(d-2.72+.25*sin(p.x*.97+p.y*.8)));
+    fill=clamp(.65*path+.47*pick+.46*pond+.36*grit-.36+curb*.31,.0,.93);
+    stone=mix(vec3(.164,.335,.314),vec3(.555,.659,.408),.23+.43*pick+.21*grit);
+    stone=mix(stone,land,.15+.24*rough);
+    land=mix(land*vec3(.78,.957,.956),vec3(.108,.42,.389)+land*.33,pond*.8);
+    metal=vec3(.577,.915,.635);
+    float petal=abs(length(vec2(sector.x-1.51,sector.y))-.99);
+    trim=min(petal,abs(d-2.55));
+    trim=min(trim,abs(r-4.81));
+    signal=pond*(.51+.26*sin(3.5*p.x-2.4*p.y+1.52*t));
+  }else{
+    // Segmented volcanic plates expose light from below at broken joints.
+    float radial=abs(d-2.56);
+    float spur=min(abs(diag-.31),abs(sector.y-.31));
+    float seam=smoothstep(.36,.86,.53*grit+.47*wear+.22*vein);
+    fill=clamp(.75+.24*pick+.09*wear-.32*seam,.0,.96);
+    stone=mix(vec3(.177,.157,.238),vec3(.412,.338,.472),pick*.61+.36*rough);
+    stone=mix(stone,land,.29);
+    land*=vec3(.95,.88,.92);
+    metal=vec3(1.,.406,.125);
+    trim=min(abs(radial-.081),abs(r-4.82));
+    trim=min(trim,max(spur,d-2.38));
+    signal=seam*(.67+.26*sin(4.6*d+grit*1.7-1.4*t));
+  }
+  float exposure=smoothstep(.21,.63,rough+.09*pick+.14*curb);
+  float amount=_Region<.5?.854:_Region<1.5?.684:_Region<2.5?.87:.94;
+  fill*=amount*mix(.38,1.,exposure);
+  vec3 ground=mix(land,stone*light,fill);
+  float lip=max(fill,.18+.24*pick);
+  ground*=1.-joint*(.04+.34*lip)*(.41+.59*broken);
+  ground*=1.-(.02+.067*lip)*(1.-smoothstep(.014,.085,cut));
+  float crack=abs(vein+.12*grit+.07*sin(p.x*8.+.2*p.y)-.596);
+  float split=(1.-smoothstep(.002,.023,crack))*smoothstep(.52,.84,grit)*fill;
+  ground*=1.-split*.53;
+  ground+=lip*bevel*(.04+.115*edgeLight)*vec3(.98,.938,.81);
+  float score=1.-smoothstep(.007,.02+aa*.67,trim);
+  float socket=1.-smoothstep(.029,.05+aa*.4,trim);
+  float face=(1.-joint)*(.16+.69*broken)*(.45+.5*exposure);
+  ground=mix(ground,ground*vec3(.35,.33,.37),face*socket*.55);
+  ground=mix(ground,metal*(.78+.27*grit),face*score*.81);
+  vec3 coreLight=_Region<.5?vec3(.086,.634,.652):_Region<1.5?vec3(.125,.575,.551):
+    _Region<2.5?vec3(.13,.567,.362):vec3(.966,.216,.02);
+  ground+=coreLight*signal*(joint+.2*bevel);
+  ground+=score*signal*metal*.18;
+  if(_Region>2.5)ground+=vec3(.91,.223,.041)*split*(.62+.38*sin(t*.95+p.x));
+  // Rounded and chipped corner plugs catch light on exposed paving.
+  vec2 bolt=q-vec2(.403);
+  float rivet=length(bolt);
+  float rimStud=(1.-smoothstep(.027,.055,rivet))*fill*smoothstep(.61,.86,pick);
+  ground=mix(ground,mix(metal,vec3(.076,.10,.107),smoothstep(.014,.035,rivet)),rimStud);
+  ground+=vec3(.15,.133,.084)*max(.0,relief+.1)*broken;
+  return mix(land,ground,1.-smoothstep(5.02,5.36,r));
+}
 void main()`).replace(light,`
     vec2 p=vs_TEXCOORD1.xy;
     vec2 face=${basis};
@@ -427,6 +553,7 @@ void main()`).replace(light,`
     vec3 detail=${low?'nearEdge':'bed-texture(coriumBed,paintUV+px,-.41).rgb'};
     bed+=clamp(detail,vec3(-.059),vec3(.046))*.46;
     bed+=relief*vec3(.263,.225,.167);
+    if(rim<5.4)bed=districtStone(p,bed,filigree,relief,t,haze);
     // The glow is cast by the three actual deposits. It remains coherent
     // across cell boundaries and does not tint selection and order marks.
     float dist2=min(.64*oreDist(p-coriumOre[0]),min(oreDist(p-coriumOre[1]),oreDist(p-coriumOre[2])));
@@ -436,7 +563,7 @@ void main()`).replace(light,`
     bed+=vec3(.124,.065,.204)*bounce*(.5+.5*filigree);
     float canopy=sin(.53*face.x-.87*face.y+.21*t+sin(face.x*.74+t*.19));
     bed*=vec3(${sun})*(.986+.042*canopy);
-    bed*=1.-.17*smoothstep(3.66,6.04,rim);
+    bed*=1.-.122*smoothstep(3.96,6.14,rim);
     // Plant the nearest two sculptures. Their shadow stays in world space
     // as the camera turns and never crosses the playable boundary.
     vec2 axis=p*${left};
@@ -448,7 +575,16 @@ void main()`).replace(light,`
     vec3 fringe=bed;
     if(_Region<.5){
       vec3 wave=texture(coriumBed,vec2(.024,.22)+.016*vec2(swell,stream),.66).rgb;
-      fringe=mix(vec3(.041,.25,.31),wave,.31+.21*breath);
+      vec2 current=face*vec2(.86,1.18)+.16*vec2(stream,swell);
+      float shoal=vapour(current*.91+vec2(.051*t,0.));
+      float drift=vapour(current*2.2+vec2(.13*t,-.052*t));
+      float lace=abs(shoal+.31*drift+.056*swell-.725);
+      float crest=1.-smoothstep(.01,.036,lace);
+      wave+=vec3(.028,.14,.173)*shoal+vec3(.067,.245,.27)*drift*crest;
+      fringe=mix(vec3(.017,.191,.268),wave,.18+.42*breath);
+      float shoalBand=smoothstep(5.55,6.52,rim)*(1.-smoothstep(7.31,8.29,rim));
+      bed+=vec3(.04,.245,.255)*shoalBand*(.15+shoal*drift);
+      bed+=vec3(.323,.738,.685)*shoalBand*crest*smoothstep(.27,.82,drift);
     }else{
       fringe*=.71+.24*breath;
     }
@@ -471,7 +607,7 @@ function coriumGroundMaterial(canvas,source){
     const submit=gl.shaderSource,link=gl.linkProgram;
     let ground;
     gl.shaderSource=function(shader,raw){
-      if(typeof raw==='string'){
+      if(!ground&&typeof raw==='string'){
         const next=coriumGroundSource(raw,source.stage,source.low);
         if(next!==raw){
           ground=shader;
@@ -490,7 +626,9 @@ function coriumGroundMaterial(canvas,source){
       // assigning all custom names to its default unit. Bind after setup.
       window.coriumFinishGround=()=>{
         delete window.coriumFinishGround;
-        gl.shaderSource=submit;
+        // Unity can defer compiling the instanced and shadow variants
+        // until a squad changes tier, is hit, or re-enters the frustum.
+        // Keep the actor transforms installed until this match is disposed.
         // A new match owns its own iframe and material. Unity uses slots
         // 0–4. The landscape uploads once and the small contact map updates
         // only when something on the board moves.
@@ -543,7 +681,7 @@ function coriumGroundMaterial(canvas,source){
               previousTime=source.air;
             }
           };
-          release=()=>{gl.useProgram=use;gl.activeTexture=select;gl.deleteTexture(mask);gl.deleteTexture(map)};
+          release=()=>{gl.shaderSource=submit;gl.useProgram=use;gl.activeTexture=select;gl.deleteTexture(mask);gl.deleteTexture(map)};
         }catch{
           // Return this match to the regular Three player on a failed upload.
           window.coriumStageFailed=1;
@@ -576,7 +714,7 @@ if(!window.CoriumStage){}else if(!window.CoriumGame||typeof createUnityInstance!
 else createUnityInstance(document.querySelector('canvas'),{
   dataUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.data',frameworkUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.framework.js',
   codeUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.wasm',streamingAssetsUrl:'art-98bf7c3558b2',
-  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.000',devicePixelRatio:window.CoriumFieldRatio()
+  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.001',devicePixelRatio:window.CoriumFieldRatio()
 },p=>document.querySelector('progress').value=p).then(window.CoriumStageStarted)
 .catch(()=>{window.coriumStageFailed=1});
 </script></body></html>

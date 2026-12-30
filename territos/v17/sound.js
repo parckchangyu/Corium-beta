@@ -349,6 +349,58 @@ const FieldSound = (() => {
   let fieldBank=null,fieldFailedAt=-Infinity;
   
   const engagementSprites={"burst0":[30,613],"pair0":[743,631],"snap0":[1474,448],"burst1":[2022,566],"pair1":[2688,570],"snap1":[3358,418],"scope":[3876,926],"cannon":[4902,887],"ring":[5889,405],"edge":[6394,366],"swish":[6860,179],"rip":[7139,189],"double":[7428,266],"guard":[7794,402],"body":[8296,282],"heavy":[8678,707],"smash":[9485,580],"lock":[10165,164],"bolt":[10429,310],"bark":[10839,425],"sprout":[11364,502],"gust":[11966,203],"peel":[12269,577],"pulse":[12946,420],"siege":[13466,1320],"far0":[14886,1995],"far1":[16981,2207],"far2":[19288,2096]};
+  const combatArt=(function combatPalette(){
+  // Release transient, dry fallback, playback rate, gain. The pitch
+  // differences reflect weight. Support never uses a weapon discharge.
+  const releases={
+    shield:['guard','plate',1.06,.31],boost:['bolt','latch',1.18,.36],
+    heal:['sprout','leaves',1.09,.41],dash:['gust','sweep',.93,.36],
+    bind:['lock','links',.81,.38],pull:['peel','links',.93,.30],
+    push:['heavy','body',1.16,.29],drain:['peel','sweep',1.19,.29],
+    shot:['scope','crack',1.08,.33],burst:['cannon','blast',1.2,.29],
+    slash:['double','cut',.94,.38],bow:['swish','cloth',1.11,.38],
+    spell:['pulse','sweep',.93,.27],slam:['smash','body',.88,.30]
+  };
+  const metals={union:'latch',black_comet:'links',astra:'bark',monarch:'bronze'};
+  const voices=new Map();
+  function prepare(kind){
+    if(voices.has(kind)||!/^cin\/P[UBAM]\d\d\/release$/.test(kind))return;
+    const id=kind.slice(5,8),spec=globalThis.CoriumChoreography?.[id];
+    if(!spec||spec.skill!=='P'+id)return;
+    const natural=['burst','shot','slash'].includes(spec.glyph);
+    const color=natural&&['spell','bow','slam'].includes(spec.kind)?spec.kind:spec.glyph;
+    const recipe=releases[color];
+    if(!recipe)return;
+    const [sprite,dry,pitch,gain]=recipe;
+    const rate=pitch*(spec.mounted?.91:spec.range===1?.96:1.025);
+    const tail=spec.glyph==='heal'?'choir':metals[spec.faction]||'plate';
+    // One voice for an area or chain. The short response is attached to the
+    // same owner, misses do not synthesize a second hit on a victim.
+    dress(kind,dry,rate,.63,tail,rate*.93,.32,spec.effect==='heal'?.112:.056);
+    movementMix[kind]=[spec.effect==='heal'?'leaf':spec.melee?'slash':'shot',rate,.5];
+    voices.set(kind,[sprite,rate,gain]);
+  }
+  // Corresponds to skill-fx.js receipt(). The projectile is already on its
+  // way when a distant seat receives its first snapshot. Credit this age.
+  function arrival(actor){
+    const hit=actor?.impact;
+    if(!hit?.weaponId||globalThis.CORIUM_VIEW?.reduceMotion)return 0;
+    const id=hit.weaponId,fit=globalThis.CoriumChoreography?.[id];
+    if(!fit)return 0;
+    const pose=globalThis.CoriumAttackPose?.(id,hit.serial,hit.stroke||0)??0;
+    const move=fit.kinds?.[pose]||fit.kind;
+    const flight=move==='lob'?65:move==='bow'||move==='spell'?45:0;
+    const clock=typeof state==='undefined'?null:state?.elapsed;
+    const age=Number.isFinite(clock)&&Number.isFinite(hit.at)?Math.max(0,clock-hit.at)*1000:0;
+    return Math.max(0,Math.round(flight-age));
+  }
+  // A normal squad contact stays below elite hits. An exceptional result
+  // retains its audible category and the opening prediction gets one voice.
+  function backgroundHit(kind,actor){
+    return kind==='receive/hit'&&actor?.impact&&!actor.id;
+  }
+  return {prepare,voices,arrival,backgroundHit};
+})();
   const pickEngagement=(function engagementPalette(){
   const arms={
     shield:['guard',.86,.25],field:['gust',.92,.26],baton:['body',1.16,.25],
@@ -387,7 +439,7 @@ const FieldSound = (() => {
   const takes=new Map();
   return function choose(kind){
     const head=kind.split('/'),[family,id,phase]=head;
-    let row=other[kind];
+    let row=combatArt.voices.get(kind)||other[kind];
     if(family==='weapon'||family==='guard')row=arms[id];
     if(family==='cin'){
       if(id==='C09')row=['swish',head[3]==='heavy'?.84:1.17,.225];
@@ -775,7 +827,8 @@ function combatDensity(voices,at){
 }
 function crowdGain(voice,density){
   if(!voice.battle||voice.rank>=3||!density)return 1;
-  const depth=voice.kind.startsWith('weapon/')?.18:voice.kind.startsWith('receive/')?.24:
+  const depth=voice.kind.startsWith('weapon/')?.29:
+    voice.kind.startsWith('receive/')?(voice.rank===1?.54:.14):
     voice.rank===0?.64:voice.rank===1?.42:.30;
   return 1-depth*density;
 }
@@ -862,21 +915,24 @@ function weight303(fresh,kind,unit,clock,gear){
 }
   function play(kind,position=0,actor=null){
     if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
+    if(kind.startsWith('cin/P'))combatArt.prepare(kind);
     const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!kind.startsWith('receive/')&&!['passive/sacrifice','passive/aid'].includes(kind);
-    const rank=priority(kind,battle),sp=spatial(position,rank);
+    const squadHit=combatArt.backgroundHit(kind,actor);
+    const rank=squadHit?1:priority(kind,battle),sp=spatial(position,rank);
+    if(squadHit)sp.gain*=.65;
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     if(battle&&inMatch&&typeof state!=='undefined'&&state?.pause)return false;
     if(globalThis.Howler?.ctx?.state==='interrupted')return false;
     // Give two distant fights a lane each. Central or unpositioned cues
     // occupy both lanes. Keep each cue's own gap, priority and layer budget.
-    const keys=kind==='read/impact'||kind==='read/relock'||kind.startsWith('receive/')||kind.startsWith('weapon/')||kind.startsWith('guard/')
+    const keys=squadHit?['crew-reaction/'+(sp.pan<0?'L':'R')]:kind==='read/impact'||kind==='read/relock'||kind.startsWith('receive/')||kind.startsWith('weapon/')||kind.startsWith('guard/')
       ?sp.pan<=-.16?[kind+'/L']:sp.pan>=.16?[kind+'/R']:[kind+'/L',kind+'/R']
       :[kind];
     // One continuous runner may exceed the crowd cadence. Coalesce duplicate
     // contacts, other walkers, and foremen under the ordinary 260 ms gate.
     const walking=kind==='step'&&actor?.deployment!=null;
     const nextStep=walking&&actor.locomotion?.entry&&actor.deployment===lastStep?.deployment&&actor.stepAt>lastStep.at;
-    const gap=workGap[kind]??(kind==='step'?(nextStep?.09:.26):kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045);
+    const gap=squadHit?.115:workGap[kind]??(kind==='step'?(nextStep?.09:.26):kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045);
     if(battle&&keys.some(key=>at-(last.get(key)??-Infinity)<gap)){dropped++;return false}
     const field=fieldBank?.state()==='loaded'?fieldRecipe(kind,actor):null;
     if(kind.startsWith('field/')&&!field)return false;
@@ -976,7 +1032,11 @@ function weight303(fresh,kind,unit,clock,gear){
         voice.timers.delete(timer);voice.pending--;
         if(!active.has(voice))return;
         const next=customLayer(kind,slot)||fallbackLayer;
-        if(next&&!next.custom&&kind.startsWith('weapon/')&&layerCount()>=MAX_LAYERS-6){
+        if(mute||audioUnavailable()||typeof state!=='undefined'&&state?.pause||
+          (now()-at)*1000>delay+140){doneIfIdle();return}
+        if(slot!=='arrival'&&next&&!next.custom&&
+           (kind.startsWith('weapon/')||kind.startsWith('guard/')||kind.startsWith('receive/')||kind.startsWith('cin/P'))&&
+           (layerCount()>=MAX_LAYERS-6||density>.68&&rank<3)){
           doneIfIdle();return;
         }
         if(next?.optional&&(density>=.36||alarmPressure>0||layerCount()>=MAX_LAYERS-8||
@@ -992,10 +1052,20 @@ function weight303(fresh,kind,unit,clock,gear){
       ?roomResponse(kind,sp,density,roomTail,
         alarmPressure===0&&volume()>0&&layerCount()<MAX_LAYERS-8&&engagementBank?.state()==='loaded'?engagementBank:null)
       :null;
+    const travel=!override&&(kind.startsWith('receive/')||kind==='read/impact')
+      ?combatArt.arrival(actor):0;
+    if(roomTail)roomTail.delay+=travel;
     schedule('tail',roomTail);
     schedule('accent',field&&kind==='read/impact'
-      ?{howl:source,sprite:fieldSprite('latch'),speed:1.04,level:.23,delay:12}:roomAccent);
+      ?{howl:source,sprite:fieldSprite('latch'),speed:1.04,level:.23,delay:12+travel}:roomAccent);
     if(override)layer(override.howl,override.sprite,override.speed,override.level,true);
+    else if(travel){
+      // Use the same voice, timer ownership, spatial gain and voice budget
+      // as immediate attacks. Mute and lifecycle cancellation stop it too.
+      const body=fresh?{howl:engagementBank,sprite:fresh.sprite,speed:fresh.speed,level:fresh.level}:
+        {howl:source,sprite:clip,speed:field?.[1]??mix?.[1]??1,level:field?.[2]??mix?.[2]??.7};
+      schedule('arrival',{...body,delay:travel});
+    }
     else if(fresh){
       layer(engagementBank,fresh.sprite,fresh.speed,fresh.level);
       if(voice.layers.size){
@@ -1003,7 +1073,7 @@ function weight303(fresh,kind,unit,clock,gear){
         if(fresh.weapon&&inMatch&&typeof state!=='undefined'&&state?.phase==='action'&&!globalThis.CORIUM_SKILL_PREVIEW){
           // The far lane is a short reflection of a busy exchange. Own it
           // under this voice so pause, focus changes and silence stop it.
-          if(at-lastFire<=.72&&at-lastFar>=2.42&&density<.54&&layerCount()<MAX_LAYERS-6){
+          if(at-lastFire<=.72&&at-lastFar>=2.42&&density<.33&&layerCount()<MAX_LAYERS-10){
             layer(engagementBank,'far'+farPlayed%3,1,sp.reflection??.134);
             lastFar=at;farPlayed++;
           }

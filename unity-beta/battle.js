@@ -2355,6 +2355,7 @@ const FieldAbilities = (() => {
     return attackDistance(caster,at)<=(s.range??Infinity)&&(!s.condition||s.condition(caster,at));
   }
   function request(side,u,target,id){
+    if(state?.phase==='action'&&state.left<=1e-8)return false;
     if(CoriumEnergy.enabled()&&id!=='C09')return false;
     if(isAutomatic(id))return playerSkill(side,u,null,id);
     if(!valid(side,u,target,id))return false;
@@ -2436,6 +2437,7 @@ function quickTarget(u,id){
   return pick;
 }
   function playerSkill(side,u,target,id){
+    if(state?.phase==='action'&&state.left<=1e-8)return false;
     if(CoriumEnergy.enabled()&&id!=='C09')return false;
     if(isAutomatic(id)){
       if(side!==u?.side||state.phase!=='action')return false;
@@ -4328,16 +4330,14 @@ const CoriumEnergy=(()=>{
     }
     return best;
   }
-  function attempt(u,probe=false){
+  function attempt(u){
     const id=skill(u);
     if(!id||!enabled())return false;
     const s=FieldAbilities.skillFor(u,id);
     if(!canCast(u,s)||FieldAbilities.status(u,id).name!=='READY')return false;
-    const delay=['orbital','bell','bomb','fuse','flash'].includes(s.effect)?s.duration:0;
-    if(state.time+BATTLE_STEP+(s.castTime||0)+delay>state.actionDeadline+1e-8)return false;
+    if(state.time+1e-8>=CFG.action)return false;
     const t=target(u,s);
     if(!t)return false;
-    if(probe)return true;
     SeasonActives.feedback(u,t,s,'cast');
     const point=s.target==='area'||s.target==='tile'?tilePosition(t):t;
     state.castQueue.push({side:u.side,unit:u,target:point,id,round:state.round,autoEnergy:true,at:state.elapsed+(s.castTime||0)});
@@ -4695,7 +4695,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     }
   }
   function canOrder(side,action){
-    return state.phase==='command'?!state.ready[side]:state.phase==='action'&&
+    return state.phase==='command'?!state.ready[side]:state.phase==='action'&&!(state.left<=1e-8)&&
       ['buy','cap','tier','target','recall'].includes(action);
   }
   function apply(side,role,action,index,on){
@@ -5657,7 +5657,7 @@ function produceTrooper(side){
 }
 let lastSlots='';
 function canManageField(){
-  return !!state && !state.pause && !state.settlingCommand && (state.phase==='command'||state.phase==='action');
+  return !!state && !state.pause && !state.settlingCommand && (state.phase==='command'||state.phase==='action'&&!(state.left<=1e-8));
 }
 function isBaseCell(side,t){
   return t && valid(t.x,t.y) && border(state.site[side]).some(p=>dist(p,t)===0);
@@ -6993,10 +6993,7 @@ function phaseAction(){
   state.actionMinimum=onlyGuard?volleyWindow:0;
   state.actionBudget=Math.max(volleyWindow,...state.captains.filter(cp=>cp.live).map(cp=>(cp.commands||[]).reduce((sum,key)=>sum+(key==='move'?3:key==='attack'?volleyWindow:key==='guard'||key==='withdraw'?0:Math.max(0,FieldAbilities.skillFor(cp,key.slice(6))?.castTime||0)+BATTLE_STEP)+2*BATTLE_STEP,0)));
   state.actionDeadline=Math.max(CFG.actionSafety,state.actionBudget+5);state.left=state.actionBudget;
-  if(CoriumEnergy.enabled()){
-    state.actionMinimum=0;state.pursuitWindowEnd=null;
-    state.actionBudget=state.actionDeadline=state.left=CFG.action;
-  }
+  if(fixedActionClock())state.actionBudget=state.actionMinimum=state.actionDeadline=state.left=CFG.action;
   state.nextSkillThink=0;state.step=0;state.nextStep=0;state.repairing=false;
   [0,1].forEach(side=>scheduleAlliedMoves(state.captains.filter(cp=>cp.live&&cp.side===side)));
   state.stepTime=FIELD_STEP_SECONDS/ELITE_TEMPO;
@@ -7877,7 +7874,7 @@ function pursuitLeft786(u){
 }
 function canPursue786(u){
   if(waitingForCommand(u))return false;
-  return !!(CoriumEnergy.enabled()&&state.phase==='action'&&state.winner===null&&!state.pause&&
+  return !!(CoriumEnergy.enabled()&&state.phase==='action'&&state.left>1e-8&&state.winner===null&&!state.pause&&
     u?.live&&u.actionCommands?.includes('pursue')&&u.motion?.status==='done'&&
     !inHomeBerth(u)&&!u.order?.structure&&u.order?.kind!=='guard'&&
     (!currentCommand(u)||currentCommand(u)==='attack')&&!u.commands?.includes('withdraw')&&
@@ -8109,53 +8106,45 @@ function finishCommand(cp){
   const to=currentCommand(cp);
   cp.commandTransition=to?{from,to,at:state.elapsed}:null;
 }
-function canContinueElite(u){
-  if(!u.live||waitingForCommand(u))return false;
-  const cmd=currentCommand(u),m=u.motion;
-  if(u.stepAt!=null&&state.elapsed+1e-8<u.stepAt+u.stepDuration)return true;
-  if(cmd==='move'||cmd==='withdraw'||cmd?.startsWith('skill/')||
-     u.exchangeLeader&&m?.status!=='done')return true;
-  // The last hit may have filled the gauge after this tick's cast pass.
-  // Use exactly the caster's eligibility and targeting, without casting.
-  if(CoriumEnergy.value(u)>=100&&CoriumEnergy.attempt(u,true))return true;
-  if(!(u.autoShotsLeft>0))return false;
-  const beforeEnd=at=>(at??0)<=state.actionDeadline+1e-8;
-  if(cmd==='guard')return beforeEnd(u.nextGuardAt)&&!!findGuardTarget(u);
-  if(cmd==='attack'&&!u.order?.autoAdvance){
-    if(!u.order?.to||u.attackClosed||!beforeEnd(u.tileNextAt))return false;
-    const shot=resolveTile(u,u.order);
-    return shot.result==='structure'||!!(shot.target&&shot.result!=='evade'&&
-      shot.result!=='blocked'&&targetAlive(shot.target)&&!baseImmune(shot.target));
-  }
-  if(cmd||!m||m.status!=='done'||u.rejoining||u.order&&!u.order.autoAdvance||
-     u.commands?.some(k=>k!=='move')||!beforeEnd(m.nextShot))return false;
-  const range=FieldAbilities.stat(u,'rng');
-  if(freeTarget305(u,u,range))return true;
-  if(!u.chase786||!(u.autoMoveLeft>0)||m.freeAimCancelled||!resolveFoe786(u,u.chase786))return false;
-  const occupied=new Set([...state.captains,...state.troops].filter(targetAlive).map(cellKey));
-  return !!freeStep305(u,occupied,range);
+function fixedActionClock(){
+  return CoriumEnergy.enabled()||!['tutorial','training-mock'].includes(state.matchMode);
 }
-function fieldActionsPending(){
-  if(state.time+1e-8>=CFG.action)return false;
-  // Scripted playback (including the three-second delivery exercise)
-  // owns its observation time. Actual practice matches use normal rules.
-  if(state.matchMode==='tutorial')return true;
-  if(state.castQueue.some(r=>r.unit?.live&&!waitingForCommand(r.unit)&&
-      (r.round==null||r.round===state.round))||state.wings?.length||
-     state.zones?.some(z=>['flash','fuse','bomb','bell','orbital'].includes(z.effect)))return true;
-  if(state.carrierReply?.some((r,side)=>r?.deployment!=null&&state.captains.some(u=>
-       u.live&&u.side!==side&&u.deployment===r.deployment)))return true;
-  if(state.captains.some(canContinueElite)){
-    state.pursuitWindowEnd=null;
-    return true;
+function committedActionsPending(){
+  const stepping=u=>u.stepAt!=null&&state.elapsed+1e-8<u.stepAt+u.stepDuration;
+  return state.voyages?.some(leg=>leg&&state.elapsed+1e-8<leg.at+carrierTransitSeconds)||
+    state.castQueue.some(r=>r.unit?.live&&r.round===state.round)||
+    !!state.wings?.length||state.carrierReply?.some(Boolean)||
+    state.zones?.some(z=>['flash','fuse','bomb','bell','orbital'].includes(z.effect)&&Number.isFinite(z.until)&&z.expiresRound==null)||
+    state.captains.some(u=>u.live&&stepping(u))||state.troops.some(t=>t.hp>0&&stepping(t));
+}
+function finishCommittedActions(dt,hits){
+  // Freeze periodic healing, traps and long-lived terrain. Only an
+  // already-armed detonation can produce another delayed skill hit.
+  const keep=[],armed=[];
+  for(const z of state.zones){
+    if(['flash','fuse','bomb','bell','orbital'].includes(z.effect))armed.push(z);
+    else {
+      if(Number.isFinite(z.until))z.until+=dt;
+      if(Number.isFinite(z.next))z.next+=dt;
+      keep.push(z);
+    }
   }
-  // Keep the real-time pursuit button usable on contact loss, once only.
-  // Merely having movement points, a skill cooldown or a troop never waits.
-  if(state.captains.some(canPursue786)){
-    state.pursuitWindowEnd??=state.time+.65;
-    if(state.time+1e-8<state.pursuitWindowEnd)return true;
+  state.zones=armed;
+  SeasonActives.tickZones(hits);
+  state.zones=keep.concat(state.zones);
+  const groups=new Map();
+  for(const r of state.castQueue){
+    if(!r.unit?.live||r.round!==state.round||r.at>state.elapsed+1e-8)continue;
+    const speed=FieldAbilities.stat(r.unit,'spd');
+    if(!groups.has(speed))groups.set(speed,[]);
+    groups.get(speed).push(r.unit);
   }
-  return false;
+  for(const speed of [...groups.keys()].sort((a,b)=>b-a)){
+    const batch=[];
+    FieldAbilities.flush(batch,groups.get(speed));
+    settleHits(batch);
+    if(state.winner!==null)return;
+  }
 }
 function settlePredictions(){
   for(const u of state.captains){
@@ -8168,7 +8157,7 @@ function settlePredictions(){
   }
 }
 function eliteActionsPending(){
-  if(CoriumEnergy.enabled())return fieldActionsPending();
+  if(fixedActionClock())return state.time+1e-8<CFG.action;
   // Keep the visible countdown on the action clock, including skill-only turns.
   if(state.zones?.some(z=>z.effect==='flash'||z.effect==='fuse'))return true;
   if(state.wings?.length)return true;
@@ -8439,7 +8428,9 @@ function planTick(dt){
   if(state.left<=1e-8||state.matchMode!=='tutorial'&&state.ready[0]&&state.ready[1])phaseAction();
   else if(!state.settlingCommand)updateHUD();
 }
-function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min(dt,BATTLE_STEP);if(state.phase==='command')return planTick(dt);state.elapsed+=dt;state.left-=dt;state.fallen=state.fallen.filter(body=>state.elapsed-body.at<body.duration);
+function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min(dt,BATTLE_STEP);if(state.phase==='command')return planTick(dt);
+  const closing=fixedActionClock()&&state.time+1e-8>=CFG.action;
+  state.elapsed+=dt;state.left=closing?0:Math.max(0,state.left-dt);state.fallen=state.fallen.filter(body=>state.elapsed-body.at<body.duration);
   advanceMotionCues();
   for(const [unit,cue] of state.damageCues)if(state.elapsed-cue.at>=.58)state.damageCues.delete(unit);
   const hits=[],eliteHits=new Map();
@@ -8448,19 +8439,23 @@ function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Ma
     elite.displayhp+=(elite.curhp-elite.displayhp)*Math.min(1,dt*9);
   }
   CaptainOrders.tick();
-  SeasonActives.tickZones(hits);
-  if(state.phase==='action'){SeasonActives.ai();if(CoriumEnergy.enabled())CoriumEnergy.step(dt);battleTick(dt);if(state.winner!==null)return}
+  if(closing)finishCommittedActions(dt,hits);
+  else {
+    SeasonActives.tickZones(hits);
+    if(state.phase==='action'){SeasonActives.ai();if(CoriumEnergy.enabled())CoriumEnergy.step(dt);battleTick(dt)}
+  }
+  if(state.winner!==null)return;
   if(state.skillCues.length)state.skillCues=state.skillCues.filter(c=>state.elapsed-c.at<(c.label?1.45:.85));
   for(const u of [...state.captains,...state.troops]){
     const blind=u.live&&SeasonActives.current(u,'flash');
     if(blind&&state.phase==='action')SeasonActives.row(blind).controlSeconds+=dt;
     const bind=SeasonActives.current(u,'bind');if(bind&&targetAlive(u))SeasonActives.row(bind).controlSeconds+=dt;
   }
-  for(const trooper of state.troops)troopStep(trooper,dt,eliteHits,hits);
+  if(!closing)for(const trooper of state.troops)troopStep(trooper,dt,eliteHits,hits);
   TrooperCorps.retaliation(hits);
   countMineWorkers();
   resolveTrooperHits(eliteHits,hits);
-  if(state.tacticalStats){
+  if(!closing&&state.tacticalStats){
     let mask=0;
     for(const t of state.troops)if(t.hp>0&&t.mine===0&&t.mode==='mining'&&state.mineSelection[t.side][0]&&miningCellAt(t))mask|=1<<t.side;
     if(mask===1||mask===2)state.tacticalStats.sides[mask-1].centralTime+=dt;}
@@ -8479,8 +8474,11 @@ settleHits(hits);if(state.winner!==null)return;
   }else state.troops=state.troops.filter(t=>t.hp>0);
   if(state.carrierHP.some(hp=>hp<=0)||state.corium.some(v=>v>=CFG.goal)){end();return}
   resolveQueuedWithdrawals();
-  if(state.phase==='action'&&(state.time+1e-8>=(state.actionDeadline??CFG.actionSafety)||!eliteActionsPending())){
-    if(CoriumEnergy.enabled())settlePredictions();
+  const timed=fixedActionClock();
+  if(timed&&state.time+1e-8>=CFG.action){state.time=CFG.action;state.left=0}
+  if(state.phase==='action'&&(timed?state.time>=CFG.action&&!committedActionsPending():
+    state.time+1e-8>=(state.actionDeadline??CFG.actionSafety)||!eliteActionsPending())){
+    if(timed)settlePredictions();
     for(const cp of state.captains)if(cp.live)FieldAbilities.emit('actionEnd',cp);
     if(state.tacticalStats&&!state.tacticalStats.damage)state.tacticalStats.silent++;
     state.castQueue.length=0;
@@ -8929,10 +8927,10 @@ const CaptainOrders=(()=>{
     u.ultimatePlan=null;r.spent=true;r.castRound=state.round;
     switch(u.faction){
       case 'union':
-        const eta=CoriumEnergy.enabled()?Math.min(flight,Math.max(0,CFG.action-state.time)):flight;
+        const eta=flight;
         state.wings.push({source:u,tiles,at:state.elapsed+eta});
-        if(!CoriumEnergy.enabled())state.actionDeadline=Math.max(state.actionDeadline||0,state.time+flight+BATTLE_STEP);
-        cue(u,eta<flight?'긴급 폭격':'2초 후 폭격',tiles);break;
+        if(!fixedActionClock())state.actionDeadline=Math.max(state.actionDeadline||0,state.time+flight+BATTLE_STEP);
+        cue(u,'2초 후 폭격',tiles);break;
       case 'black_comet':{
         const loss=Math.floor(state.corium[enemy]*.25);
         state.corium[enemy]-=loss;
@@ -9459,13 +9457,25 @@ function remoteReader(){
     }
     // Freeze a complete frame now. A parent may advance or even replace
     // the scene before the next Unity update. No live references escape.
+    const nativeClock=camera?.authored&&effects?.nativeClock;
+    const clock=nativeClock?nativeClock(view.elapsed):view.elapsed;
+    const signals=fieldSignals.filter(e=>(effects?.stamp(e.at)??e.at)>=view.elapsed-.36&&
+      (!camera?.authored||['deploy','ultimate','fall','chip'].includes(e.kind)));
+    // BattleEffects rejects signals older than .3 s in its own clock.
+    // Project only fresh signals into that domain and keep their sequence
+    // numbers, so a repeated frame cannot fire an ultimate twice.
+    if(clock>view.elapsed&&view.phase==='action'){
+      for(let i=0;i<signals.length;i++){
+        const e=signals[i];
+        if(!effects.offset(e.at))signals[i]={...e,at:nativeClock(e.at)};
+      }
+    }
     paint=JSON.stringify({fieldId,stage,boardSize:size,matchMode:mode,viewSide:side,paused:!!view.pause,
       camera:camera??null,captain:view.squadIds?.[side]?.[0]||'',round:view.round,goal:CFG.goal,
-      winner:view.winner??-1,time,clock:view.elapsed,left:Math.max(0,view.left||0),
+      winner:view.winner??-1,time,clock,left:Math.max(0,view.left||0),
       phase:view.phase,reason:view.endReason||'',houses:[home(0,time),home(1,time)],
       mines:cells(view.mines),obstacles:cells(list(view.obstacles)),workFaces:cells(list(view.mineFaces).flat()),
-      actors,signals:fieldSignals.filter(e=>(effects?.stamp(e.at)??e.at)>=view.elapsed-.36&&
-        (!camera?.authored||['deploy','ultimate','fall','chip'].includes(e.kind))),hand:[],corps:[],canExchange:false});
+      actors,signals,hand:[],corps:[],canExchange:false});
     return true;
   }
   const field={BindField,Lobby,Snapshot:()=>paint,Tick(){},Order:()=>false,

@@ -5,8 +5,8 @@ export {returnPath} from './field-finish.js?rev=77b4dbadfd2e38395822bad0ef871338
 import {drawImpacts} from './impact-art.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
 import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
 import {fitting} from './armament.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
-import {stageArrivals} from './stage-deployment.js?rev=6e7b8ab91107ffadfc';
-export {flight} from './stage-deployment.js?rev=6e7b8ab91107ffadfc';
+import {stageArrivals} from './stage-deployment.js?rev=0fbaa345aa70315c8f';
+export {flight} from './stage-deployment.js?rev=0fbaa345aa70315c8f';
 import {sculpture,surface} from './skill-sculptures.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A

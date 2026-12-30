@@ -19,7 +19,301 @@
     if(data.getUint32(0)!==0x52494d31)throw Error('Unrecognized rim mesh');
     return data;
   }
-  return function landmarks(stage,low,points,tones,motion){
+  // All architecture shares the baked coastline's depth buffer, shadow
+  // palette, hull exclusion and pick-plane projection. Local +X is across
+  // the headland and +Z faces the player on the opening camera.
+  const {PI,cos,sin}=Math,TAU=2*PI,H=Math.SQRT1_2;
+  const hub=[-5.56,1.77,5.78],spire=[-6.05,2.43,4.96];
+  function district(region,v,low,points,tones,motion){
+    const bronze=0xb87735,gold=0xffca73,iron=0x39414a,ink=0x202737;
+    const X=[1,0,0],Y=[0,1,0],Z=[0,0,1];
+    const add=(a,b,s=1)=>[a[0]+s*b[0],a[1]+s*b[1],a[2]+s*b[2]];
+    const sub=(a,b)=>add(a,b,-1);
+    const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    const unit=a=>{const d=Math.hypot(...a)||1;return a.map(x=>x/d)};
+    const rot=(a,x=X,y=Z)=>add([cos(a)*x[0],cos(a)*x[1],cos(a)*x[2]],y,sin(a));
+    let anchor,scale;
+    function frame(o,s=1){anchor=o;scale=s}
+    function point(a,c,k,lit){
+      const [x,y,z]=a,h=scale*H;
+      points.push(anchor[0]+(x+z)*h,anchor[1]+y*scale,anchor[2]+(z-x)*h);
+      tones.push(Math.min(1,(c>>16)*lit/255),Math.min(1,((c>>8)&255)*lit/255),Math.min(1,(c&255)*lit/255));
+      motion.push(k);
+    }
+    function face(a,b,c,color,k=0,d=null){
+      const n=unit(cross(sub(b,a),sub(c,a)));
+      // Warm, slanting key and a thin edge highlight on polished bevels.
+      const key=Math.abs(.63*n[0]+.73*n[1]+.27*n[2]);
+      const lit=k>=10?1:.62+.47*key+.09*key**10;
+      point(a,color,k,lit);point(b,color,k,lit);point(c,color,k,lit);
+      if(d){point(c,color,k,lit);point(d,color,k,lit);point(a,color,k,lit)}
+    }
+    // A tapered spar between arbitrary endpoints. Metal, cable and rock
+    // profiles use matching seams and separately shaded caps.
+    function spar(a,b,r,t,color,k=0,n=low?5:8,twist=0){
+      const dir=unit(sub(b,a)),x=unit(cross(dir,Math.abs(dir[2])>.9?Y:Z)),y=cross(dir,x);
+      let p=add(a,x,r),q=add(b,rot(twist,x,y),t);
+      for(let i=1;i<=n;i++){
+        const angle=TAU*i/n,u=add(a,rot(angle,x,y),r),w=add(b,rot(angle+twist,x,y),t);
+        if(t>0)face(p,u,w,color,k,q);else face(p,u,w,color,k);
+        if(t>0)face(q,w,b,color,k);
+        if(r>0)face(p,u,a,color,k);
+        p=u;q=w;
+      }
+    }
+    function post(x,z,bottom,top,r,t,c,k=0,n=low?7:12){
+      spar([x,bottom,z],[x,top,z],r,t,c,k,n);
+    }
+    function beam(a,b,r,c,k=0,n=low?4:6){spar(a,b,r,r,c,k,n)}
+    function jewel(a,r,h,c,k=11){
+      const o=add(a,Y,-h*.18);
+      spar(o,add(a,Y,h),r,0,c,k,5);
+      spar(o,add(a,Y,-h),r,0,c,k,5);
+    }
+    function box(o,w,h,d,c,k=0,x=X,y=Y,z=Z){
+      const p=[];
+      for(let i=0;i<8;i++)p.push(add(add(add(o,x,w*(i&1?.5:-.5)),y,h*(i&2?.5:-.5)),z,d*(i&4?.5:-.5)));
+      for(const [a,b,f,g] of [[0,1,3,2],[4,5,7,6],[0,4,6,2],[1,5,7,3],[0,1,5,4],[2,3,7,6]])
+        face(p[a],p[b],p[f],c,k,p[g]);
+    }
+    function ring(o,r,w,c,k=0,x=X,y=Z,n=low?12:24){
+      const normal=cross(x,y);
+      function rim(a){
+        const dir=rot(a,x,y),p=add(o,dir,r);
+        return [add(p,dir,-w),add(p,normal,w),add(p,dir,w),add(p,normal,-w)];
+      }
+      let p=rim(0);
+      for(let j=1;j<=n;j++){
+        const q=rim(j*TAU/n);
+        for(let l=0;l<4;l++){const m=(l+1)%4;face(p[l],p[m],q[m],c,k,q[l])}
+        p=q;
+      }
+    }
+    // A camera-facing corona is part of the same triangle batch. The
+    // paint attribute stores billboard UV and radius for these six
+    // vertices only. The projection and hull cut still run afterwards.
+    function gleam(o,r,k){
+      const [x,y,z]=o,h=scale*H;
+      for(const j of [0,1,3,0,3,2]){
+        points.push(anchor[0]+(x+z)*h,anchor[1]+y*scale,anchor[2]+(z-x)*h);
+        tones.push(j%2,j>>1,r*scale);
+        motion.push(k);
+      }
+    }
+    function pier(){
+      frame([-4.58,.10,6.18]);
+      const along=[H,0,H],across=[-H,0,H];
+      const pt=(s,y,z)=>[H*(s-z),y,H*(s+z)];
+      for(const side of [-1,1]){
+        box(pt(0,-.03,.24*side),2.44,.13,.09,0x563330,0,along,Y,across);
+        for(let j=-1;j<=1;j++){
+          const p=pt(j,.20,.30*side);
+          beam(add(p,Y,-.53),p,.065,0x91492c);
+          beam(add(p,Y,-.06),add(p,Y,-.013),.074,0xffce81);
+          if(j<1)beam(add(p,Y,-.04),pt(j+.5,.07,.30*side),.012,0xcd924c);
+          if(j>-1)beam(add(p,Y,-.04),pt(j-.5,.07,.30*side),.012,0xcd924c);
+        }
+      }
+      for(let j=0;j<14;j++)box(pt((j-6.5)*.168,.05,0),.155,.068,.69+.05*sin(j*5),
+        [0xd48e57,0xbc7041,0xe19956,0xbf8654][j%4],0,along,Y,across);
+      for(const a of [-.32,.71]){
+        const p=pt(a,.222,.024);
+        box(p,.27,.27,.25,0xa35532,0,along,Y,across);
+        for(const edge of [-1,1])box(add(p,along,edge*.098),.033,.278,.258,0x493437,0,along,Y,across);
+        beam(pt(a-.12,.108,.154),pt(a+.12,.335,.154),.025,0xedb574);
+      }
+    }
+    function lighthouse(){
+      pier();
+      frame([-6.32,0,4.69],.98+v*.012);
+      const cream=0xffe1ab,sea=0x117276,roof=0x328c87;
+      // Footing, lime render, rain ledges and the verdigris lantern room.
+      for(const [a,b,r,t,c] of [
+        [-.29,.64,.78,.64,0x444850],[.64,.92,.64,.54,0x77897e],[.92,1.11,.56,.53,sea],
+        [1.11,1.18,.56,.56,bronze],[1.18,1.7,.49,.43,cream],[1.7,1.96,.435,.393,sea],
+        [1.96,2.30,.393,.35,cream],[2.30,2.44,.39,.56,iron],[2.44,2.51,.58,.58,gold],
+        [2.51,2.57,.53,.52,sea],[2.57,2.61,.35,.32,bronze],[3.05,3.11,.40,.42,gold],
+        [3.11,3.37,.45,.09,roof],[3.37,3.45,.095,.061,gold],[3.45,3.74,.024,.014,ink]
+      ])post(0,0,a,b,r,t,c);
+      post(0,0,2.607,3.06,.274,.274,0x54f7ed,11);
+      ring([0,2.83,0],.278,.026,0xe0ffff,11);
+      ring([0,2.757,0],.508,.021,0xf9b963);
+      for(let j=0;j<8;j++){
+        const [x,,z]=rot(j*PI/4);
+        post(x*.316,z*.316,2.6,3.055,.033,.034,iron,0,5);
+        post(x*.51,z*.51,2.51,2.77,.017,.017,bronze,0,4);
+        if(j%2)continue;
+        const p=[.445*x,1.48,.445*z],r=rot(j*PI/4);
+        box(p,.144,.238,.047,0x213444,0,cross(r,Y),Y,r);
+        box(add(p,r,.026),.061,.156,.026,0xffbd68,11,cross(r,Y),Y,r);
+      }
+      face([0,3.71,0],[0,3.49,0],[-.49,3.59,.09],0xee6034,1);
+      if(!low)for(let j=0;j<12;j++){
+        const dir=rot(j*PI/6);
+        beam(add([0,3.11,0],dir,.45),add([0,3.37,0],dir,.09),.015,0x79bfb0);
+      }
+      // Narrow caustic bands around the source, not a screen-space flare.
+      for(const r of [.39,.483])ring([0,2.83,0],r,.017,0x63fff5,12);
+      gleam([0,2.83,0],.865,15);
+    }
+    function quarry(){
+      frame(hub);
+      const ore=[0x5bfffa,0x92fadd,0x60edff,0x9afbdf,0x6cfaea][v],steel=0x536067;
+      // Counterweighted lift. The gantry sits behind the moving wheel.
+      for(const x of [-1.26,-.36]){
+        beam([x,-1.92,-.37],[x,.68,-.37],.094,iron);
+        for(const y of [-.81,-.11,.54])box([x,y,-.37],.247,.085,.235,bronze);
+        beam([x,-1.78,.3],[x,-.65,-.37],.064,steel);
+      }
+      for(const [x,y,r] of [[-1.26,-1.44,.42],[-.80,-1.63,.62],[-1.55,-1.6,.34]]){
+        spar([x-.06,-2.04,-.25],[x,y,-.27],r,r*.72,0x8c4431,0,6,.21);
+        spar([x,y,-.27],[x+.08,y+.075,-.3],r*.77,r*.56,0xe28f4f,0,6,.12);
+      }
+      box([-.74,.66,-.38],1.62,.19,.24,iron);
+      beam([-1.26,.53,-.37],[-.92,.77,-.37],.052,bronze);
+      beam([-.36,.53,-.37],[-.64,.77,-.37],.052,bronze);
+      for(const x of [-1.28,-.36]){
+        box([x,.745,-.37],.16,.19,.275,0x613b2e);
+        box([x,.83,-.37],.19,.027,.299,gold);
+      }
+      box([-.74,.77,-.38],1.66,.052,.27,gold);
+      beam([-1.18,.56,-.38],[-.39,-.3,-.38],.047,bronze);
+      beam([-.43,.56,-.38],[-1.21,-.3,-.38],.047,bronze);
+      for(const x of [-1.11,-.72]){
+        beam([x,.66,-.27],[x,-1.64,-.27],.019,0xf9a844);
+        beam([x,.69,-.52],[x,.69,-.19],.093,gold);
+      }
+      box([-.915,-.71,-.22],.53,.34,.4,iron,9);
+      for(const y of [-.87,-.60])box([-.915,y,-.22],.567,.063,.436,gold,9);
+      for(let j=0;j<4;j++)jewel([-1.09+j*.113,-.52,-.21+.054*cos(j)],.088,.13+.063*sin(j*2),ore,9);
+      // Turning flywheel, six tapered spokes and twelve square teeth.
+      beam([0,0,-.93],[0,0,.19],.19,ink);
+      ring([0,0,-.11],.58,.114,iron,0,X,Y);
+      ring([0,0,0],.55,.085,bronze,8,X,Y);
+      ring([0,0,.065],.546,.031,gold,8,X,Y);
+      for(let j=0;j<12;j++){
+        const d=rot(j*PI/6,X,Y);
+        box(add([0,0,0],d,.642),.113,.128,.155,0xf1ae54,8,d,cross(Z,d),Z);
+        if(j%2)continue;
+        spar(add([0,0,0],d,.12),add([0,0,0],d,.53),.086,.056,0xdb8637,8,6);
+        jewel(add([0,0,.093],d,.55),.035,.044,0x513c3b,8);
+      }
+      beam([0,0,-.02],[0,0,.22],.204,bronze,8,10);
+      beam([0,0,.19],[0,0,.25],.128,gold,8,8);
+      beam([0,0,.22],[0,0,.27],.078,ore,11,8);
+      gleam([0,0,.29],.304,15);
+      frame([-6.28,1.46,5.94]);
+      for(let j=0;j<6;j++){
+        const a=.28*j+.45;
+        spar([.71+j*.14,-1.39,-.17],[.83+j*.14,-.81-.12*cos(a*6),.16],.098,0,j%2?0x159993:0x93f8df,2,5);
+      }
+    }
+    function bloom(center,size,seed){
+      frame(center,size);
+      const blue=seed%2===0,petal=blue?0x38cdc3:0xd961c4,tip=blue?0xc5fff5:0xffcbe7;
+      const stem=0x24766a;
+      spar([-.18,-.75,-.15],[.06,.08,0],.085,.035,stem);
+      for(let j=0;j<7;j++){
+        const d=rot(j*2.4+seed),s=cross(Y,d),a=[0,-.41,0],b=add(a,d,.74);
+        b[1]+=.16+.21*sin(j*3.51);
+        const mid=add(a,d,.35);mid[1]+=.15;
+        face(a,add(mid,s,.19),b,0x1f8274,1);
+        face(a,add(mid,s,-.19),b,0x62bf76,1);
+      }
+      // Interleaved cups of folded, translucent-looking petals. Every
+      // facet runs from shadowed throat to reflected colour at the rim.
+      for(let layer=0;layer<2;layer++)for(let j=0;j<7;j++){
+        const angle=(j+.5*layer)*TAU/7+seed;
+        const d=rot(angle),s=cross(Y,d),base=[0,-.122,0];
+        const mid=add([0,.067+.12*layer,0],d,.38-.15*layer);
+        const top=add([0,.31+.23*layer+.082*sin(5*angle),0],d,.68-.31*layer);
+        const fold=add(mid,Y,.115);
+        for(const sign of [-1,1]){
+          const rim=add(mid,s,sign*(.178-.053*layer));
+          face(base,rim,fold,sign===1?petal:blue?0x268fbb:0x8f4bc1,1);
+          if(low)face(fold,rim,top,sign===1?tip:petal,1);
+          else{
+            const ridge=add(add(fold,sub(top,fold),.59),Y,.051);
+            const edge=add(add(rim,sub(top,rim),.61),s,sign*(.048-layer*.013));
+            face(fold,rim,edge,sign===1?petal:blue?0x49aea8:0xc162ad,1,ridge);
+            face(ridge,edge,top,sign===1?tip:petal,1);
+          }
+        }
+      }
+      jewel([0,.41,0],.168,.308,0xffe794,11);
+      for(let j=0;j<6;j++){
+        const p=add([0,.47,0],rot(j*PI/3),.19);
+        beam([0,.06,0],p,.014,0xffbc68,1,4);
+        jewel(p,.04,.061,0xfffee0,11);
+      }
+      gleam([0,.48,0],.58,16);
+    }
+    function grove(){
+      bloom([-5.67,.82,6.39],1.04,v);
+      bloom([-6.64,1.26,5.19],.82,v+1);
+      bloom([-5.12,.37,6.93],.61,v+1);
+      bloom([-5.48,1.54,3.12],.6,v);
+      bloom([6.27,.16,3.47],.72,v+1);
+      bloom([6.12,.12,4.12],.47,v);
+      frame([-6.17,0,5.72]);
+      for(let j=0;j<(low?7:23);j++){
+        const p=[1.10*sin(j*7.81),.63+1.94*(.5+.5*cos(j*2.78)),.76+.55*sin(j*3.82)];
+        jewel(p,.026+.012*(j%2),.051,0xeaff82,10+j/30);
+        if(!low)gleam(p,.147,18+j/30);
+      }
+    }
+    function core(){
+      frame(spire);
+      const basalt=0x3c2d4f,alloy=0x945437;
+      const lava=0xff8d2f;
+      function pylon(x,z,b,h,r){
+        const q=(h-b)*.22;
+        post(x,z,b,b+q,r,r*.92,basalt,0,6);
+        post(x,z,b+q,h-.22,r*.92,r*.55,0x5f4965,0,6);
+        post(x,z,h-.23,h-.15,r*.68,r*.67,gold,0,6);
+        post(x,z,h-.15,h,r*.65,0,ink,0,6);
+        for(let j=0;j<3;j++){
+          const d=rot(j*TAU/3+PI/6);
+          const p=add([x,b+q,z],d,r*.854),a=add([x,h-.22,z],d,r*.52);
+          beam(p,a,.019,lava,11,4);
+        }
+      }
+      for(let j=0;j<5;j++){
+        const p=rot(j*TAU/5+.42);
+        pylon(p[0]*.71,p[2]*.71,-2.52,-.55+.44*cos(j*3.98),.258);
+      }
+      post(0,0,-2.6,-.62,.63,.43,basalt,0,8);
+      post(0,0,-.66,-.58,.49,.49,gold,0,8);
+      post(0,0,-.59,-.51,.46,.29,alloy,0,8);
+      post(0,0,-.52,-.46,.326,.32,lava,11,8);
+      const up=rot(.49-.055*v,Y,Z),across=rot(-.35-.035*v,X,Y);
+      ring([0,0,0],.781,.073,alloy,0,X,up,32);
+      ring([0,0,0],.754,.044,gold,0,X,up,32);
+      ring([0,0,0],.625,.024,lava,13,across,Z);
+      ring([0,0,0],.671,.047,0xda9041,13,across,Z);
+      for(let j=0;j<8;j++){
+        const d=rot(j*PI/4,X,up);
+        jewel(add([0,0,0],d,.784),.087,.128,j%2?gold:lava,j%2?0:11);
+        jewel(add([0,0,0],rot(j*PI/4,across,Z),.676),.057,.097,0xffb236,13);
+      }
+      jewel([0,0,0],.285,.49,0xff661c,14);
+      jewel([0,0,.13],.167,.405,0xffeb9f,14);
+      for(let j=0;j<4;j++){
+        const p=add([0,0,0],rot(j*PI/2),.319);
+        jewel(p,.063,.168,0xffc055,13);
+      }
+      gleam([0,.01,0],.86,17);
+      frame([6.41,.12,3.67],.72);
+      pylon(-.23,0,-.63,1.09,.37);
+      pylon(.28,.21,-.76,.71,.27);
+      jewel([-.23,1.18,0],.14,.28,lava,11);
+    }
+    if(region===0)lighthouse();
+    else if(region===1)quarry();
+    else if(region===2)grove();
+    else core();
+  }
+  function landmarks(stage,low,points,tones,motion){
     if(!Number.isInteger(stage)||stage<1||stage>20)return;
     const data=view??=decode();
     if(!data)return;
@@ -66,8 +360,80 @@
     place(-1,-1,v===3,1,4.73,5.64,.96,.69,tilt,1,.91);
     place(1,1,v!==2,1,4.77,5.58,1.08,.6,-tilt,-1,.85);
     if(!low&&v>1)place(-1,1,true,1,4.63,5.54,.91,.63,-.06,side,.91);
+    district(region,v,low,points,tones,motion);
     return true;
-  };
+  }
+  // All moving parts use the same clock as baked wind, including its
+  // reduced-motion freeze. Transform rigid assemblies around their axle
+  // in world space before calculating the pick-plane silhouette.
+  landmarks.vertex=source=>source.replace('if(drift==1.){',`
+      if(drift>7.99){
+        if(drift>14.99){
+          vec2 uv=2.*paint.xy-1.;
+          vec3 eye=normalize(vec3(parallax.x,1.,parallax.y));
+          vec3 right=normalize(vec3(parallax.y,0.,-parallax.x));
+          vec3 up=cross(eye,right);
+          p+=paint.z*(right*uv.x+up*uv.y+eye*.51);
+          if(drift>=18.){
+            float a=(drift-18.)*68.;
+            p+=vec3(.18*cos(a+clock*1.18),.16*sin(a+clock*1.53),.19*cos(a-clock*.86));
+          }
+        }else if(drift<8.5){
+          vec3 pivot=vec3(${hub.join(',')});
+          vec3 right=vec3(.70710678,0.,-.70710678);
+          vec3 rel=p-pivot;
+          vec2 xy=vec2(dot(rel,right),rel.y);
+          float a=.68*clock,c=cos(a),s=sin(a);
+          vec2 delta=mat2(c,s,-s,c)*xy-xy;
+          p+=right*delta.x+vec3(0.,delta.y,0.);
+        }else if(drift<9.5){
+          p.y+=.51*sin(clock*.77);
+        }else if(drift<10.99){
+          float a=(drift-10.)*68.;
+          p+=vec3(.18*cos(a+clock*1.18),.16*sin(a+clock*1.53),.19*cos(a-clock*.86));
+        }else if(drift>12.5&&drift<13.5){
+          vec3 pivot=vec3(${spire.join(',')});
+          float a=-clock*.88,c=cos(a),s=sin(a);
+          p.xz=pivot.xz+mat2(c,s,-s,c)*(p.xz-pivot.xz);
+        }else if(drift>13.5){
+          p.y+=.066*sin(clock*1.72);
+        }
+      }else if(drift==1.){`);
+  landmarks.fragment=source=>source.replace('if(kind<.5){',`
+      if(kind>7.99){
+        if(kind>14.99){
+          vec2 uv=pigment.xy*2.-1.;
+          float d=dot(uv,uv);
+          if(d>=1.)discard;
+          float light=1.-sqrt(d);
+          float pulse=.88+.12*cos(clock*1.77);
+          c=kind<15.5?vec3(.31,1.,.96):kind<16.5?vec3(1.,.84,.51):
+            kind<17.5?vec3(1.,.43,.09):vec3(.87,1.,.43);
+          if(kind>=18.)pulse=.57+.43*sin(clock*2.6+(kind-8.)*131.);
+          opacity=light*light*pulse*.75;
+          if(kind<15.5){
+            float ray=.5+.5*cos(clock*1.34);
+            opacity+=.31*ray*light*(1.-smoothstep(.0,.068,abs(uv.y)));
+          }
+        }else if(kind<9.5){
+          float glint=sin(clock*1.28+world.y*4.4+world.x*2.3);
+          c*=1.05+.17*pow(max(0.,glint),6.);
+        }else if(kind<10.99){
+          float flash=.5+.5*sin(clock*2.6+kind*131.);
+          c+=vec3(.16,.22,.06)*flash;
+          opacity=.21+.79*flash;
+        }else if(kind<11.5){
+          c+=vec3(.21,.19,.12)*(.72+.28*cos(clock*1.62+world.y*2.6));
+        }else if(kind<12.5){
+          opacity=.43+.18*cos(clock*2.);
+        }else if(kind<13.5){
+          c+=vec3(.25,.16,.06)*max(0.,sin(world.x*4.-clock*2.));
+        }else{
+          c+=vec3(.41,.30,.11)*(.45+.55*sin(world.y*6.-clock*2.4));
+        }
+      }else if(kind<.5){`);
+  return landmarks;
+
 })();
 
 ;
@@ -1629,31 +1995,42 @@ globalThis.CoriumCombatMotion=(()=>{
       const block=hash(k,5),joint=hash(k,16)>.71,indent=joint?.06+block*.099:0;
       // A natural flat shelf under either carrier, independent of occupancy.
       const t=max(0,min(1,(.64-Math.abs(u))*3.85)),apron=t*t*(3-2*t);
-      const crown=5.32+.051*shape+.126*block+.22*apron;
-      const h=mul*(1.06+.057*shape+.071*hash(k,6));
-      const bowl=.07*shape+.08*(hash(k,7)-.5);
-      const foot=crown-.062-indent+.19*hash(k,1);
+      // The four sections share watertight corners, not a common profile.
+      // Sheltered coves, stepped ore, hanging banks and basalt pipes.
+      const w=k*4*PI/count;
+      const fold=sin(w*4+stage*1.26)+.47*cos(w*12+stage);
+      const column=hash(floor(k/2)*2,14);
+      const crest=[.114*fold,.065*fold,.135*fold,.047*fold+.08*column][region];
+      const crown=5.328+crest+.052*shape+.122*block+.174*apron;
+      const h=min(1.514,max(1.046,mul*(1.06+.069*shape+.094*hash(k,6))
+        +[.036*fold,.071*fold,.038*fold,.28*(column-.36)][region]));
+      const bowl=.066*shape+.064*(hash(k,7)-.5)+.026*fold;
+      const shelf=[-.097-.082*fold,.055+.107*fold,-.15+.09*fold,.21*(column-.29)][region];
+      const foot=crown+shelf-.042-indent+.22*hash(k,1);
       const p=(r,y,s=0)=>{
         r=max(5.022,r);const a=5.37*u+(r-5.37)*u**9+s*(1-Math.abs(u)),b=r;
         return [[b,y,a],[-a,y,b],[-b,y,-a],[a,y,-b]][edge];
       };
-      const lean=.115*sin(k*PI*10/count+stage);
+      const lean=(region===3?.032:.096)*sin(k*PI*10/count+stage);
       const jag=hash(k,3),wet=hash(k,8);
-      const rib=1.02-.42*joint+.2*block;
+      const rib=.978-.347*joint+.18*block;
+      const ridgeOut=[-.048,.168,-.035,.032][region]*(1.+.46*fold);
+      const capDepth=region===2?.094*hash(k,6):region===3?.128*column:0.;
+      const moss=region===2?blend(cap,bed,.34*block):ridge;
       // Each entry stores a shared rock vertex, pigment and occlusion.
       columns.push([
         [p(crown-.202,0),cap,.91+.2*jag],
         [p(crown-.053,-.018-.036*jag),lip,.89+.18*wet],
-        [p(crown,-.117-.081*wet),blend(lip,bed,.52),1.04],
-        [p(crown-.037-indent*.42,-.206-.06*jag),recess,.89],
-        [p(crown+.014-indent,-.316+bowl*.6),ridge,rib*1.1],
-        [p(foot+.055,-.55+bowl,lean),bed,rib],
-        [p(foot+.067,-.625+bowl,lean),blend(bed,ridge,.61),rib*.92],
-        [p(foot-.038,-.71+bowl,lean),recess,rib],
-        [p(foot,-.84+bowl,lean*.73),bed,rib*.79],
+        [p(crown,-.113-.073*wet-capDepth),blend(lip,bed,region===3?.806:.53),1.04],
+        [p(crown-.037-indent*.42,-.231-.046*jag-capDepth*.87),recess,.89],
+        [p(crown+.014-indent,-.362+bowl*.58-capDepth*.51),moss,rib*1.1],
+        [p(foot+.055+ridgeOut,-.54+bowl*.77,lean),bed,rib],
+        [p(foot+.067+ridgeOut,-.627+bowl*.83,lean),blend(bed,ridge,.61),rib*.92],
+        [p(foot-.038,-.715+bowl*.77,lean),recess,rib],
+        [p(foot,-.842+bowl*.5,lean*.73),bed,rib*.79],
         [p(foot+.034,-h+.124,lean*.57),base,.87],
         [p(foot+.085,-h+.036,lean*.48),blend(base,light,wet*.35),.98],
-        [p(foot+.172,-h,lean*.42),base,.66]
+        [p(foot+.175+.093*wet,-h,lean*.42),base,.66]
       ]);
     }
     function face(edge,a,b,c,shade){
@@ -1882,15 +2259,23 @@ globalThis.CoriumCombatMotion=(()=>{
         if(district<.5){
           float breaker=smoothstep(.7,1.,.65*tide+.55*rock);
           stone+=vec3(.014,.31,.34)*band*(.38+.83*tide);
-          stone+=vec3(.47,.59,.54)*breaker*band*band;
+          stone+=vec3(.49,.68,.64)*breaker*band*band;
+          float kelp=smoothstep(.53,.84,rock+.18*sin(8.43*w)-d*.37);
+          stone=mix(stone,vec3(.191,.323,.18)*(.51+.72*rock),.53*kelp);
+          float spray=1.-smoothstep(.014,.087,abs(d-.982-.09*tide-.078*rock));
+          stone+=vec3(.31,.65,.63)*spray*breaker;
         }else if(district<1.5){
           float ore=smoothstep(.52,.82,rock)*smoothstep(.28,.64,d);
-          stone+=vec3(.17,.083,.037)*stratum*(.42+ore);
+          float seam=.5+.5*sin(51.*d+1.83*w+6.*rock+2.1*sin(w*1.7));
+          stone*=.87+.183*seam;
+          stone+=vec3(.21,.113,.053)*stratum*(.42+ore);
           stone+=vec3(.12,.41,.45)*ore*stratum*(.75+.25*tide);
         }else if(district<2.5){
           float hanging=sin(13.8*w+.74*sin(4.8*d+w*2.2));
           float moss=smoothstep(.22,.75,rock+.18*hanging-d*.67);
-          stone=mix(stone,vec3(.23,.42,.126)*(.67+rock),.74*moss);
+          float root=smoothstep(.905,.99,hanging)*(1.-smoothstep(.23,.81,d+.23*sin(3.8*w)));
+          stone=mix(stone,vec3(.24,.432,.115)*(.64+rock),.82*moss);
+          stone=mix(stone,vec3(.144,.193,.062)+vec3(.08,.13,.02)*rock,.68*root);
           stone+=bounce*band*(.58+.39*tide);
         }else{
           float fire=smoothstep(.45,.82,rock+.21*tide)*smoothstep(.25,.91,d);
@@ -1948,7 +2333,9 @@ globalThis.CoriumCombatMotion=(()=>{
     const uniforms={district:{value:floor((e.stage-1)/5)},mineral:{value:mineral},bounce:{value:bounce},clock:{value:0},parallax:{value:new T.Vector2()},
       hullA:{value:new T.Vector4()},hullB:{value:new T.Vector4()},
       keelA:{value:new T.Vector2()},keelB:{value:new T.Vector2()}};
-    const mat=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
+    const mat=new T.ShaderMaterial({uniforms,
+      vertexShader:globalThis.CoriumLandmarks?.vertex?.(vertexShader)??vertexShader,
+      fragmentShader:globalThis.CoriumLandmarks?.fragment?.(fragmentShader)??fragmentShader,
       transparent:true,side:T.DoubleSide,forceSinglePass:true,toneMapped:false});
     const mesh=ownMesh(i.ground,geometry,mat);
     mesh.name='CORIUM / outer relief';
@@ -2691,7 +3078,7 @@ globalThis.CoriumCombatMotion=(()=>{
       const alpha=(1-age)**1.6,edge=[],inside=[];
       for(let j=0;j<=9;j++){
         const t=j/9,angle=heading-travel*(1-t);
-        const r=reach*(.76+.24*t),width=5.7*t*(1-age);
+        const r=reach*(.76+.24*t),width=7.6*t*(1-age);
         edge.push(ray(p,angle,r,.89));
         inside.push(ray(p,angle,r-width,.89));
       }
@@ -2706,13 +3093,13 @@ globalThis.CoriumCombatMotion=(()=>{
         const r=(.55+.40*abs(sin(12.91*j+seed)))*length;
         const u=clamp(t*(1.06+.19*cos(seed+j*4.17)));
         const flight=z=>offset(ray(p,d,(.14+.98*z*(1.74-.74*z))*r),0,14*z*z-5*z);
-        const head=flight(u),tail=flight(max(0,u-.15*(1-u)));
+        const head=flight(u),tail=flight(max(0,u-.21*(1-u)));
         const col=j%3?c:white;
         if(!compact){
           const normal=heading(tail,head)+PI/2;
-          poly([tail,ray(head,normal,1.35*(1-u)),ray(head,normal,-1.35*(1-u))],c,.88*a);
+          poly([tail,ray(head,normal,1.7*(1-u)),ray(head,normal,-1.7*(1-u))],c,.88*a);
         }
-        pixel(head,(j%3?2.4:3.5)*(1-.72*u),col,a*(1-u*u));
+        pixel(head,(j%3?2.9:4.1)*(1-.72*u),col,a*(1-u*u));
       }
     }
     return {pixel,poly,line,glow,mark,cut,halo,crescent,sparks,trail,ribbon,ground};
@@ -2737,21 +3124,21 @@ globalThis.CoriumCombatMotion=(()=>{
     const [hot,edge,light]=colors[spec.id[0]],c=tracer(spec,hot);
     const strength=active?1:.74,k=q*q*(3-2*q);
     const fade=strength*(.32+.65*k)*out(q*6);
-    const r=3.2+(1-k)*(active?9:6);
+    const r=4.4+(1-k)*(active?12:8);
     const phase=spec.period*2+spec.hand*k;
-    glow(p,(5+7*k)*strength,c,.46*fade);
+    glow(p,(7+10*k)*strength,c,.46*fade);
     if(spec.faction==='union'){
       // Twin induction rails slide into the breech.
       for(const side of [-1,1]){
         const at=offset(p,side*r*.67,0);
-        line(offset(at,0,-4),offset(at,0,4),2.5,edge,.79*fade);
-        line(offset(at,0,-3),offset(at,0,3),1,light,fade);
+        line(offset(at,0,-6),offset(at,0,6),3.5,edge,.79*fade);
+        line(offset(at,0,-5),offset(at,0,5),1.6,light,fade);
       }
     }else if(spec.faction==='black_comet'){
       for(let i=0;i<5;i++){
         const angle=phase+2.4*i,step=(q*.96+i*.42)%1;
         const mote=ray(p,angle,(.23+step)*(4+r*.61));
-        line(mote,ray(mote,angle,2+3*step),1.35,i%2?c:gold,fade*(1-step));
+        line(mote,ray(mote,angle,3+4*step),2,i%2?c:gold,fade*(1-step));
       }
     }else if(spec.faction==='astra'){
       for(let i=0;i<3;i++){
@@ -2759,9 +3146,9 @@ globalThis.CoriumCombatMotion=(()=>{
         poly([base,ray(p,d+.39,r),ray(p,d+.28,r*1.4),ray(p,d-.06,r)],i===1?light:c,fade);
       }
     }else{
-      for(let i=0;i<3;i++)halo(p,r,i===1?edge:c,fade,.81,phase+i*TAU/3,1.23,1.8,4);
+      for(let i=0;i<3;i++)halo(p,r,i===1?edge:c,fade,.81,phase+i*TAU/3,1.23,2.5,4);
     }
-    pixel(p,1.7+2.2*k,light,fade);
+    pixel(p,2.5+3*k,light,fade);
   }
   // A physical hit displaces a small fan of local material. Every airborne
   // fragment and its short shadow share one trajectory in the contact plane.
@@ -2806,34 +3193,34 @@ globalThis.CoriumCombatMotion=(()=>{
       const target=project(c,4),q=reduced?1:t/span,r=24-10*out(q);
       const glyph=c.glyph||spec?.glyph,heal=glyph==='heal',guard=glyph==='shield';
       const tone=heal?mint:hot;
-      halo(target,15,tone,.74,.54,0,TAU,1.5,8);
+      halo(target,15,tone,.79,.54,0,TAU,2.2,8);
       if(heal||guard){
-        mark(offset(target,0,-15),heal?'cross':'plate',tone,edge,.84,1.23);
-        if(!reduced)halo(target,r,tone,.67,.54,0,TAU,1.6,8);
+        mark(offset(target,0,-16),heal?'cross':'plate',tone,edge,.84,1.75);
+        if(!reduced)halo(target,r,tone,.67,.54,0,TAU,2.2,8);
       }else if(glyph==='shot'||glyph==='burst'){
         const sight=project(c,17);
         for(let j=0;j<4;j++){
           const d=j*PI/2;
-          line(ray(sight,d,r*.45),ray(sight,d,r*.45+4),2,tone,.9);
+          line(ray(sight,d,r*.55),ray(sight,d,r*.55+6),3,tone,.9);
         }
       }else if(glyph==='dash'||glyph==='pull'||glyph==='push'){
         const d=heading(project(src,4),target)+(glyph==='pull'?PI:0);
         const tip=ray(target,d,15-r,.54);
-        for(const sign of [-1,1])line(tip,ray(tip,d+sign*2.39,12,.65),2,light,.9);
+        for(const sign of [-1,1])line(tip,ray(tip,d+sign*2.39,16,.65),3,light,.9);
       }else if(glyph==='slash'){
         const d=heading(start,project(c,17)),hand=spec?.hand||side;
-        crescent(start,d-hand*(.28+.84*q),13,3,tone,.87,.94,.92);
+        crescent(start,d-hand*(.28+.84*q),18,4.5,tone,.87,.94,.92);
       }else{
         for(let j=0;j<4;j++){
           const d=(j+.5)*PI/2;
-          cut(ray(target,d,r+4,.58),ray(target,d,r-2,.58),1.75,tone,.89);
+          cut(ray(target,d,r+6,.58),ray(target,d,r-3,.58),2.5,tone,.89);
         }
       }
       if(!compact&&spec){
         const actor=view.captains?.find(v=>v.id===id&&v.side===c.side&&v.deployment===c.caster&&!v.hidden);
         charge(env,wrist(env,actor,spec.hand,start),spec,q,true);
         art.ground(project(src,1),9+12*q,tone,.18*q);
-      }else if(!reduced)pixel(start,3,light,.82);
+      }else if(!reduced)pixel(start,5,light,.82);
       return;
     }
     const list=c.points?.length?c.points:[c];
@@ -2845,7 +3232,7 @@ globalThis.CoriumCombatMotion=(()=>{
       const age=t-(shape==='chain'?index*.073:0);
       if(age<0||age>=.62)continue;
       const q=age/.62,b=out(q),wave=sin(PI*q),a=1-q*q;
-      const dist=hypot(p.x-anchor.x,p.y-anchor.y);
+      const dist=hypot(p.x-anchor.x,p.y-anchor.y)*env.skillScale;
       const d=dist>2?heading(anchor,p):side>0?-.88:2.26;
       const simple=compact||index>0;
       if(reduced){halo(base,16,hot,.82*a,.52,0,TAU,2,8);pixel(p,4,light,a);continue}
@@ -2865,7 +3252,7 @@ globalThis.CoriumCombatMotion=(()=>{
         sparks(p,d,k,color,intensity,seed,simple?4:9,spread,28*strength);
       };
       function link(color=hot,style='straight',width=2.8,from=anchor,to=p){
-        if(hypot(to.x-from.x,to.y-from.y)<7)return;
+        if(hypot(to.x-from.x,to.y-from.y)*env.skillScale<7)return;
         const k=clamp(q*1.87),fade=1-k*k;
         if(!fade)return;
         const axis=heading(from,to),len=hypot(to.x-from.x,to.y-from.y);
@@ -2879,17 +3266,20 @@ globalThis.CoriumCombatMotion=(()=>{
         };
         const rt=style==='drain',count=style==='spark'?14:style==='straight'?1:10;
         const advance=k*(1.56-.56*k),head=path(rt?1-advance:advance);
-        if(count===1)cut(path(k*.72),to,width,color,fade);
+        if(count===1){
+          // Keep the narrow hot core and let a longer, dimmer wake
+          // retract behind it. Parallel salvos share the same budget.
+          if(!simple&&from===anchor&&to===p)
+            art.ribbon(path,k*.49,1,4,width*3.7,edge,.38*fade);
+          cut(path(k*.72),to,width,color,fade);
+        }
         else if(!simple){
           const route=rt?f=>path(1-f):path;
           art.ribbon(route,0,1,count,width*1.86,edge,.56*fade);
           art.ribbon(route,0,1,count,width*.68,color,fade);
           art.ribbon(route,max(0,advance-.46),advance,6,width*1.54,light,fade);
           glow(head,8,color,.39*fade);
-        }else for(let i=0;i<count;i++){
-          const l=path(i/count),r=path((i+1)/count);
-          line(l,r,width,light,fade);
-        }
+        }else art.ribbon(path,0,1,count,width*1.5,light,fade);
         pixel(head,6,color,fade);pixel(head,3,white,fade);
       }
       const glyph=(name,col=hot,at=p)=>mark(offset(at,0,-8-12*b),name,col,edge,a,1.8);
@@ -2923,7 +3313,11 @@ globalThis.CoriumCombatMotion=(()=>{
         if(k<0||k>=1)return;
         const advance=angle+side*(out(k)-.42)*1.54;
         crescent(ray(p,angle,-r*.66),advance,r,8*(1-k*.72),col,1-k*k,span,.91);
-        if(!simple)crescent(ray(p,angle,-r*.66),advance-.23*side,r+4,1.8,light,.8*(1-k),span*.86,.91);
+        if(!simple){
+          const pivot=ray(p,angle,-r*.66);
+          const wake=f=>ray(pivot,advance-side*(.19+span*(.64-.86*f)),r+2+6*out(k),.91);
+          art.ribbon(wake,.34*k,1,11,4*(1-k),light,.86*(1-k));
+        }
       };
       const rupture=(n=7,col=hot)=>{
         pulse(col,22);
@@ -3123,20 +3517,21 @@ globalThis.CoriumCombatMotion=(()=>{
     const col=heal?mint:base,span=event.duration||(melee?.31:.25),q=age/span,a=1-q*q;
     if(!(q>=0&&q<1))return;
     const src=ray(ray(origin,d,min(id?11:6,r*.25)),d+PI/2,hand*(id?4:2));
+    const gain=reduced?1.16:env.crowded?1.14:compact?1.28:id?1.46:1.3;
     if(event.result==='blocked'){
       // Interrupted at the grip. Do not draw a projectile past the cover.
-      line(ray(src,d+PI/2,-5),ray(src,d+PI/2,5),2.6,arcBlue,a);return;
+      line(ray(src,d+PI/2,-5*gain),ray(src,d+PI/2,5*gain),2.6*gain,arcBlue,a);return;
     }
     const miss=event.result==='miss'||event.result==='evade';
     const result=contact?.result??event.result;
     const axis=id?heading(project(from,17),p):d;
     const target=miss?ray(p,d+PI/2,hand*11):surface(p,axis,result);
-    if(reduced){pixel(src,4,col,a);if(!miss&&!contact)pixel(target,3,light,a);return}
+    if(reduced){pixel(src,5,col,a);if(!miss&&!contact)pixel(target,4,light,a);return}
     if(heal){
-      const h=mix(src,target,out(q));line(src,h,1.6,mint,a);pixel(h,5,white,a);return;
+      const h=mix(src,target,out(q));line(src,h,1.8*gain,mint,a);pixel(h,5*gain,white,a);return;
     }
     if(melee){
-      const k=id?1:.72,at=ray(target,d,-7*k);
+      const k=(id?1:.72)*gain,at=ray(target,d,-7*k);
       if(result==='intercept'||result==='graze'){
         // A stopped blade recoils. Only the amber tangent continues on a
         // graze. Never run a full crescent through a guarded body.
@@ -3149,7 +3544,7 @@ globalThis.CoriumCombatMotion=(()=>{
       }
       if(!compact&&id&&kind!=='shield'&&kind!=='pole'&&kind!=='thrust'&&kind!=='slam'){
         const swing=d+hand*(out(q)-.49)*(kind==='sweep'?1.67:.9);
-        art.trail(ray(at,d,-10*k),swing,hand,kind==='sweep'?24:17,q,col,light);
+        art.trail(ray(at,d,-10*k),swing,hand,(kind==='sweep'?24:17)*k,q,col,light);
       }
       if(kind==='sweep'){
         const turn=d+hand*(out(q)-.49)*1.67;
@@ -3169,12 +3564,12 @@ globalThis.CoriumCombatMotion=(()=>{
       }else if(kind==='pole'||kind==='thrust'){
         cut(ray(target,d,-23*k),ray(target,d,9*k*(1-q)),3.6*k,col,a);
       }else if(kind==='slam'){
-        cut(offset(at,0,-19*(1-q)),ray(at,d,8),6,col,a);
-        halo(offset(at,0,11),9+15*out(q),col,a,.51,0,TAU,2.2,10);
+        cut(offset(at,0,-19*k*(1-q)),ray(at,d,8*k),6*k,col,a);
+        halo(offset(at,0,11),(9+15*out(q))*k,col,a,.51,0,TAU,2.2*k,10);
       }else if(kind==='shield'){
-        crescent(ray(at,d,-7*k),d,12*k+7*out(q),6*k,col,a,1.86);
+        crescent(ray(at,d,-7*k),d,12*k+7*out(q)*gain,6*k,col,a,1.86);
       }else{
-        cut(ray(at,d+.36*hand,-12*k),ray(at,d,8),4.3*k,col,a);
+        cut(ray(at,d+.36*hand,-12*k),ray(at,d,8*k),4.3*k,col,a);
       }
       // Debris only comes from the resolved receipt. A blade passing an
       // empty cell or deflecting off guard cannot emit a second hit.
@@ -3195,9 +3590,9 @@ globalThis.CoriumCombatMotion=(()=>{
     const metal=tracer(spec,light);
     if(!compact&&id&&arc){
       const part=mix(project(from,0),project(to,0),advance);
-      if(t<1)art.ground(part,6,ink,.29*(1-.61*sin(t*PI)));
-      art.ribbon(path,tail,advance,7,kind==='spell'?8:4,col,.46*a);
-      if(kind==='spell')glow(tip,10,metal,.62*a);
+      if(t<1)art.ground(part,6*gain,ink,.29*(1-.61*sin(t*PI)));
+      art.ribbon(path,tail,advance,7,(kind==='spell'?9:6)*gain,col,.46*a);
+      if(kind==='spell')glow(tip,10*gain,metal,.62*a);
     }
     if(!compact&&id&&!arc&&!miss){
       const vent=clamp((q-.18)/.82);
@@ -3213,32 +3608,35 @@ globalThis.CoriumCombatMotion=(()=>{
       }
     }
     if(!compact&&!(member&&env.native)&&q<.41&&kind!=='bow'&&kind!=='spell'){
-      const flame=1-q/.41,radius=(id?14:10)*flame;
+      const flame=1-q/.41,radius=(id?14:10)*flame*gain;
       glow(src,radius*1.35,col,.56*flame);
       art.poly([ray(src,d,-1),ray(src,d+.62,radius*.49),ray(src,d,radius),
         ray(src,d-.55,radius*.42)],light,.85*flame);
-      cut(ray(src,d+PI/2,-5*flame),ray(src,d+PI/2,5*flame),2.2*flame,white,flame);
+      cut(ray(src,d+PI/2,-5*gain*flame),ray(src,d+PI/2,5*gain*flame),2.2*gain*flame,white,flame);
     }
     if(kind==='aim'){
       const fade=(1-q)**1.8;
       const pinch=out(q*.82);
-      line(path(pinch),target,2.9,shadow,.54*fade);line(path(pinch),target,1.25,light,.93*fade);
+      line(path(pinch),target,3.5*gain,shadow,.63*fade);line(path(pinch),target,1.5*gain,light,.96*fade);
       if(!compact&&id&&q<.58&&r>38){
         const jet=f=>ray(path(f),d+PI/2,hand*3.4*sin(f*TAU)*sin(PI*f)*(1-q));
-        art.ribbon(jet,pinch,1,8,2.8,metal,.82*fade);
+        art.ribbon(jet,pinch*.72,1,8,3.8*gain,metal,.66*fade);
       }
     }else if(kind==='spell'){
-      for(let j=1;j<=4;j++)pixel(path(max(0,advance-j*.087)),5-j,j%2?col:white,a*.8);
-      halo(tip,5,col,a,.81,0,TAU,1.5,6);
+      for(let j=1;j<=4;j++)pixel(path(max(0,advance-j*.087)),(5-j)*gain,j%2?col:white,a*.8);
+      halo(tip,5*gain,col,a,.81,0,TAU,1.5*gain,6);
     }else if(kind==='lob'){
-      art.ribbon(path,tail,advance,6,3.1,metal,a);
-      if(t<1)pixel(tip,7,shadow,a);
+      art.ribbon(path,tail,advance,6,3.1*gain,metal,a);
+      if(t<1)pixel(tip,7*gain,shadow,a);
     }else if(kind==='bow'){
       const direction=heading(path(max(0,advance-.12)),tip);
-      art.ribbon(path,tail,advance,6,2.5,col,a);
-      if(t<1)for(const sign of [-1,1])line(tip,ray(tip,direction+PI+sign*.43,8),1.5,light,a);
+      art.ribbon(path,tail,advance,6,2.5*gain,col,a);
+      if(t<1)for(const sign of [-1,1])line(tip,ray(tip,direction+PI+sign*.43,8*gain),1.5*gain,light,a);
     }else{
-      if(tail<.995)cut(basePos,tip,id?2.05:1.45,col,a);
+      if(tail<.995){
+        if(!compact&&id&&r>38)art.ribbon(path,tail*.74,1,4,9*gain,shadow,.36*a);
+        cut(basePos,tip,(id?2.05:1.45)*gain,col,a);
+      }
       // Offset tracer strips within a single stamped salvo. They meet at
       // the same receipt; no extra target flashes, damage or action clocks.
       const salvo=spec?.salvo||1,spacing=salvo===3?.055:.074;
@@ -3246,10 +3644,10 @@ globalThis.CoriumCombatMotion=(()=>{
         const u=(age-spacing*j)/(spec.weapon==='heavy'?.15:.095);
         if(u<0||u>=1)continue;
         const track=f=>ray(path(f),d+PI/2,(j===1?-hand:hand)*20*f*(1-f));
-        cut(track(clamp(u*1.48-.48)),track(clamp(u*1.48+.07)),2.05,gold,1-u*u);
+        cut(track(clamp(u*1.48-.48)),track(clamp(u*1.48+.07)),2.05*gain,gold,1-u*u);
       }
     }
-    if(arc?t<1:!miss&&!contact)pixel(tip,id?4:3,white,a*(1-q));
+    if(arc?t<1:!miss&&!contact)pixel(tip,(id?4:3)*gain,white,a*(1-q));
   }
   const echoByCue=new WeakMap();
   function isolated(c,state){
@@ -3300,36 +3698,37 @@ globalThis.CoriumCombatMotion=(()=>{
     if(reduced){
       // Still, small and legible without color: notch, slash, diamond, cross.
       if(key==='intercept'||key==='blocked'){
-        for(const side of [-1,1])line(offset(p,0,3),offset(p,side*5,-3),2,arcBlue,a);
-      }else if(key==='graze')line(offset(p,-5,3),offset(p,5,-3),2,col,a);
-      else if(key==='predicted'){halo(p,7,col,a,1,0,TAU,2,4);pixel(p,3,white,a)}
-      else for(const side of [-1,1])line(offset(p,-4,side*4),offset(p,4,-side*4),2,col,a);
+        for(const side of [-1,1])line(offset(p,0,4),offset(p,side*7,-4),2.5,arcBlue,a);
+      }else if(key==='graze')line(offset(p,-7,4),offset(p,7,-4),2.5,col,a);
+      else if(key==='predicted'){halo(p,9,col,a,1,0,TAU,2.5,4);pixel(p,4,white,a)}
+      else for(const side of [-1,1])line(offset(p,-5,side*5),offset(p,5,-side*5),2.5,col,a);
       return;
     }
+    const gain=env.crowded?1.16:compact?1.32:1.5;
     if(key==='intercept'||key==='blocked'){
-      const front=surface(p,d,'intercept'),u=out(q),height=13+7*u;
+      const front=surface(p,d,'intercept'),u=out(q),height=(13+7*u)*gain;
       const vertex=(x,y)=>ray(ray(front,d,x),d+PI/2,y);
       const apex=vertex(3*u,0),back=vertex(13+u,0);
-      glow(front,19-6*q,arcBlue,.66*a);
+      glow(front,(19-6*q)*gain,arcBlue,.66*a);
       for(const side of [-1,1]){
         const wing=vertex(6+5*u,side*height),rim=vertex(2+3*u,side*height*.63);
         art.poly([apex,rim,wing,back],side<0?'#358fff':'#064c9c',.58*a);
-        line(apex,rim,4,arcBlue,a);line(rim,wing,2.4,arcBlue,a);
-        if(!compact)line(apex,rim,1.6,white,a);
+        line(apex,rim,4*gain,arcBlue,a);line(rim,wing,2.4*gain,arcBlue,a);
+        if(!compact)line(apex,rim,2.4,white,a);
       }
       // The deflected glints return toward the attacker.
-      sparks(front,d+PI,q,arcBlue,a,3,5,2.44,24);return;
+      sparks(front,d+PI,q,arcBlue,a,3,5,2.44,24*gain);return;
     }
     if(key==='graze'){
       const at=surface(p,d,key),u=out(q);
-      const slip=f=>ray(ray(at,d,-13+42*f),d+PI/2,7*f*f);
+      const slip=f=>ray(ray(at,d,(-13+42*f)*gain),d+PI/2,7*f*f*gain);
       const head=.54+.46*u;
-      art.ribbon(slip,q*.95,head,6,7*(1-q),ink,.7*a);
-      art.ribbon(slip,q*.95,head,6,4.8*(1-q),gold,a);
-      if(!compact)art.ribbon(slip,q*.95,head,6,1.8*(1-q),white,a);
-      sparks(at,d+.28,q,gold,a,1,3,.82,26);return;
+      art.ribbon(slip,q*.76,head,6,7*(1-q)*gain,ink,.7*a);
+      art.ribbon(slip,q*.81,head,6,4.8*(1-q)*gain,gold,a);
+      if(!compact)art.ribbon(slip,q*.95,head,6,2*(1-q)*gain,white,a);
+      sparks(at,d+.28,q,gold,a,1,3,.82,26*gain);return;
     }
-    const crit=key==='predicted',size=(crit?20:hull?18:16)*(1-.72*q);
+    const crit=key==='predicted',size=(crit?20:hull?18:16)*(1-.72*q)*gain;
     const hand=spec?.hands?.[take]??1;
     const heavy=kind==='slam'||kind==='shield'||kind==='lob';
     const piercing=kind==='pole'||kind==='thrust'||kind==='bow'||kind==='aim'||kind==='shot';
@@ -3339,12 +3738,12 @@ globalThis.CoriumCombatMotion=(()=>{
     // leave a second thin hot edge during the decay, never a second flash.
     if(!compact&&(heavy||crit||hull)){
       const foot=project(where,1),heat=1-out(q);
-      art.ground(foot,15+16*out(q),crit?rose:col,.53*a);
-      if(!hull)scatter(env,foot,d,q,seed,crit?1.36:1);
+      art.ground(foot,19+23*out(q),crit?rose:col,.49*a);
+      if(!hull)scatter(env,foot,d,q,seed,crit?1.64:1.26);
       const blast=heavy?-PI/2:axis;
       for(let j=0;j<5;j++){
         const angle=blast+(j-2)*.61+.18*sin(seed+j);
-        const length=9+9*abs(cos(j*4.7+seed));
+        const length=13+12*abs(cos(j*4.7+seed));
         const pos=offset(ray(foot,angle,length*out(q)),0,-32*q*(1-q)+10*q*q);
         const spin=angle+q*(j%2?5:-4),size=(1.2+1.32*abs(sin(j+seed)))*a;
         art.poly([ray(pos,spin,size*1.9),ray(pos,spin+2.4,size),ray(pos,spin-1.8,size)],
@@ -3352,41 +3751,51 @@ globalThis.CoriumCombatMotion=(()=>{
       }
       if(crit){
         const edge=axis+hand*1.06;
-        cut(ray(p,edge,-15*heat),ray(p,edge,16+9*q),1.85*a,gold,a);
+        cut(ray(p,edge,-22*heat),ray(p,edge,24+13*q),2.7*a,gold,a);
         // A single hot fracture separates into four bent edges, revealing
         // the recipient through the opening instead of covering the body.
-        const lift=out(q),radius=6+18*lift;
+        const lift=out(q),radius=9+27*lift;
         for(let j=0;j<4;j++){
           const bearing=d+PI*.5*j+hand*.37*lift;
           const centre=ray(p,bearing,radius,.79);
           const l=ray(p,bearing-.53*(1-q),radius*.69,.79),r=ray(p,bearing+.53*(1-q),radius*.69,.79);
-          art.poly([l,centre,r,ray(p,bearing,radius-4*a,.79)],rose,.91*a);
-          line(l,centre,1.35,white,heat);
+          art.poly([l,centre,r,ray(p,bearing,radius-6*a,.79)],rose,.91*a);
+          line(l,centre,2,white,heat);
         }
-        glow(p,18*heat,white,.45*heat);
+        glow(p,24*heat,white,.41*heat);
       }
     }
     glow(p,size*1.29,col,.54*a);
     if(heavy){
-      const floor=offset(p,0,7),r=6+14*out(q);
-      for(const side of [-1,1])halo(floor,r,col,a,.48,side*PI/2-1,2,2.5*(1-q),8);
+      const floor=offset(p,0,7),r=(6+14*out(q))*gain;
+      for(const side of [-1,1])halo(floor,r,col,a,.48,side*PI/2-1,2,2.5*gain*(1-q),8);
       cut(ray(p,axis,-size*.55),ray(p,axis,size*.78),size*.33,col,a);
     }else if(kind==='sweep'||piercing){
       cut(ray(p,axis,-size*.74),ray(p,axis,size*1.34),size*.19,col,a);
       if(!compact)cut(ray(p,axis+1.55,-size*.5),ray(p,axis+1.55,size*.51),size*.11,white,a);
     }else if(kind==='spell'){
-      for(const side of [-1,1])crescent(p,d+side*PI/2,6+10*out(q),3,col,a,1.75,1);
+      for(const side of [-1,1])crescent(p,d+side*PI/2,(6+10*out(q))*gain,3*gain,col,a,1.75,1);
     }else{
       for(const angle of [d+.63,d-.83])cut(ray(p,angle,-size*.85),ray(p,angle,size),size*.2,col,a);
     }
-    if(hull||crit&&compact)halo(p,7+17*out(q),crit?gold:col,a,.76,d+q*.7,TAU,2.1,8);
+    if(hull||crit&&compact)halo(p,(7+17*out(q))*gain,crit?gold:col,a,.76,d+q*.7,TAU,2.1*gain,8);
     // A hot diamond opens for three ticks, then leaves room for the
     // victim's recoil and separating chips. No second impact on the tracer.
-    const hot=clamp(1-(t-wait)/.14),radius=(piercing?10:7)*hot;
+    const hot=clamp(1-(t-wait)/.14),radius=(piercing?10:7)*hot*gain;
+    if(!compact&&!heavy&&!crit&&!hull){
+      // Two short slivers separate along the weapon axis. The centre
+      // clears while the edges keep moving through the normal hit tail.
+      const u=out(q);
+      for(const side of [-1,1]){
+        const drift=axis+side*(piercing?.31:.72);
+        const edge=f=>ray(p,drift+side*.18*f,5+19*u+13*f);
+        art.ribbon(edge,.68*q,1,4,4.6*(1-q),col,.86*a);
+      }
+    }
     if(hot>0)art.poly([ray(p,axis,-radius),ray(p,axis+PI/2,radius*.61),
       ray(p,axis,radius*1.35),ray(p,axis-PI/2,radius*.61)],white,hot);
     sparks(p,heavy?-PI/2:axis,q,crit?gold:col,a,seed,crit?9:heavy?7:5,
-      piercing?1.16:heavy?2.96:kind==='sweep'?2.23:4.9,crit?30:heavy?24:19);
+      piercing?1.16:heavy?2.96:kind==='sweep'?2.23:4.9,(crit?30:heavy?24:19)*gain);
   }
   const validSkill=/^P[UBAM](0[1-9]|1[0-9]|20)$/;
   function draw(g,e,view,time,shots=[],renderer){
@@ -3395,11 +3804,36 @@ globalThis.CoriumCombatMotion=(()=>{
     const since=cue=>clock?clock.age(cue,time):cue==null?Infinity:time-(cue.at??cue);
     const caps=view.captains||[],troops=view.troops||[],cues=view.skillCues||[];
     const scale=e.scale||1,options=globalThis.CORIUM_VIEW;
-    const reduced=!!e.reduced,compact=reduced||options?.particles===false||options?.quality==='low'||
-      shots?.length>18||cues.length>12||view.damageCues?.size>13;
+    const reduced=!!e.reduced;
+    // Reserve space for silhouettes in a volley. Count only live visual
+    // records; planned orders and stale command receipts never scale FX.
+    let pressure=0;
+    for(const c of cues){
+      if(pressure>=8)break;
+      const age=since(c);
+      if(c&&age>=0&&age<.62&&validSkill.test(c.id))
+        pressure+=c.phase==='cast'?1:2+min(3,(c.points?.length||1)-1);
+    }
+    if(view.damageCues?.size&&view.damageCues.entries)for(const [u,r] of view.damageCues.entries()){
+      if(pressure>=8)break;
+      const age=since(r);
+      if(u&&!u.hidden&&age>=0&&age<.3)pressure++;
+    }
+    const crowded=pressure>=8||shots?.length>12;
+    const compact=crowded||reduced||options?.particles===false||options?.quality==='low';
     const project=(p,h)=>{const v=e.point(p.x,p.y);return {x:v.x/scale,y:v.y/scale-h}};
     const region=min(3,max(0,floor(((e.stage||view.stageId||1)-1)/5)));
-    const env={art:brush(g,e,compact),project,compact,reduced,native:!!renderer?.stagePresented,renderer,scale,region};
+    const env={art:brush(g,e,compact),project,compact,reduced,crowded,native:!!renderer?.stagePresented,renderer,scale,region};
+    // Magnify local strokes, never the gap between world positions. All
+    // link endpoints, chain jumps, movement arrows and ground lights stay
+    // anchored to the projections in the original camera. Cast footprints
+    // keep their original radii, independent of the release artwork.
+    const skillScale=reduced?1.16:crowded?1.2:compact?1.36:1.52;
+    const release=cues.length?{...env,skillScale,art:brush(g,{scale:scale*skillScale},compact),
+      project(p,h){
+        const v=e.point(p.x,p.y);
+        return {x:v.x/(scale*skillScale),y:(v.y/scale-h)/skillScale};
+      }}:null;
     g.save();
     try{
       g.scale(scale,scale);g.imageSmoothingEnabled=false;g.lineCap='butt';g.lineJoin='bevel';
@@ -3499,7 +3933,14 @@ globalThis.CoriumCombatMotion=(()=>{
         if(!c||!validSkill.test(c.id)||!valid(c)||!['release','impact','cast'].includes(c.phase))continue;
         const age=since(c);if(!(age>=0&&age<.85))continue;
         if(c.phase==='cast'&&cues.some(v=>v?.phase==='release'&&v.id===c.id&&v.side===c.side&&v.caster===c.caster&&v.at>=c.at&&v.at<=time))continue;
-        signature(c,view,age,env,c.id==='PA05'&&c.phase==='release'&&isolated(c,view));
+        if(c.phase==='cast')signature(c,view,age,env,false);
+        else{
+          g.save();
+          try{
+            g.scale(skillScale,skillScale);
+            signature(c,view,age,release,c.id==='PA05'&&c.phase==='release'&&isolated(c,view));
+          }finally{g.restore()}
+        }
         if(c.phase==='release'&&(c.glyph==='heal'||globalThis.CoriumChoreography?.[c.id.slice(1)]?.glyph==='heal')){
           for(const target of c.points||[c])if(valid(target))repaired.add(c.side+'/'+target.x+'/'+target.y+'/'+c.at);
         }
@@ -3937,6 +4378,52 @@ globalThis.CoriumCombatMotion=(()=>{
   return {turn,x,y,width,height,boardSize};
 };
 
+// Only the displayed rig gets this clock. Simulation, reservations, movement
+// distance, damage, cooldowns and fog-of-war all keep using the original unit.
+;globalThis.CoriumPoseClock=(()=>{
+  const clocks=new WeakMap();
+  function frame(view){
+    if(!view||view.phase!=='command'||view.winner!=null||!Number.isFinite(view.elapsed))return 0;
+    const clock=globalThis.CoriumEffects?.forScene(view);
+    const base=clock?.offset(view.elapsed)??0;
+    const now=globalThis.performance?.now?.()??0;
+    let last=clocks.get(view);
+    if(!last||last.round!==view.round||last.elapsed!==view.elapsed||base<last.base){
+      last={round:view.round,elapsed:view.elapsed,base,time:base,at:now};
+      clocks.set(view,last);
+    }
+    // Interpolate inside the current tick. Never run ahead of a late online
+    // projection by more than one tick or catch up invisible background time.
+    const dt=Math.max(0,Math.min(.05,(now-last.at)*.001));
+    if(!view.pause&&!globalThis.document?.hidden)
+      last.time=Math.max(base,Math.min(base+.05,last.time+dt));
+    last.at=now;last.base=base;
+    return last.time;
+  }
+  function sample(u,p,time,battle,tail){
+    if(!u.id||u.live===false||!battle||battle.winner!=null||u.awaitLaunch)return;
+    const fx=globalThis.CoriumEffects?.forScene(battle);
+    if(battle.phase==='command'){
+      // Finish already committed public movements but never start a
+      // queued preparation or trigger a new hit from a command preview.
+      const landed=p.moving&&time+tail>=u.stepAt+u.stepDuration;
+      const pose=landed?{...p,moving:false,progress:1,travel:1}:p;
+      fx?.offset(u.strike);fx?.offset(u.impact);
+      return {u:u.windup?{...u,windup:null}:u,p:pose,time:time+tail,battle};
+    }
+    // A fast ready vote can resume at the very same simulation time. Old
+    // events have already played. Fresh events retain their real timestamp.
+    if(!fx||!fx.offset(u.strike)&&!fx.offset(u.impact)&&!fx.offset(u.healedAt)&&
+       !fx.offset(u.evadedAt)&&!battle.skillCues?.some(c=>c.caster===u.deployment&&fx.offset(c)))return;
+    const shown=fx.unit(u),scene=fx.scene(battle);
+    if(shown!==u&&battle.castQueue?.some(c=>c.unit===u)){
+      scene.castQueue=battle.castQueue.map(c=>c.unit===u?{...c,unit:shown}:c);
+    }
+    return {u:shown,p,time,battle:scene};
+  }
+  return {frame,sample};
+})();
+
 // Read the authored pose, including interruption, nearest-target turns and
 // procedural layers. No account or unrevealed order is sent to the player.
 globalThis.CoriumStagePoses=(()=>{
@@ -4055,17 +4542,25 @@ globalThis.CoriumStagePoses=(()=>{
     const dt=prior?time-prior.time:0;
     const flow=prior&&dt>0&&dt<.115&&view.round===prior.round&&!prior.planning&&!planning;
     const current=new Map();
+    const bodyTime=time+(planning?(globalThis.CoriumPoseClock?.frame(view)||0):0);
     const airDt=prior?Math.min(.1,Math.max(0,air-prior.air)):0;
     const amount=prior?.rest??0;
     const rest=planning?Math.min(1,amount+airDt*4.8):Math.max(0,amount-airDt*6);
+    const effects=rest>0&&globalThis.CoriumEffects?.forScene(view);
+    function age(event){
+      if(event==null)return Infinity;
+      // Remember which contacts have already played even if the first
+      // action tick shares the last command tick's timestamp.
+      const shift=effects?effects.offset(event):0;
+      return bodyTime-(event.at??event)+(planning?0:shift);
+    }
     const hold=prior&&prior.planning===planning&&prior.round===view.round&&
       (view.pause||dt===0&&air===prior.air);
     for(const v of rows){
       if(v.member===-2)continue;
       const key=v.side+'/'+v.serial+'/'+v.member+'/'+(v.id||'');
       const last=flow&&prior.rows.get(key),q=v.joints;
-      // A command never advances a step, cast, hand strike or reaction.
-      // Only the chest and gaze of a living, resting model can move.
+      // A true pause holds every channel. Planning can finish the previous clip.
       const fixed=hold&&prior.rows.get(key);
       if(fixed&&fixed.x===v.x&&fixed.y===v.y&&fixed.scale===v.scale&&
           fixed.joints?.length===q?.length){
@@ -4079,10 +4574,15 @@ globalThis.CoriumStagePoses=(()=>{
           view.captains?.find(u=>u.side===v.side&&u.deployment===v.serial&&u.id===v.id):
           view.troops?.find(u=>u.side===v.side&&u.serial===v.serial);
         const unit=v.member<0?owner:owner?.members?.find(m=>m?.index===v.member)??owner?.members?.[v.member];
-        if(owner&&unit&&owner.live!==false&&!owner.windup&&
-           (unit.curhp??unit.hp??1)>0&&time-(unit.strike?.at??-10)>.46&&
-           time-(owner.impact?.at??-10)>.36&&time-(owner.stepAt??-10)>=(owner.stepDuration||0))
-          atRest(v,air,rest*rest*(3-2*rest));
+        if(owner&&unit&&owner.live!==false&&(planning||!owner.windup)&&(unit.curhp??unit.hp??1)>0){
+          // A member can be hit independently of its squad. Blend breath
+          // in after its last contact rather than snapping to full weight
+          // at the end of the clip. Retain that age through a quick ready.
+          const quiet=Math.min(age(unit.strike)-.46,age(unit.impact)-.36,age(owner.impact)-.36,
+            age(owner.stepAt)-(owner.stepDuration||0));
+          const weight=Math.min(rest,quiet/.15);
+          if(weight>0)atRest(v,air,weight*weight*(3-2*weight));
+        }
       }
       if(last&&Math.abs(v.x-last.x)+Math.abs(v.y-last.y)<.65&&
           !v.lift&&!last.lift&&Math.abs(v.scale-last.scale)<.06){
@@ -4116,7 +4616,7 @@ globalThis.CoriumStagePoses=(()=>{
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='6e7b8ab91107ffadfc';
+  const activeBuild='0fbaa345aa70315c8f';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have
@@ -4192,7 +4692,7 @@ globalThis.CoriumStagePoses=(()=>{
   globalThis.CoriumEffects=(function effectClock(){
   const clocks=new WeakMap();
   const elapsed=(event,time)=>event==null?Infinity:time-(event.at??event);
-  const live={age:elapsed,offset:()=>0,stamp:t=>t,
+  const live={age:elapsed,offset:()=>0,stamp:t=>t,nativeClock:t=>t,
     cue:e=>e,scene:s=>s,unit:u=>u};
   function cycle(){
     let edge,extra=0,remote=false,command=false;
@@ -4209,6 +4709,15 @@ globalThis.CoriumStagePoses=(()=>{
     }
     const stamp=at=>at==null?at:at-offset(at);
     const age=(event,time)=>elapsed(event,time)+offset(event);
+    // BattleEffects.Present caches its line mesh and skips rebuilding it
+    // when BattleFrame.clock is unchanged. Already emitted lines have
+    // their own start time, so shifting subsequent actor cues is not enough.
+    // The longest mark lives .67 s. Give that batch up to .7 s to finish.
+    // On resume, converge over one second without rewinding the pool.
+    function nativeClock(t){
+      if(!(extra>0&&edge>0&&t>=edge))return t;
+      return t+Math.min(.7,extra)*Math.max(0,1-(t-edge));
+    }
     function cue(e){
       const shift=e&&offset(e);
       return shift?{...e,at:e.at-shift}:e;
@@ -4234,7 +4743,7 @@ globalThis.CoriumStagePoses=(()=>{
       }
       return v;
     }
-    const row={offset,stamp,age,cue,scene,unit,
+    const row={offset,stamp,age,cue,scene,unit,nativeClock,
       update(s){
         command=s.phase==='command';
         remote=s.matchMode==='friend'||s.matchMode==='duel';
