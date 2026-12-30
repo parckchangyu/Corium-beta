@@ -88,7 +88,7 @@ jobs:
     needs: receive
     if: inputs.kind == 'deploy'
     runs-on: ubuntu-24.04
-    timeout-minutes: 16
+    timeout-minutes: 26
     permissions:
       actions: read
       contents: read
@@ -108,6 +108,53 @@ jobs:
           "$RUNNER_TEMP/qa/bin/pip" install playwright==1.56.0 Pillow==11.3.0
           "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium
           "$RUNNER_TEMP/qa/bin/python" tools/unity-v2/verify-web.py "$RUNNER_TEMP/web" "$RUNNER_TEMP/evidence"
+      # The standalone editor build and the signed-in player's projected
+      # camera are distinct entry points. Exercise both in a read-only job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: delivery
+          sparse-checkout: |
+            tools/unity-delivery
+            tools/lab/beta/friends
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: gh-pages
+          path: projected
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Load historical regression inputs outside the playable site
+        if: hashFiles('projected/territos/v17/three-renderer.js') == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 3111fe30263dc3606355a940809624c202315f0b
+          path: comparison
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /territos/v17/three-renderer.js
+            /assets/three/*.js
+            /assets/three/examples/**/*.js
+          persist-credentials: false
+      - name: Check all 20 Unity fields, 6000 hit probes and 90 real skeleton frames before publishing
+        env:
+          PAGES: ${{ github.workspace }}/projected
+          SITE: ${{ runner.temp }}/web
+        run: |
+          set -euo pipefail
+          here="$GITHUB_WORKSPACE/delivery/tools/unity-delivery"
+          if [[ ! -f $PAGES/territos/v17/three-renderer.js ]]; then
+            cp comparison/territos/v17/three-renderer.js "$PAGES/territos/v17/"
+            cp -R comparison/assets/three/. "$PAGES/assets/three/"
+            node "$here/native-player.mjs" "$PAGES" --prepare
+          fi
+          bash "$here/stage-player.sh"
+          CORIUM_DELIVERY_SOURCE=$GITHUB_SHA node "$here/assemble.mjs" "$PAGES" "$GITHUB_WORKSPACE/tools/unity-v2"
+          node "$here/native-player.mjs" "$PAGES"
+          "$RUNNER_TEMP/qa/bin/python" delivery/tools/lab/check-unity-motion.py "$PAGES" --output "$RUNNER_TEMP/evidence/projected"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
