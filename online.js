@@ -3091,7 +3091,9 @@ globalThis.CoriumStagePoses=(()=>{
       v.twist+=look*2.75;
     }
   }
-  return function stageMotion(view,rows,time,air,reduced){
+  // A field is sampled once before open() creates the environment clock.
+  // Give the first sample a finite baseline for the idle blend.
+  return function stageMotion(view,rows,time,air=0,reduced){
     if(!view||view.winner!=null||reduced||!Number.isFinite(time)){
       history.delete(view);return rows;
     }
@@ -3123,7 +3125,7 @@ globalThis.CoriumStagePoses=(()=>{
           view.captains?.find(u=>u.side===v.side&&u.deployment===v.serial&&u.id===v.id):
           view.troops?.find(u=>u.side===v.side&&u.serial===v.serial);
         const unit=v.member<0?owner:owner?.members?.find(m=>m?.index===v.member)??owner?.members?.[v.member];
-        if(owner&&unit&&owner.live!==false&&!owner.awaitLaunch&&!owner.windup&&
+        if(owner&&unit&&owner.live!==false&&!owner.windup&&
            (unit.curhp??unit.hp??1)>0&&time-(unit.strike?.at??-10)>.46&&
            time-(owner.impact?.at??-10)>.36&&time-(owner.stepAt??-10)>=(owner.stepDuration||0))
           atRest(v,air,rest*rest*(3-2*rest));
@@ -3160,7 +3162,7 @@ globalThis.CoriumStagePoses=(()=>{
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='7cd9a3a9d5ec6b65c1';
+  const activeBuild='76dd6d004ee41f5129';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have
