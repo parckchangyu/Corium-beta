@@ -2215,7 +2215,8 @@
       const p=i.poses.find(p=>p.member===-1&&p.serial===r.serial&&p.side===u.side&&p.id===u.id);
       if(!p)continue;
       r.shown=true;
-      const {x,y}=e.point(r.x,r.y),d=r.age-r.model.touch;
+      const mark=p.slotX||p.slotY?{...r,x:r.x+p.slotX,y:r.y+p.slotY}:r;
+      const {x,y}=e.point(mark.x,mark.y),d=r.age-r.model.touch;
       if(d>=0&&!r.landed){
         r.landed=true;
         if(typeof audio==='function')audio('landing',u);
@@ -2233,7 +2234,7 @@
         g.beginPath();g.ellipse(0,0,16-5*weight,8-2*weight,0,0,TAU);g.fill();
         if(r.faction==='monarch')descent(g,r,p);
       }
-      if(r.faction==='union'||r.faction==='black_comet')thrusters(g,e,r,x,y);
+      if(r.faction==='union'||r.faction==='black_comet')thrusters(g,e,mark,x,y);
       else if(r.faction==='astra')petals(g,r);
       if(d>=0)impact(g,e,r,d);
       g.restore();
@@ -2483,8 +2484,52 @@
     const h=p?.visual?.hull;
     return !!h?.length&&h.every((a,j)=>{const b=h[(j+1)%h.length];return (b.x-a.x)*(y-a.y)>=(b.y-a.y)*(x-a.x)-.001});
   }
+  // An elite can share a berth with its own miners. Give the two silhouettes
+  // opposite sides of the projected cell. Work from displayed centres so the
+  // wedge opens during approach and closes gradually on the first stride.
+  // No commands, logical coordinates, reservations or target cells are moved.
+  function makeRoom(i,e,view,t,list){
+    const crews=new Map();
+    if(e.preview||!view.troops.length||!view.captains.length)return crews;
+    const turn=(e.rotation||0)*PI/2,c=cos(turn),s=sin(turn);
+    const nx=c+s,ny=s-c;
+    for(const u of view.captains){
+      if(!u.live||u.hidden)continue;
+      const pose=list.find(v=>v.member===-1&&v.side===u.side&&v.id===u.id);
+      if(!pose)continue;
+      const at=pose.ingress>0?u:pose;
+      let strongest=0;
+      for(const crew of view.troops){
+        if(!(crew.hp>0)||crew.hidden||crew.side!==u.side||!Number.isFinite(crew.serial??crew.lane))continue;
+        const centre=CombatArt.position(crew,t);
+        const distance=hypot(centre.x-at.x,centre.y-at.y);
+        if(!(distance<.82))continue;
+        const k=min(1,(.82-distance)/.76),weight=k*k*(3-2*k);
+        strongest=max(strongest,weight);
+        // Keep every boot centre inside the original cell at rest, even
+        // with the camera half way between two cardinal directions.
+        const f=pose.ingress>0?min(1,pose.ingress/.24):1;
+        const spread=weight*f*f*(3-2*f);
+        if(spread>(crews.get(crew)?.spread??0)){
+          const shift=(u.side?1:-1)*min(.214,.233/max(abs(nx),abs(ny)))*spread;
+          crews.set(crew,{spread,x:centre.x+nx*shift,y:centre.y+ny*shift});
+        }
+      }
+      if(strongest>0){
+        const shift=(u.side?-1:1)*.315*strongest;
+        pose.slotX=nx*shift;pose.slotY=ny*shift;
+        pose.x+=pose.slotX;pose.y+=pose.slotY;
+      }
+    }
+    if(crews.size)i.crewOffsets=Array.from(crews,([u,p])=>({
+      side:u.side,serial:u.serial??u.lane,x:p.x,y:p.y
+    }));
+    return crews;
+  }
   function poses(i,e,view,t,air){
     const list=CoriumNativePoses(view,t,air,e.reduced,e);
+    i.crewOffsets=undefined;
+    const crews=makeRoom(i,e,view,t,list);
     if(!e.preview)for(const side of [0,1]){
       const p=TerritosWorld.pose(e,side),v=p.visual;
       if(v)list.push({side,serial:0,member:-2,x:p.wx,y:p.wy,
@@ -2493,7 +2538,7 @@
     i.contacts=list.slice();i.members=new Map();i.hud=new Map();
     for(const u of [...view.captains,...view.troops]){
       if(u.id?!u.live:!(u.hp>0))continue;
-      const pos=u.id?list.find(v=>v.side===u.side&&v.id===u.id):CombatArt.position(u,t);
+      const pos=u.id?list.find(v=>v.side===u.side&&v.id===u.id):crews.get(u)||CombatArt.position(u,t);
       if(!pos)continue;
       const pt=e.point(pos.x,pos.y),scale=e.scale;
       const foot=pt.y-(u.id?pos.lift||0:0)*unitHeight*scale;
@@ -2635,7 +2680,7 @@
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='aaffbdb4c7a43f7f7e';
+  const activeBuild='75770bec3482bb1529';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have
@@ -3006,6 +3051,7 @@
       camera.air=terrain?.air||0;camera.low=!!terrain?.low;
       camera.inspect=!!window.CoriumInspectJoints;camera.unityActor=true;
       camera.poses=globalThis.CoriumStage.poses(i,e,view,time,camera.air);
+      if(i.crewOffsets)camera.crewOffsets=i.crewOffsets;
       sample={view,time,camera};
       if(!frame){open(i);camera.low=!!terrain?.low;}
       // Never sample queued orders or destination ghosts. Only the body

@@ -9451,6 +9451,11 @@ function remoteReader(){
     // Elite joints carry the weapon motion. Trooper arms, jaws and slides use
     // their own Unity shader, which still needs each confirmed attack clock.
     // Do not emit a second generic muzzle flash for a bow, a stave or a blade.
+    // Shift only the display copy. Keep cx/cy, gait, headings and timers.
+    if(camera?.crewOffsets)for(const p of camera.crewOffsets){
+      const group=actors.find(a=>!a.id&&a.side===p.side&&a.serial===p.serial);
+      if(group&&Number.isFinite(p.x)&&Number.isFinite(p.y)){group.x=p.x;group.y=p.y}
+    }
     if(camera?.poses)for(const p of camera.poses){
       if(p.member!==-1||!p.ingress)continue;
       const unit=actors.find(a=>a.id===p.id&&a.side===p.side&&a.serial===p.serial);
