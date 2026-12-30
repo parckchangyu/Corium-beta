@@ -2,11 +2,11 @@
 setlocal EnableExtensions DisableDelayedExpansion
 cd /d "%~dp0"
 rem An explicit editor takes precedence over auto-detected Hub installs.
-for %%V in (6000.6.12f1 6000.3.30f1) do (
+for %%V in (6000.7.1f1 6000.6.12f1 6000.3.30f1) do (
   if not defined UNITY_EDITOR if exist "%ProgramFiles%\Unity\Hub\Editor\%%V\Editor\Unity.exe" if exist "%ProgramFiles%\Unity\Hub\Editor\%%V\Editor\Data\PlaybackEngines\WebGLSupport\" set "UNITY_EDITOR=%ProgramFiles%\Unity\Hub\Editor\%%V\Editor\Unity.exe"
 )
 if not exist "%UNITY_EDITOR%" (
-  echo Install Unity 6000.6.12f1 or 6000.3.30f1 with Web Build Support, or set UNITY_EDITOR to the full path to Unity.exe.
+  echo Install Unity 6000.7.1f1, 6000.6.12f1 or 6000.3.30f1 with Web Build Support, or set UNITY_EDITOR to the full path to Unity.exe.
   exit /b 2
 )
 for %%E in ("%UNITY_EDITOR%") do if not exist "%%~dpEData\PlaybackEngines\WebGLSupport\" (

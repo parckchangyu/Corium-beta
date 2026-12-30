@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -37,12 +38,16 @@ func packageFor(system, arch string) (cliPackage, error) {
 	}, nil
 }
 
+// Newer editors upgrade only the disposable build copy. Match receive.sh.
+var supportedEditors = []string{"6000.7.1f1", "6000.6.12f1", "6000.3.30f1"}
+
 func (c *client) locateEditor(system, base string) error {
 	c.version, c.editor = "", ""
 	if !filepath.IsAbs(base) {
 		return errors.New("Unity Hub 에디터 설치 폴더는 절대 경로로 지정하세요")
 	}
-	for _, version := range []string{"6000.6.12f1", "6000.3.30f1"} {
+	var missingWeb []string
+	for _, version := range supportedEditors {
 		dir := filepath.Join(base, version)
 		var exe string
 		var roots []string
@@ -67,8 +72,26 @@ func (c *client) locateEditor(system, base string) error {
 				return nil
 			}
 		}
+		missingWeb = append(missingWeb, version)
 	}
-	return fmt.Errorf("Unity Hub에서 6000.6.12f1 또는 6000.3.30f1과 Web Build Support를 설치하세요. 확인한 경로 %s\n다른 경로에 설치했다면 CORIUM_UNITY_EDITORS에 버전 폴더들의 상위 경로를 지정하세요", base)
+	if len(missingWeb) != 0 {
+		return fmt.Errorf("Unity %s 에디터를 찾았지만 Web Build Support 폴더를 확인하지 못했습니다. Unity Hub의 관리 메뉴에서 Web 모듈을 확인하세요. 설치 위치 %s", strings.Join(missingWeb, ", "), base)
+	}
+	entries, err := os.ReadDir(base)
+	if err != nil {
+		return fmt.Errorf("Unity Hub 에디터 폴더를 열 수 없습니다. %w\n다른 위치라면 CORIUM_UNITY_EDITORS에 버전 폴더들의 상위 경로를 지정하세요", err)
+	}
+	var installed []string
+	for _, entry := range entries {
+		if entry.IsDir() && strings.HasPrefix(entry.Name(), "6000.") {
+			installed = append(installed, entry.Name())
+		}
+	}
+	found := "없음"
+	if len(installed) != 0 {
+		found = strings.Join(installed, ", ")
+	}
+	return fmt.Errorf("실행 가능한 Unity 에디터를 찾지 못했습니다.\n지원 버전 %s\n발견한 Unity 6 폴더 %s\n확인한 경로 %s\n다른 경로에 설치했다면 CORIUM_UNITY_EDITORS에 버전 폴더들의 상위 경로를 지정하세요", strings.Join(supportedEditors, ", "), found, base)
 }
 
 func (c *client) setup() error {

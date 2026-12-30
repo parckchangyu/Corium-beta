@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/corium-mac.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-out="$work/Corium-Link"
+folder=Corium-Link-1.2
+out="$work/$folder"
 zipfile="${RUNNER_TEMP:-$PWD}/Corium-Link-macOS.zip"
 if [[ ${1:-} == --verify ]]; then
   cp "$2" "$work/app.zip"
@@ -19,11 +20,11 @@ else
   codesign --force --sign - --identifier com.corium.link "$bin"
   cp README.md Corium-Link.command "$out/"
   chmod 755 "$out/Corium-Link.command" "$bin"
-  (cd "$work" && /usr/bin/zip -qr -X "$work/app.zip" Corium-Link)
+  (cd "$work" && /usr/bin/zip -qr -X "$work/app.zip" "$folder")
 fi
 testdir="$work/테리토스 Link"
 unzip -q "$work/app.zip" -d "$testdir"
-app="$testdir/Corium-Link"
+app="$testdir/$folder"
 test -x "$app/Corium-Link.command"
 test -x "$app/bin/Corium-Link"
 codesign --verify --strict --all-architectures "$app/bin/Corium-Link"
@@ -34,10 +35,13 @@ export CORIUM_UNITY_EDITORS="$testdir/Unity Hub/Editor"
 export HOME="$testdir/empty user"
 mkdir -p "$HOME"
 if "$app/Corium-Link.command" --check; then echo 'Missing Unity should fail'; exit 1; fi
-base="$CORIUM_UNITY_EDITORS/6000.6.12f1"
-mkdir -p "$base/Unity.app/Contents/MacOS" "$base/PlaybackEngines/WebGLSupport"
+base="$CORIUM_UNITY_EDITORS/6000.7.1f1"
+mkdir -p "$base/Unity.app/Contents/MacOS"
 cp /usr/bin/true "$base/Unity.app/Contents/MacOS/Unity"
-"$app/Corium-Link.command" --check | grep -F '6000.6.12f1'
+if "$app/Corium-Link.command" --check > "$work/missing.log"; then echo 'Missing module should fail'; exit 1; fi
+grep -F "Web Build Support" "$work/missing.log"
+mkdir -p "$base/PlaybackEngines/WebGLSupport"
+"$app/Corium-Link.command" --check | grep -F 'Unity 6000.7.1f1 · Web Build Support 확인'
 /usr/bin/shasum -a 256 "$work/app.zip"
 if [[ ${1:-} != --verify ]]; then
   mv "$work/app.zip" "$zipfile"

@@ -395,7 +395,7 @@ func (c *client) loop() error {
 	if err := c.setup(); err != nil {
 		return err
 	}
-	say("CORIUM Link · %s/%s · Unity %s\n  %s / %s\n  이 창을 열어 두면 소유자가 올린 검증된 프로젝트만 빌드하고 베타에 자동 배포합니다.\n  종료는 Ctrl+C · 관리자 권한 불필요 · 빌드 로그는 이 컴퓨터에만 보관합니다.", runtime.GOOS, runtime.GOARCH, c.version, repo, branch)
+	say("CORIUM Link 1.2 · %s/%s · Unity %s\n  %s / %s\n  이 창을 열어 두면 소유자가 올린 검증된 프로젝트만 빌드하고 베타에 자동 배포합니다.\n  종료는 Ctrl+C · 관리자 권한 불필요 · 빌드 로그는 이 컴퓨터에만 보관합니다.", runtime.GOOS, runtime.GOARCH, c.version, repo, branch)
 	if err := c.cli(); err != nil {
 		return err
 	}
@@ -442,7 +442,7 @@ func main() {
 	defer stop()
 	c := client{ctx: ctx}
 	if len(os.Args) == 2 && os.Args[1] == "--version" {
-		fmt.Printf("CORIUM Link 1.1 · %s/%s\n", runtime.GOOS, runtime.GOARCH)
+		fmt.Printf("CORIUM Link 1.2 · %s/%s\n", runtime.GOOS, runtime.GOARCH)
 		return
 	}
 	if len(os.Args) == 2 && os.Args[1] == "--check" {

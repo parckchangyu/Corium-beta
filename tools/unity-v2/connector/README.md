@@ -1,11 +1,11 @@
-# CORIUM Link · macOS와 Windows
+# CORIUM Link 1.2 · macOS와 Windows
 
-맥과 윈도우 중 한 대에서 실행하면 됩니다. Unity Hub에 로그인하고 **6000.6.12f1 또는 6000.3.30f1** 에디터와 해당 버전의 **Web Build Support**를 설치해 두세요. 두 버전이 모두 준비되어 있으면 6000.6.12f1을 사용합니다. 인터넷 연결과 유효한 Unity 라이선스가 필요합니다.
+맥과 윈도우 중 한 대에서 실행하면 됩니다. Unity Hub에 로그인하고 **6000.7.1f1, 6000.6.12f1 또는 6000.3.30f1** 에디터와 해당 버전의 **Web Build Support**를 설치해 두세요. 여러 버전이 있으면 위 순서대로 Web 모듈이 있는 첫 에디터를 사용합니다. 인터넷 연결과 유효한 Unity 라이선스가 필요합니다.
 
 ## 처음 연결하기
 
 1. [공식 저장소의 빌드 기록](https://github.com/parckchangyu/Corium-beta/actions/workflows/unity-v2000.yml)에서 성공한 최신 빌드를 선택합니다. 맥은 **Corium-Link-macOS.zip**, 윈도우는 **corium-link-windows**를 받고 폴더 전체를 풉니다.
-2. 맥에서는 **Corium-Link.command**를 더블클릭합니다. M 시리즈와 인텔용 코드가 한 파일에 들어 있습니다. bin 폴더도 같은 위치에 두세요. 윈도우에서는 **Corium-Link.exe**를 실행합니다.
+2. 맥에서는 새 **Corium-Link-1.2** 폴더의 **Corium-Link.command**를 더블클릭합니다. M 시리즈와 인텔용 코드가 한 파일에 들어 있습니다. bin 폴더도 같은 위치에 두세요. 윈도우에서는 **Corium-Link.exe**를 실행합니다.
 3. 프로그램이 해당 기종의 공식 GitHub CLI를 내려받고 SHA-256을 확인합니다. 브라우저가 열리면 GitHub에서 **parckchangyu** 계정으로 로그인하고 GitHub CLI를 승인합니다. 인증 코드는 GitHub 인증 화면에만 입력하세요. Unity 암호와 라이선스 파일은 전송하지 않습니다.
 4. 창을 열어 두고 컴퓨터가 잠자기에 들어가지 않도록 합니다. 프로그램은 60초마다 최신 소스를 확인합니다. 종료하려면 **Ctrl+C**를 누릅니다. 재부팅 후에는 직접 다시 실행하세요. 시작 프로그램이나 서비스는 등록하지 않습니다.
 

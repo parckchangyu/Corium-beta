@@ -58,7 +58,7 @@ func TestFindHub(t *testing.T) {
 		t.Skip("requires a supported platform")
 	}
 	root := filepath.Join(t.TempDir(), "에디터 경로", "Unity Hub")
-	newer, older := "6000.6.12f1", "6000.3.30f1"
+	latest, newer, older := "6000.7.1f1", "6000.6.12f1", "6000.3.30f1"
 	writeEditor := func(version string, module bool) string {
 		d := filepath.Join(root, version)
 		program := filepath.Join(d, "Unity.app", "Contents", "MacOS", "Unity")
@@ -80,11 +80,15 @@ func TestFindHub(t *testing.T) {
 		return program
 	}
 	var c client
-	writeEditor(newer, false)
-	if err := c.locateEditor(runtime.GOOS, root); err == nil {
-		t.Fatal("missing web module accepted")
+	writeEditor("6000.7.1b1", true)
+	if err := c.locateEditor(runtime.GOOS, root); err == nil || !strings.Contains(err.Error(), "6000.7.1b1") {
+		t.Fatal("unknown editor accepted or missing from diagnostic", err)
 	}
-	for _, version := range []string{older, newer} {
+	writeEditor(latest, false)
+	if err := c.locateEditor(runtime.GOOS, root); err == nil || !strings.Contains(err.Error(), latest+" 에디터") || !strings.Contains(err.Error(), "Web Build Support") {
+		t.Fatal("missing web module misdiagnosed", err)
+	}
+	for _, version := range []string{older, newer, latest} {
 		exe := writeEditor(version, true)
 		if err := c.locateEditor(runtime.GOOS, root); err != nil || c.editor != exe || c.version != version {
 			t.Fatal("wrong install", err, c.editor, c.version)
@@ -92,6 +96,34 @@ func TestFindHub(t *testing.T) {
 	}
 	if err := c.locateEditor(runtime.GOOS, "."); err == nil || c.editor != "" {
 		t.Fatal("accepted relative or stale editor")
+	}
+}
+
+func TestMac67Only(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS module locations")
+	}
+	for _, bundled := range []bool{false, true} {
+		root := filepath.Join(t.TempDir(), "Applications", "Unity", "Hub", "Editor")
+		dir := filepath.Join(root, "6000.7.1f1")
+		app := filepath.Join(dir, "Unity.app", "Contents")
+		editor := filepath.Join(app, "MacOS", "Unity")
+		if err := os.MkdirAll(filepath.Dir(editor), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(editor, []byte("fixture"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if bundled {
+			dir = app
+		}
+		if err := os.MkdirAll(filepath.Join(dir, "PlaybackEngines", "WebGLSupport"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		var c client
+		if err := c.locateEditor("darwin", root); err != nil || c.editor != editor || c.version != "6000.7.1f1" {
+			t.Fatal("6.7-only Hub install", err, c.editor, c.version)
+		}
 	}
 }
 
@@ -105,14 +137,14 @@ func TestMacEditorInvocation(t *testing.T) {
 	if err := os.MkdirAll(project, 0700); err != nil {
 		t.Fatal(err)
 	}
-	c := client{root: root, editor: filepath.Join(root, "Fake Unity"), version: "6000.6.12f1", ctx: context.Background()}
+	c := client{root: root, editor: filepath.Join(root, "Fake Unity"), version: "6000.7.1f1", ctx: context.Background()}
 	script := `#!/bin/bash
 set -eu
 [[ "$1" == -batchmode && "$2" == -accept-apiupdate && "$3" == -quit ]]
 [[ "$4" == -projectPath && "$5" -ef "$PWD" && "$6" == -buildTarget && "$7" == WebGL ]]
 [[ "$8" == -executeMethod && "$9" == Corium.V2.Editor.CoriumBuild.BuildWeb ]]
 [[ "${10}" == -logFile && -z "${GH_TOKEN:-}" && -z "${GITHUB_TOKEN:-}" && -z "${UNITY_TOKEN:-}" ]]
-echo 'CORIUM_WEB_BUILD_OK 2.000 Unity 6000.6.12f1' > "${11}"
+echo 'CORIUM_WEB_BUILD_OK 2.000 Unity 6000.7.1f1' > "${11}"
 `
 	for _, key := range []string{"GH_TOKEN", "GITHUB_TOKEN", "UNITY_TOKEN"} {
 		t.Setenv(key, "do-not-forward")
