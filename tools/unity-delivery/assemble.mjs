@@ -84,7 +84,7 @@ const landscapes=['coast','quarry','grove','core'].map(name=>{
 });
 const landmarks=src('landmarks.js').replace('__LANDMARK_DATA__',
   read(new URL('./terrain/landmarks.bin',import.meta.url)).toString('base64'));
-const id=hash([hash(landmarks),...landscapes,hash(src('effect-clock.mjs')),u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const id=hash([hash(landmarks),...landscapes,hash(src('effect-clock.mjs')),u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','field-intel.js','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
 const prefetch=[...rawUnity.matchAll(/(?:codeUrl|dataUrl):'([^']+)'/g)].map(m=>'./unity-beta/'+m[1]);
 assert.equal(prefetch.length,2);
@@ -284,7 +284,11 @@ const world=change(get('territos/v16/world.js'),'    return {boardSize,scale,zoo
         gridSegments:(x,y)=>{const p=outline(x,y);return p.map((a,k)=>[a,p[(k+1)%4]])}};
     }
     return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};`);
-put('territos/v16/stage-view.js',change(world,'  function drawNativeUnitHud(g,u,h,time,trooper,e){',`  function drawNativeUnitHud(g,u,h,time,trooper,e){
+const intelTiles=change(world,'      globalThis.DockWatch?.draw(g,e,current);',
+  '      globalThis.CoriumIntel?.ranges(g,e,current,tileLine);\n      globalThis.DockWatch?.draw(g,e,current);');
+const intelHud=change(intelTiles,'      fieldSignals.draw(g,e,current,time,selection,w,h);',
+  '      globalThis.CoriumIntel?.shipments(g,e,current,w,h);\n      fieldSignals.draw(g,e,current,time,selection,w,h);');
+put('territos/v16/stage-view.js',change(intelHud,'  function drawNativeUnitHud(g,u,h,time,trooper,e){',`  function drawNativeUnitHud(g,u,h,time,trooper,e){
     // Keep the pack's climb and summoning circle clear for a fraction
     // of a second. Real damage, targeting and selection stay readable.
     if(!trooper&&!e.reduced&&!e.preview&&u.live!==false&&u.curhp>=u.hp&&
@@ -302,7 +306,7 @@ put('territos/v16/stage-view.js',change(world,'  function drawNativeUnitHud(g,u,
   function paintDeployedHud(g,u,h,time,trooper,e){`));
 assert(get('beta-portal.js').includes("const build='"+version+"',endpoint="));
 const host=build(src('host.js')).replaceAll('__CAPABLE__',stage?'yes':'no').replace('__PREFETCH__',JSON.stringify(prefetch));
-put('online.js',landmarks+'\n;\n'+['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','skill-fx.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
+put('online.js',landmarks+'\n;\n'+['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','skill-fx.js','field-intel.js','squad-inspector.js'].map(src).join('\n;\n')+'\n;\n'+src('camera.js')+'\n'+src('poses.js')+'\n'+host+'\n'+src('entry.js'));
 installEffects(root);
 put('command.html',shell.replace('<head>','<head>'+init));
 put('index.html',shell);

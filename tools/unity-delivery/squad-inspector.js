@@ -4,6 +4,7 @@
   'use strict';
   let sheet,focused=null,points=[],stamp='',last=null;
   function close(){
+    if(focused)globalThis.CoriumIntel?.clear();
     focused=null;stamp='';
     if(sheet)sheet.hidden=true;
   }
@@ -26,11 +27,14 @@
     const members=t.members,alive=members.filter(m=>m.hp>0),size=members.length;
     const activity=action(t);
     const count=alive.length;
-    const sig=[t.side,t.serial,t.tier,activity,t.carry,t.directive,t.repairing,state.phase,state.ready[0],state.pause,hp(t.hp),t.maxhp,t.hp>=t.maxhp,alive[0]?.atk,t.rng,...members.map(m=>hp(m.hp))].join('/');
+    const load=globalThis.CoriumIntel?.cargo(state,t);
+    const sig=[t.side,t.serial,t.tier,activity,t.carry,load?.winning,t.side?null:t.directive,t.repairing,state.phase,state.ready[0],state.pause,hp(t.hp),t.maxhp,t.hp>=t.maxhp,alive[0]?.atk,t.rng,...members.map(m=>hp(m.hp))].join('/');
     if(sig===stamp)return;
     stamp=sig;
     const side=t.side?'적군':'아군',tier=['','★','★★','★★★'][t.tier];
-    const value=t.role==='mining'?'적재 '+hp(t.carry||0):'1기 공격 '+(alive[0]?.atk??0)+' · 사거리 '+t.rng;
+    const value=load?.winning?'입고 시 승리 · '+load.amount:
+      t.role==='mining'?'코리움 '+hp(t.carry||0):'1기 공격 '+(alive[0]?.atk??0)+' · 사거리 '+t.rng;
+    sheet.dataset.winning=String(!!load?.winning);
     sheet.dataset.team=t.side;
     sheet.dataset.tier=t.tier;
     text(sheet.querySelector('strong'),TrooperCorps.labels[t.role]+' 트루퍼');
@@ -92,7 +96,7 @@
       document.addEventListener('keydown',ev=>{if(ev.key==='Escape')close()});
     }
     focused={side:t.side,serial:t.serial,round:state.round,mode:state.matchMode};
-    sheet.hidden=false;update(t);uiSound('open');
+    sheet.hidden=false;update(t);globalThis.CoriumIntel?.squad(sheet,t);uiSound('open');
   }
   function tap(x,y,tile){
     if(!state?.corps||selection?.mode||selectedTag||state.pause||state.winner!=null)return false;

@@ -9,6 +9,18 @@ export function squadDock(root){
     assert.equal(s.split(from).length,2,from.slice(0,80));
     s=s.replace(from,()=>to);
   };
+  if(!s.includes('CoriumIntel?.observe(')){
+    edit('  globalThis.CoriumFeed.observe(state);',
+         '  globalThis.CoriumFeed.observe(state);\n  globalThis.CoriumIntel?.observe(state);');
+    edit("  const m=$('modal'),rank=m.querySelector('[data-battle-level]');if(!rank)return;",
+         "  const m=$('modal'),rank=m.querySelector('[data-battle-level]');if(!rank)return;\n  if(cp.side)globalThis.CoriumIntel?.sync(m,cp);");
+    edit("cp.order?.siegeRound!=null||!cp.side&&siegeOrigin785(cp)?'포격'",
+         "!cp.side&&(cp.order?.siegeRound!=null||siegeOrigin785(cp))?'포격'");
+    edit('const keys=u.commands||[],key=keys[0],goal=u.order;',
+         'if(u.side){line?.remove();return}\n    const keys=u.commands||[],key=keys[0],goal=u.order;');
+    edit("const ordered=move?(cp.route.length||cp.holdOrdered):cp.order?.kind===(guard?'guard':'attack');",
+         "const ordered=editable&&(move?(cp.route.length||cp.holdOrdered):cp.order?.kind===(guard?'guard':'attack'));");
+  }
   // Keep allied elite commands in their action slots even while planning.
   // Existing carrier migrations may already be present in a player export.
   if(!s.includes('disabled data-action-command=')){

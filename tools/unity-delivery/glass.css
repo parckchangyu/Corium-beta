@@ -98,8 +98,46 @@ dialog[open]:not(.authScreen):not(#outcomeLayer),#app #battleTools,#app #formati
 #app #squadInspect nav button:disabled:not([aria-pressed=true]){color:#97aec2;opacity:1;border-color:#9fb5ce20;background:#0e22374a!important}
 #app #squadInspect nav button[data-squad-order="3"]:enabled{color:#ffd0b5}
 #app #squadInspect nav button[data-squad-order="3"][aria-pressed=true]{--key:#ffbb99;background:linear-gradient(145deg,#9a402ac4,#61281bd4)!important;color:#fff3e8}
-#app #squadInspect[data-team="1"]{grid-template-rows:auto}
 #squadInspect[data-team="1"]>button{height:var(--action)}
+#squadInspect[data-winning=true] footer{
+  color:#ffe08c;font-weight:800;white-space:nowrap
+}
+
+/* Enemy ranges share the command slots and the colors of the projected tiles. */
+#squadInspect .intelSquad{
+  grid-area:2/2/3/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;height:100%
+}
+#app #squadInspect .intelSquad button{
+  display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);
+  margin:0;font:700 clamp(11px,1.4vw,14px)/1.1 system-ui
+}
+#squadInspect .intelSquad svg{display:block;width:1.45em;height:1.45em}
+#app button[data-intel]{--range:#71e4ff;--tint:#28a8f54d;touch-action:manipulation}
+#app button[data-intel=attack]{--range:#ffaf7f;--tint:#ff663d51}
+#app button[data-intel=history]{--range:#dac3ff;--tint:#9968ff54}
+#app :is(#modal.open.eliteDock .commandActions,#squadInspect .intelSquad)>button[data-intel] svg{color:var(--range)}
+#app :is(#modal.open.eliteDock .commandActions,#squadInspect .intelSquad)>button[data-intel][aria-pressed=true]{
+  background:linear-gradient(#0b233954,var(--tint))!important;color:#fff;
+  box-shadow:inset 0 -2px var(--range);border-color:var(--range)
+}
+#app #modal.open.eliteDock .commandActions>button[data-intel]{
+  font-size:clamp(10px,calc(var(--cell) * .2),13px);letter-spacing:-.045em
+}
+#app #modal.eliteDock .intelLog{
+  position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);
+  box-sizing:border-box;width:min(380px,100%);max-height:32vh;overflow:auto;overscroll-behavior:contain;
+  border:1px solid var(--line);border-radius:6px;padding:2px 10px;
+  background:var(--edge) left top/68% 1px no-repeat,var(--plate),#041827b8;
+  color:#f0fcff;font:650 clamp(11px,1.4vw,14px)/1.35 system-ui;font-variant-numeric:tabular-nums
+}
+#app #modal .intelLog[hidden],#app:has(#elitePopover) #modal .intelLog{display:none}
+#modal .intelLog>div{
+  display:grid;grid-template-columns:5em 1fr auto;align-items:baseline;gap:6px;padding:6px 0;text-align:left
+}
+#modal .intelLog>div+div{border-top:1px solid var(--line)}
+#modal .intelLog strong{color:#dac3ff}
+#modal .intelLog span{white-space:normal;word-break:keep-all}
+#modal .intelLog small{color:#b9efff;font-size:.96em;white-space:nowrap}
 
 /* The three command tiles and each child page occupy one fixed glass panel. */
 #app #modal.open.actionDock.corpsDock{
@@ -201,7 +239,7 @@ dialog[open]:not(.authScreen):not(#outcomeLayer),#app #battleTools,#app #formati
   #app #modal.corpsDock.corpsRead .cmdClose{grid-row:auto}
   #app #modal.corpsDock.corpsRead .squadStrip{grid-row:2}
   #app #squadInspect{grid-template-columns:auto 1fr var(--action);grid-template-rows:20px 18px 30px var(--action);column-gap:6px}
-  #app #squadInspect[data-team="1"]{grid-template-rows:20px 18px 30px}
+  #squadInspect .intelSquad{grid-area:4/1/5/-1}
   #squadInspect>div{display:contents}
   #squadInspect small{grid-area:2/1}
   #squadInspect em{margin:0}
