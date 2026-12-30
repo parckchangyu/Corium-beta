@@ -122,6 +122,25 @@ function coriumStrideSource(s){
           legs=(1.-arm)*(1.-smoothstep(.22,.49,rest.y));
           u_xlat4.z+=legs*reach*((.33+.67*upper)*advance+.26*knee*lift);
           u_xlat4.y+=legs*(.055*lift*heel+.010*advance*advance*upper);
+        }else if(_Gait<1.5){
+          // On broad beasts, a hard split through the belly pulls the
+          // two diagonal pairs apart. Redistribute only the stride and
+          // lift, preserving recoil, mining, tail and spine displacement.
+          float h=max(.001,length(hlslcc_mtx4x4unity_ObjectToWorld[1].xyz)*_Size.y);
+          float d=max(.001,length(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz)*_Size.z);
+          float broad=smoothstep(.83,1.05,d/h);
+          float compact=1.-smoothstep(.52,.767,d);
+          float reach=clamp(.156/d,.165,.235);
+          float sx=.085+.031*broad*compact;
+          float sz=.098+.044*compact+.026*broad+.014*compact*broad
+            -.021*(1.-smoothstep(.05,.14,rest.y))*smoothstep(.70,.76,d)*(1.-smoothstep(.8,.91,d));
+          float lower=1.-smoothstep(.16,.47,rest.y);
+          float oldPair=lower*smoothstep(.018,.13,abs(rest.x))*sign(rest.x)*(1.-2.*smoothstep(-.109,.109,rest.z));
+          // The Black Comet packs shift the saddle behind the limb centre.
+          float split=rest.z+.028*_Style.z;
+          float pair=lower*sign(-rest.x*split)*min(1.,min(abs(rest.x)/sx,abs(split)/sz));
+          u_xlat4.z+=_Step.x*(reach*pair-.196*oldPair);
+          u_xlat4.y+=.107*(max(0.,pair*_Travel.x)-max(0.,oldPair*_Travel.x));
         }
         `;
   return (s.slice(0,pos)+code+s.slice(pos)).replace(/void main\(\)\s*\{/, `

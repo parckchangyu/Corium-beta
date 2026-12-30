@@ -577,5 +577,43 @@
       if(battle.phase==='action')attack(plan,u,now,spec);
     }else if(!globalThis.CoriumBearing)alert(plan,u,now,spec);
   }
-  return Object.freeze({apply,splice,settle});
+  // Raise the carried weapon at the end of an approach, without
+  // forecasting an attack. Only the public positions of visible enemies
+  // matter. The simulation still owns target selection, damage and VFX.
+  function approach(r,plan,u,battle,now,yaw){
+    const stepping=plan.name==='walk'&&plan.gait?.last;
+    const prior=r.approachGrip;
+    const arriving=plan.name==='idle'&&prior&&prior.at===u.stepAt&&
+      prior.serial===u.deployment&&prior.round===battle.round;
+    const age=now-u.stepAt-u.stepDuration;
+    if((!stepping&&!arriving)||!Number.isFinite(age)||age<-.16||age>=.15||
+       !Number.isFinite(yaw)||plan.rewind||plan.forced||plan.collapse||
+       plan.pivot||plan.turnStep||plan.status||plan.reaction||plan.relock||
+       plan.delivery?.attack||plan.delivery?.skill||plan.linked||
+       u.windup||u.autoShotsLeft===0||u.locomotion?.regroup||
+       u.stepAt==null||u.stepDuration<=0){
+      r.approachGrip=null;
+      return 0;
+    }
+    if(stepping){
+      const spec=globalThis.CoriumChoreography?.[u.id];
+      if(!spec||spec.fused||spec.mounted)return 0;
+      const sx=Math.sin(yaw),sy=Math.cos(yaw);
+      const facing=v=>{
+        if(v.side===u.side||v.live===false||v.hidden||v.moving||
+           (v.curhp??v.hp??1)<=0)return false;
+        const dx=v.x-u.x,dy=v.y-u.y,d=Math.hypot(dx,dy);
+        return d>0&&Math.max(Math.abs(dx),Math.abs(dy))<=(u.rng||spec.range)&&
+          dx*sx+dy*sy>.69*d;
+      };
+      if(!battle.captains?.some(facing)&&!battle.troops?.some(facing)){
+        r.approachGrip=null;
+        return 0;
+      }
+      if(!prior||prior.at!==u.stepAt||prior.serial!==u.deployment||prior.round!==battle.round)
+        r.approachGrip={at:u.stepAt,serial:u.deployment,round:battle.round};
+    }
+    return .4*span(age,-.16,0)*(1-span(age,.05,.15));
+  }
+  return Object.freeze({apply,splice,settle,approach});
 })();

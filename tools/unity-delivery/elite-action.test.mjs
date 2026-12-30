@@ -273,3 +273,24 @@ test('authored windup and contact reach the Unity palette through the real GLB a
     assert.ok(reaction[4].angleTo(reaction.at(-1))>.09,id+' catch and release');
   }
 });
+
+test('a visible enemy ahead can raise a weapon on the last step, never trigger a hit',()=>{
+  const {approach}=CoriumEliteAction;
+  const walk={name:'walk',gait:{last:true}},r={};
+  const u=Object.freeze({id:'B16',x:4,y:5,side:0,rng:1,stepAt:3,stepDuration:2/3,deployment:3});
+  const foe={side:1,x:5,y:5,live:true},s={round:2,captains:[u,foe],troops:[]};
+  const grip=(dt,plan=walk)=>approach(r,plan,u,s,3+2/3+dt,Math.PI/2);
+  assert.equal(grip(-.18),0);
+  assert.equal(grip(-.06,{...walk,gait:{last:false}}),0);
+  assert.equal(grip(-.06,{...walk,reaction:'hit'}),0);
+  for(const other of [{hidden:true},{moving:true},{live:false},{x:3},{x:6}]){
+    s.captains[1]={...foe,...other};
+    assert.equal(grip(-.05),0);
+  }
+  s.captains.length=1;s.troops.push(foe);
+  assert.ok(Math.abs(grip(-.08)-.20)<1e-6);
+  assert.ok(Math.abs(grip(.02,{name:'idle'})-.4)<1e-6);
+  assert.equal(grip(.02,{name:'attack',delivery:{attack:true}}),0);
+  assert.equal(grip(.05,{name:'idle'}),0);
+  assert.equal(u.strike,undefined);
+});

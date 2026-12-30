@@ -133,7 +133,7 @@
       camera.reduced=!!e.reduced;
       camera.authored=!!window.CoriumSkillFX?.active;
       camera.selected=typeof selection!=='undefined'&&selection?.id||'';
-      camera.poses=CoriumStagePoses(i,e);
+      camera.poses=CoriumStagePoses(i,e,time);
       globalThis.CoriumStageMotion?.(view,camera.poses,time,terrain?.air,e.reduced);
       sample={view,time,camera};
       if(!frame)open(i);
@@ -274,6 +274,13 @@ function CoriumContactField(){
   function track(x,y,r,k){
     remember(Math.round(x*96));remember(Math.round(y*96));remember(r);remember(k);
   }
+  // StageMotion uses scale=0 on an elite to keep its normal animated
+  // transform. A crew member uses scale=0 for a fully collapsed body.
+  // Use the same interpretation for cache invalidation and rasterization.
+  function footprint(v){
+    const scale=v.contact??(v.member===-1&&v.scale===0?1:v.scale??1);
+    return Math.max(0,Math.min(1,scale));
+  }
   function update(poses,cover,mines){
     index=0;changed=false;
     if(cover)for(const p of cover)track(p[0],p[1],0,1);
@@ -281,7 +288,7 @@ function CoriumContactField(){
     for(const v of poses){
       const hull=v.member===-2;
       track(v.x,v.y,hull?Math.round(v.yaw*2):Math.round((v.lift||0)*24),
-        hull?-1:(v.member===-1?64:0)+Math.round(Math.min(1,v.scale??1)*30));
+        hull?-1:(v.member===-1?64:0)+Math.round(footprint(v)*30));
     }
     if(!changed&&index===count)return false;
     count=index;pixels.fill(0);
@@ -301,7 +308,7 @@ function CoriumContactField(){
         spot(x+.1,y-.09,.99,1.89,Math.sin(theta),Math.cos(theta),.84);
         continue;
       }
-      const elite=v.member===-1,pressure=Math.max(0,Math.min(1,v.scale??1))/
+      const elite=v.member===-1,pressure=footprint(v)/
         (1+3.8*Math.max(0,v.lift||0));
       if(pressure<=.02)continue;
       const stride=elite?1:.67;

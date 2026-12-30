@@ -30,6 +30,36 @@ test('world footprints use the displayed positions, clear previous cells and tra
   assert.equal(field.pixels,page);
 });
 
+test('the real pose export keeps elite shadows after the last launch frame and fades retiring bodies',()=>{
+  const poses=runInNewContext(read('poses.js')+';CoriumStagePoses');
+  const actor={id:'A09',side:0,deployment:2};
+  const row={g:{visible:true,position:{x:-2.5,z:-1.5},rotation:{y:0}}};
+  const scene={actorsByUnit:new Map([[actor,row]]),ships:[]};
+  const field=mask(),snap=t=>poses(scene,{boardSize:10},t);
+  const normal=snap(1);
+  assert.equal(normal[0].scale,0);
+  field.update(normal);
+  const value=sample(field,2,3);
+  assert.ok(value>210);
+  row.appearance={size:1,lift:0};
+  assert.equal(field.update(snap(1)),false);
+  row.appearance={size:.001,lift:1};
+  field.update(snap(1));
+  assert.equal(sample(field,2,3),0);
+  row.appearance=null;
+  for(const [name,mid,end] of [['death',1.035,1.2],['retreat',.76,1]]){
+    row.exit={at:1,name};
+    field.update(snap(1));
+    assert.equal(sample(field,2,3),value);
+    field.update(snap(1+mid));
+    assert.ok(sample(field,2,3)>0&&sample(field,2,3)<value);
+    field.update(snap(1+end));
+    assert.equal(sample(field,2,3),0);
+  }
+  field.update([{...crew,scale:0}]);
+  assert.equal(sample(field,8,6),0);
+});
+
 test('carrier keel turns independently and crowded squads never wrap across the texture',()=>{
   const field=mask();
   field.update([{member:-2,x:4.5,y:-1,yaw:90}]);

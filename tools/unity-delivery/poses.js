@@ -18,7 +18,7 @@ globalThis.CoriumStagePoses=(()=>{
     const pos=bones[0].position;q.push(pos.x,pos.y,pos.z);
     return q;
   }
-  return function stagePoses(i,e){
+  return function stagePoses(i,e,time){
     const rows=[],mid=((e.boardSize||10)-1)*.5;
     for(const [u,row] of i.actorsByUnit){
       if(!row.g?.visible)continue;
@@ -27,6 +27,14 @@ globalThis.CoriumStagePoses=(()=>{
         rows.push({id:u.id,side:u.side,serial:u.deployment,member:-1,x,y,yaw:yaw*deg,
           lift:row.appearance?.lift||0,scale:row.appearance?Math.max(.001,row.appearance.size):0,
           roll:-(row.appearance?.bank||0)*deg,joints:palette(row.external?.scene)});
+        // Unity replays its own death/retreat scale when no launch is
+        // active. Fade the contact in that same interval, keeping the
+        // actual scale sentinel intact for the native rig.
+        if(row.exit&&Number.isFinite(time)&&Number.isFinite(row.exit.at)){
+          const leave=row.exit.name==='retreat',age=time-row.exit.at;
+          const t=Math.min(1,Math.max(0,(age-(leave?.52:.87))/(leave?.48:.33)));
+          rows[rows.length-1].contact=1-t*t*(3-2*t);
+        }
       }else if(row.platoon){
         const cs=Math.cos(yaw),sn=Math.sin(yaw);
         for(const n of row.platoon){
