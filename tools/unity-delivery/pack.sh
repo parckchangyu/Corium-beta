@@ -23,10 +23,20 @@ export CORIUM_PLAYER="$PAGES" CORIUM_JS="$scratch/solo.js"
 # last published number from the branch inside the Pages publish lock.
 git -C "$PAGES" show HEAD:release.json > "$scratch/previous.json"
 export CORIUM_PREVIOUS_RELEASE="$scratch/previous.json" CORIUM_DELIVERY_SOURCE="$GITHUB_SHA"
+# A repack of a Unity-only site has no historical renderer. Pull the
+# read-only visual comparison fixtures into the transient build checkout.
+# They are removed after the old-vs-new motion tests, before git add.
+if [[ ! -f $PAGES/territos/v17/three-renderer.js ]]; then
+    fixture=3111fe30263dc3606355a940809624c202315f0b
+    git -C "$PAGES" fetch -q --depth=1 --no-tags --filter=blob:none origin "$fixture"
+    git -C "$PAGES" restore --source="$fixture" --worktree -- 'assets/three/*.js' territos/v17/three-renderer.js
+    node "$here/native-player.mjs" "$PAGES" --prepare
+fi
 node "$here/assemble.mjs" "$PAGES" "$scratch"
 node --test "$here"/*.test.mjs
-jq -e '(.version|test("^[1-9][0-9]*[.][0-9]{3}$")) and .interface=="account" and .renderer=="unity" and .friend.renderer=="unity" and .engine==.friend.engine' "$PAGES/release.json" >/dev/null
-for file in online.js territos/v17/sound.js territos/battle-v15.js territos/v17/stage-renderer.js territos/v17/combat-art.js territos/v16/stage-view.js territos/v17/tactics.js territos/v17/skill-book.js territos/v17/skill-demo.js territos/v17/season.js territos/factions/actives.js territos/factions/abilities.js territos/v17/expedition.js assets/three/stage-action.js assets/three/stage-walk.js assets/three/stage-life.js assets/three/stage-objects.js assets/three/stage-deployment.js assets/three/stage-loader.js assets/three/stage-weather.js; do
+node "$here/native-player.mjs" "$PAGES"
+jq -e '.presentation=="unity-only" and (.version|test("^[1-9][0-9]*[.][0-9]{3}$")) and .interface=="account" and .renderer=="unity" and .friend.renderer=="unity" and .engine==.friend.engine' "$PAGES/release.json" >/dev/null
+for file in online.js territos/v17/sound.js territos/battle-v15.js territos/v17/stage-renderer.js territos/v17/combat-art.js territos/v16/stage-view.js territos/v17/tactics.js territos/v17/skill-book.js territos/v17/skill-demo.js territos/v17/season.js territos/factions/actives.js territos/factions/abilities.js territos/v17/expedition.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier-viewer.js; do
     node --check "$PAGES/$file"
 done
 [[ $(find "$PAGES/territos/v17/tokens/regalia" -name '*.webp' -type f | wc -l) == 504 ]]

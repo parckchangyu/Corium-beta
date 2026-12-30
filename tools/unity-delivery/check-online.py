@@ -161,12 +161,19 @@ def battle(pages, number, native):
                  w.CoriumOnline!==true||w.coriumView!=='battle'||!w.coriumLoaded||
                  w.coriumLoaded!==w.coriumExpected)return false;
               const frame=JSON.parse(w.CoriumGame.Snapshot());
+              const renderer=globalThis.CoriumStage??globalThis.CoriumThree;
+              if(w.coriumStageFailed||renderer?.state()?.loadState!=='ready')return false;
+              if(w.document.querySelector('meta[name="corium-native"]')){
+                if(!globalThis.CoriumStage)throw Error('Missing native field adapter');
+                if(frame.camera?.poses?.some(p=>p.joints!=null))
+                  throw Error('Parent supplied a native actor joint palette');
+              }
               return getComputedStyle(el).opacity==='1'&&getComputedStyle(el).pointerEvents==='none'&&
-                frame.matchMode==='friend'&&frame.captain===state.squadIds[0][0]&&
+                frame.boardSize===10&&frame.stage===state.stageId&&frame.matchMode==='friend'&&frame.captain===state.squadIds[0][0]&&
                 frame.hand.length===0&&Array.isArray(frame.camera?.poses);
             }""", timeout=130000)
         else:
-            wait(p, "globalThis.CoriumThree?.state().loadState==='ready'")
+            wait(p, "()=>(globalThis.CoriumStage??globalThis.CoriumThree)?.state()?.loadState==='ready'")
             assert not p.locator('#corium-match').count()
     print(f'Match {number}: both seats playing on {"Unity WebGL" if native else "web fallback"}', flush=True)
 
@@ -211,16 +218,23 @@ def skip_command(pages):
     tap(second, '#readyBtn')
     wait(first, "()=>state.phase==='command'&&!state.ready[0]&&state.ready[1]")
     assert first.evaluate("state.left>1")
-    before = first.evaluate('state.round')
+    before = first.evaluate('[state.round, state.elapsed]')
     tap(first, '#readyBtn')
+    voted = time.monotonic()
+    # Both seats must enter action before the same deadline. An empty field
+    # still runs mining for 30 simulation seconds from release 2.001 onwards.
     for p in pages:
-        # Empty fields can finish their first action between two network frames.
-        wait(p, """r=>state.ready.every(v=>!v)&&(
-            state.round===r&&state.phase==='action'&&$('readyBtn').hidden||
-            state.round===r+1&&state.phase==='command'&&!$('readyBtn').hidden)""", before, timeout=8500)
-        wait(p, """r=>state.round===r+1&&state.phase==='command'&&state.left>0&&
-            state.ready.every(v=>!v)&&!$('readyBtn').hidden""", before, timeout=8500)
+        wait(p, """([r,t])=>state.round===r&&state.phase==='action'&&
+            state.ready.every(v=>!v)&&$('readyBtn').hidden&&state.left>21&&
+            Math.abs(state.elapsed-t+state.left-30)<.01""", before,
+             timeout=max(1,round((voted+8.5-time.monotonic())*1000)))
     print('Two authenticated command votes, cancellation and immediate action confirmed', flush=True)
+    for p in pages:
+        wait(p, """([r,t])=>state.round===r+1&&state.phase==='command'&&state.left>0&&
+            Math.abs(state.elapsed-t-30)<.01&&state.ready.every(v=>!v)&&
+            !$('readyBtn').hidden&&!$('readyBtn').disabled""", before,
+             timeout=max(1,round((voted+30+8.5-time.monotonic())*1000)))
+    print('Full 30-second action and both next-round ready buttons confirmed', flush=True)
 
 
 def surrender(pages, seat):
@@ -271,16 +285,23 @@ def play(browser, root, endpoint, native):
         print('Browser errors:', errors[:5], flush=True)
         for p in browser.contexts:
             for page in p.pages:
-                print(page.evaluate("""()=>{
-                  const w=document.querySelector('#corium-match')?.contentWindow;
-                  return {path:location.pathname,room:globalThis.FriendLink?.room()?.status,
-                    notice:document.querySelector('.flNotice')?.textContent,
-                    result:document.querySelector('#friendHeadline')?.textContent,
-                    toast:document.querySelector('#toast')?.textContent,
-                    phase:typeof state==='object'?state?.phase:null,unity:w?.coriumView,
-                    loaded:w?.coriumLoaded,expected:w?.coriumExpected,
-                    boot:w?.document.querySelector('main p')?.textContent};
-                }"""), flush=True)
+                try:
+                    print(page.evaluate("""()=>{
+                      const w=document.querySelector('#corium-match')?.contentWindow;
+                      return {path:location.pathname,room:globalThis.FriendLink?.room()?.status,
+                        notice:document.querySelector('.flNotice')?.textContent,
+                        result:document.querySelector('#friendHeadline')?.textContent,
+                        toast:document.querySelector('#toast')?.textContent,
+                        phase:typeof state==='object'?state?.phase:null,unity:w?.coriumView,
+                        round:globalThis.FriendField?.active()?state?.round:null,
+                        votes:globalThis.FriendField?.active()?state?.ready:null,
+                        remaining:globalThis.FriendField?.active()?state?.left:null,
+                        loaded:w?.coriumLoaded,expected:w?.coriumExpected,
+                        boot:w?.document.querySelector('main p')?.textContent};
+                    }"""), flush=True)
+                except Exception as diagnostic:
+                    # A dead renderer must not mask the actual failing step.
+                    print('Cannot inspect this seat:', str(diagnostic)[:200], flush=True)
         raise
 
 

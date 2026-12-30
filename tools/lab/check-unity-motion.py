@@ -8,6 +8,7 @@ import base64
 from functools import partial
 from http.server import ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -61,17 +62,49 @@ FIXTURE = """()=>{
     cam.paintedAt=t;
     TerritosWorld.render(c,W,H,state,stage,cam,t,false,DPR);
   };
+  const native=!!globalThis.CoriumStage;
+  if(!native&&w.document.querySelector('meta[name="corium-native"]'))
+    throw Error('Missing native parent renderer');
+  // A 2.001 player receives the palettes with its camera. The new one
+  // reports transforms after Unity has posed the actual glTF skeleton.
+  // Never accept a stale measurement from a previous unit or frame.
+  window.readRig=(s,cp)=>{
+    const p=s.camera?.poses?.find(v=>v.id===cp.id&&v.side===cp.side&&v.member===-1);
+    if(!p||p.serial!==cp.deployment)return null;
+    let x=p.x,y=p.y,q=p.joints;
+    if(native){
+      if(!s.camera.inspect||q!=null)throw Error('Invalid inspection mode '+cp.id);
+      const meta=w.coriumRigMeta?.[p.id];
+      if(!meta||meta.side!==p.side||meta.serial!==p.serial||
+         !Number.isFinite(meta.time)||Math.abs(meta.time-s.time)>.00002)return null;
+      if(![meta.x,meta.y,meta.yaw,p.x,p.y].every(Number.isFinite)||
+         Math.hypot(meta.x-p.x,meta.y-p.y)>.0001)throw Error('Unity root mismatch '+cp.id);
+      x=meta.x;y=meta.y;
+      q=w.coriumRigSample?.[p.id];
+    }
+    if(!q)return null;
+    if(q.length!==63||!q.every(Number.isFinite))throw Error('Invalid pose '+cp.id);
+    for(let k=0;k<60;k+=4){
+      if(Math.abs(Math.hypot(q[k],q[k+1],q[k+2],q[k+3])-1)>.01)
+        throw Error('Invalid joint '+cp.id+' '+k/4);
+    }
+    return {id:p.id,x,y,q};
+  };
   window.motionReady=()=>{
     drawSample(3);
     const s=JSON.parse(w.CoriumGame.Snapshot());
-    return s.camera.poses.filter(p=>p.member===-1&&p.joints?.length===63).length===3&&
+    return s.camera?.poses?.filter(p=>p.member===-1).length===3&&
+      state.captains.every(cp=>readRig(s,cp))&&
       w.coriumExpected>=5&&w.coriumExpected===w.coriumLoaded&&w.coriumBedReady;
   };
 }"""
 
 SERIES = """async()=>{
   const w=motionWindow,canvas=w.document.querySelector('canvas');
-  const paint=()=>new Promise(resolve=>w.requestAnimationFrame(()=>resolve()));
+  const paint=()=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Unity stopped presenting')),15000);
+    w.requestAnimationFrame(()=>{clearTimeout(timer);resolve()});
+  });
   const probe=document.createElement('canvas');
   probe.width=320;probe.height=148;
   const ctx=probe.getContext('2d',{willReadFrequently:true});
@@ -89,20 +122,29 @@ SERIES = """async()=>{
   for(let n=0;n<90;n++){
     if(n&&n%3===0)tick(.05,1);
     if(state.phase!=='action')throw Error('Action ended before sample '+n);
+    const previous=w.coriumRigSample;
     const start=performance.now();
     drawSample(3+n/60);
     timings.push(performance.now()-start);
-    await paint();
-    const s=JSON.parse(w.CoriumGame.Snapshot());
-    if(document.documentElement.dataset.coriumStage!=='unity'||w.coriumStageFailed||
-       !w.coriumBedReady||s.boardSize!==10)throw Error('Lost native stage '+n);
-    const units=state.captains.slice(0,2).map(cp=>{
-      const p=s.camera.poses.find(v=>v.id===cp.id&&v.member===-1);
-      if(p?.joints?.length!==63||!p.joints.every(Number.isFinite))
-        throw Error('Missing or invalid pose '+cp.id+' '+n);
+    let poses;
+    do{
+      await paint();
+      const s=JSON.parse(w.CoriumGame.Snapshot());
+      if(document.documentElement.dataset.coriumStage!=='unity'||w.coriumStageFailed||
+         !w.coriumBedReady||s.boardSize!==10)throw Error('Lost native stage '+n);
+      if(Math.abs(s.time-(3+n/60))>.00002)throw Error('Wrong sample time '+n);
+      // rAF may run before the player has consumed the new camera packet.
+      // Wait for its sample without advancing time, redrawing or skipping.
+      poses=state.captains.slice(0,2).map(cp=>readRig(s,cp));
+      if(poses.every(Boolean)&&(!globalThis.CoriumStage||w.coriumRigSample!==previous))break;
+      if(!globalThis.CoriumStage||performance.now()-start>15000)
+        throw Error('Missing native pose at '+n);
+    }while(true);
+    const units=poses.map((p,i)=>{
+      const cp=state.captains[i];
       const pixels=w.coriumFieldBed.contacts.pixels;
       const shadow=pixels[(Math.floor((p.y+3.5)*16)*256)+Math.floor((p.x+3.5)*16)];
-      return {id:p.id,x:p.x,y:p.y,q:p.joints,shadow,shot:cp.strike?.at??null};
+      return {...p,shadow,shot:cp.strike?.at??null};
     });
     ctx.drawImage(canvas,0,0,320,148);
     // Track presentation independently of the palette and the HUD.
@@ -154,7 +196,7 @@ def main():
         http.handle_error = lambda *_: None
         Thread(target=http.serve_forever, daemon=True).start()
         origin = f'http://127.0.0.1:{http.server_port}/'
-        browser = pw.chromium.launch(args=[
+        browser = pw.chromium.launch(executable_path=os.getenv('CORIUM_CHROMIUM'), args=[
             '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage',
             '--disable-gpu-watchdog', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
         try:
@@ -167,8 +209,9 @@ def main():
             page.on('pageerror', lambda e: errors.append(str(e)[:200]))
             page.on('console', lambda m: print(m.text[:300], flush=True)
                     if m.type == 'error' or 'shader error' in m.text.lower() else None)
+            page.add_init_script('window.CoriumInspectJoints=true')
             page.goto(origin, wait_until='domcontentloaded')
-            page.wait_for_function("()=>globalThis.CoriumThree?.state()?.loadState==='ready'&&!document.querySelector('#coriumBoot')")
+            page.wait_for_function(GESTURES['READY'])
             # End on the same coastal mission that the motion fixture uses.
             picks = 0
             for region in [*range(2, 21), 1]:

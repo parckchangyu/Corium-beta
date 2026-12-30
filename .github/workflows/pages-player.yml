@@ -372,14 +372,14 @@ jobs:
           bash "$GITHUB_WORKSPACE/tools/unity-delivery/pack.sh"
           # Publication compares the actual packaged scripts. The simulator,
           # stage sound bank, HUD and mission data are also rewritten by pack.
-          for file in index.html beta-portal.js campaign-study.js territos/battle-v15.js territos/v16/world.js territos/v17/{sound,tactics,shell,expedition}.js; do
+          for file in index.html beta-portal.js campaign-study.js territos/battle-v15.js territos/v16/world.js territos/v17/{sound,tactics,shell,expedition,elite-dossier-viewer,stage-renderer}.js; do
             cp "$file" "$RUNNER_TEMP/three-player/$file"
           done
           git config user.name 'CORIUM BETA'
           git config user.email 'corium-dev@users.noreply.github.com'
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "Three BETA canonical from $GITHUB_SHA"
+            git commit -m "Unity BETA canonical from $GITHUB_SHA"
             git push origin HEAD:gh-pages
           fi
           gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
@@ -389,10 +389,10 @@ jobs:
             if curl -fsS --max-time 8 "$base/three-build.json?rev=$GITHUB_SHA&attempt=$attempt" | jq -e --arg sha "$GITHUB_SHA" '.source == $sha' >/dev/null; then
               if curl -fsS --max-time 8 "$base/?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-index.html" &&
                  cmp -s "$RUNNER_TEMP/live-index.html" "$RUNNER_TEMP/three-player/index.html" &&
-                 curl -fsS --max-time 8 "$base/territos/v17/three-renderer.js?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-three.js" &&
-                 cmp -s "$RUNNER_TEMP/live-three.js" "$RUNNER_TEMP/three-player/territos/v17/three-renderer.js" &&
-                 curl -fsS --max-time 8 "$base/assets/three/monarch-squire.js?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-squire.js" &&
-                 cmp -s "$RUNNER_TEMP/live-squire.js" "$RUNNER_TEMP/three-player/assets/three/monarch-squire.js" &&
+                 curl -fsS --max-time 8 "$base/territos/v17/stage-renderer.js?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-stage.js" &&
+                 cmp -s "$RUNNER_TEMP/live-stage.js" "$RUNNER_TEMP/three-player/territos/v17/stage-renderer.js" &&
+                 curl -fsS --max-time 8 "$base/unity-beta/battle.js?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unity-battle.js" &&
+                 cmp -s "$RUNNER_TEMP/live-unity-battle.js" "$PAGES/unity-beta/battle.js" &&
                  curl -fsS --max-time 8 "$base/assets/three/unit-art-manifest-v1313.json?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-art.json" &&
                  cmp -s "$RUNNER_TEMP/live-unit-art.json" "$RUNNER_TEMP/three-player/assets/three/unit-art-manifest-v1313.json" &&
                  curl -fsS --max-time 8 "$base/assets/three/U01-mercer-face-detail.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-mercer.glb" &&
@@ -415,7 +415,7 @@ jobs:
                   fi
                 done
                 if [ "$all_match" != true ]; then sleep 5; continue; fi
-                for file in assets/three/squads/manifest.json assets/three/squads/{union,monarch,black_comet,astra}-guard-1.glb beta-portal.js beta-portal.css territos/commander.js territos/v16/world.js territos/v17/sound.js assets/three/{strike-art,final-pose}.js territos/captains.js campaign-study.js territos/battle-v15.js territos/v17/{tactics,shell}.js territos/v17/hq/supply-crate.webp territos/v17/hq/art/{union,black_comet,astra,monarch}/{01..06}.webp territos/v17/territos-orbit.webp territos/v17/regions-v1350/{quay,quarry,grove,core}.webp assets/three/carriers/{banner,sky}-{union,black_comet,astra,monarch}.webp assets/three/carriers/{black_comet,astra,monarch}.glb assets/three/region-art.mjs assets/three/regions/opening.webp assets/three/regions/grove-0.webp assets/three/regions/grove-1.webp assets/three/regions/grove-2.webp assets/three/regions/grove-3.webp assets/three/carriers/union.glb assets/three/carrier-glb-manifest.json assets/three/elite-identity-manifest.json assets/three/union-carrier.js assets/three/elite-glb-loader-v1.js assets/three/union-action-polish.js territos/v17/elite-dossier-viewer.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier.css territos/v17/expedition.js; do
+                for file in assets/three/squads/manifest.json assets/three/squads/{union,monarch,black_comet,astra}-guard-1.glb beta-portal.js beta-portal.css territos/commander.js territos/v16/world.js territos/v17/sound.js territos/captains.js campaign-study.js territos/battle-v15.js territos/v17/{tactics,shell}.js territos/v17/hq/supply-crate.webp territos/v17/hq/art/{union,black_comet,astra,monarch}/{01..06}.webp territos/v17/territos-orbit.webp territos/v17/regions-v1350/{quay,quarry,grove,core}.webp assets/three/carriers/{banner,sky}-{union,black_comet,astra,monarch}.webp assets/three/carriers/{black_comet,astra,monarch}.glb assets/three/regions/opening.webp assets/three/regions/grove-0.webp assets/three/regions/grove-1.webp assets/three/regions/grove-2.webp assets/three/regions/grove-3.webp assets/three/carriers/union.glb assets/three/carrier-glb-manifest.json assets/three/elite-identity-manifest.json territos/v17/elite-dossier-viewer.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier.css territos/v17/expedition.js; do
                   if ! curl -fsS --max-time 20 "$base/$file?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-verified" || ! cmp -s "$RUNNER_TEMP/live-verified" "$RUNNER_TEMP/three-player/$file"; then
                     all_match=false
                     break
@@ -431,7 +431,7 @@ jobs:
                   done
                 done
                 if [ "$all_match" != true ]; then sleep 5; continue; fi
-                echo "### Live Three.js BETA: $base/ (80 playable elites, 80 elite and 3 crew GLBs, 20 Monarch portraits, 60 identity pairs, faction collection, three carrier GLBs and grove V07 verified)" >> "$GITHUB_STEP_SUMMARY"
+                echo "### Live Unity BETA: $base/ (80 playable elites, 80 elite and 3 crew GLBs, 20 Monarch portraits, 60 identity pairs, faction collection, three carrier GLBs and grove V07 verified)" >> "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
             fi

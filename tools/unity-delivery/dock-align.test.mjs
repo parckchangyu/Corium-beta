@@ -39,7 +39,7 @@ const {pose,carrierHit}=runInNewContext(`
   ${part(renderer,'function unprojectDelta(','function bindSoles(')}
   ${part(renderer,'const carrierBounds=new Map()','function finaleStrokes(')}
   ${part(renderer,'function carrierVisual(','function ships(')}
-  globalThis.CoriumThree={carrierVisual};
+  globalThis.CoriumStage=globalThis.CoriumThree={carrierVisual};
   ({pose,carrierHit})
 `,{T,externalCarriers:ships,HEIGHT});
 

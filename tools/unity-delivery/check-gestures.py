@@ -23,6 +23,13 @@ class Files(SimpleHTTPRequestHandler):
         pass
 
 
+# The active parent owns CSS input. The child uses the same name as a
+# boolean flag, so always resolve methods against the top-level page.
+READY = """()=>{
+  const renderer=globalThis.CoriumStage??globalThis.CoriumThree;
+  return renderer?.state()?.loadState==='ready'&&!document.querySelector('#coriumBoot');
+}"""
+
 SETUP = """number=>{
   stage=number;
   mute=true;
@@ -58,35 +65,54 @@ SETUP = """number=>{
 # Compare against the renderer after a paint, not just against the environment
 # recomputed by the input handlers. The projection is in CSS pixels.
 SYNC = """unity=>{
-  const three=CoriumThree.state();
-  if(!state||three.stage!==state.stageId||three.frames<1||!viewEnv().master||!W||!H||
+  const renderer=globalThis.CoriumStage??globalThis.CoriumThree;
+  const painted=renderer.state();
+  if(!state||painted.stage!==state.stageId||painted.frames<1||!viewEnv().master||!W||!H||
      W!==c.clientWidth||H!==c.clientHeight||LandscapeGate.blocked())return false;
-  const e=viewEnv(),a=e.plane(3,7),b=CoriumThree.projected(3,7,0);
+  const e=viewEnv(),a=e.plane(3,7),b=renderer.projected(3,7,0);
   if(!b||Math.hypot(a.x-b.x,a.y-b.y)>.05)return false;
   const el=document.getElementById('corium-match');
   if(!unity)return !el;
   if(!el||document.documentElement.dataset.coriumStage!=='unity')return false;
   const w=el.contentWindow,css=getComputedStyle(el);
-  if(!w?.CoriumStage||w.coriumView!=='battle'||!w.coriumLoaded||w.coriumLoaded!==w.coriumExpected||
+  if(!w?.CoriumStage||w.coriumStageFailed||w.coriumView!=='battle'||!w.coriumLoaded||w.coriumLoaded!==w.coriumExpected||
       css.opacity!=='1'||css.pointerEvents!=='none')return false;
   const p=el.getBoundingClientRect(),r=c.getBoundingClientRect();
   if(['x','y','width','height'].some(k=>Math.abs(p[k]-r[k])>.5))throw Error('Unity frame misaligned');
   const frame=JSON.parse(w.CoriumGame.Snapshot()),lens=CoriumStageCamera(e,W,H);
+  if(w.document.querySelector('meta[name="corium-native"]')&&!globalThis.CoriumStage)
+    throw Error('Native player has no Unity field adapter');
   return frame.stage===state.stageId&&frame.boardSize===e.boardSize&&frame.camera&&
      ['turn','x','y','width','height'].every(k=>Math.abs(lens[k]-frame.camera[k])<.0001);
 }"""
 
 INSPECT = """()=>{
-  const e=viewEnv(),n=e.boardSize,r=c.getBoundingClientRect(),g=CoriumThree.gridInfo();
+  const renderer=globalThis.CoriumStage??globalThis.CoriumThree;
+  const e=viewEnv(),n=e.boardSize,r=c.getBoundingClientRect(),g=renderer.gridInfo();
+  // The native adapter returns the CSS plane directly. Independently
+  // reconstruct Battlefield.Pose from the camera received by Unity.
+  const child=document.getElementById('corium-match')?.contentWindow;
+  const lens=child?JSON.parse(child.CoriumGame.Snapshot()).camera:null;
+  if(child&&!lens)throw Error('No painted camera');
+  const angle=Math.PI/4-(lens?.turn||0)*Math.PI/2,mid=(n-1)/2;
+  const cs=Math.cos(angle),sn=Math.sin(angle);
+  const project=(x,y)=>({
+    x:W*(lens.x+((x-mid)*cs-(y-mid)*sn)/lens.width),
+    y:H*(lens.y+((x-mid)*sn+(y-mid)*cs)*(23/42)/lens.height)
+  });
   if(n!==10||g?.overlaySegments!==2*(n+1))throw Error('Missing straight overlay');
   let err=0,count=0,visible=0;
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const p=e.plane(x,y),drawn=CoriumThree.projected(x,y,0);
+    const p=e.plane(x,y),drawn=renderer.projected(x,y,0);
     err=Math.max(err,Math.hypot(p.x-drawn.x,p.y-drawn.y));
     if(document.elementFromPoint(p.x+r.left,p.y+r.top)===c)visible++;
     for(const [u,v] of [[0,0],[-.43,.38],[.43,-.38]]){
       const q=e.gridPoint(x+u,y+v),flat=e.plane(x+u,y+v),hit=localPoint(q.x,q.y);
       err=Math.max(err,Math.hypot(q.x-flat.x,q.y-flat.y));
+      if(lens){
+        const target=project(x+u,y+v);
+        err=Math.max(err,Math.hypot(q.x-target.x,q.y-target.y));
+      }
       if(hit.x!==x||hit.y!==y)throw Error('Wrong cell '+[x,y]+' -> '+[hit.x,hit.y]);
       count++;
     }
@@ -195,7 +221,8 @@ def check_entry(page):
     page.set_viewport_size(dict(width=874,height=402))
     page.evaluate("""()=>{
         window.fieldStatus='loading';
-        window.CoriumThree={...CoriumThree,fieldAvailability:()=>fieldStatus,
+        const adapter=window.CoriumStage?'CoriumStage':'CoriumThree';
+        window[adapter]={...window[adapter],fieldAvailability:()=>fieldStatus,
            retryField:()=>{window.fieldStatus='loading'}};
     }""")
     page.evaluate(SETUP,1)
@@ -248,7 +275,7 @@ def run(site, executable):
             page.route_web_socket(re.compile('.*'),lambda ws:ws.close(code=1008))
             page.on('pageerror',lambda e:errors.append(str(e)[:300]))
             page.goto(origin,wait_until='domcontentloaded')
-            page.wait_for_function("()=>globalThis.CoriumThree?.state()?.loadState==='ready'&&!document.querySelector('#coriumBoot')",timeout=90000)
+            page.wait_for_function(READY,timeout=90000)
             session=page.context.new_cdp_session(page)
             for size, stage in [((844,390),1),((568,320),11)]:
                 exercise(page,session,size,stage,unity)
