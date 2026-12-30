@@ -6,7 +6,7 @@
 
 - 배포 잠금 안에서 직전 게시본의 release.json을 읽는다. 새 업데이트마다 표시 버전을 0.001씩 올린다. 동일 결과를 다시 조립하거나 한 소스의 양쪽 게시 작업이 연이어 끝나면 기존 번호를 유지한다. 원본 Unity 바이너리의 출처 버전은 revision.json에서 확인한다.
 
-- 기존 게임 콘텐츠는 main에서 검증한 캠페인 워커를 사용한다. Unity 빌드는 unity-v2000에서 Windows 편집기를 거쳐 전달한다. 배포는 두 경로 모두 beta-github-pages 동시성 그룹에서 실행한다.
+- 기존 게임 콘텐츠는 main에서 검증한 캠페인 워커를 사용한다. Unity 빌드는 [CORIUM Link](https://github.com/parckchangyu/Corium-beta/tree/unity-v2000/tools/unity-v2/connector)가 unity-v2000 소스를 받아 맥 또는 윈도우의 에디터로 실행한다. 두 컴퓨터가 같은 소스와 검사 번호로 배포하는 경우 먼저 게시된 결과를 유지하고 실제 서비스의 파일을 다시 검증한다. 배포는 두 경로 모두 beta-github-pages 동시성 그룹에서 실행한다.
 - pack.sh는 검증한 Unity 바이너리의 커밋에서 변환기를 읽는다. 매 배포마다 최신 캠페인 워커로 로컬 전투와 온라인 화면에 쓰는 규칙을 다시 생성한다. 원본 바이너리, 원본 규칙 파일, 계정 데이터는 수정하지 않는다.
 - friend-gate.sh는 검증한 워커가 변경되면 서버 브랜치 server/friends-1620의 워커만 갱신한다. 테스트 실패나 동시 수정 시 중단한다. 동일한 워커가 이미 실행 중이면 방을 유지하고 서버를 재시작하지 않는다.
 - Render에서 해당 브랜치의 커밋 자동 배포를 사용한다. Git 제공자 연결이 없으면 저장소 Actions secret CORIUM_FRIENDS_DEPLOY_HOOK에 corium-friends 전용 배포 훅을 등록한다. 이 값은 브라우저, 소스, 스크린샷, 로그에 넣지 않는다. 자동 배포를 먼저 기다리고 계속 구버전으로 응답할 때만 등록된 훅을 한 번 호출한다.
