@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createEngine} from './engine.mjs';
 import {project} from './view.mjs';
 import './codec.js';
 const source=readFileSync(join(process.env.CORIUM_PLAYER||'.','campaign-study.js'),'utf8');
+// The server runs these checks before and after the Pages worker is synced.
+// Only the exact previous release may use the old limits and attack values.
+const previous=createHash('sha256').update(source).digest('hex')===
+  '9132cad98e3414160f99ae2e4198f8833bc15a852e62fc0bfaab517efdc5f8e8';
+const caps=previous?[3,5,7,9]:[1,3,5,7];
 function room(){
   const players=[['union','U'],['astra','A']].map(([faction,p])=>({faction,captain:p+'01',squad:[1,2,3,4,5].map(i=>({id:p+'0'+i,level:1}))}));
   return createEngine({source,stage:1,seed:42,players});
@@ -231,26 +237,30 @@ test('10x10 orders stay private, run on the server and then reach both seats in 
 const direct=(e,t,index,extra={})=>e.act(t.side,{type:'squad',serial:t.serial,index,...extra});
 const buy=(e,side,role)=>e.act(side,{type:'corps',action:'buy',role});
 
-test('all seven roles start with three slots and add two at a time, without free spawns',()=>{
+test('each seat enforces the full '+caps.join('/')+' expansion schedule and per-member attack',()=>{
   const e=room(),s=e.state();
+  const attack=previous?{mining:0,guard:3,rush:6,control:4,support:3,sniper:7,fire:5}:
+    {mining:0,guard:1.5,rush:3,control:2,support:1.5,sniper:3.5,fire:2.5};
   for(const side of [0,1]){
     s.corium[side]=16000;
     const troops=()=>s.troops.filter(t=>t.side===side);
     assert.deepEqual(troops().map(t=>[t.role,t.directive,t.members.length]),[['mining',-1,3]]);
     for(const role of Object.keys(s.corps[side])){
       const owned=()=>troops().filter(t=>t.role===role);
-      for(const cap of [3,5,7,9]){
-        while(owned().length<cap)assert.ok(buy(e,side,role));
+      for(const [level,cap] of caps.entries()){
+        for(let n=owned().length;n<cap;n++)assert.ok(buy(e,side,role));
+        assert.equal(owned().length,cap);
+        for(const t of owned())for(const m of t.members)assert.equal(m.atk,attack[role]);
         const bank=s.corium[side];
         assert.equal(buy(e,side,role),false);
         assert.equal(s.corium[side],bank);
-        const cost={3:70,5:140,7:240,9:0}[cap];
-        assert.equal(e.act(side,{type:'corps',role,action:'cap'}),cap<9);
+        const cost=[70,140,240,0][level];
+        assert.equal(e.act(side,{type:'corps',role,action:'cap'}),level<3);
         assert.equal(s.corium[side],bank-cost);
         assert.equal(owned().length,cap);
       }
     }
-    assert.equal(new Set(troops().map(t=>t.serial)).size,63);
+    assert.equal(new Set(troops().map(t=>t.serial)).size,previous?63:49);
   }
 });
 
@@ -262,6 +272,10 @@ test('miner serials are seat-scoped, destinations are private and siblings never
   assert.equal(direct(e,a,0),true);
   assert.equal(opponent.directive,-1);
   assert.equal(opponent.mine,2);
+  if(!previous){
+    assert.equal(buy(e,0,'mining'),false);
+    assert.ok(e.act(0,{type:'corps',role:'mining',action:'cap'}));
+  }
   assert.equal(buy(e,0,'mining'),true);
   const b=s.troops.at(-1);
   assert.equal(b.mine,1);
