@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {angularSpan,finishArms,keyLimit} from './arm-continuity.mjs';
 
 const root=new URL('../../',import.meta.url);
 const actors=new URL('unity/Corium/Assets/Corium/Actors/',root);
@@ -83,4 +84,33 @@ test('Strike timestamps, foot progress and authored reaction spans drive the pla
   assert.match(rig,/blendSpan=contact\?0/);
   assert.match(rig,/\.16f[\s\S]*\.225f[\s\S]*\.46f[\s\S]*\.295f/);
   assert.doesNotMatch(rig+motion,/\bu\.\w+\s*=(?!=)/);
+});
+
+test('all 80 stride loops close exactly, and short arm excursions stay inside their key budget',()=>{
+  for(const [id,clips] of scores){
+    const walk=clips.get('walk');
+    assert.ok(walk.subarray(0,frame).equals(walk.subarray(-frame)),id+' stride seam');
+    for(const [name,clip] of clips){
+      const budget=keyLimit(name);
+      if(budget)assert.ok(angularSpan(clip)<=budget,id+' '+name+' discontinuity');
+    }
+  }
+});
+
+test('a one-key arm reversal cannot move the grip at contact, pelvis, support or other arm',()=>{
+  const before=Buffer.concat([Buffer.from([3]),Buffer.from('EM2'),Buffer.from([3]),Buffer.from('U01'),
+    Buffer.from([1,7]),Buffer.from('attack0'),Buffer.from([11]),Buffer.alloc(11*frame)]);
+  const i=before.length-11*frame;
+  for(let t=0;t<11;t++){
+    before[i+t*frame+9]=t+1;
+    before[i+t*frame+12]=t===4?125:1;
+    before[i+t*frame+39]=59+t;
+    before[i+t*frame+50]=t;
+  }
+  const out=finishArms(before);
+  assert.ok(!out.equals(before));
+  assert.ok(finishArms(out).equals(out));
+  assert.equal(out[i+4*frame+12],1);
+  before[i+4*frame+12]=1;
+  assert.deepEqual(out,before);
 });

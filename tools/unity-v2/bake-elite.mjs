@@ -6,6 +6,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
+import {finishArms} from './arm-continuity.mjs';
 
 const root=new URL('../../',import.meta.url);
 const load=name=>import(pathToFileURL(resolve(process.argv[2],name)));
@@ -107,6 +108,6 @@ for(const prefix of process.argv[3]||'UBAM'){
     assert(stream[header]>=27,id+' '+spec.skills);
   }
   const file=new URL('Corium/Actors/Resources/Corium/EliteMotion'+prefix+'.bytes',assets);
-  writeFileSync(file,Buffer.from(stream));
+  writeFileSync(file,finishArms(Buffer.from(stream)));
   console.log(prefix,stream.length);
 }
