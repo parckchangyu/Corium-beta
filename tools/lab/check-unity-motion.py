@@ -1,0 +1,189 @@
+"""Read-only motion check against an assembled CORIUM Pages checkout.
+
+The Unity canvas runs on Chromium software WebGL. Controlled simulation
+ticks measure pose continuity, not the frame rate of a physical device.
+"""
+import argparse
+import base64
+from functools import partial
+from http.server import ThreadingHTTPServer
+import json
+from pathlib import Path
+import re
+import runpy
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+
+GESTURES = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'unity-delivery' / 'check-gestures.py'))
+
+# Exercise the public movement and automatic strike paths with a fresh
+# temporary match. Keep a clear lane and an adjacent target on arrival.
+PREPARE = """()=>{
+  const w=document.getElementById('corium-match').contentWindow;
+  const raf=window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame=fn=>{
+    if(fn!==frame)return raf(fn);
+    window.frameHeld=true;
+    return 0;
+  };
+  window.motionWindow=w;
+}"""
+
+FIXTURE = """()=>{
+  const w=motionWindow;
+  const ids=['A09','B16'],lanes=[4,5];
+  state.troops=[];
+  state.obstacles=state.obstacles.filter(([x,y])=>x<3||x>5||y<4||y>5);
+  state.captains=ids.map((id,i)=>makeCaptain(id,0,3,lanes[i]));
+  const target=makeCaptain('U01',1,5,4);
+  state.captains.push(target);
+  state.elapsed=3;
+  for(const cp of state.captains){
+    cp.entryAt=0;
+    cp.deployedAt=0;
+    cp.activeSkills=[];
+  }
+  state.formationDirty=true;
+  state.ready=[false,false];
+  state.pause=false;
+  hidePanels();
+  updateHUD();
+  window.drawSample=t=>{
+    cam.paintedAt=t;
+    TerritosWorld.render(c,W,H,state,stage,cam,t,false,DPR);
+  };
+  window.motionReady=()=>{
+    drawSample(3);
+    const s=JSON.parse(w.CoriumGame.Snapshot());
+    return s.camera.poses.filter(p=>p.member===-1&&p.joints?.length===63).length===3&&
+      w.coriumExpected>=5&&w.coriumExpected===w.coriumLoaded&&w.coriumBedReady;
+  };
+}"""
+
+SERIES = """async()=>{
+  const w=motionWindow,canvas=w.document.querySelector('canvas');
+  const paint=()=>new Promise(resolve=>w.requestAnimationFrame(()=>resolve()));
+  const probe=document.createElement('canvas');
+  probe.width=320;probe.height=148;
+  const ctx=probe.getContext('2d',{willReadFrequently:true});
+  const frames=[],stills=[];
+  for(const cp of state.captains.slice(0,2)){
+    if(!planMove(cp,{x:4,y:cp.y}))throw Error('Could not place movement order '+cp.id);
+  }
+  phaseAction();
+  state.captains[2].autoShotsLeft=0;
+  for(let n=0;n<90;n++){
+    if(n&&n%3===0)tick(.05,1);
+    if(state.phase!=='action')throw Error('Action ended before sample '+n);
+    drawSample(3+n/60);
+    await paint();
+    const s=JSON.parse(w.CoriumGame.Snapshot());
+    if(document.documentElement.dataset.coriumStage!=='unity'||w.coriumStageFailed||
+       !w.coriumBedReady||s.boardSize!==10)throw Error('Lost native stage '+n);
+    const units=state.captains.slice(0,2).map(cp=>{
+      const p=s.camera.poses.find(v=>v.id===cp.id&&v.member===-1);
+      if(p?.joints?.length!==63||!p.joints.every(Number.isFinite))
+        throw Error('Missing or invalid pose '+cp.id+' '+n);
+      const pixels=w.coriumFieldBed.contacts.pixels;
+      const shadow=pixels[(Math.floor((p.y+3.5)*16)*256)+Math.floor((p.x+3.5)*16)];
+      return {id:p.id,x:p.x,y:p.y,q:p.joints,shadow,shot:cp.strike?.at??null};
+    });
+    ctx.drawImage(canvas,0,0,320,148);
+    // Track presentation independently of the palette and the HUD.
+    const rgba=ctx.getImageData(64,26,192,96).data;
+    let hash=2166136261;
+    for(let i=0;i<rgba.length;i+=4)
+      hash=Math.imul(hash^(rgba[i]+256*rgba[i+1]+65536*rgba[i+2]),16777619);
+    if([0,22,39,44,48,55,72,88].includes(n)){
+      const still=document.createElement('canvas');
+      still.width=canvas.width;still.height=canvas.height;
+      still.getContext('2d').drawImage(canvas,0,0);
+      stills.push([n,still.toDataURL('image/png').split(',')[1]]);
+    }
+    frames.push({n,hash,units});
+  }
+  let peak=0;
+  for(let i=1;i<frames.length;i++)for(let u=0;u<2;u++){
+    const a=frames[i-1].units[u].q,b=frames[i].units[u].q;
+    for(let k=12;k<36;k+=4){
+      let dot=0,aa=0,bb=0;
+      for(let j=k;j<k+4;j++){dot+=a[j]*b[j];aa+=a[j]*a[j];bb+=b[j]*b[j]}
+      const angle=Math.acos(Math.min(1,Math.abs(dot)/Math.sqrt(aa*bb)))*360/Math.PI;
+      if(!Number.isFinite(angle))throw Error('Invalid rotation');
+      peak=Math.max(peak,angle);
+    }
+  }
+  return {frames,stills,peak};
+}"""
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('site', type=Path)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    site = args.site.resolve(strict=True)
+    output = args.output
+    output.mkdir(parents=True, exist_ok=True)
+    release = json.loads((site / 'release.json').read_text())
+    print('Unity motion release', release['release'], release['art'], flush=True)
+    assert release['renderer'] == 'unity' and release['eliteTempo'] == 1.5
+    handler = partial(GESTURES['Files'], directory=str(site))
+    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as http, sync_playwright() as pw:
+        http.handle_error = lambda *_: None
+        Thread(target=http.serve_forever, daemon=True).start()
+        origin = f'http://127.0.0.1:{http.server_port}/'
+        browser = pw.chromium.launch(args=[
+            '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage',
+            '--disable-gpu-watchdog', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
+        try:
+            page = browser.new_page(viewport=dict(width=844, height=390), is_mobile=True,
+                                    has_touch=True, device_scale_factor=2, locale='ko-KR', service_workers='block')
+            page.set_default_timeout(140000)
+            page.route(re.compile('^(?!'+re.escape(origin)+'|data:|blob:).*'), lambda r: r.abort())
+            page.route_web_socket(re.compile('.*'), lambda ws: ws.close(code=1008))
+            errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+            page.on('console', lambda m: print(m.text[:300], flush=True)
+                    if m.type == 'error' or 'shader error' in m.text.lower() else None)
+            page.goto(origin, wait_until='domcontentloaded')
+            page.wait_for_function("()=>globalThis.CoriumThree?.state()?.loadState==='ready'&&!document.querySelector('#coriumBoot')")
+            for region in [6, 11, 16, 1]:
+                setup = GESTURES['SETUP']
+                if region in (1, 11):
+                    setup = setup.replace("quality='low'", "quality='auto'")
+                page.evaluate(setup, region)
+                page.wait_for_function(GESTURES['SYNC'], arg=True, polling=160)
+                page.wait_for_function("()=>document.getElementById('coriumEntry').hidden")
+                assert page.evaluate("!!document.getElementById('corium-match').contentWindow.coriumBedReady")
+                page.screenshot(path=output / f'region-{region}.png')
+                print('Native 10x10 battlefield', region, flush=True)
+            page.evaluate(PREPARE)
+            page.wait_for_function("()=>window.frameHeld")
+            page.evaluate(FIXTURE)
+            page.wait_for_function("()=>motionReady()", polling=180)
+            result = page.evaluate(SERIES)
+            frames = result['frames']
+            for n, png in result.pop('stills'):
+                (output / f'frame-{n:03d}.png').write_bytes(base64.b64decode(png))
+            (output / 'poses.json').write_text(json.dumps(result))
+            distinct = len(set(f['hash'] for f in frames))
+            print('90 samples at 1/60 s, distinct native frames', distinct,
+                  'peak arm rotation', round(result['peak'], 2), flush=True)
+            for i in range(2):
+                unit = [f['units'][i] for f in frames]
+                attacks = sorted(set(p['shot'] for p in unit if p['shot'] is not None))
+                print(unit[0]['id'], 'contact minimum', min(p['shadow'] for p in unit),
+                      'strikes', attacks, 'x', unit[0]['x'], unit[-1]['x'], flush=True)
+                assert unit[-1]['x'] - unit[0]['x'] > .7 and attacks
+                assert min(p['shadow'] for p in unit) > 150
+            assert len(frames) == 90 and distinct >= 60 and result['peak'] < 55
+            assert not errors, errors[:5]
+        finally:
+            browser.close()
+            http.shutdown()
+
+
+if __name__ == '__main__':
+    main()

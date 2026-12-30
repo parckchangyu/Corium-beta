@@ -36,6 +36,17 @@ jobs:
       - run: python3 -m pip install playwright
       - run: python3 -m playwright install --with-deps chromium
       - run: python3 tools/lab/check-art-remaster.py dist --output "$RUNNER_TEMP/art-remaster" --require-pixi
+      # Inspect the assembled account player independently of the source
+      # remaster. The revision logged by the test belongs to gh-pages.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: github.ref == 'refs/heads/main'
+        with:
+          ref: gh-pages
+          path: player
+          persist-credentials: false
+      - name: Verify Unity field presentation and consecutive combat frames
+        if: github.ref == 'refs/heads/main'
+        run: python3 tools/lab/check-unity-motion.py player --output "$RUNNER_TEMP/art-remaster/unity"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
