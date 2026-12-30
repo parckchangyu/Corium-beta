@@ -30,7 +30,8 @@ function remoteReader(){
 
   function cleanPacket(view){
     if(view?.matchMode!=='friend'||view.boardSize!==10||!finite(view.elapsed)||view.elapsed<0||
-       state&&view.elapsed<state.elapsed||!Number.isInteger(view.stageId)||view.stageId<1||view.stageId>20||
+       state&&(view.elapsed<state.elapsed||view.round<state.round||
+         view.round===state.round&&view.phase==='command'&&(state.phase==='action'||view.left>state.left+1e-8))||!Number.isInteger(view.stageId)||view.stageId<1||view.stageId>20||
        !Array.isArray(view.teams)||view.teams.length!==2||!view.teams.every(t=>factions.includes(t))||
        !view.corps?.[0]||!view.squadIds?.[0]?.length||!Array.isArray(view.hand)||
        !Array.isArray(view.troops)||!Array.isArray(view.captains)||!Array.isArray(view.mineFaces))return null;
@@ -208,7 +209,7 @@ function remoteReader(){
     Preview:()=>'{"move":[],"attack":[],"path":[]}'};
   function RemoteTick(seconds){
     // Interpolate art only. Neither decision clocks nor combat advance here.
-    if(finite(seconds)&&seconds>0&&state.winner==null&&!state.pause)
+    if(finite(seconds)&&seconds>0&&state.phase==='action'&&state.winner==null&&!state.pause)
       frameRemainder=Math.min(.15,frameRemainder+seconds);
   }
   function RemoteOrder(json){

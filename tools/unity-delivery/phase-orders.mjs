@@ -1,4 +1,5 @@
 import {installReturnMarch} from './return-march.mjs';
+import {lockedOrders,stopSkillTravel} from './locked-orders.mjs';
 import {recoverMiners} from './miner-recovery.mjs';
 import {improveCombatAI} from './combat-ai.mjs';
 // Apply the same carrier rules to the DOM battle and the study / friend worker.
@@ -231,9 +232,12 @@ function dock(body){
 }
 
 export async function enablePhaseOrders(root){
-  const files=['campaign-study.js','territos/battle-v15.js','territos/v17/tactics.js','beta-portal.js'];
+  const files=['campaign-study.js','territos/battle-v15.js','territos/v17/tactics.js','beta-portal.js','territos/factions/actives.js'];
   const original=await Promise.all(files.map(path=>readFile(join(root,path),'utf8')));
-  const revise=body=>installReturnMarch(improveCombatAI(recoverMiners(setBattleTempo(rules(body)))));
+  const revise=body=>{
+    const base=improveCombatAI(recoverMiners(setBattleTempo(rules(body))));
+    return base.includes('function planTick(dt){')?base:lockedOrders(installReturnMarch(base));
+  };
   const worker=revise(original[0]);
   const rev=createHash('sha256').update(worker).digest('hex').slice(0,18);
   const oldWorker=original[3].match(/new Worker\('\.\/campaign-study\.js\?v='\+build(?:\+'&rev=[0-9a-f]{18}')?\)/)?.[0];
@@ -248,6 +252,20 @@ export async function enablePhaseOrders(root){
             const stats=TrooperCorps.info(t.side,t.role);
             if(stats)for(const member of t.members)member.atk=stats.atk;
           }`);
-  const updated=[worker,revise(original[1]),dock(original[2]),portal];
+  // The same elapsed timestamp can represent 600 consecutive planning ticks.
+  portal=edit(portal,"if(next.elapsed!==scene.elapsed||phase){",
+    "if(next.phase==='command'||next.elapsed!==scene.elapsed||phase){");
+  portal=edit(portal,"return active()&&!ended?Math.min(.15,offset+",
+    "return active()&&!ended&&scene.phase!=='command'?Math.min(.15,offset+");
+  portal=edit(portal,"if(next.elapsed<scene.elapsed)return;",
+    "if(next.elapsed<scene.elapsed||next.round<scene.round||next.round===scene.round&&next.phase==='command'&&(scene.phase==='action'||next.left>scene.left+1e-8))return;");
+  let hud=edit(dock(original[2]),"ready?'공격하던 적 추격 · 재사용 3라운드':",
+    "ready?'추격 · 추가 이동 '+u.mov+'칸 · 재사용 3라운드':");
+  hud=edit(hud,"!u.autoShotsLeft?'공격 소진':!u.autoMoveLeft?'이동력 소진':","!u.autoShotsLeft?'공격 소진':");
+  hud=edit(hud,"const left=state.phase!=='action'?max:locked?0:Math.max(0,u.autoMoveLeft??0);",
+    "const left=state.phase!=='action'?max:locked?0:Math.max(0,u.motion?.remaining??0);");
+  hud=edit(hud,"else label='이동 '+(u.route?.length||0)+'칸';",
+    "else label='이동 '+(u.route?.length||0)+'칸 · 도착 후 제자리 교전';");
+  const updated=[worker,revise(original[1]),hud,portal,stopSkillTravel(original[4])];
   for(let i=0;i<files.length;i++)if(original[i]!==updated[i])await writeFile(join(root,files[i]),updated[i]);
 }

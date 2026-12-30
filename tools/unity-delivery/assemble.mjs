@@ -8,6 +8,7 @@ import {runInNewContext} from 'node:vm';
 import {attachRemote} from './remote.mjs';
 import {recoverMiners} from './miner-recovery.mjs';
 import {updateTraining} from './squad-training.mjs';
+import {lockedTraining} from './locked-training.mjs';
 import {guardWeapons} from './weapon-guards.mjs';
 import {stepSeconds} from './pace.mjs';
 import {enablePhaseOrders} from './phase-orders.mjs';
@@ -63,7 +64,7 @@ for(let stage=1;stage<=20;stage++){
   assert.equal(s.goal,5000);assert.equal(s.mines.length,3);assert.equal(s.houses.length,2);assert.equal(s.actors.length,2);
   assert.equal(s.stage,stage);
 }
-const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','camera.js','poses.js','pinch.js','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const id=hash([u.source,u.run,web.source,engine,hash(adapted),...['choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','camera.js','poses.js','pinch.js','host.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
 const prefetch=[...rawUnity.matchAll(/(?:codeUrl|dataUrl):'([^']+)'/g)].map(m=>'./unity-beta/'+m[1]);
 assert.equal(prefetch.length,2);
@@ -242,6 +243,7 @@ put('assets/three/stage-action.js',poses);
 squadDock(root);
 guardWeapons(root);
 updateTraining(root);
+lockedTraining(root);
 for(const file of ['beta-portal.js','territos/v17/expedition.js'])put(file,recoverMiners(get(file)));
 // Keep staging on a single flat tactical coordinate system. The scenery and
 // posed units retain the original surface height. Picks invert that same plane.

@@ -149,6 +149,8 @@ test('Repeated packets do not replay confirmed hit cues or infantry attacks',()=
     for(const role of ['rush','fire','sniper','control'])assert.ok(issue('corps',{role,action:'buy'}));
   }
   const {frame,bind}=sides[0];
+  engine.step(30);
+  assert.equal(engine.state().phase,'action');
   let hit=false,shot=false;
   for(let n=0;n<200&&!(hit&&shot);n++){
     engine.step(.15);assert.ok(bind());
