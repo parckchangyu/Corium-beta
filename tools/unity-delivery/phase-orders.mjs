@@ -1,5 +1,6 @@
 import {installReturnMarch} from './return-march.mjs';
 import {lockedOrders,stopSkillTravel} from './locked-orders.mjs';
+import {tileOutcomes} from './tile-outcomes.mjs';
 import {recoverMiners} from './miner-recovery.mjs';
 import {improveCombatAI} from './combat-ai.mjs';
 // Apply the same carrier rules to the DOM battle and the study / friend worker.
@@ -236,7 +237,8 @@ export async function enablePhaseOrders(root){
   const original=await Promise.all(files.map(path=>readFile(join(root,path),'utf8')));
   const revise=body=>{
     const base=improveCombatAI(recoverMiners(setBattleTempo(rules(body))));
-    return base.includes('function planTick(dt){')?base:lockedOrders(installReturnMarch(base));
+    const fixed=base.includes('function planTick(dt){')?base:lockedOrders(installReturnMarch(base));
+    return tileOutcomes(fixed);
   };
   const worker=revise(original[0]);
   const rev=createHash('sha256').update(worker).digest('hex').slice(0,18);
@@ -266,6 +268,14 @@ export async function enablePhaseOrders(root){
     "const left=state.phase!=='action'?max:locked?0:Math.max(0,u.motion?.remaining??0);");
   hud=edit(hud,"else label='이동 '+(u.route?.length||0)+'칸';",
     "else label='이동 '+(u.route?.length||0)+'칸 · 도착 후 제자리 교전';");
+  hud=edit(hud,`        label='공격 · '+(!goal?.occupied&&bonus>1?'엘리트 적중 시 '+bonus+'배':
+          goal?.to&&foeAt(u,goal.to)?'지정 칸 고정':'적 진입 대기');`,
+    `        const result=goal?.result;
+        const rate=key=>Math.round(scene.economy.tactics[key]*100)+'%';
+        label='공격 · '+(result==='blocked'?'차단':result==='miss'?'불발':
+          result==='evade'?'회피':result==='graze'?'스침 '+rate(result):
+          !goal?.occupied&&bonus>1?'엘리트 적중 시 '+bonus+'배':
+          goal?.to&&foeAt(u,goal.to)?'지정 칸 고정':'적 진입 대기');`);
   const updated=[worker,revise(original[1]),hud,portal,stopSkillTravel(original[4])];
   for(let i=0;i<files.length;i++)if(original[i]!==updated[i])await writeFile(join(root,files[i]),updated[i]);
 }
