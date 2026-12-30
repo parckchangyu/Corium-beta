@@ -206,9 +206,15 @@ def skip_command(pages):
     tap(second, '#readyBtn')
     wait(first, "()=>state.phase==='command'&&!state.ready[0]&&state.ready[1]")
     assert first.evaluate("state.left>1")
+    before = first.evaluate('state.round')
     tap(first, '#readyBtn')
     for p in pages:
-        wait(p, "()=>state.phase==='action'&&state.ready.every(v=>!v)&&$('readyBtn').hidden", timeout=8500)
+        # Empty fields can finish their first action between two network frames.
+        wait(p, """r=>state.ready.every(v=>!v)&&(
+            state.round===r&&state.phase==='action'&&$('readyBtn').hidden||
+            state.round===r+1&&state.phase==='command'&&!$('readyBtn').hidden)""", before, timeout=8500)
+        wait(p, """r=>state.round===r+1&&state.phase==='command'&&state.left>0&&
+            state.ready.every(v=>!v)&&!$('readyBtn').hidden""", before, timeout=8500)
     print('Two authenticated command votes, cancellation and immediate action confirmed', flush=True)
 
 

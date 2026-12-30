@@ -29,11 +29,19 @@
 }
 @keyframes coriumScan{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 @media(prefers-reduced-motion:reduce){#coriumEntry .entryTrack::after{animation:none;opacity:.8}}
-/* The built-in recovery dialog keeps its retry and exit actions on failure. */
-html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading){
-  background:transparent!important;border:none;box-shadow:none;pointer-events:none;
-  position:fixed;inset:auto 0 3vh;text-align:center;color:transparent;
+/* showModal() focuses the empty shield on WebKit. While the cover owns the
+   picture, keep the native modal and live progress, but strip the shell's
+   padding, glass and focus ring. Retry and resume dialogs have no loader. */
+html[data-field-entry]:has(#coriumEntry:not([hidden])) dialog.fieldRecovery:has(.fieldLoading){
+  position:fixed;inset:auto 0 max(3vh,env(safe-area-inset-bottom,0px));
+  background:transparent!important;border:none;padding:0;outline:none;box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;overflow:visible;
 }
-html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading)::backdrop{background:transparent}
-html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading) :is(h2,p,.fieldLoading){display:none}
-html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading) button{pointer-events:auto;max-width:10em;margin:auto}
+html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading)::backdrop{background:transparent!important}
+html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading) :is(h2,p){display:none}
+html[data-field-entry] dialog.fieldRecovery .fieldLoading{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading) button{
+  pointer-events:auto;max-width:10em;margin:auto;min-height:44px;
+}

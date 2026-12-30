@@ -51,6 +51,8 @@ function nextShot(room){
 test('guard fires at just one adjacent enemy for 30% each time, without splash',()=>{
   const a=setup(),single=setup({count:1}),empty=setup({count:0});
   const {u,ally,miner,foes,budget,base,gap,dt}=a;
+  assert.equal(budget,33);
+  close(gap,30/33/1.5,'faster guard cadence at the original U10 shot count');
   const step=()=>{for(const room of [a,single,empty])room.step()};
   step();
   const first=u.guardFocus;

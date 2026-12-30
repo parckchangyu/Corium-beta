@@ -14,8 +14,9 @@ import {updateTraining} from './squad-training.mjs';
 import {tenGrid} from './ten-grid.mjs';
 import {lockedTraining} from './locked-training.mjs';
 import {guardWeapons} from './weapon-guards.mjs';
-import {stepSeconds} from './pace.mjs';
+import {stepSeconds,eliteTempo} from './pace.mjs';
 import {enablePhaseOrders} from './phase-orders.mjs';
+import {unityTileOutcomes} from './tile-outcomes.mjs';
 import {polishSquadGait} from './squad-gait.mjs';
 import {buildFigureArt} from './figure-art.mjs';
 import {squadDock} from './squad-dock.mjs';
@@ -64,7 +65,7 @@ function throughStep(text){
   assert.equal(next.split(smooth).length,2);
   return next;
 }
-const rules=throughStep(readyRuntime(read(tmp,'utf8')));
+const rules=throughStep(readyRuntime(unityTileOutcomes(read(tmp,'utf8'))));
 put('territos/v17/combat-art.js',throughStep(get('territos/v17/combat-art.js')));
 if(process.env.CORIUM_JS)write(process.env.CORIUM_JS,rules);
 rmSync(tmp);
@@ -133,7 +134,7 @@ const shell=readyShell(base).replace('data-beta-pages','data-beta-pages data-cor
   .replace(/battle-v15.js\?[^"]+/, 'battle-v15.js?rev='+id)
   .replace(/three-renderer.js\?[^"]+/, 'stage-renderer.js?rev='+id)
   .replace(/v16\/world.js\?[^"]+/, 'v16/stage-view.js?rev='+id)
-  .replace(/(tactics|combat-art|skill-book|actives|expedition|season)\.js\?[^"]+/g,(_,script)=>script+'.js?rev='+id)
+  .replace(/(tactics|combat-art|skill-book|actives|expedition|season|environment|shell)\.js\?[^"]+/g,(_,script)=>script+'.js?rev='+id)
   .replace('</head>',()=>'<style id="corium-glass">'+src('glass.css')+src('entry.css')+'</style></head>')
   .replace(/<\/body>/,entry+'<script src="./online.js?rev='+id+'"></script></body>');
 assert(shell.includes('stage-renderer.js?rev=')&&shell.includes('stage-view.js?rev='));
@@ -240,6 +241,25 @@ renderer=change(renderer,'if(!e.preview&&!showcase)sightHints(g,e,current);',`
         globalThis.CoriumSquadInspector?.frame(i,e,current,g);
         sightHints(g,e,current);
       }`);
+// The WebGL fallback used to compress every deposit and rock whenever
+// the camera put a soldier behind it. Keep the full sculpt and the genuine
+// rockfall, impact and fracture cues at all camera angles.
+renderer=change(renderer,
+  'for(const r of rocks||[])if(!list.some(p=>p.x===r.x&&p.y===r.y))',
+  'for(const r of rocks||[])if(!isCoast(e.stage)&&!list.some(p=>p.x===r.x&&p.y===r.y))');
+renderer=change(renderer,'if(isCoast(e.stage)&&coastPlan)coastScatter(i,e,current);',
+  'if(isCoast(e.stage)&&coastPlan&&!i.coastDecor)coastScatter(i,e,current);');
+const propsStart=renderer.indexOf('    if(i.region)regional.animateProps(i.props,current,e,time);');
+const propsEnd=renderer.indexOf("    const corona=materials.get('ore-halo');",propsStart);
+assert.ok(propsStart>=0&&propsEnd>propsStart&&renderer.slice(propsStart,propsEnd).includes('prop.scale.y=k;'));
+renderer=renderer.slice(0,propsStart)+`    if(i.region){
+      regional.animateProps(i.props,current,e,time);
+      for(const prop of i.props.children){
+        const body=prop.userData.rock?.body;
+        if(body)body.scale.y=1;
+      }
+    }
+`+renderer.slice(propsEnd);
 put('territos/v17/stage-renderer.js',renderer);
 put('assets/three/stage-loader.js',module(get('assets/three/elite-glb-loader-v1.js'),'union-action-polish','stage-action'));
 let poses=change(get('assets/three/union-action-polish.js'),'variant=poseSkill(motion.skillId,casting,progress,c,set,v=>{shift=v});',
@@ -273,7 +293,11 @@ lockedTraining(root);
 for(const file of ['beta-portal.js','territos/v17/expedition.js'])put(file,recoverMiners(get(file)));
 // Keep staging on a single flat tactical coordinate system. The scenery and
 // posed units retain the original surface height. Picks invert that same plane.
-const world=change(get('territos/v16/world.js'),'    return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};',`
+// Expose the bottom of the diorama at the default zoom. The shared camera
+// still drives Unity, picking, trajectory overlays and manual zoom together.
+const framed=change(change(get('territos/v16/world.js'),
+  '(h-top-bottom)/492','(h-top-bottom)/563'),'(top+h-bottom)*.5+fit*12','(top+h-bottom)*.5-fit*19');
+const world=change(framed,'    return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};',`
     if(!showcase && !globalThis.CORIUM_SKILL_PREVIEW){
       const flat=(x,y)=>{
         const p=unproject(x,y),a=Math.floor(p.x+.5),b=Math.floor(p.y+.5);
@@ -313,7 +337,7 @@ installEffects(root);
 put('command.html',shell.replace('<head>','<head>'+init));
 put('index.html',shell);
 put('sw.js',get('sw.js').replace('fetch(event.request).catch','fetch(event.request,{cache:"no-cache"}).catch'));
-const record={version,release:id,art,goal:5000,stepSeconds,interface:'account',renderer:stage?'unity':'three',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:stage&&capable?'unity':'three'},corps:web.corps};
+const record={version,release:id,art,goal:5000,stepSeconds,eliteStepSeconds:stepSeconds/eliteTempo,eliteTempo,interface:'account',renderer:stage?'unity':'three',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:stage&&capable?'unity':'three'},corps:web.corps};
 put('three-build.json',JSON.stringify({...web,webVersion:web.webVersion??web.version,version,release:id,engine,unity:u.source},null,2)+'\n');
 put('beta-build.json',JSON.stringify({...beta,version,release:id,engine,unity:u.source})+'\n');
 put('release.json',JSON.stringify(record,null,2)+'\n');

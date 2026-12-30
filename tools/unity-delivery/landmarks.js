@@ -40,8 +40,8 @@
         for(let j=0;j<6;j+=2){
           const p=vertices+7*u16(f+j);
           const u=pos(p)*size*mirror,w=pos(p+2)*size;
-          const a=Math.max(2.34,along+u-w*slope);
-          const d=Math.max(5.055,depth+w+u*slope);
+          const a=Math.max(2.38,along+u-w*slope);
+          const d=Math.max(5.08,depth+w+u*slope);
           points.push(sx*(swap?a:d),pos(p+4)*height-.038,sz*(swap?d:a));
           const k=(kind>=2?1:light*data.getUint8(p+6)/218)/255;
           tones.push(Math.min(1,r*k),Math.min(1,g*k),Math.min(1,b*k));
@@ -50,16 +50,17 @@
       }
     }
 
-    // Frame the near and far sides differently. The main landmark changes
-    // banks on alternate stages. The opposing shore carries the shorter kit.
-    const sign=v%2?1:-1,side=v===3?-1:1,tilt=[.13,-.12,.19,-.16,.08][v];
-    const stretch=[1.03,.94,1.1,.96,1.09][v];
-    place(sign,-sign,false,0,4.61+.07*v,5.81,stretch,stretch,tilt,side,1);
-    place(-sign,sign,true,1,4.91-.13*v,5.71,1.29,1.03,.18,-side,.96);
-    place(-sign,sign,false,1,4.14+.08*v,5.64,.86,.81,-.17,side,.9);
+    // Alternate the outward slope, bank and aspect while keeping tall
+    // silhouettes off the combat log in the opening camera position.
+    const side=v===3||v===1?-1:1,tilt=[.13,-.21,.19,-.09,.08][v];
+    const stretch=[1.03,.94,1.075,.96,1.04][v];
+    const height=[.98,.88,.94,1.02,1][v];
+    place(-1,1,false,0,4.61+.087*v,5.81,stretch,height,tilt,side,.97);
+    place(1,-1,true,1,4.91-.13*v,5.71,1.29,1.03,.18,-side,.96);
+    place(1,-1,false,1,4.14+.08*v,5.64,.86,.81,-.17,side,.9);
     place(-1,-1,v===3,1,4.73,5.64,.96,.69,tilt,1,.91);
     place(1,1,v!==2,1,4.77,5.58,1.08,.6,-tilt,-1,.85);
-    if(!low&&v>1)place(sign,-sign,true,1,4.63,5.54,.91,.63,-.06,side,.91);
+    if(!low&&v>1)place(-1,1,true,1,4.63,5.54,.91,.63,-.06,side,.91);
     return true;
   };
 })();

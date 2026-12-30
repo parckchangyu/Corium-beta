@@ -16,6 +16,38 @@ function pursuitStride(u,battle,prev){
   return {entry,exit};
 }
 
+// Ease the pelvis below the nearer boot's extension limit. This form of
+// smooth minimum never exceeds either leg's physical reach, even on slopes.
+function kneeClearance(a,b,load){
+  const band=.001+.043*load,overlap=Math.max(0,band-Math.abs(a-b));
+  return Math.min(a,b)-overlap*overlap/(4*band);
+}
+
+// Rear boots can sit well behind the hips on staggered sculpts. Limit the
+// forward hip travel before leg IK, keeping a small amount of knee flexion.
+// Match the pivot and bind-space ankle in armament.js, without moving the
+// planted boot or changing the hand's contact time.
+function braceKnee(r,plan){
+  const b=plan.balance;
+  if(!plan.delivery?.attack||!(b?.support>0&&b.travel>0))return;
+  const hip=r.nodes.get('pelvis'),origin=r.rest.get('pelvis').p;
+  const leg=b.lead>0?'right_':'left_';
+  const thigh=r.nodes.get(leg+'thigh').position;
+  const shin=r.nodes.get(leg+'shin').position;
+  const foot=r.nodes.get(leg+'foot').position;
+  const offset=r.v.copy(thigh).applyQuaternion(hip.quaternion);
+  const x=thigh.x+shin.x+foot.x, pivot=b.pivot||0;
+  const dx=x+origin.x-hip.position.x-offset.x;
+  const dz=thigh.z+shin.z+foot.z-Math.sin(pivot)*x+origin.z-offset.z;
+  const dy=thigh.y+shin.y+foot.y+b.depth-offset.y;
+  const reach=shin.length()+foot.length()-.007*b.support;
+  const limit=dz+Math.sqrt(Math.max(0,reach*reach-dx*dx-dy*dy));
+  const band=.052;
+  const overlap=Math.max(0,band-Math.abs(hip.position.z-limit));
+  const target=Math.min(limit,hip.position.z)-overlap*overlap/(4*band);
+  hip.position.z-=Math.min(b.travel,hip.position.z-target);
+}
+
 export function stageGait(poses,get,put,module){
   function edit(source,a,b){
     if(!source.includes(a))throw new Error('Missing gait anchor '+a);
@@ -29,6 +61,17 @@ export function stageGait(poses,get,put,module){
     // Narrow the swing lane on both the analytic turn and straight IK.
     // Preserve the stance derivative, which cancels forward root travel.
     ['heavy?.098:.089','heavy?.086:.078'],
+    // Shorten the overreach on either side of the planted interval.
+    // The stance still subtracts one tile per cycle from root motion.
+    ['.32-.077*(length-1)/(Math.SQRT2-1)-.035*run',
+     '.275-.051*(length-1)/(Math.SQRT2-1)-.020*run'],
+    ['Math.max(.153,length*stance*.5),cushion=.201-reach',
+     'Math.max(.1375,length*stance*.5),cushion=.172-reach'],
+    ['arc.z/scale-.025','arc.z/scale-.013'],
+    ['gait.heavy,beats).z/scale-.025','gait.heavy,beats).z/scale-.013'],
+    ['(a+b-.0008)**2','(a+b-.0008-.0037*gait.load)**2'],
+    ['Math.min(level,target(rig.right,gait,scale,hip,relief),target(rig.left,gait,scale,hip,relief))',
+     'kneeClearance(level,kneeClearance(target(rig.right,gait,scale,hip,relief),target(rig.left,gait,scale,hip,relief),gait.load),gait.load)'],
     ['(heavy?.047:.055)+.020*run','(heavy?.034:.040)+.013*run'],
     ['(14+8*run)*roll-8*heel','(10+5*run)*roll-6*heel'],
     ['.014+.006*gait.compress+.009*gait.run','.017+.003*gait.compress+.005*gait.run'],
@@ -41,7 +84,7 @@ export function stageGait(poses,get,put,module){
   ])walk=edit(walk,a,b);
   for(const [a,b] of [
     ['memory.step={at:u.stepAt,turn:', 'memory.step={at:u.stepAt,carry:pursuitStride(u,battle,prev),turn:'],
-    ['joined,m.turn,add);','joined,m.turn,add,m.carry);'],
+    ['joined,m.turn,add);','joined,p.backStep?0:arc,add,m.carry);'],
     ['.016*wind+.014*brace','.009*wind+.008*brace'],
     ['4.8*wind+1.3*launch-3.3*check','2.7*wind+.85*launch-1.8*check']
   ])life=edit(life,a,b);
@@ -49,7 +92,23 @@ export function stageGait(poses,get,put,module){
   // the gait solver's counter-rotation. Keep its authored grip and wrists.
   poses=edit(poses,'if(motion.walk&&!lowerBody.has(tr.node.name)',
     "if(field&&plan.gait&&(tr.node.name==='chest'||tr.node.name==='head'))continue;\n   if(motion.walk&&!lowerBody.has(tr.node.name)");
-  put('assets/three/stage-walk.js',walk);
+  // A strike can be issued from rest without a windup. Keep its upper
+  // body on the exact contact frame and let the legs catch the weight.
+  // A scheduled windup and a step landing already own those contacts.
+  poses=edit(poses,'r.transition={at:cue??now,span:plan.blend,planted:r.planted,',
+    `const catchLegs=field&&plan.phase==='impact'&&plan.delivery?.attack&&
+     !plan.arrival&&r.lastPose!=='windup'&&r.lastPose!=='walk';
+   r.transition={at:cue??now,span:plan.blend,planted:r.planted,
+     catchSpan:catchLegs?(plan.delivery.shot?.079:.106):0,`);
+  poses=edit(poses,'const handoff=r.transition?.handoff;',
+    `const handoff=r.transition?.handoff;
+   const base=r.transition?.catchSpan?smooth((now-r.transition.at)/r.transition.catchSpan):1;`);
+  poses=edit(poses,'leg?stride:handoffWeight(handoff,k,now,blend)',
+    'leg?stride:base<1&&lowerBody.has(k)?base:handoffWeight(handoff,k,now,blend)');
+  poses=edit(poses,'if(blend>=1&&(!handoff','if(base>=1&&blend>=1&&(!handoff');
+  poses=edit(poses,' deliver(T,r,v,plan.balance);',
+    ' if(field)braceKnee(r,plan);\n deliver(T,r,v,plan.balance);')+'\n'+braceKnee+'\n';
+  put('assets/three/stage-walk.js',walk+'\n'+kneeClearance+'\n');
   put('assets/three/stage-life.js',module(life,'walk-cycle','stage-walk')+'\n'+pursuitStride+'\n');
   return module(module(poses,'walk-cycle','stage-walk'),'life-motion','stage-life');
 }

@@ -348,3 +348,71 @@ test('a rush transitions through contact, carries weight forward once and return
   assert.ok(Math.abs(contact.twist-before.twist)<12);
   assert.equal(settle.dz,0);
 });
+
+test('Unity squads hold separate lanes through a reversal and keep their fitted footprint in the tile',()=>{
+  // Fixture positions are absolute. The projected pose adds the half-board
+  // offset which the live camera normally subtracts in pos().
+  const mid=4.5;
+  for(const [j,spec] of roster.entries()){
+    const {u,i,at}=fixture(spec);
+    i.stagePresented=true;
+    const dx=Math.round(Math.sin(j*Math.PI/4)),dy=Math.round(Math.cos(j*Math.PI/4));
+    Object.assign(u,{ix:2,iy:2,x:2+dx,y:2+dy,stepAt:0,side:j%2});
+    function read(time,stack=false){
+      const p=position(u,time);
+      const dots=at(time,p).map(v=>({x:v.x-p.x-mid,y:v.y-p.y-mid,yaw:v.yaw}));
+      const width=[0,.453,.497,.951][u.tier],depth=[0,.432,.767,.95][u.tier];
+      for(const d of dots){
+        assert.ok(Math.abs(d.x)+width/2<=.5&&Math.abs(d.y)+depth/2<=.5);
+      }
+      if(!stack)for(const [k,a] of dots.entries())for(const b of dots.slice(k+1)){
+        const x=a.x-b.x,y=a.y-b.y;
+        assert.ok(Math.hypot(x,y)>(u.tier===1?.45:.51));
+        // Battlefield.Pose uses an orthographic 45° camera at pitch sin 23/42.
+        assert.ok(Math.hypot(x-y,(x+y)*23/42)*Math.SQRT1_2>(u.tier===1?.32:.49));
+      }
+      return dots;
+    }
+    for(const t of [0,.25,.5,.75])read(t);
+    let previous=read(59/60);
+    Object.assign(u,{ix:u.x,iy:u.y,x:2,y:2,stepAt:1});
+    for(const k of [60,61,62,63,64,65,66]){
+      const poses=read(k/60);
+      poses.forEach((v,k)=>{
+        assert.ok(Math.hypot(v.x-previous[k].x,v.y-previous[k].y)<.003);
+        assert.ok(Math.abs(v.yaw-previous[k].yaw)<30);
+      });
+      previous=poses;
+    }
+    i.stack.set(u,{x:.156,y:0});
+    read(1.5,true);
+  }
+});
+
+test('sentries watch different sectors, then aim at the same public contact without a shoulder snap',()=>{
+  for(const faction of ['union','black_comet','astra','monarch']){
+    const {u,i,at}=fixture({faction,role:'control'});
+    i.stagePresented=true;
+    const idle=at(0);
+    assert.ok(idle[1].yaw<idle[0].yaw-5&&idle[2].yaw>idle[0].yaw+5);
+    u.mode='combat';
+    for(const m of u.members)m.nextAt=1;
+    let previous;
+    for(let k=1;k<=90;k++){
+      if(k===60)for(const m of u.members){
+        m.strike={at:1,sx:1,sy:2,tx:1,ty:3,melee:false};
+        m.nextAt=3.35;
+      }
+      const current=at(k/60);
+      for(const [j,v] of current.entries()){
+        assert.equal(v.x,idle[j].x);assert.equal(v.y,idle[j].y);
+        if(previous)assert.ok(Math.abs(v.twist-previous[j].twist)<5,[faction,k,j,v.twist,previous[j].twist].join(' '));
+        if(k===90){
+          const aim=Math.atan2(1+4.5-v.x,3+4.5-v.y)*180/Math.PI;
+          assert.ok(Math.abs(v.yaw-aim)<.1);
+        }
+      }
+      previous=current;
+    }
+  }
+});

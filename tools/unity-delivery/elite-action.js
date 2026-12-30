@@ -115,7 +115,9 @@
   // Angles are applied by the existing leg solver on the final hip pose.
   function plant(plan,spec,t,fast,variation){
     const g=plan.balance,v=plan.delivery;
-    if(!g||!plan.shift||plan.arrival||v.brace)return;
+    // landStep applies its own easing AFTER the leg solve. Use exactly
+    // the same destinations on both sides of the last landing sample.
+    if(!g||!plan.shift||v.brace)return;
     const {prep,kind,shot,hand,i}=v;
     const heavy=kind==='slam'||kind==='shield',tip=kind==='pole'||kind==='thrust';
     const reach=shot?0:heavy?.174:tip?.134:kind==='sweep'?.15:.19;
@@ -124,13 +126,15 @@
     const reset=heavy?.55:tip?.32:.43;
     const lead=prep?span(t,.06,landing):1-span(t,reset,1);
     const push=prep?span(t,.29,.98):1-span(t,heavy?.26:.17,heavy?.92:.79);
-    const support=prep?span(t,0,.27):1-span(t,.81,1.12);
+    const support=prep?span(t,0,.72):1-span(t,.72,1.12);
     const arc=4*lead*(1-lead);
     const gather=prep?wave(t,0,heavy?.55:.42,1):0;
     const catchUp=prep?0:wave(t,.01,heavy?.32:.22,.72);
     const load=(spec.load/34)*.024+(heavy?.026:shot?.009:.015);
-    const lower=support*(load+.026*gather+.021*catchUp);
-    g.depth=limit(.45*g.depth*support+lower,0,.142);
+    // Knee flexion scales roughly with the square root of depth near
+    // extension. Square the entry and exit ramps to avoid a knee snap.
+    const lower=load+.013*gather+.018*catchUp;
+    g.depth=limit((.39*g.depth+lower)*support*support,0,.142);
     g.front=stride*lead;
     g.back=0;g.width=0;
     g.lift=(prep?.24:.19)*stride*arc;
@@ -308,7 +312,7 @@
     const catchUp=prep?0:wave(t,hold+late,heavy?.71:.57,1.07+late);
     const load=(prep?.74*wind:weight+.46*catchUp)*strength;
     const balance=plan.balance;
-    if(balance&&balance.support>0&&!plan.arrival){
+    if(balance&&balance.support>0){
       // Apply before plantFeet so both boots retain the authored targets.
       balance.depth=Math.min(.164,balance.depth+dip*load*balance.support);
     }
@@ -346,7 +350,7 @@
       lift*tension*.56-fast*wind)*oppose;
     yaw+=cross*(sweep?11:steel?3.5:6.5)*(bank*tension-.63*returning);
     roll+=cross*(gun?3:5)*lift*(wind+returning-.47*brace);
-    if(balance?.support>0&&!plan.arrival&&!plan.reaction){
+    if(balance?.support>0&&!plan.reaction){
       const k=balance.support*strength;
       // plantFeet re-solves both soles after this short redistribution.
       plan.shift[0]=limit(plan.shift[0]+k*cross*(.018*bank*wind-.023*returning),-.14,.14);

@@ -8,6 +8,7 @@ import {createEngine} from '../lab/beta/friends/engine.mjs';
 import {project} from '../lab/beta/friends/view.mjs';
 import '../lab/beta/friends/codec.js';
 import {attachRemote} from './remote.mjs';
+import {coveringFlight} from './test-support.mjs';
 
 const base=process.env.CORIUM_PLAYER||'.';
 const source=readFileSync(join(base,'campaign-study.js'),'utf8');
@@ -158,6 +159,8 @@ test('Repeated packets do not replay confirmed hit cues or infantry attacks',()=
   const {frame,bind}=sides[0];
   engine.step(30);
   assert.equal(engine.state().phase,'action');
+  // Observe only infantry signals. An extra shooter could itself create a hit.
+  coveringFlight(engine.state());
   let hit=false,shot=false;
   for(let n=0;n<200&&!(hit&&shot);n++){
     engine.step(.15);assert.ok(bind());

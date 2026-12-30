@@ -112,48 +112,75 @@ def coral(p,r,a,levels):
         coral(t,r*.7,a+rand(.5,.96),levels-1)
         coral(q,r*.59,a-1.46,levels-1)
 
+def palm(p,length,lean):
+    """Sea wind has folded the oldest leaves against the new crown."""
+    p=V(p)
+    tip=p+V((lean,0,length))
+    bark=[0x414039,0x9f7951,0xd7b073,0x8c6951,0x563834]
+    ridge([p,p.lerp(tip,.27)+V((.1,.05,0)),p.lerp(tip,.72)+V((-.07,.11,0)),tip],
+          [.115,.079,.068,.105],bark,7,twist=.32)
+    for i in range(11):
+        a=2.4*i
+        r=length*rand(.63,1.16)
+        h=length*(.38-.096*i)
+        pts=[tip]; faces=[]; cols=[]
+        for j in range(1,10):
+            t=j/9
+            q=polar(tip,a,t*r,h*t+.27*length*sin(pi*t))
+            q.x+=lean*t*.45
+            w=.122*length*sin(t*pi)**.69*(.54 if (i+2*j)%5==1 else 1)
+            pts.extend([polar(q,a-pi/2,w,rand(-.092,0)),q,polar(q,a+pi/2,w,rand(-.092,0))])
+            k=len(pts)-3
+            faces.extend([(0,k,k+1),(0,k+1,k+2)] if j==1 else
+                         [(k-3,k,k+1,k-2),(k-2,k+1,k+2,k-1)])
+            c=rgb(0x115b50).lerp(rgb(0xbadb56),t**1.43)
+            cols.extend([tone(c,rand(.59,.9)),tone(c,rand(1,1.27))])
+        emit(pts,faces,cols,1)
+
 def tidepool():
     global part
-    # A pierced tongue of wave-cut stone, patterned in cold sea-green layers.
-    shore=[0x132e43,0x315863,0x658985,0xc6bb90,0xe6d6ad]
-    stone((-.96,.14,-.22),(.65,.62,.74),.02,shore)
-    stone((.84,.13,-.23),(.68,.53,.55),-.14,shore)
-    ridge([(-1.1,.05,-.42),(-.98,.05,.28),(-.79,.09,.8),(-.46,.12,1.07),
-           (-.07,.16,1.15),(.29,.08,1.04),(.51,.0,.75),(.77,-.01,.19),(.96,.02,-.32)],
-          [.47,.47,.4,.33,.29,.25,.23,.3,.43],
-          lambda i,j: [0x53675c,0xcac598,0xead8ad,0x85a473,0x87a18a,0x557780,0x34596b,0x254254,0x24465a,0x374f60][j],
-          10,flat=1.24,noise=.145)
-    stone((-.81,-.23,.52),(.57,.37,.37),.13,shore)
-    stone((.97,-.24,.07),(.67,.41,.42),.08,shore)
-    # Split the bridge into an eroded lintel and a wider windward foot.
-    # Keep the inner arch open from both long diagonals of the board.
-    state=rng.getstate()
+    # An undercut limestone blowhole. The foot on the surf side is set
+    # well forward so that the opening remains visible from the long diagonal.
+    shore=[0x132e43,0x315863,0x658985,0xb2b293,0xe4d6b4]
     shell=[0x213e4c,0x496467,0x748477,0xb3b297,0xf1d9a6]
-    grass=[0x17463b,0x527236,0x93ac49,0xb2c85a,0xe3d769]
-    stone((.88,.09,.29),(.53,.54,.45),-.11,shell)
-    stone((.62,.1,.65),(.49,.5,.29),-.11,shell)
-    stone((.34,.07,.97),(.41,.49,.32),-.09,shell)
-    stone((-.64,.16,1.02),(.51,.54,.31),-.19,shell)
-    stone((-.18,.08,1.235),(.52,.4,.18),.03,grass,cap=.91)
-    stone((.65,-.21,.83),(.29,.22,.14),-.08,grass,cap=.81)
-    stone((.86,.24,.588),(.43,.28,.19),-.03,grass)
+    grass=[0x11383a,0x39592f,0x669032,0x93b53b,0xacb949]
+    stone((-1.01,-.11,-.08),(.81,.6,.84),.12,shore)
+    stone((1.14,.37,-.18),(.63,.55,.69),-.03,shore)
+    ridge([(-1.12,-.12,-.38),(-1.07,-.07,.43),(-.97,-.01,.98),(-.68,.03,1.24),
+           (-.19,.09,1.36),(.33,.17,1.31),(.74,.26,1.12),(1.04,.29,.76),(1.09,.31,.29),(1.19,.3,-.24)],
+          [.45,.47,.37,.29,.236,.245,.265,.286,.327,.44],
+          [0x53675c,0xcac598,0xead8ad,0x95a47e,0x87a18a,0x557780,0x34596b,0x254254,0x24465a,0x374f60],
+          10,flat=1.32,noise=.154)
+    stone((-.96,-.22,.8),(.53,.53,.48),.08,shore)
+    stone((-.9,.02,1.19),(.65,.58,.335),.09,shell)
+    stone((-.48,.02,1.39),(.68,.43,.231),.04,grass,cap=.89)
+    stone((.49,.13,1.29),(.62,.43,.242),-.11,shell,cap=.85)
+    stone((1.06,.25,.76),(.402,.48,.352),-.09,shell)
+    stone((1.3,-.02,.14),(.517,.426,.39),.08,shore)
+    stone((1.11,.19,.975),(.4,.48,.153),-.06,grass)
+    palm((-.725,-.15,1.46),.949,-.513)
     part=1
-    rosette((.77,.15,.68),.44,[0x175654,0x438361,0x91ca71,0xe8df7f],13)
-    rosette((.5,-.31,.9),.31,[0x105454,0x487b63,0x99c960,0xc1d878],9)
-    coral((.83,.43,.66),.32,-.6,2)
-    coral((.43,.36,1.09),.36,.5,2)
-    for j in range(7):
-        x=-.41+.105*j
-        h=rand(.14,.45)
-        ridge([(x,.21,1.37),(x+.04,.445,1.32),(x+.08,.459,1.24-h)],
-              [.061,.048,.008],[0x134946,0x38804d,0x87ae43,0xc7d94a],5,1)
+    rosette((1.01,.16,1.02),.372,[0x175654,0x438361,0x91ca71,0xe8df7f],13)
+    rosette((-.16,-.03,1.516),.332,[0x105454,0x487b63,0x99c960,0xc1d878],9)
+    coral((1.35,-.234,.4),.591,2.11,3)
+    coral((1.52,-.28,.31),.324,1.68,2)
+    for j in range(9):
+        x=-1.01+.11*j
+        h=rand(.18,.41)
+        ridge([(x,-.06,1.52),(x+.04,-.286,1.49),(x+.08,-.39,1.397-h)],
+              [.071,.049,.008],[0x134946,0x38804d,0x87ae43,0xc7d94a],5,1)
+    rosette((-.95,-.4,.882),.417,[0x184c46,0x418363,0x8ccc68,0xdbe879],10)
+    # A fan of coral, sea purslane and the damp upper lip of the arch.
+    state=rng.getstate()
+    coral((1.42,-.235,.352),.522,-.93,3)
+    for j in range(4):
+        t=j/3
+        coral((1.374+.131*t,-.264,.329),.489-.118*t,-2+.706*j,2)
+    rosette((-.686,-.211,1.495),.356,[0x134732,0x356d36,0x67a34a,0xacca65],11)
+    for j in range(4):
+        stone((1.25+.075*j,-.136-.059*j,.17-.068*j),(.269,.216,.163),-.037,shore,bevel=0)
+    stone((-.936,-.374,.325),(.514,.358,.315),-.086,shore)
     rng.setstate(state)
-    coral((.81,-.44,.3),.54,2.11,3)
-    coral((1.11,-.4,.24),.38,1.68,2)
-    ridge([(-1.07,-.32,.14),(-.91,-.31,.54),(-.66,-.25,.96),(-.37,-.2,1.21),(-.12,-.16,1.31)],
-          [.042,.077,.056,.047,.01],[0x346b49,0x8aae51,0xcee768],5,1)
-    rosette((-.68,-.03,1.17),.61,[0x134e56,0x22776c,0x76bf70,0xe4ed96],13)
-    rosette((-.95,-.4,.64),.37,[0x184c46,0x418363,0x8ccc68,0xdbe879],10)
     part=2
     stone((0,0,-.18),(.85,.53,.45),-.16,shore)
     stone((.59,-.11,-.19),(.49,.47,.34),-.12,shore)
@@ -199,46 +226,142 @@ def shard(p,w,h,lean,palette,kind=2):
         cols.extend([rgb(palette[k%len(palette)]),rgb(palette[(k+1)%len(palette)])])
     emit(verts,faces,cols,kind)
 
-def cauldron(magma):
+def sandstone():
     global part
-    pal=[0x551e33,0xc32f16,0xff721d,0xffce53,0xffab21] if magma else [0x166578,0x209e9e,0x59e1c4,0xbffff1,0x22c0bf]
-    veinrock((-.43,.12,.39),(.91,.66,1.14 if magma else .93),-.25,magma)
-    veinrock((.63,.11,-.09),(.79,.56,.74),-.29,magma)
-    veinrock((-.5,-.41,-.1),(.63,.26,.67),-.11,magma)
-    stone((1.21,.07,-.16),(.48,.42,.51),-.21,
-          [0x25192f,0x412439,0x564668,0x95738b] if magma else [0x5d2940,0x8c3335,0xd7623c,0xe19a5c])
+    # The soft orange bed is scoured away below a red ironstone cap.
+    red=[0x5d2940,0x8c3335,0xd7623c,0xe19a5c]
+    jasper=[0x542336,0x912f29,0xdb6037,0xe3834a,0xfbab56]
+    patina=[0x1e3342,0x2d4e48,0x457167,0x79987e]
+    turquoise=[0x114754,0x216666,0x3fb9af,0x8ee3d2,0x1c8a82]
+    veinrock((-.44,.14,-.19),(1,.71,.631),-.17)
+    veinrock((.73,.11,-.14),(.72,.51,.521),-.123)
+    veinrock((-.68,.24,.95),(.433,.42,.795),.12)
+    veinrock((-1.08,.36,1.06),(.375,.308,.71),.11)
+    # Cantilever the cap and cut one fault through its broad face.
+    cap_start=len(points)
+    veinrock((-.749,.167,1.723),(.761,.467,.198),-.076)
+    for v in points[cap_start:]:
+        v.z+=.154*(v.x+.75)+.096*sin(v.x*6+v.y*.8)
+        v.x+=.132*(v.y-.14)+.081*sin(v.y*9+.21)
+    stone((-.413,.27,1.876),(.39,.336,.214),.083,jasper)
+    stone((-.478,-.211,.726),(.46,.41,.331),.129,red)
+    stone((-.521,-.264,.879),(.51,.475,.175),.046,patina)
+    stone((.129,.48,.822),(.465,.345,.78),-.21,red)
+    stone((.89,.022,.315),(.495,.54,.48),-.06,jasper)
+    stone((.34,-.281,.175),(.791,.414,.334),-.16,patina)
+    for j in range(8):
+        a=2.4*j
+        shard(polar((.225,-.387,.342),a,.221),rand(.081,.176),.997-.091*j,.438*cos(a)+.21,turquoise)
     part=1
-    if magma:
-        # Skewed splinters floating apart above a lit fault.
-        for i,(x,y,z,r) in enumerate([(-.91,0,2.13,.16),(.71,-.09,1.36,.21),(1.1,-.11,.91,.09),(-.36,-.46,1.61,.052)]):
-            stone((x,y,z),(r,r*.72,r*1.61),-.11,[0xf95617,0x962633,0x402c53,0x705579],3,.013)
-        spine=[(-.96,-.19,1.66),(-.84,-.4,1.45),(-.65,-.58,1.19),(-.7,-.63,.95),(-.41,-.64,.68),(-.31,-.69,.51)]
-        ridge(spine,[.03,.06,.027,.046,.065,.01],pal,5,2)
+    for j in range(11):
+        a=2.4*j
+        shard(polar((.291,-.383,.367),a,.341),rand(.04,.087),rand(.142,.317),.156*cos(a)+.06,turquoise)
     for j in range(5):
-        a=j*2.4
-        shard(polar((.27,-.39,.25),a,.15),.082+.024*(j%2),(.55 if magma else .79)-j*.071,
-              .31*cos(a)+.095,pal)
+        a=2.4*j
+        shard(polar((-.694,-.411,.978),a,.117),rand(.038,.078),.36-.051*j,.17*cos(a)-.064,turquoise)
+    for p,r in [((1.22,.09,.061),.44),((1.4,-.276,.006),.37),((-1.37,-.06,.354),.282),((.22,-.644,.052),.245)]:
+        stone(p,(r,r*.71,r*.613),-.12,red,bevel=.026)
+    state=rng.getstate()
+    for q,w,h in [((-1.21,.153,1.51),.366,.206),((-.679,-.198,1.21),.382,.112),
+                  ((.838,-.252,.572),.415,.149),((1.04,-.335,.268),.32,.178),
+                  ((.267,-.613,.197),.523,.162)]:
+        stone(q,(w,w*.81,h),-.044,jasper,bevel=0)
+    rng.setstate(state)
     part=2
-    veinrock((.08,.03,-.21),(.84,.45,.61),-.16,magma)
+    veinrock((.08,.03,-.21),(.84,.45,.61),-.16)
     part=3
     for j in range(3):
-        shard((-.16+j*.14,-.23,.19),.11,.58-.094*j,-.21+.19*j,pal)
+        shard((-.16+j*.14,-.23,.19),.11,.58-.094*j,-.21+.19*j,turquoise)
+
+def melt(path,radii):
+    """Cracked crust cools to black along the edges of the spill."""
+    points=list(map(V,path))
+    verts=[];faces=[];colors=[]
+    for i in range((len(path)-1)*4+1):
+        k=min(len(path)-2,i//4)
+        t=(i-4*k)*.25
+        p=points[k].lerp(points[k+1],t)
+        n=(points[k+1]-points[k]).cross(V((1,0,0))).normalized()
+        r=radii[k]*(1-t)+radii[k+1]*t
+        for j in range(10):
+            v=j/4.5-1
+            edge=abs(v)
+            h=r*(1-.77*edge*edge)+rand(-.024,.024)
+            verts.append(p+V((r*v*rand(1.28,1.67),0,0))+n*h)
+            if i and j:
+                a=len(verts)-1
+                heat=clamp(1-abs(v-.17*sin(i*.4))*.73+rand(-.32,.195))
+                c=rgb([0x59172b,0x94211b,0xd7350d,0xff6411,0xff9117,0xffc33d][int(heat*5)])
+                faces.extend([(a-11,a-10,a),(a-11,a,a-1)])
+                colors.extend([tone(c,rand(.77,1.08)),tone(c,rand(.86,1.11))])
+    emit(verts,faces,colors,2)
+
+def volcano():
+    global part
+    basalt=[0x1f142c,0x341b32,0x482434,0x43324b,0x775778]
+    crust=[0x280f27,0x4b1934,0x9f3522,0xff6a15,0xffbb40]
+    fire=[0x8e1820,0xf4360a,0xff8210,0xffd263,0xff7011,0xe52505]
+    veinrock((-.09,.13,-.19),(1.33,.78,.74),-.22,True)
+    # A collapsed caldera. Stagger the cooling basalt buttresses to leave
+    # a gap toward the board where the molten overflow pours across the sill.
+    for x,y,h,r,k in [(-.97,.21,1.16,.58,-.32),(-.71,.47,1.81,.514,-.26),
+                      (-.38,.71,2.02,.357,-.20),(-.07,.78,1.57,.35,.036),
+                      (.444,.61,1.24,.479,.176),(.87,.27,1.06,.46,.29),
+                      (.793,-.16,.865,.44,.31),(-.713,-.31,.883,.385,-.23)]:
+        stone((x,y,h*.439),(r,r*.69,h*.704),k,basalt,cap=rand(.19,.469))
+    stone((-.137,.149,.623),(.858,.719,.366),-.09,crust)
+    stone((.063,-.392,.392),(.686,.36,.262),.095,basalt)
+    # A molten lip and two rivulets wrapping opposite sides of the chimney.
+    melt([(-.202,.38,.838),(-.102,.081,.862),(-.054,-.188,.856),(.11,-.411,.714),
+           (.176,-.601,.562),(.109,-.703,.291),(.185,-.748,.111),(.317,-.79,-.035)],
+          [.161,.197,.168,.116,.096,.067,.095,.167])
+    melt([(.136,.204,.838),(.302,.116,.808),(.414,-.058,.711),(.436,-.287,.58),
+           (.552,-.399,.45),(.729,-.456,.18),(.68,-.477,.053)],
+          [.091,.123,.071,.082,.068,.044,.006])
+    part=1
+    for x,y,z,r in [(-.83,.026,1.774,.095),(.837,-.3,1.349,.113),(1.054,-.141,1.11,.072),(-.36,-.46,1.557,.051)]:
+        stone((x,y,z),(r,r*.72,r*1.61),-.061,[0xf95617,0x962633,0x402c53,0x705579],3,bevel=0)
+    for j in range(15):
+        a=2.4*j
+        r=rand(.06,.207)
+        stone(polar((-.021,.121,.843),a,.51,rand(-.08,.061)),(r,r*.811,r*.93),cos(a)*.059,basalt,bevel=0)
+    for x,y,h,r,k in [(-1.14,.17,.511,.412,-.157),(-.977,-.361,.513,.42,-.12),
+                      (.911,-.224,.371,.38,.15),(.487,-.573,.176,.277,.112)]:
+        stone((x,y,h*.43),(r,r*.874,h*.83),k,basalt)
+    part=2
+    veinrock((.08,.03,-.21),(.84,.45,.61),-.16,True)
+    part=3
+    shard((.09,.03,.19),.236,.677,-.26,basalt,0)
+    shard((.157,-.12,.21),.078,.281,.091,fire)
 
 def wisteria(p,size,b):
-    leafy=[0x144547,0x2e8268,0x7ab644,0xcae36a]
+    leafy=[0x0c3d46,0x19675c,0x458743,0xa4c94e]
     for j in range(9):
-        leaves(p,b+j*2.4,size*rand(.44,.88),size*.16,size*rand(-.26,.1),leafy,size*.06)
+        leaves(p,b+j*2.4,size*rand(.44,.88),size*.121,size*rand(-.27,.16),leafy,size*.042)
     for j in range(4):
         t=b+j*2.4
         start=polar(p,t,size*rand(.21,.46))
         q=polar(start,t,.065,-size*.32)
         end=polar(q,t,-.05,-size*rand(.39,.75))
-        ridge([start,q,end],[.026,size*.094,.013],
+        ridge([start,q,end],[.026,size*.067,.013],
               [0x732787,0xe47edb,0xffb0f2,0xb754d8,0x9033a2],5,1)
         for l in range(4):
             at=q.lerp(end,.2*l)
             leaves(at,t+l*2.4,size*.155,size*.068,-size*.19,
                    [0x712d81,0xaa49d1,0xdd63da,0xffbddf],.022)
+
+def crown(p,scale):
+    """Interlocking pads of foliage with a cooler shaded underside."""
+    pal=[0x082b36,0x10453d,0x2b6b42,0x488d41,0x86ae4e]
+    leaf=[0x144743,0x28683b,0x609b38,0xbad95a]
+    for j in range(5):
+        r=scale*(.61-.058*j)
+        a=2.4*j
+        q=polar(p,a,scale*.47,scale*rand(.04,.31))
+        stone(q,(r,r*.86,r*.517),r*.13,pal,bevel=0,cap=.69)
+        for l in range(3):
+            x=polar(q,l*2.4,r*.326,r*.319)
+            leaves(x,l*2.4,r*rand(.76,1.37),r*.188,r*rand(-.373,.271),leaf,r*.077)
 
 def oldwood():
     global part
@@ -249,6 +372,19 @@ def oldwood():
     ridge([(-1,.14,-.31),(-.94,.12,.37),(-.66,.08,.95),(-.41,.16,1.24),(-.07,.15,1.48),
            (.44,.11,1.56),(1,.26,1.67),(1.61,.13,1.57)],
           [.55,.54,.42,.34,.29,.23,.17,.035],bark,11,twist=.43)
+    # A storm-split pollard: the live stem climbs back over the hollow root.
+    ridge([(-.674,.121,.877),(-.57,.22,1.25),(-.726,.235,1.747),
+           (-.48,.251,2.021),(-.117,.167,2.129),(.125,.143,2.422),(.514,.267,2.526)],
+          [.286,.266,.216,.15,.104,.069,.024],bark,8,twist=.21)
+    ridge([(-.662,.225,1.763),(-.938,.131,2.187),(-1.349,.076,2.312),
+           (-1.677,-.082,2.225),(-1.927,-.139,2.259)],
+          [.174,.105,.075,.051,.019],bark,7,twist=.248)
+    ridge([(-.347,.239,1.991),(-.104,.43,2.148),(.304,.529,2.075),(.782,.633,2.214)],
+          [.118,.082,.044,.021],bark,6,twist=.27)
+    crown((-.554,.211,2.168),.806)
+    crown((-1.492,.019,2.219),.58)
+    crown((.312,.147,2.469),.622)
+    crown((1.102,.207,1.682),.786)
     # The lower loop is separate from the trunk, leaving a real opening.
     ridge([(-.66,.16,.71),(-.34,-.17,.53),(-.02,-.31,.68),(.12,-.32,.96),(-.06,-.29,1.08),
            (-.28,-.27,1.06),(-.31,-.27,.91),(-.23,-.32,.84)],
@@ -268,7 +404,29 @@ def oldwood():
           [.058,.067,.087,.075,.124,.072,.036],moss,6,1)
     for j,p in enumerate([(-1.27,-.02,1.89),(-.67,.12,1.36),(.18,.06,1.73),(.77,.12,1.74),(1.38,.18,1.59)]):
         wisteria(p,rand(.51,.87),.6*j)
+    wisteria((.493,.211,2.421),.548,-.43)
+    wisteria((-1.536,-.125,2.212),.472,-.84)
+    # An aerial root searching for the lower bank and its paired tendril.
+    ridge([(1.147,.146,1.694),(1.342,.093,1.38),(1.281,-.094,.927),
+           (1.109,-.159,.576),(1.21,-.218,.159),(1.488,-.321,-.083)],
+          [.092,.086,.06,.044,.053,.022],bark,6,twist=.254)
+    ridge([(1.152,.132,1.645),(1.26,.162,1.306),(1.147,.089,.991),
+           (1.152,-.119,.78),(1.341,-.056,.608),(1.35,.012,.437)],
+          [.038,.025,.028,.023,.017,.008],moss,5,1)
+    mushroom=[0x7c352b,0xb3422c,0xec6125,0xff9a3c,0xffde93]
+    for h,x,r in [(.421,-.721,.139),(.566,-.94,.191),(.751,-1.026,.122)]:
+        stone((x,-.389,h),(r,r*.847,r*.34),-.035,mushroom,bevel=0,cap=.93)
     rosette((.89,-.14,.24),.45,moss,10)
+    # The two overhanging boughs catch more sunlight. Break up their edges
+    # with broad sprays without introducing a fourth animation channel.
+    state=rng.getstate()
+    for base in [(-1.396,-.055,2.408),(-.357,.061,2.349),(.353,.08,2.632),(1.178,.069,1.839)]:
+        for j in range(11):
+            a=2.4*j
+            p=polar(base,a,.158,-.039)
+            leaves(p,a,rand(.212,.482),rand(.054,.096),rand(-.282,.093),
+                   [0x15534a,0x2a7753,0x85b648,0xbcd867],.028)
+    rng.setstate(state)
     part=2
     stone((-.03,.08,-.21),(.83,.57,.54),-.04,moss)
     ridge([(-1,.04,-.25),(-.63,-.16,.31),(-.3,.02,.52),(.14,.02,.45),(.45,-.14,.22),(.75,-.08,-.2)],
@@ -277,17 +435,36 @@ def oldwood():
     part=3
     wisteria((.12,0,.44),.6,-.3)
 
-def encode():
+# Bake the near-field bounce onto exposed facets: blue light beneath the
+# limestone, mineral reflection, cool skylight and fire on the crater walls.
+# The small satellite accents are placed away from those local light sources.
+bounce_lights={
+    tidepool:[((.06,-.12,.18),1.37,0x0c4653)],
+    sandstone:[((.34,-.48,.795),1.18,0x002632)],
+    oldwood:[((.553,-.273,1.17),1.41,0x042329)],
+    volcano:[((-.16,.123,1.01),1.28,0xa13306),((.19,-.66,.536),.78,0x7c1e03)]
+}
+
+def encode(build):
     # Bake directional light, contact and self-shadowing with Blender's BVH.
     # Shade each edge independently to preserve the glint on cut stone.
     mesh=bpy.data.meshes.new('Rim')
     mesh.from_pydata(points,[],indices)
     mesh.update()
-    tree=BVHTree.FromPolygons(points,indices,all_triangles=True)
+    # Large and small landmarks are instanced separately along the coast.
+    # Bake visibility independently so neither picks up a phantom shadow.
+    trees=[]
+    groups=[0]*len(points)
+    for group in (0,1):
+        faces=[f for f,paint in zip(indices,paints) if paint[2]//2==group]
+        for f in faces:
+            for i in f:groups[i]=group
+        trees.append(BVHTree.FromPolygons(points,faces,all_triangles=True))
     key=V((-.58,-.45,.93)).normalized()
     sky=[V((cos(i*2.4),sin(i*2.4),.28+(i%4)*.44)).normalized() for i in range(10)]
     out=bytearray(pack('<HH',len(points),len(indices)))
     for vert in mesh.vertices:
+        tree=trees[groups[vert.index]]
         p=vert.co
         offset=p+UP*.018+vert.normal*.012
         blocked=0
@@ -306,7 +483,14 @@ def encode():
         k=.675+.17*max(n.z,0)+.31*sun
         if kind==1:k=.84+.22*sun
         if kind>=2:k=.96+.12*sun
-        c=tone(col,k)
+        c=col*k
+        if kind<2 and part<2:
+            for source,radius,color in bounce_lights[build]:
+                ray=V(source)-face.center
+                if ray.length<radius:
+                    incidence=clamp(n.dot(ray.normalized()))
+                    c+=rgb(color)*((1-ray.length/radius)*(.23+.77*incidence))
+        c=tone(c,1)
         out.extend(pack('<HHHBBBB',*face.vertices,*(round(q) for q in c),kind|(part<<2)))
     print(mesh.name,len(points),'vertices,',len(indices),'triangles')
     bpy.data.meshes.remove(mesh)
@@ -314,10 +498,10 @@ def encode():
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 data=bytearray(b'RIM1')
-for build in (tidepool,lambda:cauldron(False),oldwood,lambda:cauldron(True)):
+for build in (tidepool,sandstone,oldwood,volcano):
     points=[];indices=[];paints=[];part=0
     build()
-    data.extend(encode())
+    data.extend(encode(build))
 assert len(data)<250000
 Path(__file__).with_name('landmarks.bin').write_bytes(data)
 print('Wrote',len(data),'bytes.')

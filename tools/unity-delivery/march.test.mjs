@@ -31,6 +31,11 @@ test('every faction, role and rank uses the same one second step on a clear rout
     const roles=Object.keys(room(pair).s.corps[0]);
     for(const role of roles)for(const tier of [1,2,3]){
       const {e,s}=room(pair);
+      // A two-tile patrol keeps both squads active through their first stride.
+      const id=s.hand[0];
+      s.corium[0]+=250;
+      assert.ok(e.act(0,{type:'deploy',id,x:5,y:0}));
+      assert.ok(e.act(0,{type:'move',id,x:7,y:0}));
       for(const side of [0,1]){
         const command=action=>e.act(side,{type:'corps',action,role});
         for(let i=1;i<tier;i++)assert.ok(command('tier'));
@@ -42,6 +47,7 @@ test('every faction, role and rank uses the same one second step on a clear rout
       e.step(s.left);
       assert.equal(s.phase,'action');
       e.step(1.05);
+      assert.equal(s.phase,'action');
       for(const t of s.troops.filter(t=>t.role===role)){
         assert.equal(t.stepDuration,1,[pair,t.side,role,tier,t.x,t.y].join(' '));
       }
@@ -56,9 +62,17 @@ function action(){
     assert.ok(e.act(side,{type:'deploy',id,x:4,y:side?9:0}));
     assert.ok(e.act(side,{type:'move',id,x:4,y:side?8:1}));
   }
+  // The units being checked can spend their attacks while this distant pair
+  // exchanges fire. Neither guard has a line of attack on the test subjects.
+  for(const side of [0,1]){
+    const id=(side?s.enemyHand:s.hand)[0];
+    assert.ok(e.act(side,{type:'deploy',id,x:5,y:side?9:0}));
+    Object.assign(s.captains.at(-1),{x:8+side,y:1});
+    assert.ok(e.act(side,{type:'guard',id}));
+  }
   s.left=.05;e.step(.1);
   const [a,b]=s.captains;
-  assert.equal(a.stepDuration,1);assert.equal(b.stepDuration,1);
+  assert.equal(a.stepDuration,2/3);assert.equal(b.stepDuration,2/3);
   assert.deepEqual(point(a),[4,1]);assert.deepEqual(point(b),[4,8]);
   e.step(1);
   for(const u of [a,b]){
@@ -118,11 +132,12 @@ test('a legal five-tile move retains the final tile and the full stride in both 
   for(let i=0;i<5;i++){
     for(const seat of [0,1]){
       const u=FriendCodec.decode(project(s,seat)).captains.find(c=>c.id===id);
-      assert.deepEqual([u.sx,u.x,u.y,u.stepDuration],[4+i,5+i,0,1]);
-      assert.ok(Math.abs(u.stepAt-start-i)<1e-6);
+      assert.deepEqual([u.sx,u.x,u.y,u.stepDuration],[4+i,5+i,0,2/3]);
+      assert.ok(Math.abs(u.stepAt-start-i*2/3)<1e-6);
     }
-    e.step(1);
+    e.step(2/3);
   }
+  assert.ok(s.elapsed>=10/3&&s.elapsed<10/3+.05);
   assert.equal(a.motion.status,'done');
   assert.equal(a.x,9);assert.ok(!a.motion.failure);
 });

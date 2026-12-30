@@ -16,7 +16,41 @@ function coriumShoreSource(s){
 }
 // Retain native ore, interactive boulders and their shading. Retire the
 // legacy perimeter meshes in favour of the new sculpted outcrops.
-function coriumRimSource(s){
+function coriumRimSource(s,stage){
+  // Battlefield.Reveal shrinks the root of an obstructing mine to 55%
+  // and a boulder to 44%. The shipped player also sends the inverse scale
+  // to its lighting pass. Restore the same vertical axis for the surface,
+  // normals and depth caster before projection. Do not change any other
+  // transform, terrain relief, wind animation or crystal emission.
+  const detail=s.includes('_FieldClock')&&s.includes('_Wind')&&s.includes('_Bounce')&&
+    s.includes('out mediump vec3 vs_COLOR0;');
+  const shadow=s.includes('unity_LightShadowBias')&&!s.includes('_Gait');
+  const up='hlslcc_mtx4x4unity_ObjectToWorld[1]',normal='hlslcc_mtx4x4unity_WorldToObject[1]';
+  if((detail||shadow)&&s.includes('in highp vec4 in_POSITION0;')&&s.includes(up)&&
+     s.includes(normal)&&!s.includes('coriumUpright')){
+    return s.replace(/(void main\(\)\s*\{)([\s\S]*)$/,(_,head,body)=>head+`
+    ${detail&&stage>=1&&stage<=5?`
+    // Only the origin-centred scatter batch can re-roll loose stones when
+    // cover is destroyed. Keep grass and every individual rock and deposit.
+    if(length(hlslcc_mtx4x4unity_ObjectToWorld[3].xz)<.001 &&
+       abs(in_COLOR0.r*.841-in_COLOR0.g)<.012 && abs(in_COLOR0.r*.644-in_COLOR0.b)<.012){
+      gl_Position=vec4(2.,2.,2.,1.);return;
+    }`:''}
+    vec4 coriumUpright=${up};
+    vec4 coriumNormal=${normal};
+    // The generic shadow pass is shared. Restrict this correction to an
+    // upright, unrotated prop at the centre of a legal 10 by 10 cell.
+    vec2 cell=hlslcc_mtx4x4unity_ObjectToWorld[3].xz+vec2(4.5);
+    if(coriumUpright.y>=.4399 && coriumUpright.y<1.0 &&
+       all(lessThanEqual(abs(cell-vec2(4.5)),vec2(4.501))) &&
+       all(lessThan(abs(cell-floor(cell+.5)),vec2(.001))) &&
+       all(lessThan(abs(hlslcc_mtx4x4unity_ObjectToWorld[0].xyz-vec3(1,0,0)),vec3(.0001))) &&
+       all(lessThan(abs(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz-vec3(0,0,1)),vec3(.0001))) &&
+       all(lessThan(abs(coriumUpright.xz),vec2(.0001)))){
+        coriumUpright.y=1.;
+        coriumNormal.y=1.;
+    }`+body.replaceAll(up,'coriumUpright').replaceAll(normal,'coriumNormal'));
+  }
   if(!s.includes('0.00100000005<vs_TEXCOORD1.x;')||
      !s.includes('vs_COLOR0.xyz')||!s.includes('vs_TEXCOORD0.xyz * vec3(18.0'))return s;
   return s.replace(/void main\(\)\s*\{/,`void main(){
@@ -76,81 +110,48 @@ void main(){
     vec3 rest=_Gait<-.5?vec3(0.):(in_POSITION0.xyz-_Center.xyz)/max(_Size.xyz,vec3(.00001))+vec3(0.,.5,0.);
     ${color?'coriumLocal=rest;':''}`);
 }
-// Keep panel boundaries stable when the camera rotates. At this scale the
-// original trim covers several disconnected atlas islands per screen pixel.
+// Troopers and elites share a Unity program. Keep elite lighting, grading,
+// opacity and hit feedback untouched. Troop GLBs have their own painted UV
+// islands for equipment, insignia and faces. Sample inside them, even at
+// distance, instead of assigning a material by height on the model.
 function coriumEnamel(s){
   const point='u_xlat0.xyz = u_xlat0.xyz * u_xlat16_3.xyz;';
   if(!s.includes(point)||!s.includes('_Gait')||s.includes('in highp vec3 coriumLocal;'))return s;
   return s.replace('void main()',`
 uniform mediump vec4 _Style;
 in highp vec3 coriumLocal;
-float strip(float h,float centre,float span,float aa){
-  return 1.-smoothstep(span*.6,span+aa,abs(h-centre));
-}
 vec3 enamel(vec3 base){
-  vec3 q=coriumLocal;
-  float x=abs(q.x),y=q.y,z=abs(q.z);
-  float aa=clamp(fwidth(y)*.49,.009,.059);
-  vec3 shell=vec3(.082,.391,.336)*_Style.x+vec3(.58,.302,.082)*_Style.y
-            +vec3(.488,.064,.088)*_Style.z+vec3(.155,.345,.51)*_Style.w;
-  vec3 trim=vec3(.88,.91,.729)*_Style.x+vec3(.98,.8,.48)*_Style.y
-           +vec3(.999,.677,.341)*_Style.z+vec3(.815,.89,.93)*_Style.w;
-  vec3 lamp=vec3(.53,1.,.71)*_Style.x+vec3(.76,.57,1.)*_Style.y
-           +vec3(1.,.39,.125)*_Style.z+vec3(.18,.92,1.)*_Style.w;
-  vec3 joint=vec3(.068,.088,.131)+shell*.095;
-  float edge=.60+.24*smoothstep(.13,.34,x)+.16*smoothstep(.11,.39,z);
-  float shin=strip(y,.208,.084,aa);
-  float hauberk=smoothstep(.42,.605,y)*(1.-smoothstep(.71,.832,y));
-  float arm=smoothstep(.135,.26,x);
-  float spaulder=arm*strip(y,.68-.24*(x-.24),.121,aa);
-  float helmet=smoothstep(.75,.853,y);
-  float pack=smoothstep(.30,.42,z)*hauberk;
-  float metal=clamp(.7*shin+.23*strip(y,.35,.042,aa)+hauberk+helmet,0.,1.);
-  float braid=.84*spaulder+.7*strip(y,.284,.016,aa)+.59*strip(y,.495+.14*x,.021,aa);
-  float lens=strip(y,.843+.21*x,.028,aa)*(1.-arm)*smoothstep(.07,.19,z);
-  if(_Gait>.5){
-    // Mounts and airframes use a continuous carapace with an inset drive.
-    metal=smoothstep(.19,.615,y);
-    braid=strip(y+.19*z,.64,.049,aa)*smoothstep(.06,.32,x)+.46*strip(y,.87,.055,aa);
-    lens=strip(y+.22*z,.675,.042,aa)*smoothstep(.23,.39,z);
-    pack=.6*strip(y,.45,.053,aa);
-  }
-  vec3 body=mix(joint,shell,metal)*(.79+.26*edge);
-  body=mix(body,trim,clamp(braid,0.,1.));
-  body=mix(body,joint,.50*pack);
-  if(_Gait<.5){
-    float slot=strip(y,.834+.19*x,.059,aa)*(1.-arm);
-    body=mix(body,joint,slot*.91);
-    float crest=strip(q.x,0.,.041,aa)*smoothstep(.887,.957,y);
-    float ridge=strip(x,.197,.022,aa)*smoothstep(.88,.967,y);
-    body=mix(body,trim,.68*crest+.41*ridge);
-    float glove=arm*(1.-smoothstep(.39,.465,y));
-    body=mix(body,joint,.76*glove);
-  }
-  // The quarry and the forest share some hues with the armies. Break
-  // those silhouette colours with dark joints and pale edge bands.
-  if(_Gait>.5){
-    float keel=y+.31*x-.25*z;
-    float vent=strip(keel,.645,.046,aa);
-    float strake=strip(keel,.72,.024,aa)*smoothstep(.045,.24,x);
-    float nacelle=smoothstep(.19,.33,z)*smoothstep(.125,.274,x);
-    float plate=strip(x-.142*z,.18,.055,aa)*smoothstep(.69,.92,y);
-    body=mix(body,joint,clamp(vent*.87+nacelle*.78,0.,1.));
-    body=mix(body,trim,max(plate*.74,strake*.91));
-  }
-  float darkTrim=strip(y,.603+.24*x,.024,aa)*arm;
-  body=mix(body,joint,.74*darkTrim);
-  // A bounded slice of the baked atlas keeps weapons and insignia readable
-  // without scattering black pixels over the silhouettes of small squads.
-  float val=dot(base,vec3(.24,.64,.12));
-  body*=.72+.53*smoothstep(.12,.56,val);
-  body+=clamp(base-vec3(val),-.17,.17)*.34;
-  float optic=max(lens,.84*strip(y,.70,.03,aa)*pack);
-  body=mix(body,lamp,optic*.84);
-  return body;
+  // Bound the footprint at atlas seams. LOD 0 is still bilinear and the
+  // close-up colour of cloth, armour and the original badges is preserved.
+  vec2 uv=vs_TEXCOORD0.xy;
+  vec2 texel=1./vec2(textureSize(_MainTex,0));
+  vec2 u=clamp(.16*dFdx(uv),-texel,texel);
+  vec2 v=clamp(.16*dFdy(uv),-texel,texel);
+  vec3 c=textureLod(_MainTex,uv,.0).rgb*.48;
+  c+=.13*(textureLod(_MainTex,uv+u,.0).rgb+textureLod(_MainTex,uv-u,.0).rgb+
+          textureLod(_MainTex,uv+v,.0).rgb+textureLod(_MainTex,uv-v,.0).rgb);
+  vec3 cyan=vec3(.02,.51,.75);
+  float blue=smoothstep(.02,.1,c.b-c.r);
+  float green=smoothstep(.009,.115,c.g-c.r);
+  float red=smoothstep(.071,.24,c.r-c.g);
+  float purple=smoothstep(.04,.156,c.b-c.g)*smoothstep(.023,.12,c.r-c.g);
+  float gold=smoothstep(.075,.30,c.r-c.b)*smoothstep(.032,.165,c.g-c.b);
+  float luma=dot(c,vec3(.25,.63,.12));
+  vec3 rgb=mix(vec3(luma),c,1.19);
+  // Select painted pigments, never rectangular masks over the character.
+  rgb+=_Style.w*(vec3(-.018,.039,.109)*blue+cyan*blue*green*.42);
+  rgb+=_Style.z*red*vec3(.105,-.024,-.017);
+  rgb+=_Style.y*(vec3(.032,.002,-.036)*gold+vec3(.29,.067,.51)*purple);
+  rgb+=_Style.x*green*vec3(-.036,.045,.04);
+  float shadow=1.-smoothstep(.01,.23,coriumLocal.y);
+  rgb*=1.-.21*shadow;
+  return max(vec3(.012,.019,.028),rgb);
 }
 void main()`).replace(point,point+`
     if(_Gait>-.5)u_xlat0.xyz=enamel(u_xlat0.xyz);`)
+  // The insignia is already painted on each GLB. Projecting a second copy
+  // across the front covers optics, weapons and skin on smaller models.
+  .replace('u_xlat16_24 = u_xlat0.w * u_xlat6.x;', 'u_xlat16_24 = 0.;')
   .replace('(-_Dim) * 0.319999993','(-_Dim) * (_Gait>-.5?.135:.32)');
 }
 function coriumSampling(s){
@@ -162,7 +163,7 @@ function coriumSampling(s){
   return s.slice(0,start)+s.slice(start).replaceAll('_Pitch','1.0');
 }
 // Diffuse bounce and a narrow grazing light separate silhouettes from the
-// painted ground. Keep Unity's flash, equipment, opacity and team insignia.
+// painted ground. Keep Unity's flash, equipment, opacity and painted insignia.
 function coriumFigureSource(s,stage){
   const output='SV_Target0.xyz = vec3(u_xlat16_24) * u_xlat16_3.xyz;';
   if(!s.includes('_Action.yyy')||!s.includes('sampler2D _Sign;')||
@@ -182,8 +183,8 @@ function coriumFigureSource(s,stage){
     if(_Gait>-.5){
       float top=smoothstep(.72,.98,normal.y);
       float bevel=smoothstep(.76,.985,dot(normal,vec3(-.53,.81,.249)));
-      coat=mix(coat*.84,coat*1.03,keyLight);
-      coat+=u_xlat16_24*(.068*top*ambient+vec3(.108,.089,.083)*bevel);
+      coat=mix(coat*.86,coat*.96,keyLight);
+      coat+=u_xlat16_24*(.044*top*ambient+vec3(.081,.069,.067)*bevel);
       coat*=1.-.28*rim;
       light*=.76;
     }
@@ -336,7 +337,7 @@ function coriumGroundMaterial(canvas,source){
           return submit.call(gl,shader,next);
         }
       }
-      const scene=coriumSampling(coriumStrideSource(coriumRimSource(coriumShoreSource(raw))));
+      const scene=coriumSampling(coriumStrideSource(coriumRimSource(coriumShoreSource(raw),source.stage)));
       return submit.call(gl,shader,coriumFigureSource(scene,source.stage));
     };
     gl.linkProgram=function(program){

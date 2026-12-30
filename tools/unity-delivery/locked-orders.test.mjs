@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createEngine} from '../lab/beta/friends/engine.mjs';
+import {coveringFlight} from './test-support.mjs';
 
 const source=readFileSync(join(process.env.CORIUM_PLAYER||'.','campaign-study.js'),'utf8');
 const pos=u=>[u.x,u.y];
@@ -48,6 +49,8 @@ test('the command clock runs while both armies, combat, cargo and extraction rem
   e.step(1);
   assert.equal(s.phase,'action');
   assert.deepEqual(ledger(),start);
+  // Keep the full extraction cycle observable after the elite's one-tile move.
+  coveringFlight(s);
   e.step(2);
   assert.deepEqual(pos(u),[2,6]);
   assert.ok(s.troops.some(t=>t.role==='fire'&&t.hp<t.maxhp));
@@ -66,9 +69,9 @@ test('move finishes at its assigned cell and fires only after arrival',()=>{
   order(v,'guard');
   begin();
   assert.deepEqual(pos(u),[0,6]);
-  e.step(1.5);
+  e.step(1.30);
   assert.equal(v.curhp,v.hp);
-  e.step(2);
+  e.step(.05);
   assert.deepEqual(pos(u),[2,6]);
   assert.ok(v.curhp<v.hp);
   assert.ok(u.shotsFired>0);
@@ -79,22 +82,30 @@ test('no autonomous second march toward a distant enemy, including between clock
   const u=elite(0,0,6),v=elite(1,5,6);
   order(u,'move',1,6);
   order(v,'guard');
+  // Keep another flank moving after the one-cell order has finished.
+  order(elite(0,9,0,'U06'),'move',9,4);
   begin();
   e.step(1);
-  for(let i=0;i<300;i++){
+  assert.equal(s.phase,'action');
+  for(let i=0;i<300&&s.phase==='action';i++){
     assert.deepEqual(pos(u),[1,6]);
     e.step(.1);
   }
   assert.equal(s.phase,'command');
+  assert.equal(s.round,2);
+  e.step(29);
+  assert.deepEqual(pos(u),[1,6]);
   assert.equal(v.curhp,v.hp);
 });
 
 test('an action-ending displacement remains the next planning origin without a return march',()=>{
   const {e,s,elite,order,begin}=room();
+  s.troops=[];
   const u=elite(0,0,6);
   order(u,'move',1,6);
   begin();
-  e.step(29.95);
+  e.step(.65);
+  assert.equal(s.phase,'action');
   // Represent a last-tick push independently of any specific faction skill.
   Object.assign(u,{x:2,y:6});
   e.step(.05);
@@ -211,6 +222,7 @@ for(const steps of [3,4]){
 test('a loaded mining squad pauses its return and deposits once on resuming action',()=>{
   const {e,s,begin}=room();
   begin();
+  coveringFlight(s);
   e.step(24);
   for(const action of ['cap','buy'])assert.ok(e.act(0,{type:'corps',role:'mining',action}));
   const t=s.troops.at(-1);
@@ -223,6 +235,7 @@ test('a loaded mining squad pauses its return and deposits once on resuming acti
   assert.deepEqual(pos(t),location);
   assert.equal(t.carry,load);
   assert.equal(s.deposits[0],before);
+  coveringFlight(s);
   e.step(3);
   assert.equal(t.carry,0);
   assert.equal(s.deposits[0],before+load);

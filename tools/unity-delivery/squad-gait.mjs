@@ -69,6 +69,12 @@ export function polishSquadGait(source){
     swap(text.slice(i,j),after+'\n');
   };
   swap('  function elite(row,faction)',stageWalk.toString()+'\n'+footfall.toString()+'\n  function elite(row,faction)');
+  // Occupy three corners of a cell on the default isometric projection.
+  // The two flanks have different depths, so their silhouettes still
+  // separate after a camera orbit. Positions never depend on the camera.
+  swap('  const slots=[',`  const stageSlots=[[],[[.246,.246],[-.251,.135],[.181,-.249]],
+    [[-.246,.110],[.246,-.110]],[[0,0]]];
+  const slots=[`);
   // Keep a stagger inside each one-second crossing. Both endpoints agree
   // with CombatArt.position. The wave and member position use the same phase.
   swap("for(const k of ['faced','from','target','start','lastTime'])row[k]=prior[k];",
@@ -89,14 +95,19 @@ export function polishSquadGait(source){
     row.g.position.copy(pos(e,p.x+dx,p.y+dz));
     const mine=u.mode==='mining'&&current.mines[u.mine];
     const started=p.moving&&Number.isFinite(u.ix)&&Number.isFinite(u.iy);
-    const x=started?u.x-u.ix:!row.faced?(current.mines[u.mine]?.[0]-u.x||0):0;
-    const y=started?u.y-u.iy:!row.faced?(current.mines[u.mine]?.[1]-u.y||0):0;
+    // At deployment a fighter can be assigned a sector as well as a
+    // worker. Keep that initial bearing until a route or visible contact.
+    const sector=!row.faced&&current.mines[u.mine];
+    const x=started?u.x-u.ix:sector?sector[0]-u.x:0;
+    const y=started?u.y-u.iy:sector?sector[1]-u.y:0;
     const heading=x||y?Math.atan2(x,y):row.faced?row.target:u.side?Math.PI:0;
     // Symmetric two- and three-person layouts may keep their nearest
     // orientation. A U-turn should not make soldiers orbit their centre.
     const count=row.platoon.length,yaw=row.g.rotation.y;
     const turn=arc((heading-yaw)*count)/count;
-    row.g.rotation.y=reset?heading:yaw+turn*(-Math.expm1(-dt*9));
+    // Turning a loaded wedge by 60 degrees on a reversal used to drag
+    // planted soldiers around each other. Turn each member on its own feet.
+    row.g.rotation.y=row.unityGait?(u.side?Math.PI:0):reset?heading:yaw+turn*(-Math.expm1(-dt*9));
     row.faced=true;row.target=heading;row.lastTime=time;
     if(reset||!row.bearings){row.bearings=[];row.arcs=[];row.postures=[]}
     // Start looking into a visible engagement before the first shot.
@@ -124,8 +135,11 @@ export function polishSquadGait(source){
       const r=friend.strike;
       if(r&&time>=r.at&&time-r.at<.38&&(!report||r.at>report.at))report=r;
     }`);
+  swap('const spot=slots[u.tier][n.index],stagger=profile.drift*.016;',
+    'const spot=(row.unityGait?stageSlots:slots)[u.tier][n.index],stagger=profile.drift*(row.unityGait&&count===2?.002:.016);');
   swap('const ox=spot[0]*(top?.79:1)+stagger*(hash(n.seed,6)-.5),\n        oz=spot[1]*(top?.79:1)+stagger*(hash(n.seed,7)-.5);',
-    'const ox=spot[0]*row.tight+stagger*(hash(n.seed,6)-.5),\n        oz=spot[1]*row.tight+stagger*(hash(n.seed,7)-.5);');
+    `const ox=spot[0]*row.tight+(count===1?0:stagger*(hash(n.seed,6)-.5)),
+        oz=spot[1]*row.tight+(count===1?0:stagger*(hash(n.seed,7)-.5));`);
   section('      const f=p.travel??p.progress??0;', '      const ax=(u.ix-u.x||0)*lag',`
       // Each fireteam has a point, a steady pace and a tail. Swap the
       // flanks on alternate deployments. The derivative stays positive,
@@ -145,8 +159,20 @@ export function polishSquadGait(source){
       const f=clamp(p.travel??p.progress??0);
       const staggerEnvelope=4*f*(1-f);
       const lag=!e.reduced&&started&&m.hp>0?
-        -staggerEnvelope*staggerEnvelope*(row.unityGait?.23:1)*(n.offset+.009*Math.sin(TAU*f+n.phase)):0;
+        -staggerEnvelope*staggerEnvelope*(row.unityGait?count===1?0:count===2?.034:.153:1)*(n.offset+.009*Math.sin(TAU*f+n.phase)):0;
       n.travel=f-lag;`);
+  // Reserve the fitted half-width and half-depth of a model at either
+  // edge. Stacked groups give up room first, without clipping a root across
+  // a cell boundary during a stagger or changing a soldier's scale.
+  section('      const tx=c*ox+s*oz+ax,', '      const shot=m.strike,recent=',`
+      let tx=c*ox+s*oz+ax,tz=c*oz-s*ox+az;
+      if(row.unityGait){
+        const spanX=count===3?.272:count===2?.251:.024;
+        const spanZ=count===3?.283:count===2?.116:.024;
+        tx=clamp(dx+tx,-spanX,spanX)-dx;
+        tz=clamp(dz+tz,-spanZ,spanZ)-dz;
+      }
+      n.pivot.position.set(c*tx-s*tz,height(e,p.x+dx+tx,p.y+dz+tz)-base,s*tx+c*tz);`);
   section('      const shot=m.strike,recent=', '      pose(n,row,u,m,p,e,time,current,exit,goal);',`
       const shot=m.strike,age=time-(shot?.at??-100);
       // A shot briefly takes priority over the march. Never rotate the
@@ -160,8 +186,13 @@ export function polishSquadGait(source){
       // continuous when a new order replaces the original mid-pivot.
       const old=row.bearings[n.index];
       let track=row.arcs[n.index];
+      // Fan out the outside sentries. Their assigned bearing contracts on
+      // the march and yields completely to any real target or mining job.
+      const edge=row.unityGait&&count>1&&!e.reduced?Math.sign(spot[0]-spot[1]):0;
+      const patrol=edge*(.138+.05*n.shoulder)*(n.tank?.7:u.role==='mining'?.61:1);
+      const route=heading+patrol*(1-.82*smooth(row.stepClock.mix));
       const facing=gx*gx+gz*gz>.0025?Math.atan2(gx,gz):
-        started||old==null?heading:track?.to??old;
+        started||old==null||row.unityGait&&!cue&&!watch&&!mine&&u.mode!=='combat'?route:track?.to??old;
       const free=m.hp>0&&!exit&&!e.reduced;
       const wanted=free?facing:old??facing;
       const gap=arc(wanted-(old??wanted)),amount=Math.abs(gap);
@@ -175,7 +206,7 @@ export function polishSquadGait(source){
         if(amount>.115&&redirect){
           const weight=n.tank?1.22:n.model.locomotion==='beast'?.94:1;
           const length=(.105+.176*Math.sqrt(amount/Math.PI))*weight/(1+n.pace*.54);
-          const start=cue?cue.at:started&&!watch?u.stepAt:time;
+          const start=cue?cue.at:started&&!watch&&!track?u.stepAt:time;
           // Existing contacts shorten the transfer. A stride may already
           // be part-way through on the first paint after a delayed packet.
           const marked=Number.isFinite(start)&&start<=time&&time-start<.15;
@@ -197,6 +228,11 @@ export function polishSquadGait(source){
       }
       n.turn=track;
       row.bearings[n.index]=goal;`);
+  swap('const desired=arc(goal-row.g.rotation.y);',
+    'const desired=row.unityGait?goal-row.g.rotation.y:arc(goal-row.g.rotation.y);');
+  swap('walking=alive&&p.moving,loaded=!!u.carry;',
+    `walking=alive&&(p.moving||row.unityGait&&row.stepClock.mix===1&&
+      time<=row.stepClock.stop),loaded=!!u.carry;`);
   section('    const speed=n.rate*profile.rate,clock=', '    n.activity=dead?',`
     // Shared public clock, separate lungs and handling. The quick soldier
     // snaps into place; the steady one rolls through a longer recovery.
@@ -260,7 +296,7 @@ export function polishSquadGait(source){
     const attack=action?(still?.25:1-smooth((release-lock)/(.91-lock))):0;
     const follow=attack*Math.sin(Math.PI*release);
     const recoilPeak=.078+.049*force;
-    const kick=action&&!still&&ranged?attack*(.68+.32*smooth(release/recoilPeak))*
+    const kick=action&&!still&&ranged?attack*(.47+.53*smooth(release/recoilPeak))*
       (1-smooth((release-recoilPeak)/(cannon?.54:sniper?.31:.41)))*
       (support?.18:control?.53:cannon?1.28:sniper?1.03:1)*(.86+.29*force):0;
     const settle=action&&!still?smooth((release-.22)/.27)*(1-smooth((release-.53)/.47)):0;
@@ -313,8 +349,12 @@ export function polishSquadGait(source){
     const since=time-(u.stepAt??-100)-(u.stepDuration||0);
     const relax=rest?smooth(since*speed/.26):0;
     const drift=relax*(geared?.71:.55+.52*profile.drift);
-    const glance=watch?(idle===0?-.32:.43)*check*(.72+.46*accent):.085*inhale*shift;
-    const sway=drift*n.hand*(idle===2?.038*shift:.015*inhale*shift);
+    // The native shader animates the head, upper limbs and weapon on top
+    // of the stage pose. Keep a smaller, slower adjustment at the feet.
+    const survey=sniper?.46:guard?.59:control?.89:support?.71:.64;
+    const glance=(watch?(idle===0?-.32:.43)*check*(.72+.46*accent):.085*inhale*shift)*
+      (row.unityGait?survey:1);
+    const sway=drift*n.hand*(idle===2?.038*shift:.015*inhale*shift)*(row.unityGait?.49:1);
     const adjust=idle===3?relax*check:0;
     const sentry=alive&&combat&&!walking&&!action?
       (1-prepare)*(1-hit)*smooth((elapsed-span)/.21)*Math.sin(phase*Math.PI)**2:0;
@@ -329,16 +369,21 @@ export function polishSquadGait(source){
     const breathWeight=alive?(sniper&&combat?.23:1)*(1-.85*aim)*(1-.75*drive):0;
     const air=breathWeight*inhale;
     const weightShift=idle===2?relax*shift:0;
+    // A control emitter changes shoulder at the end of its wind-up. Let
+    // the stock pass through centre before release instead of flipping
+    // the full arc in the first recoil frame. This never fires a weapon.
+    const uncoil=smooth((windup-.58)/.42);
+    const draw=prepare*(1-uncoil);
     const press=guard?.153*attack-.092*prepare+.105*accelerate:rush?.196*attack-.146*prepare+.14*accelerate:
-      support?-.106*prepare+.122*follow:control?.13*prepare-.081*follow:
+      support?-.106*(.55*draw+.45*prepare)+.122*follow:control?.13*draw-.081*follow:
       (sniper?.135:cannon?.088:.064)*aim;
     const sweep=guard?.12*attack+.073*follow-.06*prepare+.073*accelerate:rush?.209*attack+.21*follow-.19*prepare+.136*accelerate:
-      support?.19*follow-.16*prepare:control?.16*attack-.15*prepare:
+      support?.19*follow-.16*draw:control?.16*attack-.15*draw+.124*uncoil:
       (sniper?.031:.079)*attack-.063*follow;
-    const altitude=wing&&!dead?.084+(still?0:.038*inhale+.018*Math.sin(breath*1.81)):0;
+    const altitude=wing&&!dead?.084+(still?0:(.031*inhale+.013*Math.sin(breath*1.81))*(1-.56*planted-.23*aim)):0;
     // An upright soldier transfers load through the knee, not by
     // rocking the entire deck. Retain the heavy push on four legs.
-    const spring=!tank&&!wing?(beast?.015:.005)*loading*(planted-plantWeight):0;
+    const spring=!tank&&!wing?(beast?.009:.003)*loading*(planted-plantWeight):0;
     const change=row.unityGait&&alive?4*planted*(1-planted)*loading:0;
     const takeOff=walking?change:0,brake=walking?0:change;
     // The base has regained its footing before the shoulder or barrel
@@ -366,7 +411,7 @@ export function polishSquadGait(source){
     let twist=glance*drift*n.hand+alternate*(sweep*cutAcross-.087*returnArm)+
       patrol+.019*trail*flex+scoop+stagger*Math.cos(incoming)+
       n.hand*(.127*dig-.092*wrench+.062*weightShift+.132*adjust)-.105*bankHit;
-    let bank=.009*transfer*flex+sway*1.17+.091*bankHit+.043*hit*n.hand+
+    let bank=(row.unityGait?.004:.009)*transfer*flex+sway*1.17+.091*bankHit+.043*hit*n.hand+
       n.hand*(.054*dig+.037*wrench-.071*adjust+.042*cock-.04*guardLoad)+
       alternate*(recoilBank*kick-.093*follow+.052*returnArm);
     // The shoulder, knee and trailing gear catch the same impulse in
@@ -409,29 +454,29 @@ export function polishSquadGait(source){
     const stop=smooth((q-.54)/.21)*(1-smooth((q-.75)/.25));
     twist+=amount*(.175*load+.111*sweepTurn-.115*stop);
     pitch+=Math.abs(amount)*(.073*load-.049*stop);
-    bank+=amount*(-.08*load+.141*sweepTurn-.039*stop);
+    bank+=amount*(-.054*load+.082*sweepTurn-.024*stop);
     // Follow-through pivots around the brace. The carrier of a load
     // shortens the counter-rotation. Rifles stay tucked in at the cheek.
     if(alive&&!tank&&!wing){
       const lock=1-.59*aim-.31*carry;
       twist+=.018*lock*transfer-.016*trail*aim;
       pitch+=.006*plantWeight*loading+.035*pushThrough*(guard||rush?1:.28);
-      bank+=.004*trail*lock-.027*alternate*accelerate;
+      bank+=.002*trail*lock-.027*alternate*accelerate;
     }
     if(wing&&!dead){
-      bank+=.103*air+.043*stride+.147*(hit-.48*attack);
+      bank+=.055*air+.012*stride+.125*(hit-.48*attack);
       pitch+=drive*(.072+.041*plant)+.042*attack-.052*hit;
       twist+=.077*air;
     }else if(beast){
-      pitch+=.062*stride*stride+.041*air+.059*attack;
-      bank+=.014*trail;
+      pitch+=.028*stride*stride+.028*air+.059*attack;
+      bank+=.009*trail;
     }else if(raider&&alive){
-      bank+=(n.hand*.034+.041*Math.sin(.7*breath))*(1-.88*planted)+.006*trail;
+      bank+=(n.hand*.024+.031*Math.sin(.7*breath))*(1-.94*planted)+.003*trail;
       pitch+=.046-.041*attack;
     }
     if(tank){
       // Keep the wheel line planted. The tower takes the larger motion.
-      pitch=.42*pitch+(model.locomotion==='wheel'?.055:.021)*stride;
+      pitch=.42*pitch+(model.locomotion==='wheel'?.016:.007)*stride;
       bank*=.26;twist*=.69;
     }
     deck.rotation.set(pitch+tip*(tank?.38:1.34),twist+(wing?tip*1.35:0),bank+tip*(wing?.48:.26));
@@ -442,7 +487,7 @@ export function polishSquadGait(source){
       .019*prepare-.022*wrench-.024*Math.max(0,dig)+(support?.036*follow:0)-
       Math.abs(amount)*(.043*load+.026*stop)+.009*catchHit-.013*adjust-
       sinkBody-.063*observe+(support?.024*catchBody:0);
-    deck.position.set((tank?.22:1)*(sway-.004*transfer-.037*sideHit+
+    deck.position.set((tank?.22:1)*(sway-.002*transfer-.037*sideHit+
         amount*(.041*sweepTurn-.027*load)+catchSide-.112*ready+
         n.hand*.019*dig+alternate*(rush?.048*follow:.013*kick)),
       altitude+vertical*h*(tank?.32:1),
@@ -481,7 +526,7 @@ export function polishSquadGait(source){
       if(mode==='step'&&u.stepAt<=time)pose.at=u.stepAt;
     }
     if(pose.from){
-      const blend=1-smooth((time-pose.at)*speed/(mode==='step'?.099:.16)),v=pose.from;
+      const blend=1-smooth((time-pose.at)*speed/(mode==='step'?.099:row.unityGait&&mode==='combat'?.214:.16)),v=pose.from;
       if(!blend)pose.from=null;
       else{
         r.x+=(v[0]-r.x)*blend;r.y+=(v[1]-r.y)*blend;r.z+=(v[2]-r.z)*blend;

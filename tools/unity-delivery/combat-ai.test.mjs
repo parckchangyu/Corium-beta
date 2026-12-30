@@ -1,3 +1,4 @@
+import {coveringFlight} from './test-support.mjs';
 // CORIUM_PLAYER=/path/to/assembled/site node --test combat-ai.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +17,7 @@ function room(stage=1,pair=0){
   // Three expansions, seven squads and both rank upgrades (500 + 1000).
   s.corium=[2600,2600];
   // One command tick remains for setup. No combat fires until action.
-  s.left=.05;
+  s.left=.05;coveringFlight(s);
   function buy(side,role,x,y){
     assert.ok(e.act(side,{type:'corps',action:'buy',role}));
     const t=s.troops.at(-1);

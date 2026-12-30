@@ -6,7 +6,7 @@ function fixedTileOutcome(cp,order,occupant,range){
     if(!basicAttackInRange(cp,tile,range)||!basicAttackSight(cp,tile))return {result:'blocked'};
     // An occupied order always prefers the current occupant. Prediction is
     // reserved for a tile ordered empty and never attaches to an individual.
-    return {result:!order.occupied&&occupant.id?'predicted':'hit',target:occupant};
+    return {result:order.occupied?'hit':'predicted',target:occupant};
   }
   const original=order.occupied&&resolveFoe786(cp,{
     round:state.round,id:order.originalId,deployment:order.originalDeployment,serial:order.originalSerial
@@ -54,6 +54,78 @@ function commandIntercepts(hits,units=state.captains){
   }
 }
 
+// The Unity generator is supplied by the pinned player package, after the
+// battle rules have already been transformed. Forward the settled event as-is.
+export function unityTileOutcomes(body){
+  const old="const how=hit.result==='predicted'&&!target.id?'hit':hit.result;";
+  const next='const how=hit.result;';
+  if(body.includes(next))return body;
+  if(body.split(old).length!==2)throw Error('Unexpected Unity contact adapter');
+  return body.replace(old,next);
+}
+
+// Troopers have no deployment card. The log still needs their zero-damage
+// evasions. Positive hits already go through the common contact ledger.
+export function tileOutcomeFeed(body){
+  const anchor='    for(const [target,receipt] of s.damageCues||[]){';
+  const status=`    for(const t of s.troops||[]){
+      if(t.evadedAt!=null&&s.elapsed-t.evadedAt<.58&&once('avoid/t'+t.side+'/'+t.serial,t.evadedAt))
+        add('avoid',t.side,title(t)+' 회피');
+    }
+`;
+  if(body.includes(status))return body;
+  if(body.split(anchor).length!==2)throw Error('Unexpected combat log adapter');
+  return body.replace(anchor,status+anchor);
+}
+
+// This change must also upgrade a package which already has fixed fire.
+// Only the elite attack resolver classifies a predicted hit. Retain armor,
+// cover, squad mitigation and the independent trooper attack code.
+function eliteTileRules(body){
+  function edit(from,to){
+    if(body.split(from).length!==2)throw Error('Unexpected elite fire anchor '+from.slice(0,80));
+    body=body.replace(from,()=>to);
+  }
+  const start=body.indexOf('function fixedTileOutcome(');
+  const end=body.indexOf('function resolveTile(',start);
+  if(start<0||end<=start)throw Error('Missing fixed attack rules');
+  edit(body.slice(start,end),fixedTileOutcome.toString()+'\n');
+  if(body.includes('const critical=state.economy.tactics.predicted>1&&'))return body;
+  // Drills use the non-energy resolver. Retain the original squad by its
+  // serial, just as the modern rules do, even when the cell becomes vacant.
+  edit(`  const old=!occupant&&order.originalId&&state.captains.find(u=>u.live&&u.side!==cp.side&&
+    u.id===order.originalId&&u.deployment===order.originalDeployment);`,
+    `  const old=!occupant&&order.occupied&&resolveFoe786(cp,{
+    round:state.round,id:order.originalId,deployment:order.originalDeployment,serial:order.originalSerial
+  });`);
+  edit("return {result:order.occupied||!occupant.id?'hit':'predicted',target:occupant};",
+       "return {result:order.occupied?'hit':'predicted',target:occupant};");
+  edit("if(result==='evade'&&target?.id&&target.escapeRound!==state.round)",
+       "if(result==='evade'&&target&&target.escapeRound!==state.round)");
+  edit(`  const result=outcome.result==='predicted'&&target&&!target.id?'hit':outcome.result;
+  const ordinaryPower=power*state.economy.tactics.hit;`,`  const result=outcome.result;`);
+  edit("(result==='predicted'&&!other.id?ordinaryPower:power)*RolePassives.settings().splash",
+       'power*RolePassives.settings().splash');
+  edit("if(hit.result==='predicted'&&target.id&&!hit.spread)state.missionStats.predictions++;",
+       "if(hit.result==='predicted'&&hit.source.id&&!hit.spread)state.missionStats.predictions++;");
+  edit("const kind=hit.result==='predicted'&&target.id&&!hit.spread&&",
+       "const kind=hit.result==='predicted'&&hit.source.id&&!hit.spread&&");
+  edit('splash or a trooper hit never inherits a prediction bonus.',
+       'splash is not another direct prediction.');
+  edit('const critical=target.id&&state.economy.tactics.predicted>1&&',
+       'const critical=state.economy.tactics.predicted>1&&');
+  if(body.includes('function makeBattleRead(')){
+    edit('if(globalThis.CORIUM_SKILL_PREVIEW||!(amount>0)||!source.id||!target.id||',
+         'if(globalThis.CORIUM_SKILL_PREVIEW||!(amount>0)||!source.id||');
+  }else{
+    // The friendly projection replaces object references. Give the feed
+    // the same identifier as the local HUD, without serializing a command.
+    edit('lane:target.id?null:(target.lane??target.variant),loss:actual};',
+         'lane:target.id?null:(target.lane??target.variant),loss:actual,serial:hit.source.deployment};');
+  }
+  return body;
+}
+
 export function tileOutcomes(body){
   function edit(from,to){
     if(body.split(from).length!==2)throw Error('Unexpected tile outcome anchor '+from.slice(0,80));
@@ -75,7 +147,7 @@ export function tileOutcomes(body){
         if(!samePulse)audio(weaponCue(source,cue,hit.result==='intercept'),source);
       }`,`else {animateStrike(source,target,counter,hit.aim,hit.result,hit.spread${extra});audio(weaponCue(source,cue,hit.result==='intercept'),source)}`);
   }
-  if(body.includes('function fixedTileOutcome('))return body;
+  if(body.includes('function fixedTileOutcome('))return eliteTileRules(body);
   // C09 suppresses off-tile grazes for this action only. It does not stop
   // attacks aimed at the landing tile, a return to the original tile, or pursuit.
   edit('      u.energyNext=state.elapsed+.4;return;',
@@ -105,5 +177,5 @@ export function tileOutcomes(body){
     `    const at=impact.result==='graze'?impact.target:aim;
     if(due-state.time<=.18&&(!cp.windup||cp.windup.tx!==at.x||cp.windup.ty!==at.y))
       cp.windup={at:state.elapsed,duration:due-state.time,tx:at.x,ty:at.y};`);
-  return body;
+  return eliteTileRules(body);
 }

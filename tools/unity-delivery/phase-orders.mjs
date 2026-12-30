@@ -1,13 +1,15 @@
+import {lockCoast} from './coast.mjs';
+import {actionEnd} from './action-end.mjs';
 import {readyRules,readyHud} from './ready.mjs';
 import {installReturnMarch} from './return-march.mjs';
 import {lockedOrders,stopSkillTravel} from './locked-orders.mjs';
-import {tileOutcomes} from './tile-outcomes.mjs';
+import {tileOutcomes,tileOutcomeFeed} from './tile-outcomes.mjs';
 import {recoverMiners} from './miner-recovery.mjs';
 import {improveCombatAI} from './combat-ai.mjs';
 // Apply the same carrier rules to the DOM battle and the study / friend worker.
 // Keep the original ordered voyage during planning, including simultaneous
 // conflict resolution. During live combat each accepted request departs now.
-import {setBattleTempo} from './pace.mjs';
+import {setBattleTempo,speedElites} from './pace.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -300,14 +302,14 @@ function allowSiteFire(body){
 }
 
 export async function enablePhaseOrders(root){
-  const files=['campaign-study.js','territos/battle-v15.js','territos/v17/tactics.js','beta-portal.js','territos/factions/actives.js'];
+  const files=['campaign-study.js','territos/battle-v15.js','territos/v17/tactics.js','beta-portal.js','territos/factions/actives.js','territos/v17/environment.js'];
   const original=await Promise.all(files.map(path=>readFile(join(root,path),'utf8')));
   const revise=body=>{
     const base=improveCombatAI(recoverMiners(setBattleTempo(rules(body))));
     const fixed=base.includes('function planTick(dt){')?base:lockedOrders(installReturnMarch(base));
-    return readyRules(allowSiteFire(tileOutcomes(fixed)));
+    return speedElites(actionEnd(readyRules(allowSiteFire(tileOutcomes(fixed)))));
   };
-  const worker=revise(original[0]);
+  const worker=lockCoast(revise(original[0]));
   const rev=createHash('sha256').update(worker).digest('hex').slice(0,18);
   const oldWorker=original[3].match(/new Worker\('\.\/campaign-study\.js\?v='\+build(?:\+'&rev=[0-9a-f]{18}')?\)/)?.[0];
   if(!oldWorker)throw Error('Missing study worker URL');
@@ -316,11 +318,15 @@ export async function enablePhaseOrders(root){
   // A saved campaign includes each member's old attack. Preserve the entire
   // squad (including over-cap survivors), wounds and attack clocks on resume.
   const restored="showMenu('stages');state=m;Object.freeze(state.attempt);";
+  portal=portal.replace(restored+'coastCover();',restored);
   portal=edit(portal,restored,restored+`
           if(state.corps)for(const t of state.troops)if(t.members){
             const stats=TrooperCorps.info(t.side,t.role);
             if(stats)for(const member of t.members)member.atk=stats.atk;
           }`);
+  const restoredStage='Object.freeze(state.attempt);';
+  if(!portal.includes(restoredStage+'coastCover();'))
+    portal=edit(portal,restoredStage,restoredStage+'coastCover();');
   // The same elapsed timestamp can represent 600 consecutive planning ticks.
   portal=edit(portal,"if(next.elapsed!==scene.elapsed||phase){",
     "if(next.phase==='command'||next.elapsed!==scene.elapsed||phase){");
@@ -342,6 +348,7 @@ export async function enablePhaseOrders(root){
     "const left=state.phase!=='action'?max:locked?0:Math.max(0,u.motion?.remaining??0);");
   hud=edit(hud,"else label='이동 '+(u.route?.length||0)+'칸';",
     "else label='이동 '+(u.route?.length||0)+'칸 · 도착 후 제자리 교전';");
+  hud=hud.replace("'예측 적중 시 '+bonus","'엘리트 적중 시 '+bonus");
   hud=edit(hud,`        label='공격 · '+(!goal?.occupied&&bonus>1?'엘리트 적중 시 '+bonus+'배':
           goal?.to&&foeAt(u,goal.to)?'지정 칸 고정':'적 진입 대기');`,
     `        const result=goal?.result;
@@ -350,6 +357,7 @@ export async function enablePhaseOrders(root){
           result==='evade'?'회피':result==='graze'?'스침 '+rate(result):
           !goal?.occupied&&bonus>1?'엘리트 적중 시 '+bonus+'배':
           goal?.to&&foeAt(u,goal.to)?'지정 칸 고정':'적 진입 대기');`);
-  const updated=[worker,revise(original[1]),readyHud(hud),portal,stopSkillTravel(original[4])];
+  hud=edit(hud,"'엘리트 적중 시 '+bonus","'예측 적중 시 '+bonus");
+  const updated=[worker,revise(original[1]),readyHud(tileOutcomeFeed(hud)),portal,stopSkillTravel(original[4]),lockCoast(original[5])];
   for(let i=0;i<files.length;i++)if(original[i]!==updated[i])await writeFile(join(root,files[i]),updated[i]);
 }

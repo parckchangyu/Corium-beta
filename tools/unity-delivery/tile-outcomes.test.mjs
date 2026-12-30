@@ -38,6 +38,11 @@ function duel({start=2,aim=2}={}){
     e.step(30);
     advance(.25);
   }
+  function patrol(){
+    // Keep the observation window open while the reserved shot is impossible.
+    const scout=deploy(0,'U06',9,0);
+    assert.ok(e.act(0,{type:'move',id:scout.id,x:9,y:4}));
+  }
   function checkVolley(v,result,factor){
     const hp=v.curhp,shots=shooter.shotsFired;
     // Sample the next real shot rather than hard-coding its tick.
@@ -48,7 +53,7 @@ function duel({start=2,aim=2}={}){
     assert.ok(Math.abs(hp-v.curhp-expected)<1e-7,
       result+' damage '+(hp-v.curhp)+' expected '+expected);
   }
-  return {e,shooter,target,order,deploy,move,begin,advance,checkVolley};
+  return {e,shooter,target,order,deploy,move,begin,patrol,advance,checkVolley};
 }
 
 test('leaving the reserved tile yields repeated half damage in range, then full damage on re-entry',()=>{
@@ -65,7 +70,8 @@ test('leaving the reserved tile yields repeated half damage in range, then full 
 });
 
 test('walking beyond weapon range is an evade and stops damage',()=>{
-  const {target,shooter,move,begin,advance,order}=duel({start:3,aim:3});
+  const {target,shooter,move,begin,patrol,advance,order}=duel({start:3,aim:3});
+  patrol();
   move(target,4,6);
   begin();
   assert.ok(distance(shooter,target)>shooter.rng);
@@ -121,7 +127,8 @@ test('an initially empty prediction gives double damage on each contact and no o
 });
 
 test('a target can approach through the line of fire, but cover stops further grazes',()=>{
-  const {e,target,shooter,move,begin,advance,order,checkVolley}=duel({start:3,aim:3});
+  const {e,target,shooter,move,begin,patrol,advance,order,checkVolley}=duel({start:3,aim:3});
+  patrol();
   move(target,2,6);
   begin();
   assert.deepEqual(cell(target),[2,6]);

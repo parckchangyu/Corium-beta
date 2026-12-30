@@ -190,6 +190,44 @@ def exercise(page, session, size, stage, unity):
     print(f'{size}: {total} inverse checks, largest projection error {maximum:.6f} CSS px, move (4,9) -> (4,8) OK', flush=True)
 
 
+def check_entry(page):
+    """Exercise the real recovery modal with a slow field, failure and retry."""
+    page.set_viewport_size(dict(width=874,height=402))
+    page.evaluate("""()=>{
+        window.fieldStatus='loading';
+        window.CoriumThree={...CoriumThree,fieldAvailability:()=>fieldStatus,
+           retryField:()=>{window.fieldStatus='loading'}};
+    }""")
+    page.evaluate(SETUP,1)
+    modal=page.locator('dialog.fieldRecovery[open]')
+    modal.locator('.fieldLoading').wait_for(state='attached')
+    modal.focus()
+    for width,height in [(874,402),(568,320)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        shell=modal.evaluate("""d=>{
+            const s=getComputedStyle(d);
+            return [d.matches(':modal'),!document.querySelector('#coriumEntry').hidden,
+                    d.getBoundingClientRect().height,s.outlineStyle,s.backgroundImage,
+                    s.boxShadow,s.backdropFilter,getComputedStyle(d,'::backdrop').backgroundColor];
+        }""")
+        assert shell==[True,True,0,'none','none','none','none','rgba(0, 0, 0, 0)'],shell
+    page.evaluate("window.fieldStatus='failed'")
+    retry=modal.get_by_role('button',name='다시 시도')
+    retry.wait_for()
+    assert modal.get_by_role('button',name='작전 선택').is_visible()
+    page.evaluate("state.convoyTrial=true")
+    retry.tap()
+    cancel=modal.get_by_role('button',name='체험 종료')
+    cancel.wait_for()
+    assert cancel.bounding_box()['height']>=44
+    page.keyboard.press('Tab')
+    assert cancel.evaluate("b=>b===document.activeElement")
+    cancel.tap()
+    modal.wait_for(state='detached')
+    page.wait_for_function("()=>!state&&document.querySelector('#coriumEntry').hidden")
+    print('Loading modal, retry and trial exit OK',flush=True)
+
+
 def run(site, executable):
     release=json.loads((site/'release.json').read_text())
     unity=release['renderer']=='unity'
@@ -214,6 +252,7 @@ def run(site, executable):
             session=page.context.new_cdp_session(page)
             for size, stage in [((844,390),1),((568,320),11)]:
                 exercise(page,session,size,stage,unity)
+            check_entry(page)
             assert not errors,errors
         finally:
             browser.close()

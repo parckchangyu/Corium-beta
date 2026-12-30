@@ -128,7 +128,7 @@ for(const humanFirst of [true,false])test('Solo waits for both plans when '+(hum
     assert.deepEqual(frame().houses.map(h=>h.ready),[true,false]);
     assert.equal(frame().phase,'command');
     assert.equal(frame().clock,0);
-    game.Tick(.2);
+    game.Tick(.1);
   }else{
     game.Tick(5);
     assert.deepEqual(frame().houses.map(h=>h.ready),[false,true]);

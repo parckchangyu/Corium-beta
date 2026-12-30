@@ -125,6 +125,78 @@
     globalThis.CoriumLandmarks?.(stage,low,points,tones,motion);
     return {points,tones,motion};
   }
+  // A closed perimeter below the tactical plane. Adjacent faces use the
+  // identical column at each corner, including the undercut and waterline.
+  // A negative drift carries the outward normal index. In particular the
+  // rear wall can never project through the board at a grazing angle.
+  function escarpment(stage,low=false,data={points:[],tones:[],motion:[]}){
+    const {points,tones,motion}=data,region=max(0,min(3,floor((stage-1)/5)));
+    const [cap,lip,bed,ridge,recess,base,light]=[
+      [0x949742,0xdfc78a,0x80745e,0x948878,0x443d3f,0x152c39,0x3bdbd0],
+      [0xc68042,0xffd180,0xb76742,0xe28b53,0x632f2c,0x301d2c,0xf59642],
+      [0x558543,0xafd663,0x455847,0x788278,0x273039,0x0d1b2a,0x2dd3a5],
+      [0x644555,0xc5704a,0x4d3749,0x6b505a,0x241d34,0x250e27,0xff5722]
+    ][region].map(rgb);
+    const n=low?26:48,count=4*n,columns=[];
+    const hash=(k,j)=>{const v=sin((k%count)*1.817+j*37.13+stage*11.23)*7232.21;return v-floor(v)};
+    const tint=(c,s)=>c.map(x=>min(1,x*s));
+    const blend=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+    const mul=[1.06,1.15,1.08,1.19][region];
+    for(let k=0;k<count;k++){
+      const edge=floor(k/n),i=k%n;
+      const u=(i+(i?(hash(k,2)-.5)*.65:0))/n*2-1;
+      const shape=sin(k*PI*18/count+stage)+.52*sin(k*PI*42/count);
+      const block=hash(k,5),joint=hash(k,16)>.71,indent=joint?.06+block*.099:0;
+      // A natural flat shelf under either carrier, independent of occupancy.
+      const t=max(0,min(1,(.64-Math.abs(u))*3.85)),apron=t*t*(3-2*t);
+      const crown=5.32+.051*shape+.126*block+.22*apron;
+      const h=mul*(1.06+.057*shape+.071*hash(k,6));
+      const bowl=.07*shape+.08*(hash(k,7)-.5);
+      const foot=crown-.062-indent+.19*hash(k,1);
+      const p=(r,y,s=0)=>{
+        r=max(5.022,r);const a=5.37*u+(r-5.37)*u**9+s*(1-Math.abs(u)),b=r;
+        return [[b,y,a],[-a,y,b],[-b,y,-a],[a,y,-b]][edge];
+      };
+      const lean=.115*sin(k*PI*10/count+stage);
+      const jag=hash(k,3),wet=hash(k,8);
+      const rib=1.02-.42*joint+.2*block;
+      // Each entry stores a shared rock vertex, pigment and occlusion.
+      columns.push([
+        [p(crown-.202,0),cap,.91+.2*jag],
+        [p(crown-.053,-.018-.036*jag),lip,.89+.18*wet],
+        [p(crown,-.117-.081*wet),blend(lip,bed,.52),1.04],
+        [p(crown-.037-indent*.42,-.206-.06*jag),recess,.89],
+        [p(crown+.014-indent,-.316+bowl*.6),ridge,rib*1.1],
+        [p(foot+.055,-.55+bowl,lean),bed,rib],
+        [p(foot+.067,-.625+bowl,lean),blend(bed,ridge,.61),rib*.92],
+        [p(foot-.038,-.71+bowl,lean),recess,rib],
+        [p(foot,-.84+bowl,lean*.73),bed,rib*.79],
+        [p(foot+.034,-h+.124,lean*.57),base,.87],
+        [p(foot+.085,-h+.036,lean*.48),blend(base,light,wet*.35),.98],
+        [p(foot+.172,-h,lean*.42),base,.66]
+      ]);
+    }
+    function face(edge,a,b,c,shade){
+      for(const [p,t,l] of [a,b,c]){
+        points.push(...p);tones.push(...tint(t,l*shade));motion.push(-1-edge);
+      }
+    }
+    for(let k=0;k<count;k++){
+      const edge=floor(k/n),a=columns[k],b=columns[(k+1)%count];
+      const shadow=[.83,1.02,1.13,.92][edge];
+      for(let j=0;j<a.length-1;j++){
+        const s=shadow*(.79+.34*hash(k,13+j));
+        if(hash(k,25+j)<.5){
+          face(edge,a[j],b[j],a[j+1],s);
+          face(edge,b[j],b[j+1],a[j+1],s*.84);
+        }else{
+          face(edge,a[j],b[j],b[j+1],s*.86);
+          face(edge,a[j],b[j+1],a[j+1],s);
+        }
+      }
+    }
+    return data;
+  }
   // The eye's horizontal projection times cot(pitch) gives the exact offset
   // to the pick plane. Shorten silhouettes on approach, then reject any
   // remaining overlap behind the camera-facing lip and both ship footprints.
@@ -138,6 +210,11 @@
     varying float kind;
     void main(){
       vec3 p=position;
+      if(drift<-.5){
+        flatPos=p.xz-parallax*p.y;
+        pigment=paint;world=p;kind=drift;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);return;
+      }
       if(drift==1.){
         float gust=sin(clock*1.56+dot(p.xz,vec2(1.13,.63)));
         float tip=clamp(p.y+.12,0.,1.3);
@@ -154,11 +231,8 @@
         p.y+=.89*age;
         p.xz+=vec2(.14*age+.063*sin(7.*age+drift),.086*age);
       }
-      float approach=dot(normalize(p.xz),parallax);
-      float trim=smoothstep(.48,1.47,approach);
-      float back=smoothstep(.36,1.16,-approach);
-      p.y*=p.y>0.?1.-.74*trim:1.-.88*back;
-      p.y-=.11*trim;
+      // The fixed silhouette is clipped against the tactical plane in
+      // the fragment pass. Its height never changes during orbit.
       flatPos=p.xz-parallax*p.y;
       pigment=paint;world=p;kind=drift;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
@@ -166,6 +240,8 @@
   const fragmentShader=`
     uniform float clock;
     uniform vec4 hullA,hullB;
+    uniform vec2 parallax;
+    uniform float district;
     uniform sampler2D mineral;
     uniform vec3 bounce;
     varying vec2 flatPos;
@@ -184,6 +260,47 @@
       float gap=max(abs(flatPos.x),abs(flatPos.y))-5.;
       if(gap<.012)discard;
       float ships=min(clearOf(hullA),clearOf(hullB));
+      if(kind<-.5){
+        vec2 normal=kind> -1.5 ? vec2(1.,0.) : kind> -2.5 ? vec2(0.,1.) :
+                    kind> -3.5 ? vec2(-1.,0.) : vec2(0.,-1.);
+        if(dot(normal,parallax)<=.001)discard;
+        // Guard both carrier projections including the level shelf
+        // beneath a hull during approach, recoil and transit.
+        float dock=smoothstep(.78,.94,ships);
+        if(dock<.01)discard;
+        float w=dot(world.xz,vec2(1.,1.)),d=-world.y;
+        vec2 uv=vec2(.49*w,.84*d+.068*sin(w*2.2));
+        float rock=sqrt(texture2D(mineral,uv).g);
+        float pores=grain(floor(world*vec3(24.,49.,24.)));
+        float split=sin(d*36.+.93*sin(w*5.+rock)+sin(w*.83)*3.2+rock);
+        vec3 stone=pigment*(.703+.58*rock+.074*pores+.062*split);
+        float tide=.5+.5*sin(5.1*w+1.45*clock+1.74*sin(3.18*w-clock*.77));
+        float band=smoothstep(.81,1.38,d+.057*tide);
+        float stratum=smoothstep(.84,.993,split);
+        stone+=vec3(.054,.043,.032)*stratum*rock;
+        stone*=1.-.27*smoothstep(.46,1.15,d);
+        if(district<.5){
+          float breaker=smoothstep(.7,1.,.65*tide+.55*rock);
+          stone+=vec3(.014,.31,.34)*band*(.38+.83*tide);
+          stone+=vec3(.47,.59,.54)*breaker*band*band;
+        }else if(district<1.5){
+          float ore=smoothstep(.52,.82,rock)*smoothstep(.28,.64,d);
+          stone+=vec3(.17,.083,.037)*stratum*(.42+ore);
+          stone+=vec3(.12,.41,.45)*ore*stratum*(.75+.25*tide);
+        }else if(district<2.5){
+          float hanging=sin(13.8*w+.74*sin(4.8*d+w*2.2));
+          float moss=smoothstep(.22,.75,rock+.18*hanging-d*.67);
+          stone=mix(stone,vec3(.23,.42,.126)*(.67+rock),.74*moss);
+          stone+=bounce*band*(.58+.39*tide);
+        }else{
+          float fire=smoothstep(.45,.82,rock+.21*tide)*smoothstep(.25,.91,d);
+          float fissure=1.-smoothstep(.006,.079,abs(sin(3.04*w+rock+d*.46+.08*split)));
+          stone+=vec3(1.,.24,.018)*(fire*(.49*stratum+fissure)+band*(.45+fire));
+          stone+=vec3(.4,.38,.04)*band*fire;
+        }
+        float edgeAA=smoothstep(.0,.16,gap);
+        gl_FragColor=vec4(stone,dock*edgeAA);return;
+      }
       if(ships<1.)discard;
       vec3 c=pigment;
       float opacity=1.;
@@ -223,12 +340,12 @@
       gl_FragColor=vec4(c,alpha);
     }`;
   function mount(T,i,e,ownMesh,mineral){
-    const low=globalThis.CORIUM_VIEW?.quality==='low',data=sculpt(e.stage,low);
+    const low=globalThis.CORIUM_VIEW?.quality==='low',data=escarpment(e.stage,low,sculpt(e.stage,low));
     const geometry=new T.BufferGeometry();
     for(const [key,values,n] of [['position',data.points,3],['paint',data.tones,3],['drift',data.motion,1]])
       geometry.setAttribute(key,new T.Float32BufferAttribute(values,n));
     const bounce=rgb([0x168e97,0xc95d2e,0x225239,0xff5314][floor((e.stage-1)/5)]);
-    const uniforms={mineral:{value:mineral},bounce:{value:bounce},clock:{value:0},parallax:{value:new T.Vector2()},
+    const uniforms={district:{value:floor((e.stage-1)/5)},mineral:{value:mineral},bounce:{value:bounce},clock:{value:0},parallax:{value:new T.Vector2()},
       hullA:{value:new T.Vector4()},hullB:{value:new T.Vector4()}};
     const mat=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
       transparent:true,side:T.DoubleSide,forceSinglePass:true,toneMapped:false});
@@ -290,5 +407,5 @@
       }
     }finally{g.restore()}
   }
-  return Object.freeze({mount,sculpt,atmosphere});
+  return Object.freeze({mount,sculpt,escarpment,atmosphere});
 })();
