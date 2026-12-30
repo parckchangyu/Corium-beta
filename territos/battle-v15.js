@@ -237,6 +237,11 @@ function audio(kind,position=0){
       }
     }
   }
+  if(position&&typeof position==='object'&&(kind==='armorHit'||kind==='rifle'||kind==='slash'||
+    kind==='guardBlade'||kind==='guardShot'||kind.startsWith('weapon/')||kind.startsWith('guard/'))){
+    FieldSound.play(kind,spatial,position);
+    return;
+  }
   FieldSound.play(kind,spatial,(kind==='step'&&position?.id)||kind==='field/gear'||kind.startsWith('receive/')||kind==='read/impact'?position:null);
 }
 function rejectAction(message){uiSound('error');toast(message,'error')}

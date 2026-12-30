@@ -4,10 +4,10 @@
 <meta name="corium-stage" content="1">
 <meta name="corium-native" content="1">
 <meta name="corium-actors" content="1">
-<meta name="theme-color" content="#091725"><title>CORIUM · 2.002</title>
+<meta name="theme-color" content="#091725"><title>CORIUM · 2.003</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#08111a;color:#eee;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 90%,#153549 0%,transparent 65%),linear-gradient(140deg,#07111a,#101d2b 60%,#050e14)}strong{font-size:clamp(32px,6vw,68px);letter-spacing:.26em;padding-left:.26em;text-shadow:0 1px 1px #000,0 0 24px #75ccf522}progress{width:100%;height:5px;accent-color:#59cce9}small{color:#a1cfe4;letter-spacing:.2em;margin:1rem 0}</style></head>
-<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.002</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
-<script src="battle.js?rev=8f1a8f64bf9ca8ac61"></script><script src="r-c58883b9e528c67d5da2accb70860db58d15fa2f-52821902472/Build/Build-Web.loader.js"></script>
+<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.003</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
+<script src="battle.js?rev=d45050ff0aa4d48968"></script><script src="r-c58883b9e528c67d5da2accb70860db58d15fa2f-52821902472/Build/Build-Web.loader.js"></script>
 <script data-unified-boot>
 // BattlePixels groups 2x2 texels at 920 lines. Stay on the sharp side of
 // that transition on phones. The camera and hit tests stay in CSS pixels.
@@ -24,7 +24,7 @@ function coriumStageRatio(w,h,dpr,low){
   let ok=false;
   try{
     ok=parent!==window&&parent.origin===location.origin&&
-      new URLSearchParams(location.search).get('stage')==='8f1a8f64bf9ca8ac61'&&
+      new URLSearchParams(location.search).get('stage')==='d45050ff0aa4d48968'&&
       parent.CoriumAttachStage?.(window)===true;
   }catch{}
   if(!ok){
@@ -523,7 +523,7 @@ if(!window.CoriumStage){}else if(!window.CoriumGame||typeof createUnityInstance!
 else createUnityInstance(document.querySelector('canvas'),{
   dataUrl:'r-c58883b9e528c67d5da2accb70860db58d15fa2f-52821902472/Build/Build-Web.data',frameworkUrl:'r-c58883b9e528c67d5da2accb70860db58d15fa2f-52821902472/Build/Build-Web.framework.js',
   codeUrl:'r-c58883b9e528c67d5da2accb70860db58d15fa2f-52821902472/Build/Build-Web.wasm',streamingAssetsUrl:'art-ca1dbddeb346',
-  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.002',devicePixelRatio:window.CoriumFieldRatio()
+  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.003',devicePixelRatio:window.CoriumFieldRatio()
 },p=>document.querySelector('progress').value=p).then(window.CoriumStageStarted)
 .catch(()=>{window.coriumStageFailed=1});
 </script></body></html>

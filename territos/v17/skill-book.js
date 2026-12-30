@@ -150,7 +150,7 @@ function castChoice(s,caster){
       demo.mount({id:s.id,name:s.name,kind:s.kind,template:s.template,holder:caster?.id??s.holders[0]?.id,description:s.description,
         landscape:window.matchMedia('(orientation: landscape)'),preferences:{...globalThis.CORIUM_VIEW},sound:(kind,pan)=>{if(!mute)FieldSound.play(kind,pan)},onStatus});
     };
-    frame.srcdoc=`<!doctype html><html lang="ko"><meta charset="utf-8"><base href="${esc(document.baseURI)}"><style>*{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;display:block;overflow:hidden}body{background:#10232c;position:relative}canvas{background:transparent;position:absolute;inset:0}</style><canvas id="stage" aria-label="10×10 스킬 시연 전장"></canvas><script>globalThis.CORIUM_SKILL_PREVIEW=true;<\/script>${scripts.map(src=>`<script src="${esc(src)}"><\/script>`).join('')}</html>`;
+    frame.srcdoc=`<!doctype html><html lang="ko"><meta charset="utf-8"><base href="${esc(document.baseURI)}"><style>*{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;display:block;overflow:hidden}body{background:#10232c;position:relative}canvas{background:transparent;position:absolute;inset:0}</style><canvas id="stage" aria-label="10×10 스킬 시연 전장"></canvas><script>globalThis.CORIUM_SKILL_PREVIEW=true;;<\/script>${scripts.map(src=>`<script src="${esc(src)}"><\/script>`).join('')}</html>`;
   }
   function render(){
     const s=selected&&get(selected);if(s){detail(s);return}selected=null;

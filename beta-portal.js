@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='2.002',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='2.003',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -4119,7 +4119,7 @@ function friendEffects(){
       const who=u.side+'/'+(u.id?'e'+u.deployment:'t'+u.serial);
       const kind=coriumContact(u)?'근접':'사격';
       const cue=weaponCue(u,u.id?(r.melee?'slash':'shot'):'rifle',r.result==='intercept');
-      sound('fire/'+who,r.at,cue,{x:r.sx,y:r.sy});
+      sound('fire/'+who,r.at,cue,{x:r.sx,y:r.sy,id:u.id,side:u.side,faction:u.faction,tier:u.tier,strike:r});
       const key=who+'/'+r.at;
       if(!Array.isArray(s.shots)&&!trails.has(key)&&trails.size<96){
         // Some servers keep their shots array outside the state graph.
@@ -4140,7 +4140,7 @@ function friendEffects(){
       if(!hit||hit.at!==receipt.at||!(hit.loss>0)||
         !['intercept','graze','hit','predicted'].includes(hit.result))continue;
       const who=u.side+'/'+(u.id?'e'+u.deployment:'t'+u.serial);
-      sound('hit/'+who,hit.at,'receive/'+hit.result,{x:receipt.x,y:receipt.y,id:u.id,impact:hit});
+      sound('hit/'+who,hit.at,'receive/'+hit.result,{x:receipt.x,y:receipt.y,id:u.id,side:u.side,faction:u.faction,impact:hit});
     }
     for(const c of s.skillCues||[]){
       if(c.phase!=='release'&&c.phase!=='impact')continue;
