@@ -5,15 +5,24 @@
 <meta name="theme-color" content="#091725"><title>CORIUM · 2.000</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#08111a;color:#eee;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 90%,#153549 0%,transparent 65%),linear-gradient(140deg,#07111a,#101d2b 60%,#050e14)}strong{font-size:clamp(32px,6vw,68px);letter-spacing:.26em;padding-left:.26em;text-shadow:0 1px 1px #000,0 0 24px #75ccf522}progress{width:100%;height:5px;accent-color:#59cce9}small{color:#a1cfe4;letter-spacing:.2em;margin:1rem 0}</style></head>
 <body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.000</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
-<script src="battle.js?rev=a68cc85cd640c15482"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
+<script src="battle.js?rev=788f1e0fc65d69478b"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
 <script data-unified-boot>
+// BattlePixels groups 2x2 texels at 920 lines. Stay on the sharp side of
+// that transition on phones. The camera and hit tests stay in CSS pixels.
+function coriumStageRatio(w,h,dpr,low){
+  const native=Math.max(1,dpr||1);
+  if(!(w>0&&h>0))return Math.min(native,1.5);
+  if(h>=920)return Math.min(native,1.5);
+  const area=low?960000:1860000;
+  return Math.min(native,low?1.5:2.25,Math.max(1,Math.min(912/h,Math.sqrt(area/(w*h)))));
+}
 (()=>{
   // The first standalone Unity player used separate local victories. Keep its
   // old URL as a redirect, never enter a second campaign or import that save.
   let ok=false;
   try{
     ok=parent!==window&&parent.location.origin===location.origin&&
-      new URLSearchParams(location.search).get('stage')==='a68cc85cd640c15482'&&
+      new URLSearchParams(location.search).get('stage')==='788f1e0fc65d69478b'&&
       parent.CoriumAttachStage?.(window)===true;
   }catch{}
   if(!ok){
@@ -23,6 +32,18 @@
   }
   window.CoriumStage=true;window.CoriumOnline=true;
   const c=document.querySelector('canvas');
+  window.CoriumFieldRatio=()=>coriumStageRatio(c.clientWidth,c.clientHeight,devicePixelRatio,
+    parent.CORIUM_VIEW?.quality==='low'||navigator.connection?.saveData);
+  window.CoriumStageStarted=instance=>{
+    const resize=()=>{if(instance.Module)instance.Module.devicePixelRatio=window.CoriumFieldRatio()};
+    resize();
+    window.addEventListener('resize',resize);
+    window.CoriumQuit=()=>{
+      window.removeEventListener('resize',resize);
+      return instance.Quit();
+    };
+    document.querySelector('main').remove();
+  };
   c.addEventListener('webglcontextlost',()=>{window.coriumStageFailed=1});
   window.addEventListener('error',()=>{window.coriumStageFailed=1});
 })();
@@ -33,8 +54,8 @@ const statusLine=document.querySelector('p');
 if(!window.CoriumStage){}else if(!window.CoriumGame||typeof createUnityInstance!=='function'){window.coriumStageFailed=1;statusLine.textContent='게임 파일을 읽을 수 없습니다. 연결 상태를 확인해 주세요.'}
 else createUnityInstance(document.querySelector('canvas'),{
   dataUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.data',frameworkUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.framework.js',
-  codeUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.wasm',streamingAssetsUrl:'art-a611904f5b92',
-  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.000',devicePixelRatio:Math.min(1.5,devicePixelRatio)
-},p=>document.querySelector('progress').value=p).then(instance=>{window.CoriumQuit=()=>instance.Quit();document.querySelector('main').remove()})
+  codeUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.wasm',streamingAssetsUrl:'art-3ed23a1c3945',
+  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.000',devicePixelRatio:window.CoriumFieldRatio()
+},p=>document.querySelector('progress').value=p).then(window.CoriumStageStarted)
 .catch(()=>{window.coriumStageFailed=1});
 </script></body></html>

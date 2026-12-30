@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-beta-pages data-corium-release="a68cc85cd640c15482">
+<html lang="ko" data-beta-pages data-corium-release="788f1e0fc65d69478b">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -20,7 +20,7 @@
 <script src="./territos/v16/landscape.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script>
 <!-- native-renderer-art-v1 -->
 <!-- coastal-grain-compare-v1 -->
-<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.798&rev=751dd88d307ce210188cd84eeefbde800b72ea05"><link rel="stylesheet" href="./territos/v17/elite-dossier.css?v=1.798&rev=751dd88d307ce210188cd84eeefbde800b72ea05"><style>.knightReview{position:absolute;inset:15% 6% 13%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#f0d39b;font-weight:700;gap:6px}.knightReview img{height:62%;border-radius:6px;max-width:75%}.knightReview p{margin:0;color:#d3e6ed;font-size:12px;max-width:21em;word-break:keep-all;line-height:1.5}.eliteExhibit[data-model-state=pending] .eliteModelStage::after{display:none}.eliteExhibit[data-model-state=pending] [data-model-status]{position:absolute;inset:auto 0 3%;transform:none;font-size:11px;text-align:center;color:#9ab6c0}</style><link rel="stylesheet" href="./beta-portal.css?v=1.798"><style id="corium-glass">/* Same controls and hit rectangles. Only the glass backing transmits light. */
+<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.798&rev=751dd88d307ce210188cd84eeefbde800b72ea05"><link rel="stylesheet" href="./territos/v17/elite-dossier.css?v=1.798&rev=751dd88d307ce210188cd84eeefbde800b72ea05"><style>.knightReview{position:absolute;inset:15% 6% 13%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#f0d39b;font-weight:700;gap:6px}.knightReview img{height:62%;border-radius:6px;max-width:75%}.knightReview p{margin:0;color:#d3e6ed;font-size:12px;max-width:21em;word-break:keep-all;line-height:1.5}.eliteExhibit[data-model-state=pending] .eliteModelStage::after{display:none}.eliteExhibit[data-model-state=pending] [data-model-status]{position:absolute;inset:auto 0 3%;transform:none;font-size:11px;text-align:center;color:#9ab6c0}</style><link rel="stylesheet" href="./beta-portal.css?v=1.798"><style id="corium-glass">/* Only the glass backing transmits light. */
 :root[data-corium-release] {
   --plate:linear-gradient(124deg,rgba(10,38,55,.62),rgba(3,20,34,.55) 62%,rgba(6,27,41,.61));
   --inlay:linear-gradient(115deg,#24577445,#0b2c4757);
@@ -74,21 +74,31 @@ dialog[open]:not(.authScreen):not(#outcomeLayer),#app #battleTools,#app #formati
   -webkit-backdrop-filter:blur(3.5px) saturate(105%);backdrop-filter:blur(3.5px) saturate(105%);
   box-shadow:inset 0 0 0 1px var(--line),0 5px 16px #00122744
 }
+/* Keep the same two touch rows when the carrier changes page. */
+#app #squadInspect,#app #modal.open.actionDock.corpsDock{
+  --row:clamp(44px,11.3vh,54px);--action:clamp(40px,10.3vh,48px);--gap:3px;
+  --deck:calc(var(--row) + var(--gap) + var(--action));
+  width:min(94vw,clamp(504px,62vw,630px));padding:4px 6px;border-radius:6px;
+  bottom:max(8px,env(safe-area-inset-bottom,0px));
+}
 #app #squadInspect{
-  position:absolute;z-index:12;bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
-  box-sizing:border-box;width:min(390px,66vw);padding:8px 12px;border-radius:6px;
+  position:absolute;z-index:12;left:50%;transform:translateX(-50%);box-sizing:border-box;
+  display:grid;grid-template-columns:clamp(120px,15vw,154px) auto 1fr var(--action);
+  grid-template-rows:var(--row) var(--action);gap:var(--gap) 8px;align-items:center;
   color:#f0fcff;font:600 clamp(11px,1.42vw,14px)/1.24 system-ui;font-variant-numeric:tabular-nums;--key:#93f9df;
 }
 #squadInspect[hidden]{display:none!important}
 #squadInspect[data-team="1"]{--key:#ffae90!important}
-#squadInspect div,#squadInspect ol{display:flex;align-items:center;gap:8px}
-#squadInspect div+div{justify-content:space-between}
-#squadInspect strong{font-size:1.2em;color:var(--key)}
-#squadInspect small{display:flex;align-items:center;gap:6px;font-size:.97em;color:#d5ecf6;white-space:nowrap}
-#squadInspect button{margin:-5px -8px 0 auto;min-width:38px;height:34px;padding:0;line-height:1;font-size:20px;color:white;border-radius:5px}
-#squadInspect em{color:var(--key);font-style:normal}
-#squadInspect ol{padding:0;list-style:none;margin:6px 0}
-#squadInspect li{flex:1;display:grid;grid-template-columns:auto auto;justify-content:space-between;row-gap:4px;white-space:nowrap}
+#squadInspect>div{
+  grid-row:1/-1;display:grid;align-content:center;padding-left:4px;gap:3px;white-space:nowrap
+}
+#squadInspect strong{font-size:1.17em;color:var(--key)}
+#squadInspect small{display:flex;align-items:center;gap:5px;font-size:.97em;color:#d5ecf6}
+#squadInspect button{min-width:38px;height:100%;padding:0;line-height:1;font-size:20px;color:white;border-radius:5px}
+#squadInspect em{color:var(--key);font-style:normal;margin-top:3px}
+#squadInspect .squadHP{white-space:nowrap;font-size:.97em}
+#squadInspect ol{display:flex;align-items:center;gap:8px;padding:0;list-style:none;margin:0}
+#squadInspect li{flex:1;display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:4px 2px;white-space:nowrap}
 #squadInspect li span,#squadInspect footer{color:#c6deeb;font-size:.96em}
 #squadInspect li i{display:block;grid-column:1/-1;position:relative;overflow:hidden;height:4px;background:#8daac438;border-radius:1px}
 #squadInspect li i::after{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--life));background:var(--key)}
@@ -98,9 +108,9 @@ dialog[open]:not(.authScreen):not(#outcomeLayer),#app #battleTools,#app #formati
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
   :root[data-corium-release]{--plate:linear-gradient(#071d2e,#071d2e);--inlay:#14364c;--bright:#a5fbef;--veil:#051522e8}
 }
-#squadInspect nav:not([hidden]){display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
+#squadInspect nav:not([hidden]){grid-column:2/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;height:100%}
 #app #squadInspect nav button{
-  font:700 clamp(11px,1.4vw,14px)/1.1 system-ui;white-space:nowrap;margin:0;height:clamp(36px,10vh,46px);
+  font:700 clamp(11px,1.4vw,14px)/1.1 system-ui;white-space:nowrap;margin:0;
   border:1px solid var(--line);padding:0;touch-action:manipulation;text-shadow:0 1px 2px #001522c2
 }
 #app #squadInspect nav button[aria-pressed=true]{
@@ -110,42 +120,46 @@ dialog[open]:not(.authScreen):not(#outcomeLayer),#app #battleTools,#app #formati
 #app #squadInspect nav button:disabled:not([aria-pressed=true]){color:#97aec2;opacity:1;border-color:#9fb5ce20;background:#0e22374a!important}
 #app #squadInspect nav button[data-squad-order="3"]:enabled{color:#ffd0b5}
 #app #squadInspect nav button[data-squad-order="3"][aria-pressed=true]{--key:#ffbb99;background:linear-gradient(145deg,#9a402ac4,#61281bd4)!important;color:#fff3e8}
-@media(max-height:370px){#app #squadInspect{padding:5px 9px}#squadInspect ol{margin:3px 0}}
+#app #squadInspect[data-team="1"]{grid-template-rows:auto}
+#squadInspect[data-team="1"]>button{height:var(--action)}
 
 /* The three command tiles and each child page occupy one fixed glass panel. */
 #app #modal.open.actionDock.corpsDock{
-  --head:clamp(32px,7.8vh,40px);--row:clamp(62px,17vh,84px);--action:clamp(44px,11.5vh,56px);
-  --font:clamp(12px,1.55vw,15px);--pad:5px;--gap:4px;
-  --deck:calc(var(--row) + var(--gap) + var(--action));
-  width:min(94vw,clamp(404px,52vw,536px));padding:var(--pad) 7px;border-radius:8px;
-  height:calc(var(--head) + var(--gap) + var(--deck) + 2 * var(--pad));
-  transition-property:transform,opacity
+  --font:clamp(12px,1.5vw,15px);--side:clamp(122px,15vw,147px);
+  height:auto;transition-property:transform,opacity
 }
-#app #modal.open.actionDock.corpsDock.corpsRead{height:calc(var(--head) + var(--row) + var(--gap) + 2 * var(--pad))}
 #app #modal.corpsDock [hidden]{display:none!important}
-#app #modal.corpsDock .squadBar{grid-template-columns:1fr max-content max-content var(--head)}
-#app #modal.corpsDock.corpsRead .squadBar{grid-template-columns:1fr max-content var(--head)}
-#app #modal.corpsDock .squadBank{min-width:4.5em;text-align:right}
-#app #modal.corpsDock .squadTitle{padding:0;gap:7px;height:100%}
-#app #modal.corpsDock .squadTitle b{font-size:1.08em}
+#app #modal.corpsDock .squadPanel{
+  grid-template-columns:var(--side) minmax(0,1fr) calc(var(--action) + 4px);
+  grid-template-rows:var(--row) var(--action)
+}
+#app #modal.corpsDock .squadBar{display:contents}
+#app #modal.corpsDock .squadBank{grid-area:2/1;place-self:center start;padding:0 0 0 6px}
+#app #modal.corpsDock .squadTitle{grid-area:1/1;padding:0;gap:4px;height:100%}
+#app #modal.corpsDock .cmdClose{grid-area:1/3}
+#app #modal.corpsDock [data-hand]{grid-area:2/3;width:100%}
+#app #modal.corpsDock .squadStrip{grid-area:1/2}
+#app #modal.corpsDock .squadTools{grid-area:2/2}
+#app #modal.corpsDock.corpsRead .squadPanel{grid-template-rows:auto auto;row-gap:0}
+#app #modal.corpsDock.corpsRead :is(.cmdClose,.squadStrip){grid-row:1/-1}
 #app #modal.corpsDock .squadTitle small{display:block;min-width:1.7em;text-align:center;padding-inline:0}
-#app #modal.corpsDock .squadTitle [data-carrier-back]{width:calc(var(--head) + 4px);background:#15455a61;border-color:#69abc363}
+#app #modal.corpsDock .squadTitle [data-carrier-back]{width:var(--action);background:#15455a61;border-color:#69abc363}
 #app #modal.corpsDock .squadTitle [data-carrier-back]:not([hidden])+svg{display:none}
 #app #modal.corpsDock .squadTitle svg{display:block}
 #app #modal.corpsDock .squadTools[data-page=home],
-#app #modal.corpsDock .squadTools[data-page=sail]{height:var(--deck);gap:clamp(4px,.8vw,9px)}
+#app #modal.corpsDock .squadTools[data-page=sail]{grid-row:1/-1;height:var(--deck);gap:clamp(4px,.6vw,7px)}
 #app #modal.corpsDock .squadTools[data-page=home]{grid-template-columns:repeat(3,minmax(0,1fr))}
 #app #modal.corpsDock .squadTools button[data-carrier-page]{
   --tone:#8ffce5;--wash:#4bffdc20;
   --inlay:linear-gradient(90deg,transparent,var(--tone),transparent) center top/58% 1px no-repeat,
     radial-gradient(ellipse at 50% 38%,var(--wash),transparent 70%),linear-gradient(160deg,#1a49643b,#0a27385e);
-  display:flex;flex-direction:column;gap:clamp(7px,2vh,13px);border-radius:6px;
+  display:flex;flex-direction:column;gap:clamp(5px,1.2vh,8px);border-radius:5px;
   font-size:calc(var(--font) + 1px);box-shadow:inset 0 1px #baf7ff14,inset 0 -2px #07152350
 }
 #app #modal.corpsDock .squadTools button[data-carrier-page=up]{--tone:#e2baff;--wash:#de8aff24}
 #app #modal.corpsDock .squadTools button[data-carrier-page=sail]{--tone:#91d8ff;--wash:#5bcdff26}
 #app #modal.corpsDock .squadTools [data-carrier-page] svg{
-  width:clamp(29px,7.8vh,41px);height:auto;color:var(--tone);stroke-width:1.5;
+  width:clamp(24px,6.4vh,30px);height:auto;color:var(--tone);stroke-width:1.5;
   filter:drop-shadow(0 2px 3px #00172191)
 }
 #app #modal.corpsDock .squadTools[data-page=sail] button{gap:8px}
@@ -155,9 +169,11 @@ dialog[open]:not(.authScreen):not(#outcomeLayer),#app #battleTools,#app #formati
 #app #modal.corpsDock .squadTools[data-page=buy]{grid-template-columns:1fr clamp(84px,11vw,102px)}
 #app #modal.corpsDock .squadTools .squadFacts{display:grid;gap:3px;text-align:left;justify-content:start;align-content:center;padding-left:6px}
 #app #modal.corpsDock .squadTools .squadFacts b{justify-content:start}
-#app #modal.corpsDock .squadTools[data-page=up]{display:grid;grid-template-columns:1fr repeat(2,clamp(84px,11vw,102px));gap:5px}
+#app #modal.corpsDock .squadTools[data-page=up]{grid-template-columns:repeat(3,1fr)}
+#app #modal.corpsDock .squadTools[data-page=up] .squadFacts{padding-left:3px}
+#app #modal.corpsDock .squadTools[data-page=up] .squadFacts b{font-size:.95em;letter-spacing:-.04em;word-spacing:-.2em}
 #app #modal.corpsDock .squadTools[data-page=up] button{
-  flex-direction:column;gap:0;justify-content:center;padding:0 2px;line-height:1.07
+  gap:6px;justify-content:center;padding:0 2px;line-height:1.07
 }
 #app #modal.corpsDock .squadTools[data-page=up] small{display:block;font-size:clamp(10px,1.27vw,12px);line-height:1.18}
 #app #modal.corpsDock .squadTools[data-page=up] button em{line-height:1;font-size:clamp(11px,1.32vw,14px)}
@@ -170,13 +186,13 @@ dialog[open]:not(.authScreen):not(#outcomeLayer),#app #battleTools,#app #formati
 #app #modal.corpsDock .squadTools button:disabled[data-berth-state=home],
 #app #modal.corpsDock .squadTools button:disabled[data-berth-state=enemy]{filter:none;opacity:1}
 #app #modal.corpsDock .squadStrip button{
-  display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto auto;
-  padding:1px 1px 3px;gap:1px;align-items:center;justify-items:center
+  display:grid;grid-template-columns:minmax(0,1fr) 10px;grid-template-rows:minmax(0,1fr) auto;
+  padding:1px 1px 2px;gap:1px;align-items:center;justify-items:center
 }
 #app #modal.corpsDock .squadStrip .troopArt{display:grid;grid-area:1/1;width:100%;height:100%;min-height:0}
 #app #modal.corpsDock .squadStrip .troopArt img{filter:brightness(1.26) drop-shadow(0 0 1px #b5edff61)}
 #app #modal.corpsDock .squadStrip .troopLabel{
-  grid-area:3/1;padding:0;justify-items:center;align-items:center;gap:3px;
+  grid-area:2/1/3/-1;padding:0;justify-items:center;align-items:center;gap:2px;
   grid-template-columns:auto auto;font-size:clamp(10px,1.3vw,13px)
 }
 #app #modal.corpsDock .squadStrip .troopLabel small{font-size:inherit;font-variant-numeric:tabular-nums}
@@ -186,13 +202,36 @@ dialog[open]:not(.authScreen):not(#outcomeLayer),#app #battleTools,#app #formati
 }
 #app #modal.corpsDock .squadStrip [aria-pressed=true] small{color:#afffeb}
 #app #modal.corpsDock .squadStrip button i,#squadInspect small i{
-  grid-area:2/1;display:block;position:static;font:800 clamp(9px,1.2vw,12px)/1 system-ui;
+  display:block;position:static;font:800 clamp(9px,1.2vw,12px)/1.25 system-ui;
   color:#e3f7ff;letter-spacing:-.04em;text-shadow:0 1px 2px #001427
+}
+#app #modal.corpsDock .squadStrip button i{
+  grid-area:1/2;writing-mode:vertical-rl;text-orientation:upright;font-size:9px;letter-spacing:-1px
 }
 #app #modal.corpsDock .squadStrip button[data-tier="2"] i,#squadInspect[data-tier="2"] small i{color:#94dcff}
 #app #modal.corpsDock .squadStrip button[data-tier="3"] i,#squadInspect[data-tier="3"] small i{color:#ffdc86}
-@media(max-height:370px){#app #modal.open.actionDock.corpsDock{--gap:3px;--pad:4px}}
-@media(max-width:510px){#app #squadInspect{width:min(94vw,336px)}}
+/* Narrow windows keep the seven roles and all five orders on their own rows. */
+@media(max-width:529px){
+  #app #modal.corpsDock .squadPanel{grid-template-columns:minmax(0,1fr);grid-template-rows:var(--action) var(--row) var(--action)}
+  #app #modal.corpsDock .squadBar{display:grid;grid-template-columns:1fr auto 44px var(--action);height:100%}
+  #app #modal.corpsDock .squadBar>*{grid-area:auto}
+  #app #modal.corpsDock .squadStrip{grid-area:2/1}
+  #app #modal.corpsDock .squadTools{grid-area:3/1}
+  #app #modal.corpsDock .squadTools:is([data-page=home],[data-page=sail]){grid-row:2/-1}
+  #app #modal.corpsDock.corpsRead .squadPanel{grid-template-rows:var(--action) var(--row)}
+  #app #modal.corpsDock.corpsRead .squadBar{grid-template-columns:1fr auto var(--action)}
+  #app #modal.corpsDock.corpsRead .cmdClose{grid-row:auto}
+  #app #modal.corpsDock.corpsRead .squadStrip{grid-row:2}
+  #app #squadInspect{grid-template-columns:auto 1fr var(--action);grid-template-rows:20px 18px 30px var(--action);column-gap:6px}
+  #app #squadInspect[data-team="1"]{grid-template-rows:20px 18px 30px}
+  #squadInspect>div{display:contents}
+  #squadInspect small{grid-area:2/1}
+  #squadInspect em{margin:0}
+  #squadInspect footer{grid-area:2/2}
+  #squadInspect>button{grid-area:1/3/3/4}
+  #squadInspect ol{grid-area:3/2/4/-1;gap:4px;font-size:clamp(10px,3.15vw,11px)}
+  #squadInspect nav:not([hidden]){grid-column:1/-1}
+}
 #app :is(#modal.corpsDock,#squadInspect) button{transform:none;filter:none;transition:none}
 #app :is(#modal.corpsDock,#squadInspect) button:focus-visible{
   outline:2px solid #ffdf88;outline-offset:-2px;z-index:2
@@ -387,7 +426,7 @@ html[data-field-entry] dialog.fieldRecovery:has(.fieldLoading) button{pointer-ev
 </div><span class="version">v2.000 · BETA</span></footer>
 </div></div>
 <div id="recruitOverlay"></div>
-<script src="./territos/captains.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/registry.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/abilities.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/actives.js?rev=a68cc85cd640c15482"></script><script src="./territos/factions/roles.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/union.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/black_comet.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/astra.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/monarch.js?v=1.400"></script><script src="./territos/v16/portraits.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/terrain/relief-data.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/terrain-relief.js?v=1.211&render=18&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/coastal-island.js?v=1.211&render=18&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/terrain/bold-pixel.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/district-art.js?v=1.211&render=20&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/presentation-bridge.js?v=1.200&render=3&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v16/terrain.js?v=1.211&render=20&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/figures/hulls.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v16/ships.js?v=1.211&render=17&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/figures/rig.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/elite-motion.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v16/figures.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/signature-fx.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/combat-art.js?v=1.226&render=17&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/stage-renderer.js?rev=a68cc85cd640c15482"></script><script src="./territos/v16/stage-view.js?rev=a68cc85cd640c15482"></script>
-<script src="./territos/v17/season.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/rewards.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/environment.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/battle-v15.js?rev=a68cc85cd640c15482"></script><script src="./territos/v17/feedback.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./assets/vendor/howler-2.2.4.min.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/sound.js?v=1.236&audio=3&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/legacy.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/commander.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><dialog id="rewardDialog" aria-labelledby="rewardHeading"></dialog><script src="./territos/v17/reward-ui.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/elite-dossier-loader.js?v=1.798&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/expedition.js?rev=a68cc85cd640c15482"></script><script src="./territos/v17/skill-catalog.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/skill-book.js?rev=a68cc85cd640c15482"></script><script src="./territos/v17/shell.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/elite-stories.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/tactics.js?rev=a68cc85cd640c15482"></script>
+<script src="./territos/captains.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/registry.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/abilities.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/actives.js?rev=788f1e0fc65d69478b"></script><script src="./territos/factions/roles.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/union.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/black_comet.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/astra.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/factions/monarch.js?v=1.400"></script><script src="./territos/v16/portraits.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/terrain/relief-data.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/terrain-relief.js?v=1.211&render=18&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/coastal-island.js?v=1.211&render=18&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/terrain/bold-pixel.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/district-art.js?v=1.211&render=20&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/presentation-bridge.js?v=1.200&render=3&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v16/terrain.js?v=1.211&render=20&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/figures/hulls.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v16/ships.js?v=1.211&render=17&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/figures/rig.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/elite-motion.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v16/figures.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/signature-fx.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/combat-art.js?v=1.226&render=17&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/stage-renderer.js?rev=788f1e0fc65d69478b"></script><script src="./territos/v16/stage-view.js?rev=788f1e0fc65d69478b"></script>
+<script src="./territos/v17/season.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/rewards.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/environment.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/battle-v15.js?rev=788f1e0fc65d69478b"></script><script src="./territos/v17/feedback.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./assets/vendor/howler-2.2.4.min.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/sound.js?v=1.236&audio=3&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/legacy.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/commander.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><dialog id="rewardDialog" aria-labelledby="rewardHeading"></dialog><script src="./territos/v17/reward-ui.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/elite-dossier-loader.js?v=1.798&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/expedition.js?rev=788f1e0fc65d69478b"></script><script src="./territos/v17/skill-catalog.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/skill-book.js?rev=788f1e0fc65d69478b"></script><script src="./territos/v17/shell.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/elite-stories.js?v=1.241&rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./territos/v17/tactics.js?rev=788f1e0fc65d69478b"></script>
 
-<script src="./territos/v17/beta-entry.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./beta-portal.js?v=2.000&rev=a68cc85cd640c15482"></script><div id="coriumEntry" role="status" aria-label="전장 준비 중" hidden><div class="entryMark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1 6 12 1 16l10 7-4-9 6-9 7 9-5 3 2 4 7-6L15 1z"/></svg>CORIUM</div><i class="entryTrack"></i></div><script src="./online.js?rev=a68cc85cd640c15482"></script></body></html>
+<script src="./territos/v17/beta-entry.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05"></script><script src="./beta-portal.js?v=2.000&rev=788f1e0fc65d69478b"></script><div id="coriumEntry" role="status" aria-label="전장 준비 중" hidden><div class="entryMark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1 6 12 1 16l10 7-4-9 6-9 7 9-5 3 2 4 7-6L15 1z"/></svg>CORIUM</div><i class="entryTrack"></i></div><script src="./online.js?rev=788f1e0fc65d69478b"></script></body></html>

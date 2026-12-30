@@ -2364,7 +2364,8 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    !options.reduced&&!options.terminal&&!options.showcase&&!plan.forced&&!plan.delivery?.brace;
  if(rewind||options.reduced||options.showcase||r.time!==null&&(now-r.time>=.25||r.deployment!==u.deployment))r.transition=r.stepBlend=null;
  else if(key!==r.key&&r.time!==null&&now>=r.time&&plan.blend>0){
-   r.transition={at:now,span:plan.blend,planted:r.planted,
+   const cue=field?globalThis.CoriumEliteAction?.splice(plan,u,motion,r.time,now):null;
+   r.transition={at:cue??now,span:plan.blend,planted:r.planted,
      handoff:field?poseHandoff(r.lastPose,plan,u,motion,now):null,
      from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
    // Starting or ending a gesture neither restarts nor cuts short the
@@ -2444,6 +2445,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  // Fit to the actual sampled bones, leaving the lower-body solve untouched.
  recover785(r,plan,u,p,now,battle,motion,field);
  if(field)settleUpperBody(T,r,plan,u,p,now,row.g);
+ globalThis.CoriumEliteAction?.settle(r,plan,u,now,field);
  if(plan.arrival)landStep(r,plan.arrival);
  else if(plan.pivot&&plan.pivot.kind!=='cast')landStep(r,plan.pivot);
  else if(plan.turnStep)applyTurnStep(T,r,plan);

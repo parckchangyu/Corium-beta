@@ -828,7 +828,7 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build+'&rev=9132cad98e3414160f');
+      worker=new Worker('./campaign-study.js?v='+build+'&rev=478ff5c25d67d3f19a');
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
         stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
@@ -1676,7 +1676,7 @@ globalThis.AdvancedTraining=function(h){
     ],
     upgrades:[
       {checkpoint:true,...tab('up','업그레이드를 누르세요','채굴 분대의 정원과 등급을 올려 볼게요.'),enter(){h.start({funds:500});showCarrier()}},
-      {title:'분대 증원을 누르세요',text:'채굴 분대의 정원이 3에서 5로 늘어나요. 증원할 때마다 2분대씩 늘어 최대 9분대까지 운용할 수 있어요.',focus:'[data-corps-action="cap"]',done:()=>info('mining').cap===5},
+      {title:'분대 증원을 누르세요',text:'채굴 분대의 정원이 1에서 3으로 늘어나요. 증원할 때마다 2분대씩 늘어 최대 7분대까지 운용할 수 있어요.',focus:'[data-corps-action="cap"]',done:()=>info('mining').cap===3},
       {title:'뒤로 가기를 누르세요',text:'캐리어 명령으로 돌아갑니다.',focus:'[data-carrier-back]',done:()=>carrierPage==='home'},
       tab('buy','생산을 누르세요','늘어난 정원에 채굴 분대를 더할 수 있어요.'),
       {title:'채굴 1분대를 생산하세요',text:'새 분대는 다른 분대와 따로 움직여요.',focus:'[data-recruit]',done:()=>info('mining').count===2},
@@ -1758,8 +1758,8 @@ globalThis.AdvancedTraining=function(h){
     {checkpoint:true,title:'중앙 광산이 비었어요',text:'적이 오기 전에 수송대를 늘리세요\n1분대 생산을 두 번 누르세요',
       enter(){
         h.start({funds:250});state.troops=activeTroops(0);
-        showCarrier();
-        carrierPage='buy';syncCarrier();
+        TrooperCorps.apply(0,'mining','cap');
+        showCarrier();carrierPage='buy';syncCarrier();
       },
       focus:'[data-recruit]',done:()=>count()===3},
     {...run('중앙 광산으로 출발','이번 훈련에서는 세 분대 모두 광산 1을 지정했어요\n선두가 광산에 도착하는 걸 지켜보세요',
@@ -2910,6 +2910,10 @@ globalThis.CoriumRecovery=(()=>{
           // Only the battlefield is restored. Keep all newer account data.
           savedId=m.attempt.id;
           showMenu('stages');state=m;Object.freeze(state.attempt);
+          if(state.corps)for(const t of state.troops)if(t.members){
+            const stats=TrooperCorps.info(t.side,t.role);
+            if(stats)for(const member of t.members)member.atk=stats.atk;
+          }
           frameRemainder=0;lastSlots='';particles=[];shots=[];hidePanels();
           $('main').classList.add('hide');$('fieldName').textContent=missionTitle(m.stageId);
           resetBattleCamera();updateHUD();FieldMusic.update();

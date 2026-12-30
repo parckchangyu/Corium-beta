@@ -5070,7 +5070,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
   const roles=Object.freeze(Object.keys(specs));
   const labels=Object.freeze(Object.fromEntries(roles.map(r=>[r,specs[r][0]])));
   const key=u=>u.id?roles.find(r=>labels[r]===u.role):u.role;
-  const capacity=[3,5,7,9];
+  const capacity=[1,3,5,7];
   // Tuning is per member. All houses share one reinforcement schedule.
   const profiles={
     union:{guard:{durability:1.12},fire:{cadence:.92}},
@@ -5085,7 +5085,7 @@ const TrooperCorps=globalThis.TrooperCorps=(()=>{
     const price=n=>n==null?null:Math.round(n*rate);
     const power=[0,1,1.90,4.50][tier],size=4-tier;
     const unit=profile(side,role);
-    const hp=Math.round(health*power*(unit.durability??1)),atk=Math.round(attack*power*(team==='black_comet'?1.17:1));
+    const hp=Math.round(health*power*(unit.durability??1)),atk=Math.round(attack*power*(team==='black_comet'?1.17:1))/2;
     return {role,tier,label,range,size,hp,atk,pace:1,
       cadence:(role==='sniper'?3.4:role==='control'?2.7:2.35)*(unit.cadence??1),work:unit.work??1,
       cost:price(cost*[0,1,1.22,1.52][tier]),tierCost:price([null,115,215,null][tier])};

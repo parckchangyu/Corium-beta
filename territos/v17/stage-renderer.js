@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=a68cc85cd640c15482',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=a68cc85cd640c15482',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=a68cc85cd640c15482',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=788f1e0fc65d69478b',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=788f1e0fc65d69478b',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=788f1e0fc65d69478b',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -3009,6 +3009,35 @@ const Platoon=(()=>{
   const hash=(n,k)=>fraction(Math.sin(n*27.123+k*348.18)*45971.142);
   let loader,ended=false;
   const skinHeight=new Map();
+function stageWalk(row,u,p,time){
+  const prev=row.stepClock;
+  if(!prev||time<prev.at){
+    row.stepClock={at:time,x:p.x,y:p.y,metres:p.moving?p.travel||0:0,mix:p.moving?1:0};
+    return;
+  }
+  if(time===prev.at)return;
+  const distance=Math.hypot(p.x-prev.x,p.y-prev.y);
+  if(distance<1.48&&(p.moving||prev.mix>.55))prev.metres+=distance;
+  prev.mix=clamp(prev.mix+(time-prev.at)*(p.moving?8.2:-8.2));
+  prev.at=time;prev.x=p.x;prev.y=p.y;
+}
+function footfall(n,row,u){
+  // Mirrors Actors.Noise and ActorMotion.Weapon for the approved WebGL rig.
+  // Cache all per-soldier constants. Only the distance and load can vary.
+  if(n.period==null){
+    const noise=k=>{
+      let m=(n.seed*4933+k*79687)>>>0;
+      m=Math.imul(m^(m>>>16),0x7feb352d);
+      return ((m^(m>>>15))&65535)/65535;
+    };
+    const weight=({guard:1.21,rush:.84,fire:1.24,sniper:1.08,control:.94,support:.98})[u.role]||1.05;
+    const mass=weight*(.87+.13*u.tier),rate=.90+.20*noise(2);
+    const delay=.10+.25*(n.index+noise(1))/(4-u.tier);
+    n.period=(n.model.locomotion==='beast'?1.84:n.tank?2.87:2.34)*rate/Math.sqrt(mass);
+    n.stepOffset=delay*(row.faction==='black_comet'?2.6:1.72);
+  }
+  return TAU*(row.stepClock.metres*n.period/(u.carry?Math.sqrt(1.1):1)+n.stepOffset);
+}
   function elite(row,faction){
     // Authored models have different hat and equipment heights. Normalize
     // the baseline once, before flight, locomotion and HUD projection.
@@ -3284,7 +3313,10 @@ const Platoon=(()=>{
     const loadTime=(sniper?.68:guard?.39:support?.48:.32)*mass/speed*
       (.90+.23*hash(seed,Math.round(planned*20)+21));
     const windup=alive&&combat&&until>0&&!action?clamp(1-until/loadTime):0;
-    const prepare=.74*smooth(windup/.54)+.26*smooth((windup-.61)/.32);
+    // Uncoil before contact without moving the base through the target.
+    // A cancelled preparation cannot trigger a lunge, flash or recoil.
+    const accelerate=windup&&!ranged?smooth((windup-.57)/.43):0;
+    const prepare=(.74*smooth(windup/.54)+.26*smooth((windup-.61)/.32))*(1-.91*accelerate);
     const cock=smooth(windup/.42)*(1-smooth((windup-.47)/.53));
     const aim=ranged?Math.max(prepare,attack):0;
     const cycle=n.travel,plant=Math.sin(cycle*Math.PI);
@@ -3295,8 +3327,15 @@ const Platoon=(()=>{
     const drive=walking?smooth(plant*4)*loading:0;
     const swingPhase=Math.PI*(3*cycle+(u.ix||0)+(u.iy||0)+index)+
       plant*(n.pace*3.7+.36*Math.sin(n.phase));
-    const stride=walking?Math.sin(swingPhase):0;
-    const trail=drive*Math.sin(swingPhase-.78);
+    const phaseAngle=row.unityGait?footfall(n,row,u):swingPhase;
+    const planted=alive&&row.unityGait?smooth(row.stepClock.mix):walking?1:0;
+    const stride=planted*Math.sin(phaseAngle);
+    const trail=planted*loading*Math.sin(phaseAngle-.78);
+    // Passing: hip over the support leg. Contact: knee takes the load.
+    // Preserve the opposition of the arms and feet even on the last step.
+    const transfer=planted*Math.sin(phaseAngle-.28);
+    const plantWeight=planted*Math.cos(phaseAngle*2-.27);
+    n.footPhase=phaseAngle;n.footWeight=planted;
     const rest=alive&&!walking&&!combat&&!mining&&!weld&&!action;
     const since=time-(u.stepAt??-100)-(u.stepDuration||0);
     const relax=rest?smooth(since*speed/.26):0;
@@ -3323,18 +3362,20 @@ const Platoon=(()=>{
     const breathWeight=alive?(sniper&&combat?.23:1)*(1-.85*aim)*(1-.75*drive):0;
     const air=breathWeight*inhale;
     const weightShift=idle===2?relax*shift:0;
-    const press=guard?.178*attack-.092*prepare:rush?.234*attack-.146*prepare:
+    const press=guard?.153*attack-.092*prepare+.105*accelerate:rush?.196*attack-.146*prepare+.14*accelerate:
       support?-.106*prepare+.122*follow:control?.13*prepare-.081*follow:
       (sniper?.135:cannon?.088:.064)*aim;
-    const sweep=guard?.12*attack+.073*follow-.06*prepare:rush?.27*attack+.25*follow-.23*prepare:
+    const sweep=guard?.12*attack+.073*follow-.06*prepare+.073*accelerate:rush?.209*attack+.21*follow-.19*prepare+.136*accelerate:
       support?.19*follow-.16*prepare:control?.16*attack-.15*prepare:
       (sniper?.031:.079)*attack-.063*follow;
     const altitude=wing&&!dead?.084+(still?0:.038*inhale+.018*Math.sin(breath*1.81)):0;
-    const spring=walking&&!tank&&!wing?(beast?.047:.031)*stride*stride*loading:0;
+    const spring=!tank&&!wing?(beast?.022:.015)*loading*(planted-plantWeight):0;
     // The base has regained its footing before the shoulder or barrel
     // finishes damping. Only the upper gesture continues into the hold.
-    const slide=ranged?-profile.kick*(kick*1.18-.2*settle)*smooth((.36-elapsed)/.15):
-      ((guard?.107:.154)*attack-.039*follow)*smooth((.52-elapsed)/.17)-.046*prepare;
+    const pushThrough=smooth(release/.13)*(1-smooth((release-.15)/.32));
+    const slide=ranged?-profile.kick*(kick*.82-.16*settle)*smooth((.36-elapsed)/.15):
+      ((guard?.062:.096)*attack+(guard?.019:.032)*pushThrough-.028*follow)*
+        smooth((.52-elapsed)/.17)-.035*prepare;
     const flex=geared?.48:organic?1.25:1;
     const recoilBank=raider?.172:geared?.04:.075;
     const patrol=sentry*(control?.11*inhale:(sniper?.024:.127)*n.hand*(accent-.54)*2);
@@ -3343,14 +3384,14 @@ const Platoon=(()=>{
     const cutAcross=style===0?.68:style===1?1.26:style===2?.94:1.13;
     const reach=style===0?1.21:style===1?.86:style===2?.99:.93;
     let pitch=drive*(profile.lean+(rush?.074:.034))+.022*trail+
-      press*(1+attack*(reach-1))-.127*kick+.038*settle+.197*dig-.166*frontHit+
+      press*(1+attack*(reach-1))-.092*kick+.038*settle+.188*dig-.136*frontHit+
       .051*catchHit*Math.cos(incoming)-.055*returnArm-.053*cock-.087*adjust+.049*guardLoad+
       .073*brace+.045*carry+.04*air*flex+.085*weightShift+
       (weld?.07+.16*wrench:0);
     let twist=glance*drift*n.hand+alternate*(sweep*cutAcross-.087*returnArm)+
       patrol+.056*trail*flex+scoop+stagger*Math.cos(incoming)+
       n.hand*(.127*dig-.092*wrench+.062*weightShift+.132*adjust)-.105*bankHit;
-    let bank=.073*stride*flex+sway*1.17+.091*bankHit+.043*hit*n.hand+
+    let bank=.052*transfer*flex+sway*1.17+.091*bankHit+.043*hit*n.hand+
       n.hand*(.054*dig+.037*wrench-.071*adjust+.042*cock-.04*guardLoad)+
       alternate*(recoilBank*kick-.093*follow+.052*returnArm);
     // Lead with the shoulders, shift weight onto the outside leg, turn
@@ -3364,6 +3405,14 @@ const Platoon=(()=>{
     twist+=amount*(.175*load+.111*sweepTurn-.115*stop);
     pitch+=Math.abs(amount)*(.073*load-.049*stop);
     bank+=amount*(-.08*load+.141*sweepTurn-.039*stop);
+    // Follow-through pivots around the brace. The carrier of a load
+    // shortens the counter-rotation. Rifles stay tucked in at the cheek.
+    if(alive&&!tank&&!wing){
+      const lock=1-.59*aim-.31*carry;
+      twist+=.058*lock*transfer-.043*trail*aim;
+      pitch+=.023*plantWeight*loading+.035*pushThrough*(guard||rush?1:.28);
+      bank+=.021*trail*lock-.027*alternate*accelerate;
+    }
     if(wing&&!dead){
       bank+=.103*air+.043*stride+.147*(hit-.48*attack);
       pitch+=drive*(.072+.041*plant)+.042*attack-.052*hit;
@@ -3387,11 +3436,33 @@ const Platoon=(()=>{
     const vertical=spring+.013*air*flex-.026*weightShift-.037*hit-lower-
       .019*prepare-.022*wrench-.024*Math.max(0,dig)+(support?.036*follow:0)-
       Math.abs(amount)*(.043*load+.026*stop)+.009*catchHit-.013*adjust;
-    deck.position.set((tank?.22:1)*(sway-.017*stride-.037*sideHit+
+    deck.position.set((tank?.22:1)*(sway-.019*transfer-.037*sideHit+
         amount*(.041*sweepTurn-.027*load)+
         n.hand*.019*dig+alternate*(rush?.048*follow:.013*kick)),
       altitude+vertical*h*(tank?.32:1),
       (tank?.68:1)*(slide*(1+attack*(reach-1))+.044*dig-.046*frontHit+.024*wrench));
+    // With no warning (first attack, target switch or a simultaneous hit)
+    // catch the jump from the preceding pose over a very short compression.
+    // Contact itself, weapon trails and damage still use the original tick.
+    const impactTime=Math.max(action?strike.at:-Infinity,hit?m.impact.at:-Infinity);
+    const previous=row.postures[index];
+    if(alive&&previous?.sample&&Number.isFinite(impactTime)&&
+       impactTime!==previous.contact&&time-impactTime<.09){
+      previous.contact=impactTime;
+      previous.caught=previous.sample.slice();
+    }
+    if(alive&&previous?.caught&&previous.contact===impactTime){
+      const span=hit?.065:ranged?.052:guard?.077:.086;
+      const weight=(hit?.49:ranged?.43:.64)*(1-smooth((time-impactTime)/span));
+      const from=previous.caught,r=deck.rotation,d=deck.position;
+      r.x+=(from[0]-r.x)*weight;
+      r.y+=(from[1]-r.y)*weight;
+      r.z+=(from[2]-r.z)*weight;
+      d.x+=(from[3]-d.x)*weight;
+      d.y+=(from[4]-d.y)*weight;
+      d.z+=(from[5]-d.z)*weight;
+      if(!weight)previous.caught=null;
+    }
     // Carry a cancelled wind-up, a worker's last downstroke or a guard's
     // lowered stance into the new mode. Confirmed contacts own their tick.
     const pose=row.postures[index]??={};
@@ -3452,13 +3523,15 @@ const Platoon=(()=>{
     if(prior?.faced&&prior!==row){
       // An arriving GLB replaces the offline body in its current turn.
       row.g.rotation.y=prior.g.rotation.y;
-      for(const k of ['faced','target','lastTime','slotX','slotZ','tight','bearings','arcs','postures'])row[k]=prior[k];
+      for(const k of ['faced','target','lastTime','slotX','slotZ','tight','bearings','arcs','postures','stepClock'])row[k]=prior[k];
     }
     row.exit=exit;row.cargo.visible=!!u.carry;
 
     // The formation follows the route. Each member faces its own work.
     const reset=!row.faced||e.reduced||time<row.lastTime||time-row.lastTime>.75;
     const dt=reset?0:time-row.lastTime;
+    row.unityGait=!!i.stagePresented;
+    stageWalk(row,u,p,time);
     const top=i.stack.get(u),blend=reset?1:-Math.expm1(-dt*13);
     row.slotX=(row.slotX||0)*(1-blend)+(top?.x||0)*blend;
     row.slotZ=(row.slotZ||0)*(1-blend)+(top?.y||0)*blend;
@@ -3477,6 +3550,24 @@ const Platoon=(()=>{
     row.g.rotation.y=reset?heading:yaw+turn*(-Math.expm1(-dt*9));
     row.faced=true;row.target=heading;row.lastTime=time;
     if(reset||!row.bearings){row.bearings=[];row.arcs=[];row.postures=[]}
+    // Start looking into a visible engagement before the first shot.
+    // Use public positions only, never enemies' intended orders or routes.
+    // Hysteresis keeps two nearby enemies from taking turns every frame.
+    let watch=null,best=Infinity;
+    if(u.role!=='mining'&&!mine&&!exit&&!e.reduced&&
+       (u.mode==='combat'||!started||(p.travel??0)>.66)){
+      const consider=v=>{
+        if(v.hidden||v.side===u.side||v.live===false||(v.curhp??v.hp)<=0)return;
+        const dist=Math.hypot(v.x-p.x,v.y-p.y);
+        if(dist<.22||dist>(u.rng||1)+.49)return;
+        const id=v.id||'t'+v.serial;
+        const score=dist-(row.sighted===id?.42:0);
+        if(score<best){best=score;watch=v}
+      };
+      for(const v of current.captains||[])consider(v);
+      for(const v of current.troops||[])consider(v);
+    }
+    row.sighted=watch&&(watch.id||'t'+watch.serial);
     // The second and third gunners can see a squadmate's shot before
     // their own trigger. Do not look ahead at a queued target.
     let report=null;
@@ -3523,8 +3614,8 @@ const Platoon=(()=>{
       const focus=age>=0&&age<(started?.34:u.mode==='combat'?(u.cadence||2.35):.86);
       const ready=report&&report!==shot&&m.nextAt>time&&m.nextAt-time<.4;
       const cue=ready?report:focus?shot:null;
-      const gx=(cue?cue.tx:mine?.[0])-p.x-dx-tx;
-      const gz=(cue?cue.ty:mine?.[1])-p.y-dz-tz;
+      const gx=(cue?cue.tx:mine?.[0]??watch?.x)-p.x-dx-tx;
+      const gz=(cue?cue.ty:mine?.[1]??watch?.y)-p.y-dz-tz;
       // The hips absorb the turn after the gaze commits. Keep the path
       // continuous when a new order replaces the original mid-pivot.
       const old=row.bearings[n.index];
@@ -3540,10 +3631,11 @@ const Platoon=(()=>{
       }else if(dt>0){
         const urgent=focus&&age<.16&&!ready;
         const redirect=!track||Math.abs(arc(wanted-track.to))>.16;
+        if(redirect&&amount<=.115)row.arcs[n.index]=track=null;
         if(amount>.115&&redirect){
           const weight=n.tank?1.22:n.model.locomotion==='beast'?.94:1;
           const length=(.105+.176*Math.sqrt(amount/Math.PI))*weight/(1+n.pace*.54);
-          const start=cue?cue.at:started?u.stepAt:time;
+          const start=cue?cue.at:started&&!watch?u.stepAt:time;
           // Existing contacts shorten the transfer. A stride may already
           // be part-way through on the first paint after a delayed packet.
           const marked=Number.isFinite(start)&&start<=time&&time-start<.15;
