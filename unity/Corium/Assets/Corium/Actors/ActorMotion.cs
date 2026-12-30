@@ -24,9 +24,12 @@ namespace Corium.V2
             v.props.SetFloat(BraidId,seam);
         }
 
-        void PoseElite(View v,Combatant u,float t,float bodyTime,bool planning,bool reduced)
+        void PoseElite(View v,Combatant u,float t,float bodyTime,bool planning,bool reduced,StagePose arrival)
         {
             string clip=u.motion;
+            // The command clock already played the arrival. The simulation
+            // resetting entryAt on "ready" must not queue a second drop.
+            if(arrival!=null && clip=="deploy")clip="idle";
             float age=t-u.motionAt;
             float receipt=EliteRig.HitSpan(u.impactResult);
             bool struck=Recent(t,u.hitAt,receipt);
@@ -54,6 +57,13 @@ namespace Corium.V2
                 else if (string.IsNullOrEmpty(clip)||clip=="idle"||clip=="hit")
                     clip=u.moving&&!planning?"walk":!planning&&u.mode=="guard"?"guard":"idle";
             }
+            // The field clock advances through command while the combat
+            // clock is held. Never borrow a combatant from a live action.
+            bool landing=arrival!=null && arrival.ingress>0 && !reduced &&
+                (clip=="idle" || clip=="guard") && !u.forced && !u.moving;
+            if(landing){clip="deploy";age=.70f*Mathf.Clamp01(arrival.ingress);}
+            PresentCraft(v,landing?arrival:null);
+            bool airborne=landing && (arrival.lift>.012f || arrival.scale<.96f);
             bool gone=clip=="retreat" || clip=="death";
             int mark=v.selected ? 2 : u.side;
             if (mark!=v.lastMark)
@@ -68,12 +78,12 @@ namespace Corium.V2
                 }
                 v.lastMark=mark;
             }
-            v.ring.gameObject.SetActive(!gone&&gallery==null);
-            float rise=clip=="deploy" ? .53f*(1f-Smooth(age/.58f)) :
+            v.ring.gameObject.SetActive(!gone&&!airborne&&gallery==null);
+            float rise=clip=="deploy"&&!landing ? .53f*(1f-Smooth(age/.58f)) :
                 clip=="retreat" ? .86f*Smooth(age/.94f) : 0;
             v.pose.localPosition=Vector3.up*rise;
             v.pose.localRotation=Quaternion.identity;
-            v.contact.gameObject.SetActive(!gone && rise<.1f);
+            v.contact.gameObject.SetActive(!gone && !airborne && rise<.1f);
             float shrink=clip=="death"?Smooth((age-.87f)/.33f):clip=="retreat"?Smooth((age-.52f)/.48f):0;
             v.pose.localScale=Vector3.one*Mathf.Max(.001f,1-shrink);
             float flashSpan=u.impactResult=="predicted"?.375f:u.impactResult=="intercept"?.143f:

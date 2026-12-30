@@ -238,6 +238,9 @@ namespace Corium.V2
                 mat.SetVector("_Center",mesh.bounds.center);
                 int gait=v.gait=="hover"?2:v.gait=="beast"?1:v.gait=="wheel"||v.gait=="track"?3:0;
                 mat.SetFloat("_Gait",gait);
+                // Only finished crew GLBs carry a baked visibility, crease
+                // and foot channel. Source GLBs still work in the Editor.
+                mat.SetFloat("_CrewSurface",mesh.HasVertexAttribute(VertexAttribute.Color)?1f:0f);
                 mat.SetVector("_Fitted",new Vector4(v.width,v.height,v.depth,v.tier-1));
                 mat.SetVector("_Style",new Vector4(v.faction=="astra"?1:0,v.faction=="monarch"?1:0,
                     v.faction=="black_comet"?1:0,v.faction=="union"?1:0));

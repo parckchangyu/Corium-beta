@@ -4,7 +4,7 @@ namespace Corium.V2
 {
     public sealed partial class Battlefield
     {
-        static readonly int[] Stone = {0x846f55,0xa04d35,0x754636,0x423953};
+        static readonly int[] Stone = {0x817762,0xa45435,0x694636,0x4a4056};
         static readonly int[] Leaves = {0xb5ab55,0xe39449,0x559d61,0xff7838};
         static readonly int[] Ember = {0x66eeff,0x63edff,0xfb72cd,0xff8529};
         static Color Ink(int hex) => new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
@@ -119,20 +119,63 @@ namespace Corium.V2
                 }
             }
 
+            // Each crystal grows from a darker socket, through a six-sided
+            // waist into a chipped bevel. The glint shares the cut edges:
+            // no coplanar triangles or animation of the deposit transform.
+            void Crystal(Vector3 root,float radius,float height,float bearing,float lean,int tone)
+            {
+                var axis=Wheel(bearing,lean*height)+Vector3.up*height;
+                var peak=root+axis;
+                float offset=Range(-.45f,.45f);
+                var pigment=Ink(tone);
+                for(int i=0;i<6;i++)
+                {
+                    float a=offset+i*1.04719755f;
+                    var u=Wheel(a,radius);
+                    var v=Wheel(a+1.04719755f,radius);
+                    float facet=.5f+.5f*Mathf.Cos(a+1.28f);
+                    var dark=Color.Lerp(Ink(0x412975),pigment,.28f+.47f*facet);
+                    var light=Color.Lerp(pigment,Ink(0xffefff),.16f+.58f*facet*facet);
+                    var lo=root+u*.64f;
+                    var to=root+v*.64f;
+                    var x=root+u+axis*.28f;
+                    var y=root+v+axis*.28f;
+                    var l=root+u*.84f+axis*(.72f+.058f*Mathf.Sin(a));
+                    var r=root+v*.84f+axis*(.72f+.058f*Mathf.Sin(a+1.04719755f));
+                    var lx=Vector3.Lerp(l,r,.133f);
+                    var cap=Vector3.Lerp(l,peak,.23f);
+                    var lip=Vector3.Lerp(r,peak,.23f);
+                    Plain(lo,to,y,x,Value(dark,.74f),.055f);
+                    mesh.Face(x,y,r,dark,.19f);
+                    mesh.Face(x,r,lx,Color.Lerp(dark,pigment,.4f),.22f);
+                    mesh.Face(x,lx,l,light,.28f);
+                    Plain(l,r,lip,cap,light,.22f);
+                    mesh.Face(cap,lip,peak,Color.Lerp(light,pigment,.41f),.19f+.2f*facet);
+                }
+            }
+
             public void Ore(bool rich)
             {
-                var h=rich?.78f:.48f;
-                Column(Vector3.zero,rich?.399f:.294f,.18f,0x433152,7);
-                for(int i=0;i<10;i++)
+                float h=rich?.84f:.57f;
+                float width=rich?.392f:.301f;
+                Column(Vector3.zero,width,.172f,0x332947,9);
+                Column(Vector3.up*.078f,width*.78f,.092f,0x8c53bc,8);
+                float spin=Range(0,6.28f);
+                Crystal(Vector3.up*.064f,width*.366f,h,spin,.069f,0xae67fa);
+                for(int i=0;i<6;i++)
                 {
-                    var at=Wheel(2.4f*i,Range(.25f,.364f)*(rich?1:.8f));
-                    Column(at,Range(.046f,.113f),Range(.08f,.185f),i%3==0?0x825ab9:0x463954,5);
+                    float a=spin+i*1.04719755f;
+                    float tall=(i%2==0?.68f:.41f)*Range(.85f,1.14f);
+                    var at=Wheel(a,width*Range(.46f,.63f));
+                    Crystal(at+Vector3.up*.077f,width*Range(.19f,.275f),h*tall,a,.17f,
+                        i%2==0?0x9550ed:0xcc7afb);
                 }
-                Column(Vector3.zero,h*.168f,h,0xad60fa,6,true);
-                for(int i=0;i<(rich?7:4);i++)
+                for(int i=0;i<11;i++)
                 {
-                    var p=Wheel(i*2.4f,h*Range(.22f,.37f));
-                    Column(p,h*Range(.093f,.143f),h*Range(.45f,.85f),i%2==0?0x9650fe:0xce81ff,5,true);
+                    float a=spin+2.4f*i;
+                    var at=Wheel(a,width*Range(.77f,.968f));
+                    Column(at,width*Range(.143f,.306f),Range(.082f,.179f),i%4==0?0x62518b:0x403954,5);
+                    if(i%3==0)Crystal(at+Vector3.up*.049f,.041f,.16f,a,.18f,0xc184fa);
                 }
             }
 
@@ -146,6 +189,8 @@ namespace Corium.V2
                     for(int i=0;i<6;i++)
                         Column(Wheel(i*1.047f,.22f),.104f,Range(.15f,.34f),tint,5);
                     Tuft(new Vector3(0,.435f,0),.17f,0x88b958,9);
+                    Tuft(new Vector3(.15f,.22f,-.08f),.143f,0x43864f,8);
+                    Tuft(new Vector3(-.19f,.235f,.065f),.083f,0xf3a8dd,6,true);
                 }
                 else
                 {
@@ -154,7 +199,17 @@ namespace Corium.V2
                     for(int i=0;i<4;i++)
                         Column(Wheel(i*1.6f,.213f),Range(.109f,.184f),Range(.18f,basalt?.5f:.36f),tint,6);
                     if(basalt)Column(new Vector3(.155f,.04f,.23f),.058f,.16f,Ember[3],5,true);
-                    else Tuft(new Vector3(.12f,0,.265f),.11f,Leaves[id],7);
+                    else if(id==1)
+                    {
+                        Column(new Vector3(-.185f,.08f,.14f),.175f,.32f,0xc57643,6);
+                        Column(new Vector3(-.168f,.23f,.20f),.068f,.21f,0x45a7a2,5,true);
+                    }
+                    else
+                    {
+                        Column(new Vector3(.069f,.284f,.025f),.157f,.182f,0x9d985a,7);
+                        Tuft(new Vector3(.12f,0,.265f),.128f,Leaves[id],7);
+                        Tuft(new Vector3(.16f,.085f,-.24f),.087f,0x578848,6);
+                    }
                 }
                 for(int i=0;i<5;i++)Column(Wheel(i*1.256f,.346f),Range(.03f,.084f),Range(.05f,.109f),tint,4);
             }
@@ -230,19 +285,26 @@ namespace Corium.V2
                         scenery.Column(site+Wheel(k*2.4f,.22f),.126f,scenery.Range(.26f,.67f),Ember[region],5,true);
                 }
             }
-            for(int j=0;j<(region==2?215:93);j++)
+            // Foliage settles in pockets at the cracked junctions of the
+            // outer tiles. Leave centres, traversable lanes and sites clear.
+            for(int j=0;j<(region==2?43:29);j++)
             {
-                if(region==0 && (j&1)!=0)continue;
-                float x=scenery.Range(.055f,8.94f),y=scenery.Range(.055f,8.94f);
-                // Keep the ground under unit bases clear of grass and stones.
-                float dx=x-Mathf.RoundToInt(x),dy=y-Mathf.RoundToInt(y);
-                if(dx*dx+dy*dy<.082f)continue;
-                int i=Mathf.RoundToInt(x)+Size*Mathf.RoundToInt(y);
-                if(marks[i].r>0 || marks[i].g>0 || marks[i].b>0)continue;
-                float t=scenery.Range(.04f,region==2?.183f:.113f);
-                var p=Point(x,y);
-                if(region==2 || region==0)scenery.Tuft(p,t,Leaves[region],6);
-                else scenery.Column(p,t*.48f,t*.6f,Stone[region],5);
+                int k=j%4;
+                float along=Mathf.Floor(scenery.Range(0,8.99f))+.5f;
+                float across=(j%5==0?1.5f:.5f);
+                if(k>=2)across=9f-across;
+                int blades=region==2?3:2;
+                for(int blade=0;blade<blades;blade++)
+                {
+                    float x=((k&1)==0?along:across)+scenery.Range(-.18f,.18f);
+                    float y=((k&1)==0?across:along)+scenery.Range(-.13f,.13f);
+                    int i=Mathf.RoundToInt(x)+Size*Mathf.RoundToInt(y);
+                    if(marks[i].r>0 || marks[i].g>0 || marks[i].b>0)continue;
+                    float t=scenery.Range(.044f,region==2?.131f:.088f);
+                    var p=Point(x,y);
+                    if(region==2 || region==0)scenery.Tuft(p,t,blade==0?Leaves[region]:0x698557,5);
+                    else scenery.Column(p,t*.52f,t*.43f,Stone[region],5);
+                }
             }
             Draw("Vegetation and district outcrops",scenery.mesh.Mesh("District margins"),detail,land);
         }

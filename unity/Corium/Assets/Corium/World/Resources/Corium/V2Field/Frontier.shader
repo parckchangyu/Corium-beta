@@ -218,11 +218,13 @@ Shader "CORIUM/V2/DistrictFrontier"
                 float band=smoothstep(.81,1.38,d+.057*tide);
                 float stratum=smoothstep(.84,.993,split);
                 stone+=float3(.054,.043,.032)*stratum*rock;
-                stone*=1.-.27*smoothstep(.46,1.15,d);
+                float ledge=smoothstep(.36,.93,rock+.14*split+.08*pores);
+                stone*=.91+.18*ledge-.28*smoothstep(.46,1.15,d);
+                stone+=float3(.052,.063,.082)*(1.-ledge)*smoothstep(.42,1.13,d);
                 if(_District<.5){
                   float breaker=smoothstep(.7,1.,.65*tide+.55*rock);
                   stone+=float3(.014,.31,.34)*band*(.38+.83*tide);
-                  stone+=float3(.49,.68,.64)*breaker*band*band;
+                  stone+=float3(.38,.52,.5)*breaker*band*band;
                   float kelp=smoothstep(.53,.84,rock+.18*sin(8.43*w)-d*.37);
                   stone=lerp(stone,float3(.191,.323,.18)*(.51+.72*rock),.53*kelp);
                   float spray=1.-smoothstep(.014,.087,abs(d-.982-.09*tide-.078*rock));
@@ -300,6 +302,15 @@ Shader "CORIUM/V2/DistrictFrontier"
                 float age=frac(_RimSeconds*.54+kind);
                 opacity=sin(age*3.141593);
                 c*=1.32-.53*age;
+              }else if(kind>5.35){
+                // Eroded limestone, iron seams, moss and columnar basalt.
+                float2 uv=world.xz*float2(.71,.65)+world.y*float2(.31,.92);
+                float weather=sqrt(tex2D(_Mineral,uv).r);
+                float3 edgeN=cross(ddx(world),ddy(world));
+                edgeN*=rsqrt(max(1.e-14,dot(edgeN,edgeN)));
+                float crown=abs(edgeN.y);
+                c*=.64+.51*weather+n+.14*crown+.043*seam;
+                c+=float3(.043,.055,.056)*(1.-crown);
               }else if(kind>4.5){
                 // Stationary joinery, metal and ore. Only the exposed top
                 // edges catch light, never animate the opacity of a beam.
@@ -316,6 +327,7 @@ Shader "CORIUM/V2/DistrictFrontier"
                 c+=spark*spark*float3(.18,.104,.043);
               }
               float foot=smoothstep(-.32,.12,world.y+.036*seam);
+              if(kind>3.5&&kind<4.5&&world.y<-.15)foot=max(foot,.54);
               float air=smoothstep(6.6,10.2,max(abs(world.x),abs(world.z)));
               // Colour reflected by surf, ferric dust, moss or lava, strongest on
               // the exposed underside and kept off the playable ground.

@@ -52,29 +52,38 @@ export function shoreworks(mesh,stage,low) {
     post(x,z,y+.23,y+.33,.152,.042,gold);
   }
   if(region===0){
-    // Breakwater of split cedar. A tidal gauge and a pennant signal a
-    // second working berth, with rope stretched between copper bollards.
-    for(const z of [-.47,.47]){
-      plank(-.02,.025,z,1.08,.078,.18,0x633726);
-      for(const x of [-.62,.83]){
-        post(x,z,-.52,.30,.102,.078,0x815138);
-        post(x,z,.25,.32,.095,.098,gold);
+    // No alternate artificial berth. A pair of wind-swept date palms
+    // crowns the limestone shelf on the opposite reach of the lighthouse.
+    const palm=(x,z,scale,phase)=>{
+      let trunk=[x,-.31,z];
+      const count=low?4:8;
+      for(let i=1;i<=count;i++){
+        const f=i/count;
+        const next=[x+scale*(.23*f*f-.08*f),-.31+scale*1.62*f,z+scale*.2*f*f];
+        shaft(trunk,next,(.095-.043*f)*scale,(.104-.048*f)*scale,
+          i%3===1?0x725342:0x9a6c43,5,5);
+        trunk=next;
       }
-      const n=low?4:8;
-      for(let i=0;i<n;i++){
-        const p=t=>[-.62+1.45*t,.273-.148*sin(t*PI),z];
-        shaft(p(i/n),p((i+1)/n),.023,.023,0xf7c887,3);
+      const n=low?6:9,m=low?3:5;
+      for(let j=0;j<n;j++){
+        const t=j*2.39996+phase,l=scale*(.83+.15*sin(4.13*t)),drop=.73+.33*sin(j*2.26);
+        const at=(u,w)=>{
+          const spread=l*u;
+          return add(trunk,[cos(t)*spread-w*sin(t),l*(1.13*u-1.24*drop*u*u)-Math.abs(w)*.6,sin(t)*spread+w*cos(t)]);
+        };
+        for(let i=0;i<m;i++){
+          const a=i/m,b=(i+1)/m,c=(a+b)*.5;
+          for(const sign of [-1,1]){
+            const hr=at(a,0),tip=at(b,0),fringe=at(c,sign*l*(.049+.12*sin(c*PI)));
+            const color=(j%3===0?0x57ad63:j%3===1?0x9ec860:0x2a8e64);
+            tri(hr,fringe,tip,color,sign<0?.85:1.04,1,[.72+.28*a,1.17,.88+.18*b]);
+            if(!low && i>0)tri(hr,at(a-.06,sign*.08*l),fringe,color,.91,1,[.77,1.2,.97]);
+          }
+        }
       }
-    }
-    for(let i=0;i<11;i++)plank(i*.188-.973,.097+sin(i*5.8)*.009,0,.089,.63+.035*sin(i+op),.081,
-      [0xcb8d50,0xb6733f,0xe2ab67,0x956546][(i+op)%4]);
-    const mast=.68,high=1.03+.09*(op%3);
-    post(mast,-.13,.097,high+.08,.047,.026,0x553431,5);
-    for(let i=0;i<3;i++)post(mast,-.13,.23+i*.21,.34+i*.21,.052,.052,0xffe3b8,5);
-    const a=[mast,high,-.13],b=[mast,high-.335,-.13],c=[mast+.34,high-.19,-.28];
-    tri(a,b,c,0x178498,1,1);tri(a,c,[mast+.69,high-.165,-.33],0xffbd62,1,1);
-    if(!low)for(let i=0;i<3;i++)plank(-.36+.27*i,.32,-.24,.123,.125,.22,[0x934032,0xd4964c,0x266877][i]);
-    lamp(.83,.32,.47,0xffd268);
+    };
+    palm(-.08,.13,.92,op*.35);
+    palm(.58,-.35,.65,op*.89);
   }else if(region===1){
     // Suspended red-iron trestle, loaded tram and diagonal cable bracing.
     for(const s of [-1,1]){

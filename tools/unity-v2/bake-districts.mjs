@@ -1,3 +1,4 @@
+import {shoals} from './shoals.mjs';
 import {shoreworks} from './shoreworks.mjs';
 // Unity import step. The sculptors work only on numeric arrays. No WebGL
 // renderer, browser or game state participates in a bake or in the player.
@@ -18,6 +19,7 @@ const art=geometry();
 export function sculpt(stage,low){
   if(!Number.isInteger(stage)||stage<1||stage>20)throw RangeError('District index');
   const mesh=art.escarpment(stage,low,art.sculpt(stage,low),art.outflows);
+  shoals(mesh,stage,low);
   shoreworks(mesh,stage,low);
   // Sixty-four small catch lights run on the same native clock and
   // use billboard UVs. The fragment shader masks ships and orders.

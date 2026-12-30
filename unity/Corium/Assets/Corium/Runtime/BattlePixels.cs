@@ -14,10 +14,7 @@ namespace Corium.V2
         }
         void OnRenderImage(RenderTexture src,RenderTexture dst){
             if(!finish){Graphics.Blit(src,dst);return;}
-            // Never make a miniature smaller than ~17 body pixels on a phone.
-            // Work in whole source pixels so all taps stay on the same grid.
-            int step=Mathf.Clamp(Mathf.FloorToInt(src.height/460f),1,4);
-            finish.SetFloat("_Pitch",step);
+            // Process the original sample centres even on high-DPI screens.
             Graphics.Blit(src,dst,finish);
         }
         void OnDestroy(){if(finish)Destroy(finish);}

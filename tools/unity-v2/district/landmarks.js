@@ -100,31 +100,7 @@
         motion.push(k);
       }
     }
-    function pier(){
-      frame([-4.58,.10,6.18]);
-      const along=[H,0,H],across=[-H,0,H];
-      const pt=(s,y,z)=>[H*(s-z),y,H*(s+z)];
-      for(const side of [-1,1]){
-        box(pt(0,-.03,.24*side),2.44,.13,.09,0x563330,0,along,Y,across);
-        for(let j=-1;j<=1;j++){
-          const p=pt(j,.20,.30*side);
-          beam(add(p,Y,-.53),p,.065,0x91492c);
-          beam(add(p,Y,-.06),add(p,Y,-.013),.074,0xffce81);
-          if(j<1)beam(add(p,Y,-.04),pt(j+.5,.07,.30*side),.012,0xcd924c);
-          if(j>-1)beam(add(p,Y,-.04),pt(j-.5,.07,.30*side),.012,0xcd924c);
-        }
-      }
-      for(let j=0;j<14;j++)box(pt((j-6.5)*.168,.05,0),.155,.068,.69+.05*sin(j*5),
-        [0xd48e57,0xbc7041,0xe19956,0xbf8654][j%4],0,along,Y,across);
-      for(const a of [-.32,.71]){
-        const p=pt(a,.222,.024);
-        box(p,.27,.27,.25,0xa35532,0,along,Y,across);
-        for(const edge of [-1,1])box(add(p,along,edge*.098),.033,.278,.258,0x493437,0,along,Y,across);
-        beam(pt(a-.12,.108,.154),pt(a+.12,.335,.154),.025,0xedb574);
-      }
-    }
     function lighthouse(){
-      pier();
       frame([-6.32,0,4.69],.98+v*.012);
       const cream=0xffe1ab,sea=0x117276,roof=0x328c87;
       // Footing, lime render, rain ledges and the verdigris lantern room.

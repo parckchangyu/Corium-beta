@@ -59,6 +59,7 @@ namespace Corium.V2
             public Renderer burstRenderer;
             public float deathAt = -100, hitAt = -100, lastHP = -1;
             public Transform root, pose, fit, center, flag, ring, cargo, burst, contact;
+            public Transform port, starboard;
             public Renderer[] renderers;
             public readonly List<Renderer> shells = new List<Renderer>();
             public int lastMark = -1;
@@ -154,7 +155,7 @@ namespace Corium.V2
                     Mathf.Abs(u.tx-u.x)+Mathf.Abs(u.ty-u.y)>.01f)
                     heading=Mathf.Atan2(u.tx-u.x,u.ty-u.y)*Mathf.Rad2Deg;
                 Face(v,point,heading,t,u.attackAt);
-                PoseElite(v,u,t,bodyTime,planning,reduced);
+                PoseElite(v,u,t,bodyTime,planning,reduced,ArrivalPose(frame.camera,u));
             }
             foreach (var u in units)
             {
@@ -183,6 +184,7 @@ namespace Corium.V2
                     }
                     cell=v.memberPoint;
                     float heading=u.moving?v.route:u.heading;
+                    float watchDt=0;
                     if(dead&&v.hasFacing)heading=180-v.yaw;
                     else if(Recent(t,m.attackAt,u.moving?.34f:1.22f)||u.mode=="mining"){
                         if(Mathf.Abs(m.tx-cell.x)+Mathf.Abs(m.ty-cell.y)>.01f)
@@ -190,9 +192,28 @@ namespace Corium.V2
                     }else if(!reduced&&u.mode!="combat"&&tier<3){
                         float edge=spots[m.index].x-spots[m.index].y;
                         if(Mathf.Abs(edge)>.01f)heading+=Mathf.Sign(edge)*(9+3*Noise(v.seed,13))*(1-.82f*Smooth(v.walkBlend));
+                        // An idle detachment watches the flank it disembarked
+                        // on. Use the actual berth, never the camera or a
+                        // queued order. No offset remains on the walk target.
+                        if(planning&&!dead&&!u.moving&&!u.forced&&u.motion=="idle"&&
+                           (u.mode=="to"||u.mode=="idle")&&u.carry<=0&&
+                           Mathf.Abs(u.tx-u.x)+Mathf.Abs(u.ty-u.y)<.01f&&
+                           frame.houses!=null&&u.side>=0&&u.side<frame.houses.Length){
+                            var berth=frame.houses[u.side];
+                            if(berth!=null&&berth.hp>0){
+                                float dx=cell.x-berth.x,dy=cell.y-berth.y;
+                                float range=dx*dx+dy*dy;
+                                if(range>.36f&&range<6.25f){
+                                    float outward=Mathf.Atan2(dx,dy)*Mathf.Rad2Deg;
+                                    float arc=32f+14f*Noise(v.seed,27);
+                                    heading=u.heading+Mathf.Clamp(Mathf.DeltaAngle(u.heading,outward),-arc,arc);
+                                    watchDt=commandDt*.28f;
+                                }
+                            }
+                        }
                     }
                     var point=field.Point(cell.x,cell.y);
-                    Face(v,point,heading,t,m.attackAt);
+                    Face(v,point,heading,t,m.attackAt,watchDt);
                     float dim = focus ? 1f-Smooth((point-focusPoint).magnitude/1.68f) : 0f;
                     PoseMember(v,u,m,t,dim,bodyTime,frame);
                 }
@@ -352,7 +373,7 @@ namespace Corium.V2
             v.lastCell=cell;
         }
 
-        static void Face(View v,Vector3 point,float boardHeading,float t,float attackAt)
+        static void Face(View v,Vector3 point,float boardHeading,float t,float attackAt,float watchDt=0)
         {
             // Simulation +Y runs towards Unity -Z. A confirmed strike must
             // already be facing its target, even on the first rendered frame.
@@ -366,7 +387,8 @@ namespace Corium.V2
                 float turn=v.gait=="wheel"||v.gait=="track"?10:v.faction=="union"?22:17;
                 // The squad no longer executes identical synchronized pivots.
                 if(v.id.kind==Kind.Member)turn*=v.rate*(1.1f-.54f*v.delay);
-                v.yaw=Mathf.LerpAngle(v.yaw,target,1-Mathf.Exp(-(t-v.lastTime)*turn));
+                float dt=Mathf.Max(t-v.lastTime,watchDt);
+                v.yaw=Mathf.LerpAngle(v.yaw,target,1-Mathf.Exp(-dt*turn));
             }
             if (fresh) v.strikes++;
             v.hasFacing=true; v.lastAttack=attackAt; v.lastTime=t;

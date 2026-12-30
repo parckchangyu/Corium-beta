@@ -24,6 +24,9 @@ namespace Corium.V2 {
   public int side,serial,member;
   public string id;
   public float x,y,lift,yaw,scale,pitch,roll,twist,dx,dy,dz;
+  // Zero keeps legacy stage playback. Positive is the sampled rig fraction,
+  // negative means this deployment has already settled on the board.
+  public float ingress,shellRelease;
  }
  [Serializable] public class StageView {
   public float turn,x,y,width,height,air;

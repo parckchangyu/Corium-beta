@@ -8,6 +8,7 @@ Shader "Corium/ActorTroop"
         _Size ("Mesh dimensions", Vector) = (1,1,1,1)
         _Fitted ("World dimensions and rank", Vector) = (1,1,1,0)
         _Gait ("Locomotion", Float) = 0
+        _CrewSurface ("Baked crew material and support", Float) = 0
         _Style ("Organic, geared, improvised, military", Vector) = (0,0,0,0)
         _Travel ("Foot lift, lag, drive, recovery", Vector) = (0,0,0,0)
         _Step ("Stride, breath, look, load", Vector) = (0,0,0,0)
@@ -26,7 +27,7 @@ Shader "Corium/ActorTroop"
         float4 _MainTex_ST, _Center, _Size, _Fitted, _MainTex_TexelSize;
         half4 _CoriumDistrictLight;
         half4 _Color, _Step, _Action, _Duty, _Style, _Travel;
-        half _Dim, _Gait;
+        half _Dim, _Gait, _CrewSurface;
         #ifdef CORIUM_EXHIBIT
         half4 _Inlay;
         half _Braid;
@@ -62,7 +63,7 @@ Shader "Corium/ActorTroop"
 
         // Bone envelopes are in normalized model space. The color pass and
         // the caster always use the same gait and exactly the same clock.
-        float3 poseVertex(float3 p)
+        float3 poseVertex(float3 p,float supportChannel)
         {
             if (_Gait<-.5) return p; // GLB skeleton or carrier
             float3 q=normalizedPoint(p);
@@ -82,8 +83,8 @@ Shader "Corium/ActorTroop"
             {
                 // The axle and lower chassis remain rigid. Recoil travels
                 // down the slide, and the upper boom pivots around its pin.
-                float tower=smoothstep(.39,.68,y);
-                float boom=smoothstep(.48,.74,y)*smoothstep(-.12,.24,z);
+                float tower=smoothstep(.50,.77,y);
+                float boom=smoothstep(.52,.78,y)*smoothstep(-.12,.24,z);
                 float slew=look*.33+hand*(.063*fire+.066*scrap*returning);
                 float pivot=geared*(.212*fire-.15*returning)+.054*aim-.21*work-.11*weld;
                 d.x=tower*z*slew;
@@ -148,63 +149,170 @@ Shader "Corium/ActorTroop"
                 float mass=(1+.13*_Fitted.w)*(1+.1*_Step.w);
                 float lengthLimit=min(.103*sqrt(max(.01,mass)),.244*_Fitted.x);
                 float reach=clamp(lengthLimit/max(.001,_Fitted.z),.075,.34);
-                float flight=saturate(_Travel.x*s);
+                // A drill can extend all the way to the ground. A graph
+                // mask pins the whole sole and leaves the hanging tool out
+                // of both foot envelopes. 128 is neutral in the byte stream.
+                float soleWeight=_CrewSurface*(1-smoothstep(.067,.25,y));
+                float side=lerp(s,clamp((supportChannel*255-128)/127,-1,1),soleWeight);
+                float swingStep=side*_Step.x;
+                float flight=saturate(_Travel.x*side);
                 float lift=flight*flight*(2-flight);
-                float support=(1-.54*geared)*(1-smoothstep(.032,.487,y));
-                d.z+=support*reach*(stride+.14*smoothstep(.062,.23,y)*lift);
-                d.y+=support*(.058*lift*clamp(.95-.42*z,.8,1.1)+.006*stride*stride*smoothstep(.01,.1,y));
+                float ankle=smoothstep(.095,.24,y);
+                float support=(1-.54*geared)*(1-smoothstep(.095,.49,y));
+                d.z+=support*reach*(swingStep+.18*ankle*lift);
+                d.y+=support*(.057*lift+.006*swingStep*swingStep*ankle);
             }
             return p+_Size.xyz*d;
         }
 
-        struct Input { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float height : TEXCOORD1; half3 normal : TEXCOORD2; };
-        Input poseColor(appdata_base v)
+        struct Input {
+            float4 pos : SV_POSITION;
+            float2 uv : TEXCOORD0;
+            float height : TEXCOORD1;
+            half3 normal : TEXCOORD2;
+            half3 surface : TEXCOORD3;
+            half3 localPanel : TEXCOORD4;
+        };
+        Input poseColor(appdata_full v)
         {
             Input o;
             float3 q=normalizedPoint(v.vertex.xyz);
-            o.pos=UnityObjectToClipPos(float4(poseVertex(v.vertex.xyz),1));
+            o.pos=UnityObjectToClipPos(float4(poseVertex(v.vertex.xyz,v.color.a),1));
             o.normal=UnityObjectToWorldNormal(v.normal);
             o.uv=TRANSFORM_TEX(v.texcoord,_MainTex);
             o.height=q.y;
+            o.surface=lerp(half3(1,0,0),v.color.rgb,_CrewSurface);
+            o.localPanel=half3(q.x,q.z,-v.normal.z);
             return o;
         }
 
-        // The GLB already carries its insignia. Keep the painted markings
-        // and tint only existing pigments, never project over a face or gun.
-        half3 enamel(half3 c,half y)
+        // The original glTF carries the front insignia. On the reverse, finish
+        // the existing pack, shell or plate with a recessed fastening. The
+        // mask lives in rest space so it follows the moving vertices exactly.
+        // It fades before it can break into multiple subpixel streaks.
+        half3 dorsal(half3 cloth,Input i)
         {
-            half blue=smoothstep(.02,.1,c.b-c.r);
-            half green=smoothstep(.009,.115,c.g-c.r);
-            half red=smoothstep(.071,.24,c.r-c.g);
-            half purple=smoothstep(.04,.156,c.b-c.g)*smoothstep(.023,.12,c.r-c.g);
-            half gold=smoothstep(.075,.30,c.r-c.b)*smoothstep(.032,.165,c.g-c.b);
-            half luma=dot(c,half3(.25,.63,.12));
-            half3 rgb=lerp(luma.xxx,c,1.19);
-            rgb+=_Style.w*(half3(-.028,.074,.172)*blue+half3(.02,.51,.75)*blue*green*.59);
-            rgb+=_Style.z*red*half3(.179,-.013,-.027);
-            rgb+=_Style.y*(half3(.051,.016,-.068)*gold+half3(.35,.09,.60)*purple);
-            rgb+=_Style.x*green*half3(-.068,.102,.089);
-            rgb*=.79+.21*smoothstep(.01,.23,y);
-            return max(half3(.012,.019,.028),rgb);
+            float x=i.localPanel.x,ax=abs(x),y=i.height;
+            float plane=smoothstep(.055,.51,i.localPanel.z);
+            float back=plane*(1-smoothstep(.016,.18,i.localPanel.y));
+            back*=1-smoothstep(.17,.34,ax);
+            back*=smoothstep(.35,.54,y)*(1-smoothstep(.79,.90,y));
+            float lineY=dot(_Style,half4(.75-.74*ax,.68-1.9*ax*ax,.615+.58*x,.57+.48*ax));
+            float t=y-lineY;
+            float aa=max(.003,.56*fwidth(t));
+            float width=dot(_Style,half4(.029,.041,.041,.031));
+            float inset=1-smoothstep(width-aa,width+aa,abs(t));
+            float trim=1-smoothstep(width+.009-aa,width+.009+aa,abs(t));
+            float ridge=1-smoothstep(.007-aa,.007+aa,abs(t-width+.009));
+            float fine=1-smoothstep(.024,.084,aa);
+            half3 lining=_Style.x*half3(.10,.28,.15)+_Style.y*half3(.43,.23,.08)
+                        +_Style.z*half3(.29,.12,.065)+_Style.w*half3(.034,.13,.235);
+            half3 thread=_Style.x*half3(.43,1,.68)+_Style.y*half3(1,.83,.39)
+                        +_Style.z*half3(.98,.59,.26)+_Style.w*half3(.30,.9,1);
+            half3 detail=cloth*(1-.66*trim);
+            detail=lerp(detail,lining+.29*cloth,inset);
+            detail=lerp(detail,thread,.89*ridge*fine);
+            // The engraved clasp follows the same panel. Give the organic
+            // crest a tapered point, the brass housing a round bezel, the
+            // leather harness a buckle and the military plate clipped corners.
+            float2 uv=float2(x*.79,y-dot(_Style,half4(.68,.684,.615,.695)));
+            float2 box=abs(uv);
+            float radius=dot(_Style,half4(box.x*1.66+box.y*.73,length(uv),
+                max(box.x,box.y)*1.46,max(max(box.x,box.y),(box.x+box.y)*.67)));
+            float blur=max(.004,.51*fwidth(radius));
+            float caseMask=1-smoothstep(.078-blur,.078+blur,radius);
+            float border=1-smoothstep(.065-blur,.065+blur,radius);
+            float socket=1-smoothstep(.048-blur,.048+blur,radius);
+            float core=1-smoothstep(.030-blur,.030+blur,radius);
+            half3 lens=_Style.x*half3(.47,.97,.58)+_Style.y*half3(.60,.28,.99)
+                    +_Style.z*half3(.67,.115,.069)+_Style.w*half3(.19,.76,1);
+            detail=lerp(detail,.24*cloth,caseMask);
+            detail=lerp(detail,thread*(.51+uv.y*2.6)+.14*cloth,border);
+            detail=lerp(detail,.39*lining,socket);
+            detail=lerp(detail,lens*(.9+uv.y*3.1),core);
+            return lerp(cloth,detail,back*(.44+.56*fine));
+        }
+
+        half3 crewPaint(half3 c,Input i,float3 n)
+        {
+            // Separate pigments from bare metal without boosting isolated
+            // blue, red or gold JPEG flecks along tiny UV island boundaries.
+            half lum=dot(c,half3(.235,.648,.117));
+            half blue=smoothstep(.039,.152,c.b-c.r);
+            half green=smoothstep(.024,.144,c.g-c.r);
+            half red=smoothstep(.093,.255,c.r-c.g);
+            half gold=smoothstep(.108,.345,c.r-c.b)*smoothstep(.046,.197,c.g-c.b);
+            half purple=smoothstep(.075,.205,c.b-c.g)*smoothstep(.015,.095,c.r-c.g);
+            half3 base=lerp(half3(lum,lum,lum),c,1.16);
+            base+=_Style.w*blue*half3(-.022,.098,.204);
+            base+=_Style.x*green*half3(-.046,.128,.067);
+            base+=_Style.z*red*half3(.15,-.022,-.031);
+            base+=_Style.y*(gold*half3(.088,.018,-.054)+purple*half3(.18,.06,.34));
+            base=max(half3(.021,.028,.037),base);
+            base=dorsal(base,i);
+            half visibility=i.surface.r;
+            half bevel=i.surface.g;
+            half recess=i.surface.b;
+            half metal=1-.63*_Style.x-.36*_Style.z;
+            float3 eye=UNITY_MATRIX_V[2].xyz;
+            float3 sun=float3(-.43,.805,-.407);
+            float3 h=eye+sun;
+            h*=rsqrt(max(.00001,dot(h,h)));
+            half facing=saturate(abs(dot(n,eye)));
+            half key=smoothstep(-.42,.91,dot(n,sun));
+            half sky=smoothstep(-.37,.91,n.y);
+            half rim=1-smoothstep(.04,.53,facing);
+            half relief=smoothstep(.68,.985,dot(n,h));
+            half glint=relief*relief;
+            half3 district=_CoriumDistrictLight.rgb;
+            half3 daylight=half3(1,.942,.815);
+            half3 light=half3(.55,.585,.685)+key*half3(.609,.537,.421)+.224*sky;
+            half3 coat=base*light;
+            // Ambient visibility and signed bend are baked across the welded
+            // one-ring. Concave sockets stay dark even on a sun-facing normal.
+            half ambient=lerp(.47,1.03,visibility)*(1-.395*recess);
+            half wear=bevel*(.18+.82*key)*(.48+.52*metal);
+            coat+=daylight*wear*.145;
+            coat+=daylight*(.045+.095*metal)*glint*(.33+.67*smoothstep(.081,.51,lum));
+            coat+=district*(.018+.047*sky)*(.43+.57*key);
+            coat*=ambient*(.84+.16*smoothstep(.015,.26,i.height));
+            coat*=1-.45*rim;
+            coat+=district*rim*(.029+.105*sky)*visibility;
+            coat*=1-.135*_Dim;
+            half peak=max(coat.r,max(coat.g,coat.b));
+            half hot=max(0,peak-.73);
+            coat*=1-hot*hot/max(.001,peak*(.225+hot));
+            #ifndef UNITY_COLORSPACE_GAMMA
+            coat=GammaToLinearSpace(saturate(coat));
+            #endif
+            return coat+_Action.y*half3(.34,.128,.036);
         }
 
         half3 paint(Input i)
         {
             bool troop=_Gait>-.5;
-            float2 limit=troop?2*abs(_MainTex_TexelSize.xy):float2(.0038,.0038);
-            float2 dx=clamp(ddx(i.uv)*(troop?.255:.22),-limit,limit);
-            float2 dy=clamp(ddy(i.uv)*(troop?.255:.22),-limit,limit);
+            float2 dx=ddx(i.uv),dy=ddy(i.uv);
             half3 albedo;
             if(troop)
             {
-                // Atlas-safe footprint at mobile scale. Coarse mip levels
-                // would blend unrelated UV islands across a moving seam.
-                albedo=tex2Dlod(_MainTex,float4(i.uv,0,0)).rgb*.32;
-                albedo+=.17*(tex2Dlod(_MainTex,float4(i.uv+dx,0,0)).rgb+tex2Dlod(_MainTex,float4(i.uv-dx,0,0)).rgb+
-                             tex2Dlod(_MainTex,float4(i.uv+dy,0,0)).rgb+tex2Dlod(_MainTex,float4(i.uv-dy,0,0)).rgb);
+                // Component-wise clamping can collapse both derivatives onto
+                // one diagonal during a turn. Keep all six samples distinct
+                // and within the narrow UV gutter at every camera distance.
+                float2 u=dx*_MainTex_TexelSize.zw,v=dy*_MainTex_TexelSize.zw;
+                float radius=clamp(.1768*sqrt(dot(u,u)+dot(v,v)),.42,1.68);
+                float2 pixel=radius*abs(_MainTex_TexelSize.xy);
+                float2 a=pixel*float2(1,0);
+                float2 b=pixel*float2(.5,.8660254);
+                float2 c=pixel*float2(-.5,.8660254);
+                albedo=tex2Dlod(_MainTex,float4(i.uv,0,0)).rgb*.28;
+                albedo+=.12*(tex2Dlod(_MainTex,float4(i.uv+a,0,0)).rgb+tex2Dlod(_MainTex,float4(i.uv-a,0,0)).rgb+
+                             tex2Dlod(_MainTex,float4(i.uv+b,0,0)).rgb+tex2Dlod(_MainTex,float4(i.uv-b,0,0)).rgb+
+                             tex2Dlod(_MainTex,float4(i.uv+c,0,0)).rgb+tex2Dlod(_MainTex,float4(i.uv-c,0,0)).rgb);
             }
             else
             {
+                dx=clamp(dx*.22,-.0038,.0038);
+                dy=clamp(dy*.22,-.0038,.0038);
                 albedo=.25*(tex2D(_MainTex,i.uv+dx).rgb+tex2D(_MainTex,i.uv-dx).rgb+
                             tex2D(_MainTex,i.uv+dy).rgb+tex2D(_MainTex,i.uv-dy).rgb);
             }
@@ -215,16 +323,16 @@ Shader "Corium/ActorTroop"
             #ifdef CORIUM_EXHIBIT
             albedo=uniformPaint(albedo,i.height);
             #endif
-            if(troop)albedo=enamel(albedo,i.height);
             // Opposing interpolated facets may cancel on a tiny projected
             // triangle. A finite normal avoids sporadic hot pixels in motion.
             float3 nn=i.normal;
             half3 n=nn*rsqrt(max(1e-6,dot(nn,nn)));
+            if(troop)return crewPaint(albedo,i,n);
             half light=dot(n,half3(-.428,.806,-.407))*.76+n.y*.24;
             half band=.166*smoothstep(-.38,-.26,light)+.21*smoothstep(.012,.142,light)
                 +.19*smoothstep(.43,.57,light)+.103*smoothstep(.80,.91,light);
             half lum=dot(albedo,half3(.25,.62,.13));
-            half tone=lerp(lum,floor(lum*13+.5)/13,troop?.12:.45);
+            half tone=lerp(lum,floor(lum*13+.5)/13,.45);
             half3 lit=(albedo+(tone-lum))*(half3(.54,.58,.68)+band*half3(1.12,1.02,.84));
             half facing=abs(dot(n,UNITY_MATRIX_V[2].xyz));
             // A cool ink edge on the dark side; the top-facing rim catches
@@ -236,24 +344,11 @@ Shader "Corium/ActorTroop"
             lit=GammaToLinearSpace(saturate(lit));
             #endif
             lit+=_Action.y*half3(.34,.128,.036);
-            half weight=1-(troop?.135:.32)*_Dim;
+            half weight=1-.32*_Dim;
             half rim=1-smoothstep(.06,.49,facing);
             half key=smoothstep(-.33,.84,dot(n,half3(-.43,.8,-.41)));
             half3 bounce=_CoriumDistrictLight.rgb*(.048+.143*rim)*(.65+.35*key)+half3(1,.95,.84)*.075*key;
             half3 coat=lit*weight;
-            if(troop)
-            {
-                half top=smoothstep(.72,.98,n.y);
-                half bevel=smoothstep(.64,.98,dot(n,half3(-.53,.81,.249)));
-                coat*=lerp(.84,1.045,key);
-                half glaze=smoothstep(.19,.78,lum);
-                coat+=weight*(.076*top*_CoriumDistrictLight.rgb+half3(.112,.094,.079)*bevel*(.33+.67*glaze));
-                half peak=max(coat.r,max(coat.g,coat.b));
-                half hot=max(0,peak-.72);
-                coat*=1-(1-saturate(_Action.y))*hot*hot/max(.001,peak*(.20+hot));
-                coat*=1-.31*rim;
-                bounce*=.76;
-            }
             return coat*1.06+bounce*(1-coat)*weight;
         }
         half4 regular(Input i) : SV_Target { return half4(paint(i),1); }
@@ -297,10 +392,10 @@ Shader "Corium/ActorTroop"
             #pragma fragment castFrag
             #pragma multi_compile_shadowcaster
             struct ShadowOutput { V2F_SHADOW_CASTER; };
-            ShadowOutput castVert(appdata_base v)
+            ShadowOutput castVert(appdata_full v)
             {
                 ShadowOutput o;
-                v.vertex.xyz=poseVertex(v.vertex.xyz);
+                v.vertex.xyz=poseVertex(v.vertex.xyz,v.color.a);
                 TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
                 return o;
             }

@@ -10,10 +10,13 @@ const source=file=>readFileSync(new URL('../../unity/Corium/Assets/Corium/'+file
 const shader=source('Actors/Resources/Corium/ActorTroop.shader');
 const base=fileURLToPath(new URL('../../source-assets/three/squads/',import.meta.url));
 test('one continuous motion for surfaces and shadows, with an opaque atlas and stationary cover',()=>{
-  assert.equal(shader.match(/poseVertex\(v.vertex.xyz\)/g)?.length,2);
+  assert.equal(shader.match(/poseVertex\(v.vertex.xyz,v.color.a\)/g)?.length,2);
   assert.doesNotMatch(shader,/sign\(q\.x\)|_Badge|_Sign/);
-  assert.match(shader,/2\*abs\(_MainTex_TexelSize.xy\)/);
-  assert.equal(shader.match(/tex2Dlod\(_MainTex/g)?.length,5);
+  assert.match(shader,/float radius=clamp\(\.1768\*sqrt\(dot\(u,u\)\+dot\(v,v\)\),\.42,1\.68\);/);
+  assert.match(shader,/float2 pixel=radius\*abs\(_MainTex_TexelSize.xy\)/);
+  assert.equal(shader.match(/tex2Dlod\(_MainTex/g)?.length,7);
+  assert.match(shader,/o\.surface=lerp\(half3\(1,0,0\),v\.color\.rgb,_CrewSurface\)/);
+  assert.match(source('Actors/ActorArt.cs'),/mesh\.HasVertexAttribute\(VertexAttribute\.Color\)/);
   const world=source('World/Battlefield.cs');
   assert.match(world,/if\(reload\) PopulateScenery\(\);/);
   const sites=source('World/FieldLandmarks.cs');
@@ -33,9 +36,30 @@ function kernel(){
     .replace(/\bfloat\s/g,'let ')
     .replace(/d\*=([^;]+);/g,'{const w=$1;d.x*=w;d.y*=w;d.z*=w;}');
   const {abs,min,max,sqrt,sign}=Math;
-  return runInNewContext('((_Gait,_Style,_Fitted,_Step,_Travel,_Action,_Duty,q)=>{'+body+'return d;})',
+  return runInNewContext('((_Gait,_Style,_Fitted,_Step,_Travel,_Action,_Duty,q,supportChannel=0,_CrewSurface=0)=>{'+body+'return d;})',
     {abs,min,max,sign,sqrt,rsqrt:x=>1/sqrt(x),lerp:(x,y,w)=>x+w*(y-x),clamp,smoothstep,saturate:x=>clamp(x,0,1)});
 }
+
+test('a boot remains rigid through toe-off while the grounded drill and wheels ignore the stride',()=>{
+  const pose=kernel(),fit={x:.45,y:.67,z:.432,w:0};
+  const style={x:0,y:0,z:0,w:1},zero={x:0,y:0,z:0,w:0};
+  for(let frame=0;frame<24;frame++){
+    const angle=frame*Math.PI/12;
+    const step={...zero,x:Math.cos(angle)},travel={...zero,x:Math.sin(angle)};
+    const ankle=(q,byte,gait=0)=>pose(gait,style,fit,step,travel,zero,zero,q,byte/255,1);
+    for(const foot of [1,255]){
+      const toe=ankle({x:-.07,y:.035,z:.15},foot);
+      const heel=ankle({x:-.22,y:.02,z:-.13},foot);
+      for(const k of ['x','y','z'])assert.ok(Math.abs(toe[k]-heel[k])<1e-7);
+    }
+    const tool=ankle({x:.34,y:.06,z:.38},128);
+    const wheel=ankle({x:-.44,y:.49,z:.31},255,3);
+    for(const k of ['x','y','z']){
+      assert.equal(Math.abs(tool[k]),0);
+      assert.equal(Math.abs(wheel[k]),0);
+    }
+  }
+});
 function geometry(entry){
   const buf=readFileSync(join(base,entry.file));
   assert.equal(createHash('sha256').update(buf).digest('hex'),entry.sha256);

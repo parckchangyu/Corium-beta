@@ -59,7 +59,7 @@ Shader "CORIUM/V2/Facets"
                     float pulse=.89+.11*sin(_FieldClock*2.11+p.x*2.13+p.z*1.2);
                     flux*=pulse;
                 }
-                float3 c=v.color.rgb*(light+flux*.51)+flux*float3(.056,.056,.105);
+                float3 c=v.color.rgb*(light+flux*.33)+flux*float3(.056,.056,.105);
                 c*=lerp(.55,1.0,smoothstep(-1.08,.08,p.y));
                 // Keep distant outcrops in the sky palette, clear of cell contrast.
                 float depth=smoothstep(6.75,10.7,max(abs(p.x),abs(p.z)));
@@ -105,13 +105,13 @@ Shader "CORIUM/V2/Facets"
                 // Rock strata are locked to the surface. Only the crystal
                 // emission and wind use the ambient presentation clock.
                 float3 at=i.world;
-                half violet=smoothstep(.055,.24,c.b-c.g)*smoothstep(.24,.54,c.b);
+                half violet=smoothstep(.092,.26,c.b-c.g)*smoothstep(.32,.66,c.b)*smoothstep(.045,.18,c.r-c.g);
                 half stratum=sin(27*at.y+2.4*at.x+sin(5.1*at.z+at.x));
                 half highFace=smoothstep(.06,.51,at.y);
                 half glint=smoothstep(.81,.985,stratum);
                 half3 slate=c*(.86+.25*highFace+.067*stratum)+half3(.051,.037,.025)*glint;
-                half3 prism=c*half3(.99,.89,1.13)+half3(.145,.152,.21)*highFace;
-                prism+=half3(.22,.25,.29)*smoothstep(.53,.91,c.g+glint*.22);
+                half3 prism=c*half3(.99,.96,1.018)+half3(.042,.054,.11)*highFace;
+                prism+=half3(.088,.105,.137)*smoothstep(.51,.95,c.g+glint*.11);
                 c=lerp(slate,prism,violet);
                 #ifndef UNITY_COLORSPACE_GAMMA
                 c=GammaToLinearSpace(saturate(c));
