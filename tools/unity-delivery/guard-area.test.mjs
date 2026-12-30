@@ -40,39 +40,78 @@ function setup({count=3,guard=true,returnFire=false}={}){
     gap:interval785(budget),base:volleyPower(u,budget),armor:FieldAbilities.stat(u,'defense')};
 }
 
-test('guard hits all adjacent foes once per volley and earns one attack charge',()=>{
+function nextShot(room){
+  const {u,s,gap,dt,step}=room;
+  const before=u.intercepts,start=s.time;
+  for(let i=0;i<=Math.ceil(gap/dt)&&u.intercepts===before;i++)step();
+  assert.equal(u.intercepts,before+1);
+  assert.ok(Math.abs(s.time-start-gap)<=dt+1e-8,'target changes must respect the normal attack interval');
+}
+
+test('guard fires at just one adjacent enemy for 30% each time, without splash',()=>{
   const a=setup(),single=setup({count:1}),empty=setup({count:0});
   const {u,ally,miner,foes,budget,base,gap,dt}=a;
   const step=()=>{for(const room of [a,single,empty])room.step()};
+  step();
+  const first=u.guardFocus;
+  assert.ok(foes.includes(first));
   const check=n=>{
+    assert.equal(u.guardFocus,first);
     assert.equal(u.intercepts,n);
     assert.equal(u.autoShotsLeft,budget-n);
-    close(u.energy,single.u.energy,'charge for a shared volley');
+    close(u.energy,single.u.energy,'one attack charge per shot');
     assert.ok(single.u.energy>empty.u.energy);
-    for(const foe of foes){
-      close(foe.hp-foe.curhp,n*base*.30,foe.id+' intercept without splash');
-      assert.equal(foe.impact.result,'intercept');
-    }
+    close(first.hp-first.curhp,n*base*.30,'one target for every shot');
+    assert.equal(first.impact.result,'intercept');
+    for(const foe of foes)if(foe!==first)assert.equal(foe.curhp,foe.hp,foe.id+' must not take splash');
     assert.equal(ally.hp,ally.maxhp);
     assert.equal(miner.hp,miner.maxhp);
   };
-  step();check(1);
+  check(1);
   for(let n=1;n*dt<gap-1e-8;n++){step();check(1)}
   step();check(2);
   assert.equal(empty.u.intercepts,0);
   assert.equal(empty.u.autoShotsLeft,budget);
 });
 
-test('guard rescans each volley for an entering miner and a departing elite',()=>{
-  const {s,u,foes,miner,place,step,base,gap,dt}=setup();
+test('a kill does not damage the next enemy until the following guard shot',()=>{
+  const room=setup({count:2});
+  const {u,foes,budget,base}=room;
+  room.step();
+  const first=u.guardFocus,second=foes.find(v=>v!==first);
+  first.curhp=base*.1;
+  nextShot(room);
+  assert.equal(first.live,false);
+  assert.equal(second.curhp,second.hp);
+  assert.equal(u.autoShotsLeft,budget-2);
+  nextShot(room);
+  assert.equal(u.guardFocus,second);
+  assert.equal(second.impact.result,'intercept');
+  assert.ok(second.curhp<second.hp);
+  assert.equal(u.autoShotsLeft,budget-3);
+});
+
+test('an entering elite cannot interrupt guard fire on a miner until the miner leaves',()=>{
+  const room=setup({count:1});
+  const {s,u,foes:[elite],miner,place,step,base}=room;
   step();
-  const old=foes[0],hp=old.curhp;
-  old.x=0;place(miner,3,6);
-  for(let n=0;n<Math.ceil(gap/dt)&&u.intercepts<2;n++)step();
-  assert.equal(u.intercepts,2);
-  assert.equal(old.curhp,hp);
-  close(miner.maxhp-miner.hp,base*.30*s.economy.trooperCombat.eliteDamageTakenPercent/100,
-    'one guard hit for the squad');
+  assert.equal(u.guardFocus,elite);
+  const hp=elite.curhp,damage=base*.30*s.economy.trooperCombat.eliteDamageTakenPercent/100;
+  elite.x=0;place(miner,3,6);
+  nextShot(room);
+  assert.equal(u.guardFocus,miner);
+  assert.equal(elite.curhp,hp);
+  close(miner.maxhp-miner.hp,damage,'one guard hit for the squad');
+  elite.x=1;
+  nextShot(room);
+  assert.equal(u.guardFocus,miner);
+  assert.equal(elite.curhp,hp);
+  close(miner.maxhp-miner.hp,2*damage,'second shot stays on the miner');
+  place(miner,4,6);
+  nextShot(room);
+  assert.equal(u.guardFocus,elite);
+  close(hp-elite.curhp,base*.30,'switch back after the miner leaves');
+  close(miner.maxhp-miner.hp,2*damage,'the miner is now out of reach');
 });
 
 test('guard applies the defender’s armor to simultaneous attacks without changing normal fire splash',()=>{

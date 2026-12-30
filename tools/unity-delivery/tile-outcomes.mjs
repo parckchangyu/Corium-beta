@@ -20,28 +20,63 @@ function fixedTileOutcome(cp,order,occupant,range){
   return original?{result:'graze',target:original}:{result:'miss'};
 }
 
-// Pick one focus for facing and single-target skills. Basic guard attacks
-// collect every eligible enemy, including troopers sharing a tile.
-function findGuardTarget(cp,targets){
+// A guard spends one shot on its current enemy. Keep that focus until
+// the target dies, leaves the eight adjacent cells or loses eligibility.
+function findGuardTarget(cp){
   if(inHomeBerth(cp))return null;
+  const eligible=u=>u&&u.side!==cp.side&&targetAlive(u)&&!baseImmune(u)&&
+    attackDistance(cp,u)===1&&lineOfSight(cp,u);
+  if(eligible(cp.guardFocus))return cp.guardFocus;
   const rank=u=>state.corps?TrooperCorps.rank(cp,u):u.id?0:u.carry>0?1:2;
   let best=null;
   for(const group of [state.captains,state.troops])for(const u of group){
-    if(u.side===cp.side||!targetAlive(u)||baseImmune(u)||attackDistance(cp,u)!==1||!lineOfSight(cp,u))continue;
-    if(targets)targets.push(u);
-    if(u===cp.guardFocus){best=u;continue}
-    if(best&&best===cp.guardFocus)continue;
+    if(!eligible(u))continue;
     if(!best||rank(u)<rank(best)||rank(u)===rank(best)&&(u.id?u.id.localeCompare(best.id)<0:u.serial<best.serial))best=u;
   }
   return best;
 }
 
+function commandIntercepts(hits,units=state.captains){
+  if(state.phase!=='action')return;
+  for(const cp of units){
+    if(!cp.live||cp.order?.kind!=='guard'||(cp.nextGuardAt!=null&&state.time+1e-8<cp.nextGuardAt))continue;
+    const modern=CoriumEnergy.enabled();
+    if(modern&&(CoriumEnergy.stunned(cp)||cp.autoShotsLeft<=0))continue;
+    cp.guardFocus=findGuardTarget(cp);
+    if(!cp.guardFocus)continue;
+    // A new target inherits the weapon clock. Time without a target
+    // never banks extra shots, even after a kill.
+    const volleys=cp.order.volleys,due=cp.nextGuardAt;
+    const firedAt=due!=null&&state.time-due<BATTLE_STEP+1e-8?due:state.time;
+    cp.intercepts++;
+    if(modern)cp.autoShotsLeft--;
+    cp.nextGuardAt=firedAt+(modern?interval785(volleys):volleyWindow/volleys);
+    orderedStrike(cp,{result:'intercept',target:cp.guardFocus},tilePosition(cp.guardFocus),hits,volleyPower(cp,volleys));
+  }
+}
+
 export function tileOutcomes(body){
-  if(body.includes('function fixedTileOutcome('))return body;
   function edit(from,to){
     if(body.split(from).length!==2)throw Error('Unexpected tile outcome anchor '+from.slice(0,80));
     body=body.replace(from,()=>to);
   }
+  // Both the original package and the previously published area-guard
+  // package are valid inputs. Upgrade guard independently of tile fire.
+  const start=body.indexOf('function findGuardTarget(');
+  const end=body.indexOf('// The current haul/mining itinerary',start);
+  if(start<0||end<=start||!body.slice(start,end).includes('function commandIntercepts('))
+    throw Error('Missing guard logic');
+  edit(body.slice(start,end),findGuardTarget.toString()+'\n'+commandIntercepts.toString()+'\n');
+  if(body.includes('const samePulse=')){
+    const extra=body.includes('hit.spread||samePulse,hit.bypass)')?',hit.bypass':'';
+    edit(`else {
+        // Share the muzzle animation and sound without applying splash passives.
+        const samePulse=hit.result==='intercept'&&source.strike?.at===state.elapsed;
+        animateStrike(source,target,counter,hit.aim,hit.result,hit.spread||samePulse${extra});
+        if(!samePulse)audio(weaponCue(source,cue,hit.result==='intercept'),source);
+      }`,`else {animateStrike(source,target,counter,hit.aim,hit.result,hit.spread${extra});audio(weaponCue(source,cue,hit.result==='intercept'),source)}`);
+  }
+  if(body.includes('function fixedTileOutcome('))return body;
   // C09 suppresses off-tile grazes for this action only. It does not stop
   // attacks aimed at the landing tile, a return to the original tile, or pursuit.
   edit('      u.energyNext=state.elapsed+.4;return;',
@@ -71,28 +106,5 @@ export function tileOutcomes(body){
     `    const at=impact.result==='graze'?impact.target:aim;
     if(due-state.time<=.18&&(!cp.windup||cp.windup.tx!==at.x||cp.windup.ty!==at.y))
       cp.windup={at:state.elapsed,duration:due-state.time,tx:at.x,ty:at.y};`);
-  const guard=body.indexOf('function findGuardTarget(cp){');
-  const intercept=body.indexOf('function commandIntercepts(',guard);
-  if(guard<0||intercept<guard)throw Error('Missing guard target selection');
-  edit(body.slice(guard,intercept),findGuardTarget.toString()+'\n');
-  edit('    cp.guardFocus=findGuardTarget(cp);',
-       `    const targets=[];
-    cp.guardFocus=findGuardTarget(cp,targets);`);
-  edit('    // Continue throughout the phase; no shot cap and no idle-time banking.',
-       '    // Each pulse spends one attack, regardless of the number of recipients.');
-  edit("    orderedStrike(cp,{result:'intercept',target:cp.guardFocus},tilePosition(cp.guardFocus),hits,volleyPower(cp,volleys));",
-       `    if(flashDenies(cp))continue;
-    const power=volleyPower(cp,volleys);
-    orderedStrike(cp,{result:'intercept',target:cp.guardFocus},tilePosition(cp.guardFocus),hits,power);
-    for(const target of targets)if(target!==cp.guardFocus)
-      orderedStrike(cp,{result:'intercept',target},tilePosition(target),hits,power);`);
-  const extra=body.includes('hit.result,hit.spread,hit.bypass)')?',hit.bypass':'';
-  edit(`else {animateStrike(source,target,counter,hit.aim,hit.result,hit.spread${extra});audio(weaponCue(source,cue,hit.result==='intercept'),source)}`,
-       `else {
-        // Share the muzzle animation and sound without applying splash passives.
-        const samePulse=hit.result==='intercept'&&source.strike?.at===state.elapsed;
-        animateStrike(source,target,counter,hit.aim,hit.result,hit.spread||samePulse${extra});
-        if(!samePulse)audio(weaponCue(source,cue,hit.result==='intercept'),source);
-      }`);
   return body;
 }
