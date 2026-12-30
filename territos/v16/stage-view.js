@@ -39,7 +39,7 @@ globalThis.CoriumVitals=(()=>{
     const active=scenes.get(scene);
     if(!active?.size)return;
     const size=Math.max(9,Math.min(12,Math.round(h*.026))),taken=[];
-    const hud=u=>globalThis.CoriumThree?.unitHud?.(u);
+    const hud=u=>globalThis.CoriumStage?.unitHud?.(u);
     function reserve(u){
       const b=hud(u)?.bar;
       if(b)taken.push([b.x-2,b.y-2,b.x+b.width+2,b.y+b.height+(u.id?5:2)]);
@@ -96,7 +96,7 @@ function createFieldSignals(landing){
     let worker,nearest=1;
     for(const t of s.troops){
       if(t.side||t.hp<=0)continue;
-      const hud=globalThis.CoriumThree?.unitHud?.(t);
+      const hud=globalThis.CoriumStage?.unitHud?.(t);
       if(hud?.hidden)continue;
       const pos=CombatArt.position(t,e.time),p=CombatArt.foot(e,pos.x,pos.y,t.lane);
       const dx=(x-p.x)/Math.max(10,11*e.scale),dy=(y-p.y+11*e.scale)/Math.max(13,15*e.scale);
@@ -166,7 +166,7 @@ function createFieldSignals(landing){
         }
         g.beginPath();g.ellipse(p.x,p.y,13*k,6.8*k,0,0,tau);ink(color,1.7);
         const label=cargo?'귀환 중 · 미입고 '+t.carry:t.mode==='mining'?'채굴 중':t.mine==null?'대기 중':'광산 이동 중';
-        const hud=globalThis.CoriumThree?.unitHud?.(t)?.bar;
+        const hud=globalThis.CoriumStage?.unitHud?.(t)?.bar;
         const size=Math.max(11,Math.round(k*12));
         g.font='700 '+size+'px system-ui';g.textBaseline='middle';g.textAlign='center';
         const half=g.measureText(label).width/2+7,bx=Math.min(w-half-6,Math.max(half+6,p.x));
@@ -395,7 +395,7 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
       const [x,y]=[[18,-8],[-30,9],[25,11],[0,-24]][Math.floor((number-1)/5)]||[0,0];
       center.x+=x*arc;center.y+=y*arc;
     }
-    const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumThree?.surfaceAPI;
+    const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumStage?.surfaceAPI;
     rotation=masterAPI?.resolveRotation(number,rotation,scene,time,reduced,showcase)??rotation;
     if(!showcase&&Number.isFinite(cam.orbit))rotation+=cam.orbit;
     if(!showcase&&!reduced&&!sequence&&age>=1.2)ultimatePan(scene,time,center,rotation,scale,w,h);
@@ -524,7 +524,7 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
     const shown=fixed?{x:fixed.x+(side?1:-1)*89*entering*env.scale,y:fixed.y-22*entering*env.scale}:{x:at.x,y:at.y-(datum+16+22*entering)*env.scale};
     const p={...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
       face:Math.cos(yaw)>=0?1:-1,lift:travel.lift+clearance,roll:travel.roll,thrust:travel.power,reduced:env.reduced,siteGround:!!outer};
-    return globalThis.CoriumThree?.carrierVisual(env,side,p)??p;
+    return globalThis.CoriumStage?.carrierVisual(env,side,p)??p;
   }
   function hatchPoint(e,side) {
     const h=pose(e,side),s=e.scale;
@@ -537,7 +537,7 @@ function ultimatePan(scene,time,center,rotation,scale,w,h){
   }
   function passagePoint(e,u,time,outbound,age){
     const door=hatchPoint(e,u.side),foot=e.point(u.x,u.y),t=outbound?clamp(age/.58):1-clamp((age-.08)/.58);
-    const entry=outbound&&globalThis.CoriumThree?.surfaceAPI?.passage?.(u);
+    const entry=outbound&&globalThis.CoriumStage?.surfaceAPI?.passage?.(u);
     if(entry)return {...entry,t,depth:entry.y,knee:0,walk:0,dir:Math.sign(foot.x-door.x)||1};
     const f=ease(t),lift=Math.sin(Math.PI*t)*8*e.scale;
     return {x:door.x+(foot.x-door.x)*f,y:door.y+(foot.y-door.y)*f-lift,t,depth:door.y+(foot.y-door.y)*f,
@@ -774,7 +774,7 @@ function predictionBrackets(g,e,tile){
       if(displaced)g.restore();
       if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.statusArt(g,e,u,now,p,trooper);
     },drawOverlay(){
-      if(!showcase){const native=globalThis.CoriumThree?.unitHud?.(u);if(native){drawNativeUnitHud(g,u,native,now,trooper,e);return;}}
+      if(!showcase){const native=globalThis.CoriumStage?.unitHud?.(u);if(native){drawNativeUnitHud(g,u,native,now,trooper,e);return;}}
       if(!showcase && !trooper){
         const width=25*scale, height=Math.max(2,2.8*scale);
         const ypos=p.y-(u.faction==='astra'?53:47)*scale;
@@ -907,7 +907,7 @@ function edgeLight(g,e,s,time,w,h){
     g.save();g.textAlign='center';g.lineJoin='round';g.lineWidth=3;
     g.font='bold '+Math.max(13,15*s)+'px system-ui';
     for(const cp of scene.captains){
-      if(!cp.live||cp.side!==0||globalThis.CoriumThree?.unitHud?.(cp))continue;
+      if(!cp.live||cp.side!==0||globalThis.CoriumStage?.unitHud?.(cp))continue;
       const age=time-cp.entryAt,pos=CombatArt.position(cp,time);
       const p=!e.reduced&&age>=0&&age<.58&&!cp.strike&&!cp.impact&&cp.stepAt==null
         ?passagePoint(e,cp,time,true,age):e.point(pos.x,pos.y);
@@ -1490,7 +1490,7 @@ function orderChevron(g,a,b,s,attack){
     commandVisualReport={moveLines:[],attackLines:[],guardCells:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live&&selection.side===0?selection.mode||(current.phase==='command'&&selection.order?.kind==='guard'?'guard':null):null};
     e.gridMode=!showcase&&(selectedTag||commandVisualReport.rangeMode)?"targeting":"idle";
     e.mineOpacity=(selection?.mode||selectedTag)?0.38:popup==="carrier"?1:0.82;
-    const g=globalThis.CoriumThree.begin(input,w,h,ratio,e,current,time,showcase,showcase?[]:shots);
+    const g=globalThis.CoriumStage.begin(input,w,h,ratio,e,current,time,showcase,showcase?[]:shots);
     if(!g)return;
     // 2D overlay only: planning marks, paths, numerical labels and UI.
     if(!showcase){
@@ -1588,7 +1588,7 @@ function orderChevron(g,a,b,s,attack){
           // approved miniature as a translucent ghost; the legacy player can
           // still render its own existing illustration.
           const p=e.point(origin.x,origin.y);
-          // Native translucent destination model is drawn by CoriumThree.
+          globalThis.CoriumStage.destination(g,p,s,cp,focused);
         }
         if(focused&&cp.mode==='move'&&globalThis.CoriumEnergy?.enabled())continue;
         const target=cp.order?.kind==='attack'?cp.order.to:null;
@@ -1650,7 +1650,7 @@ function orderChevron(g,a,b,s,attack){
       globalThis.CoriumIntel?.shipments(g,e,current,w,h);
       fieldSignals.draw(g,e,current,time,selection,w,h);globalThis.CoriumVitals.draw(g,e,current,time,w,h);
       if(typeof CaptainHUD!=='undefined')CaptainHUD.paint(g,e,current,time,tileLine,pose);
-      // Environment effects are native 3D meshes in CoriumThree.
+      // Environment effects are native 3D meshes in CoriumStage.
 
 
       g.globalAlpha=1;shadeEdges(g,w,h);

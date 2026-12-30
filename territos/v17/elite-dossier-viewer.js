@@ -1,135 +1,177 @@
-// Elite dossier: actual field models, never a second character mesh.
-import * as T from '../../assets/three/three.module.min.js';
-import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
-import {finishActor} from '../../assets/three/field-light.js?rev=77b4dbadfd2e38395822bad0ef871338489042de';
-const root=new URL('../../assets/three/',import.meta.url);
-let current=null;
-const tau=2*Math.PI,initial=.32;
-function release(v){
- if(!v||v.closed)return;v.closed=true;
- cancelAnimationFrame(v.raf||0);v.observer?.disconnect();v.resize?.disconnect();v.uniform?.disconnect();
- if(v.row){v.art?.disposeRow(v.row);v.row.g.removeFromParent();v.row.g.traverse(o=>{if(o.userData.ownMaterial)o.material?.dispose();});}
- v.pixel?.dispose();v.art?.dispose();v.renderer?.dispose();v.renderer?.forceContextLoss();
- v.canvas?.remove();if(current===v)current=null;
-}
-// Match the battlefield miniature layer, with transparent space around the
-// model. Keep all text, badges and controls at the display's native resolution.
-function miniaturePass(renderer){
- const {miniatureStyle}=globalThis.CoriumThree;
- const type=renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType;
- const image=new T.WebGLRenderTarget(1,1,{type,depthBuffer:true,minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});
- const material=new T.ShaderMaterial({
-  uniforms:{colorMap:{value:image.texture}},depthTest:false,depthWrite:false,
-  vertexShader:`varying vec2 vUv;
-   void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-  fragmentShader:`varying vec2 vUv;
-   uniform sampler2D colorMap;
-   void main(){
-    vec4 c=texture2D(colorMap,vUv);
-    if(c.a<0.01)discard;
-    gl_FragColor=vec4(c.rgb/max(c.a,0.01),c.a);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    ${miniatureStyle.shader}
-    #include <premultiplied_alpha_fragment>
-   }`,premultipliedAlpha:true
- });
- const scene=new T.Scene(),camera=new T.Camera(),quad=new T.PlaneGeometry(2,2);
- const display=new T.Mesh(quad,material);display.frustumCulled=false;scene.add(display);
- return {
-  resize(w,h){
-   const ratio=Math.min(1.44,renderer.getPixelRatio());
-   image.setSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)));
-   renderer.domElement.dataset.miniatureWidth=image.width;
-  },
-  draw(model,view){
-   renderer.setRenderTarget(image);renderer.render(model,view);
-   renderer.setRenderTarget(null);renderer.render(scene,camera);
-  },
-  dispose(){image.dispose();quad.dispose();material.dispose()}
- };
-}
-export function close(){release(current)}
-export async function mount(host,id){
- close();
- if(!host?.isConnected||!/^[UBAM](0[1-9]|1[0-9]|20)$/.test(id))return;
- const v={host,id,closed:false,yaw:initial};current=v;
- const status=host.querySelector('[data-model-status]'),stage=host.querySelector('[data-model-stage]');
- v.observer=new MutationObserver(()=>{if(!host.isConnected||host.closest('#main')?.classList.contains('hide'))release(v)});
- v.observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
- try{
-  const res=await fetch(new URL('unit-art-v1313.json',root));if(!res.ok)throw Error('Catalog unavailable');
-  const catalog=await res.json();
-  if(!catalog.units.some(u=>u.id===id)&&!catalog.monarch?.some(u=>u.id===id)){
-    if(!v.closed){host.dataset.modelState='pending';status.textContent='모델 준비 중'}
-    return;
+export const {mount,close}=(function dossier(build){
+  let current;
+  const turn=Math.PI*2;
+  function close(){
+    const v=current;
+    if(!v)return;
+    current=null;
+    v.events.abort();
+    v.watch.disconnect();
+    v.size.disconnect();
+    cancelAnimationFrame(v.raf);
+    clearInterval(v.timer);
+    v.unsubscribe?.();
+    if(v.frame)CoriumPlayers.retire(v.frame,v.wrapper);
+    else v.wrapper.remove();
+    v.control.remove();
   }
-  if(v.closed)return;
-  const art=await loadEliteArt(T,catalog,root);
-  if(v.closed){art.dispose();return}v.art=art;
-  const entry=art.externalEntries().find(m=>m.id===id);
-  if(entry){const loaded=await art.whenReady(id);if(v.closed)return;if(!loaded)throw Error('Verified GLB unavailable')}
-  if(v.closed)return;
-  const row=art.instantiate(id,0);v.row=row;
-  if(row.outline)row.outline.visible=false;if(row.cargo)row.cargo.visible=false;
-  if(row.external?.shadow)row.external.shadow.visible=false;
-  row.g.scale.setScalar(1);const uniformPose=()=>art.animate(row,{id,uniformLevel:Number(host.dataset.uniformLevel),promoted:host.dataset.promoted==='true',side:0,serial:0,carry:0,mode:'to'},{moving:false},0,true,true);uniformPose();
-  finishActor(row.g,({U:'union',B:'black_comet',A:'astra',M:'monarch'})[id[0]]);
-  row.g.updateMatrixWorld(true);
-  const b=new T.Box3().setFromObject(row.body,true),center=b.getCenter(new T.Vector3()),size=b.getSize(new T.Vector3());
-  if(!Number.isFinite(size.y)||size.y<=0)throw Error('Invalid model bounds');
-  const renderer=new T.WebGLRenderer({alpha:true,antialias:false,powerPreference:'low-power'});v.renderer=renderer;v.canvas=renderer.domElement;
-  renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));v.canvas.setAttribute('aria-label',id+' 3D 모델');v.canvas.tabIndex=0;
-  v.pixel=miniaturePass(renderer);stage.appendChild(v.canvas);
-  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,50);
-  const hemi=new T.HemisphereLight(0xc7e8ff,0x6b6859,2.05),key=new T.DirectionalLight(0xffe6be,3.05),rim=new T.DirectionalLight(0xa4ccff,1.28);
-  key.position.set(-6,12,8);rim.position.set(5,5,-8);scene.add(hemi,key,rim,row.g);
-  const orbitTilt=Math.atan2(.65,2.9),widthEnvelope=Math.hypot(size.x,size.z);
-  // Fit the complete rotating silhouette, not the widest square canvas.
-  function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),a=w/h;
-   const half=Math.max(.36,(size.y*Math.cos(orbitTilt)+widthEnvelope*Math.sin(orbitTilt))*.535,widthEnvelope*.535/a);
-   camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();renderer.setSize(w,h,false);v.pixel.resize(w,h);requestDraw()}
-  // Draw only when the angle or viewport changes. A horizontal drag turns
-  // the miniature under the finger, while vertical swipes can scroll the page.
-  function requestDraw(){
-   host.dataset.yaw=String(v.yaw);
-   if(v.raf||v.closed)return;
-   v.raf=requestAnimationFrame(()=>{
-    v.raf=0;
-    if(v.closed||!host.isConnected){release(v);return}
-    camera.position.copy(center).add(new T.Vector3(2.9*Math.sin(v.yaw),.65,2.9*Math.cos(v.yaw)));
-    camera.lookAt(center);v.pixel.draw(scene,camera);
-   });
+  function mount(host,id){
+    close();
+    if(!host?.isConnected||!/^[UBAM](0[1-9]|1[0-9]|20)$/.test(id))return;
+    const stage=host.querySelector('[data-model-stage]'),status=host.querySelector('[data-model-status]');
+    const wrapper=document.createElement('iframe'),control=document.createElement('div');
+    const v=current={wrapper,control,events:new AbortController(),yaw:.32};
+    const listen=(node,event,fn)=>node.addEventListener(event,fn,{signal:v.events.signal});
+    function fail(){
+      if(current!==v)return;
+      close();
+      host.dataset.modelState='failed';
+      stage.classList.remove('ready');
+      status.hidden=false;
+      status.textContent='모델을 불러오지 못했습니다.';
+    }
+    function present(){
+      v.raf=0;
+      if(current!==v||!v.view)return;
+      const aspect=Math.max(1,stage.clientWidth)/Math.max(1,stage.clientHeight);
+      const height=Math.max(1.16,1.2/aspect);
+      const camera={turn:v.yaw,x:.5,y:.5,width:height*aspect,height,boardSize:10,
+        uniformLevel:Number(host.dataset.uniformLevel)||1,promoted:host.dataset.promoted==='true',
+        reduced:!!globalThis.CORIUM_VIEW?.reduceMotion};
+      // Archived players use quarter turns and project the ground origin at
+      // the model's feet. Keep their close-up centred during a rolling update.
+      if(!v.native){camera.turn=.5-v.yaw*4/turn;camera.y+=.32/height}
+      try{
+        const ok=v.frame.contentWindow.CoriumGame.BindField(v.view,0,camera);
+        if(ok)return true;
+      }catch{}
+      fail();
+      return false;
+    }
+    function schedule(){
+      if(v!==current)return;
+      host.dataset.yaw=String(v.yaw);
+      control.setAttribute('aria-valuenow',String(Math.round((v.yaw/turn%1+1)%1*360)));
+      if(!v.raf&&v.view)v.raf=requestAnimationFrame(present);
+    }
+    function attach(w){
+      if(current!==v||w!==v.frame?.contentWindow)return false;
+      try{
+        const unit=JSON.parse(w.CoriumGame.Lobby()).units.find(u=>u.id===id);
+        if(!unit)throw Error('Elite missing');
+        v.native=!!w.document.querySelector('meta[name="corium-native"]');
+        // Only the public roster entry is needed. Keep the same view object
+        // throughout rotation so BindField never tears down the loaded rig.
+        const captain={...unit,defense:unit.defense/100,curhp:unit.hp,live:true,x:4.5,y:4.5,
+          side:0,deployment:1,commands:[],route:[],order:{kind:'idle'}};
+        v.view={matchMode:'dossier',boardSize:10,stageId:1,elapsed:0,time:0,phase:'command',round:1,
+          teams:[unit.faction,unit.faction==='union'?'black_comet':'union'],captains:[captain],
+          // The display camera looks towards +Z. Berth 2 gives heading 0
+          // (facing the viewer) after Unity reflects the board's Y axis.
+          troops:[],mines:[],obstacles:[],site:[2,0],ready:[false,false],
+          carrierHP:[800,800],carrierMaxHP:800,corium:[0,0]};
+        return present();
+      }catch{fail();return false}
+    }
+    // Own the child handshake in a separate same-origin window. An open
+    // battle's CoriumAttachStage and its private state stay untouched.
+    function display(enabled){
+      if(v!==current)return;
+      if(!enabled){
+        clearInterval(v.timer);
+        cancelAnimationFrame(v.raf);
+        v.raf=0;
+        const old=v.frame;
+        v.frame=null;v.view=null;
+        wrapper.style.opacity='0';
+        stage.classList.remove('ready');
+        status.hidden=false;
+        status.textContent='모델 불러오는 중';
+        host.dataset.modelState='loading';
+        if(old)CoriumPlayers.retire(old);
+        return;
+      }
+      if(v.frame)return;
+      const root=wrapper.contentWindow,d=root.document;
+      root.CORIUM_VIEW={quality:globalThis.CORIUM_VIEW?.quality};
+      root.CoriumAttachStage=attach;
+      const frame=v.frame=d.createElement('iframe');
+      frame.src=new URL('../../unity-beta/?stage='+build,import.meta.url).href;
+      frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:none';
+      d.body.append(frame);
+      let left=45000;
+      v.timer=setInterval(()=>{
+        if(document.hidden||current!==v||v.frame!==frame)return;
+        const w=frame.contentWindow;
+        if(w?.coriumStageFailed||left<=0)return fail();
+        left-=100;
+        if(!w?.CoriumStage||w.coriumView!=='battle'||!(w.coriumExpected>0)||w.coriumExpected!==w.coriumLoaded)return;
+        clearInterval(v.timer);
+        wrapper.style.opacity='1';
+        host.dataset.modelState='ready';
+        host.dataset.modelKind='unity';
+        stage.classList.add('ready');
+        status.hidden=true;
+        status.textContent='';
+      },100);
+    }
+    wrapper.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:none;pointer-events:none;opacity:0';
+    wrapper.setAttribute('inert','');
+    wrapper.setAttribute('aria-hidden','true');
+    wrapper.title=id+' 3D 모델';
+    wrapper.tabIndex=-1;
+    listen(wrapper,'load',()=>{
+      if(v!==current||v.unsubscribe)return;
+      if(!globalThis.CoriumPlayers)return fail();
+      v.unsubscribe=CoriumPlayers.observe(stage,display);
+    });
+    wrapper.srcdoc='<!doctype html><html lang="ko"><meta charset="UTF-8"><body style="margin:0;overflow:hidden"></body></html>';
+    control.style.cssText='position:absolute;inset:0;z-index:1;touch-action:pan-y;user-select:none;cursor:grab';
+    control.tabIndex=0;
+    control.setAttribute('role','slider');
+    control.setAttribute('aria-label',id+' 3D 모델 회전');
+    control.setAttribute('aria-valuemin','0');
+    control.setAttribute('aria-valuemax','360');
+    let drag;
+    listen(control,'pointerdown',e=>{
+      if(drag||!e.isPrimary||e.button!==0)return;
+      control.setPointerCapture(e.pointerId);
+      drag={id:e.pointerId,start:e.clientX,yaw:v.yaw,width:Math.max(1,control.clientWidth)};
+      control.style.cursor='grabbing';
+    });
+    function move(e){
+      if(drag?.id!==e.pointerId)return;
+      v.yaw=drag.yaw-(e.clientX-drag.start)*turn/drag.width;
+      schedule();
+    }
+    listen(control,'pointermove',move);
+    for(const key of ['pointerup','pointercancel','lostpointercapture'])listen(control,key,e=>{
+      if(drag?.id!==e.pointerId)return;
+      if(key==='pointerup')move(e);
+      drag=null;
+      control.style.cursor='grab';
+    });
+    listen(control,'keydown',e=>{
+      if(!['Home','End','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+      e.preventDefault();
+      v.yaw=e.key==='Home'?0:e.key==='End'?turn-Math.PI/8:
+        v.yaw+(['ArrowLeft','ArrowUp'].includes(e.key)?1:-1)*Math.PI/8;
+      schedule();
+    });
+    v.watch=new MutationObserver(records=>{
+      if(current!==v)return;
+      if(!host.isConnected)return close();
+      if(records.some(r=>r.target===host&&r.attributeName?.startsWith('data-')))schedule();
+    });
+    v.watch.observe(document.body,{childList:true,subtree:true,attributes:true,
+      attributeFilter:['class','data-uniform-level','data-promoted']});
+    v.size=new ResizeObserver(schedule);
+    v.size.observe(stage);
+    stage.classList.remove('ready');
+    host.dataset.modelState='loading';
+    stage.append(wrapper,control);
+    schedule();
   }
-  v.uniform=new MutationObserver(()=>{if(!v.closed){uniformPose();requestDraw()}});
-  v.uniform.observe(host,{attributeFilter:['data-uniform-level']});
-  v.resize=new ResizeObserver(resize);v.resize.observe(stage);resize();
-  let drag=null;
-  const canvas=v.canvas;
-  canvas.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0||drag)return;
-   canvas.setPointerCapture(e.pointerId);
-   drag={id:e.pointerId,x:e.clientX,yaw:v.yaw,width:Math.max(1,canvas.clientWidth)};
-  });
-  function turn(e){
-   if(drag?.id!==e.pointerId)return;
-   v.yaw=drag.yaw-(e.clientX-drag.x)*tau/drag.width;
-   requestDraw();
-  }
-  canvas.addEventListener('pointermove',turn);
-  canvas.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId){turn(e);drag=null}});
-  for(const name of ['pointercancel','lostpointercapture']){
-   canvas.addEventListener(name,e=>{if(drag?.id===e.pointerId)drag=null});
-  }
-  canvas.addEventListener('keydown',e=>{
-   if(!['ArrowLeft','ArrowRight','Home'].includes(e.key))return;
-   e.preventDefault();
-   v.yaw=e.key==='Home'?0:v.yaw+(e.key==='ArrowLeft'?1:-1)*Math.PI/8;
-   requestDraw();
-  });
-  host.dataset.modelState='ready';host.dataset.modelKind=entry?'external':'legacy';host.dataset.modelSha=entry?.sha256||'';
-  status.textContent='';status.hidden=true;stage.classList.add('ready');
- }catch(err){if(!v.closed){host.dataset.modelState='failed';status.textContent='모델을 불러오지 못했습니다.';console.warn('[Elite viewer]',err);release(v)}}
-}
-addEventListener('pagehide',close);
+  addEventListener('pagehide',close);
+  return {mount,close};
+})("8f1a8f64bf9ca8ac61");

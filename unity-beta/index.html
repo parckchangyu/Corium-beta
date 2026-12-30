@@ -2,10 +2,12 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="corium-online" content="1">
 <meta name="corium-stage" content="1">
-<meta name="theme-color" content="#091725"><title>CORIUM · 2.001</title>
+<meta name="corium-native" content="1">
+<meta name="corium-actors" content="1">
+<meta name="theme-color" content="#091725"><title>CORIUM · 2.002</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#08111a;color:#eee;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 90%,#153549 0%,transparent 65%),linear-gradient(140deg,#07111a,#101d2b 60%,#050e14)}strong{font-size:clamp(32px,6vw,68px);letter-spacing:.26em;padding-left:.26em;text-shadow:0 1px 1px #000,0 0 24px #75ccf522}progress{width:100%;height:5px;accent-color:#59cce9}small{color:#a1cfe4;letter-spacing:.2em;margin:1rem 0}</style></head>
-<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.001</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
-<script src="battle.js?rev=0fbaa345aa70315c8f"></script><script src="r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.loader.js"></script>
+<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.002</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
+<script src="battle.js?rev=8f1a8f64bf9ca8ac61"></script><script src="r-c58883b9e528c67d5da2accb70860db58d15fa2f-52821902472/Build/Build-Web.loader.js"></script>
 <script data-unified-boot>
 // BattlePixels groups 2x2 texels at 920 lines. Stay on the sharp side of
 // that transition on phones. The camera and hit tests stay in CSS pixels.
@@ -21,8 +23,8 @@ function coriumStageRatio(w,h,dpr,low){
   // old URL as a redirect, never enter a second campaign or import that save.
   let ok=false;
   try{
-    ok=parent!==window&&parent.location.origin===location.origin&&
-      new URLSearchParams(location.search).get('stage')==='0fbaa345aa70315c8f'&&
+    ok=parent!==window&&parent.origin===location.origin&&
+      new URLSearchParams(location.search).get('stage')==='8f1a8f64bf9ca8ac61'&&
       parent.CoriumAttachStage?.(window)===true;
   }catch{}
   if(!ok){
@@ -35,18 +37,55 @@ function coriumStageRatio(w,h,dpr,low){
   const freeBed=coriumGroundMaterial(c,window.coriumFieldBed);
   window.CoriumFieldRatio=()=>coriumStageRatio(c.clientWidth,c.clientHeight,devicePixelRatio,
     parent.CORIUM_VIEW?.quality==='low'||navigator.connection?.saveData);
+  let player,quitting=false,startedQuit=false,resolveQuit,paused=false,idleFrame=0;
+  const finished=new Promise(resolve=>{resolveQuit=resolve});
+  const resize=()=>{if(player?.Module)player.Module.devicePixelRatio=window.CoriumFieldRatio()};
+  // An explicit preview pause holds the existing pixels. A manual step and
+  // a resize each permit a fresh Unity frame before holding the canvas again.
+  window.CoriumPreviewIdle=hold=>{
+    cancelAnimationFrame(idleFrame);
+    const engine=player?.Module;
+    if(!engine?.pauseMainLoop||!engine.resumeMainLoop)return;
+    if(paused){paused=false;engine.resumeMainLoop()}
+    if(!hold||quitting)return;
+    idleFrame=requestAnimationFrame(()=>{
+      idleFrame=requestAnimationFrame(()=>{
+        if(quitting||paused)return;
+        engine.pauseMainLoop();
+        paused=true;
+      });
+    });
+  };
+  function cleanup(){
+    try{freeBed?.()}catch{}
+    window.CoriumGame?.BindField(null);
+    resolveQuit();
+  }
+  function quit(){
+    quitting=true;
+    if(!player||startedQuit)return finished;
+    startedQuit=true;
+    window.removeEventListener('resize',resize);
+    window.CoriumPreviewIdle(false);
+    try{Promise.resolve(player.Quit()).then(cleanup,cleanup)}catch{cleanup()}
+    return finished;
+  }
+  // Register before createUnityInstance completes. Navigation can remove
+  // an entire srcdoc before its parent MutationObserver sees the detach.
+  window.CoriumQuit=quit;
+  window.addEventListener('pagehide',()=>{
+    quit();
+    // A detached document cannot service the last engine tick.
+    try{player?.Module?.ctx?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}
+  },{once:true});
   window.CoriumStageStarted=instance=>{
-    const resize=()=>{if(instance.Module)instance.Module.devicePixelRatio=window.CoriumFieldRatio()};
+    player=instance;
+    if(quitting){quit();return}
     resize();
     window.addEventListener('resize',resize);
-    window.CoriumQuit=()=>{
-      window.removeEventListener('resize',resize);
-      freeBed?.();
-      return instance.Quit();
-    };
     document.querySelector('main').remove();
   };
-  c.addEventListener('webglcontextlost',()=>{window.coriumStageFailed=1});
+  c.addEventListener('webglcontextlost',()=>{if(!quitting)window.coriumStageFailed=1});
   window.addEventListener('error',()=>{window.coriumStageFailed=1});
 })();
 
@@ -66,199 +105,6 @@ function coriumShoreSource(s){
     }
     `+s.slice(at).replaceAll('in_POSITION0','tidalPoint');
 }
-// Retain native ore, interactive boulders and their shading. Retire the
-// legacy perimeter meshes in favour of the new sculpted outcrops.
-function coriumRimSource(s,stage){
-  // Battlefield.Reveal shrinks the root of an obstructing mine to 55%
-  // and a boulder to 44%. The shipped player also sends the inverse scale
-  // to its lighting pass. Restore the same vertical axis for the surface,
-  // normals and depth caster before projection. Do not change any other
-  // transform, terrain relief, wind animation or crystal emission.
-  const detail=s.includes('_FieldClock')&&s.includes('_Wind')&&s.includes('_Bounce')&&
-    s.includes('out mediump vec3 vs_COLOR0;');
-  const shadow=s.includes('unity_LightShadowBias')&&!s.includes('_Gait');
-  const up='hlslcc_mtx4x4unity_ObjectToWorld[1]',normal='hlslcc_mtx4x4unity_WorldToObject[1]';
-  if((detail||shadow)&&s.includes('in highp vec4 in_POSITION0;')&&s.includes(up)&&
-     s.includes(normal)&&!s.includes('coriumUpright')){
-    return s.replace(/(void main\(\)\s*\{)([\s\S]*)$/,(_,head,body)=>head+`
-    ${detail&&stage>=1&&stage<=5?`
-    // Only the origin-centred scatter batch can re-roll loose stones when
-    // cover is destroyed. Keep grass and every individual rock and deposit.
-    if(length(hlslcc_mtx4x4unity_ObjectToWorld[3].xz)<.001 &&
-       abs(in_COLOR0.r*.841-in_COLOR0.g)<.012 && abs(in_COLOR0.r*.644-in_COLOR0.b)<.012){
-      gl_Position=vec4(2.,2.,2.,1.);return;
-    }`:''}
-    vec4 coriumUpright=${up};
-    vec4 coriumNormal=${normal};
-    // The generic shadow pass is shared. Restrict this correction to an
-    // upright, unrotated prop at the centre of a legal 10 by 10 cell.
-    vec2 cell=hlslcc_mtx4x4unity_ObjectToWorld[3].xz+vec2(4.5);
-    if(coriumUpright.y>=.4399 && coriumUpright.y<1.0 &&
-       all(lessThanEqual(abs(cell-vec2(4.5)),vec2(4.501))) &&
-       all(lessThan(abs(cell-floor(cell+.5)),vec2(.001))) &&
-       all(lessThan(abs(hlslcc_mtx4x4unity_ObjectToWorld[0].xyz-vec3(1,0,0)),vec3(.0001))) &&
-       all(lessThan(abs(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz-vec3(0,0,1)),vec3(.0001))) &&
-       all(lessThan(abs(coriumUpright.xz),vec2(.0001)))){
-        coriumUpright.y=1.;
-        coriumNormal.y=1.;
-    }`+body.replaceAll(up,'coriumUpright').replaceAll(normal,'coriumNormal'));
-  }
-  if(!s.includes('0.00100000005<vs_TEXCOORD1.x;')||
-     !s.includes('vs_COLOR0.xyz')||!s.includes('vs_TEXCOORD0.xyz * vec3(18.0'))return s;
-  return s.replace(/void main\(\)\s*\{/,`void main(){
-    if(max(abs(vs_TEXCOORD0.x),abs(vs_TEXCOORD0.z))>4.995)discard;`)
-    .replace('SV_Target0.w = 1.0;',`
-    vec3 geology=SV_Target0.rgb;
-    vec3 at=vs_TEXCOORD0.xyz;
-    float violet=smoothstep(.055,.24,geology.b-geology.g)*smoothstep(.24,.54,geology.b);
-    float stratum=sin(27.*at.y+2.4*at.x+sin(5.1*at.z+at.x));
-    float highFace=smoothstep(.06,.51,at.y);
-    float glint=smoothstep(.81,.985,stratum);
-    vec3 slate=geology*(.86+.25*highFace+.067*stratum)+vec3(.051,.037,.025)*glint;
-    vec3 prism=geology*vec3(.99,.89,1.13)+vec3(.145,.152,.21)*highFace;
-    prism+=vec3(.22,.25,.29)*smoothstep(.53,.91,geology.g+glint*.22);
-    SV_Target0.rgb=mix(slate,prism,violet);
-    SV_Target0.w = 1.0;`);
-}
-// All troop vertices share a continuous rest-space frame, including the
-// boundaries between UV islands. Move the shadow and both colour passes by
-// the same amount. A foot advances only on the positive half of its lift.
-function coriumStrideSource(s){
-  const anchor='_Size.xyz * u_xlat4.xyz + in_POSITION0.xyz;';
-  if(!s.includes(anchor)||!s.includes('in highp vec4 in_POSITION0;')||
-     !s.includes('hlslcc_mtx4x4unity_ObjectToWorld[4]')||
-     !s.includes('_Gait')||!s.includes('_Travel')||!s.includes('_Style')||!s.includes('_Step'))return s;
-  const color=s.includes('out highp vec3 vs_TEXCOORD1;')&&s.includes('_Badge');
-  const pos=s.indexOf('u_xlat',s.lastIndexOf('\n',s.indexOf(anchor)));
-  if(pos<0)return s;
-  const code=`
-        if(_Gait<.5){
-          // These troops are single static meshes. A signed cut down the
-          // centre splits equipment carried across the body, especially
-          // when the first recoil frame overlaps a running step. Sample
-          // one continuous rest-space pose for each coincident vertex.
-          float width=abs(rest.x);
-          float span=.195+.105*smoothstep(.035,.32,rest.y);
-          float side=mix(clamp(rest.x/span,-1.,1.),2.*smoothstep(-span,span,rest.x)-1.,.14);
-          float upper=smoothstep(.25,.69,rest.y);
-          float head=smoothstep(.68,.92,rest.y)*(1.-smoothstep(.17,.43,width));
-          float arm=smoothstep(.095,.415,width)*smoothstep(.24,.55,rest.y)
-            *(1.-smoothstep(.71,.91,rest.y));
-          float advance=_Step.x*side;
-          float yaw=.18*_Step.z*inversesqrt(.85+_Step.z*_Step.z);
-          float bend=-.5*yaw*yaw;
-          // Couple the carried weapon to both shoulders. Limit combined
-          // swing before rotating around the grip instead of stretching
-          // the mesh by the sum of every action channel.
-          float swing=-.072*advance+.057*_Action.x+.077*_Action.z+.046*_Action.w
-            +.041*_Duty.x-.089*_Duty.y+.043*_Step.w
-            +(.5+.5*side*_Duty.z)*(.047*_Travel.z-.036*_Travel.w)
-            +.024*_Style.z*_Travel.y;
-          float pitch=clamp(swing,-.125,.125)*arm;
-          float dip=.009*_Step.y-.027*_Action.y-.021*_Action.w;
-          u_xlat4.x=head*((rest.z-.03)*yaw+rest.x*bend)
-            +arm*side*(.009*_Step.y+.011*_Action.x*_Duty.z)
-            +_Style.x*upper*(.015*_Travel.y+.011*_Step.y);
-          u_xlat4.y=rest.z*pitch+upper*dip+head*rest.z*(.048*_Step.y+.064*_Duty.y);
-          u_xlat4.z=(.695-rest.y)*pitch+arm*.026*_Travel.z
-            +upper*((rest.y-.49)*(.077*_Action.z-.068*_Action.y+.071*_Duty.y)+.013*_Travel.z)
-            +head*((rest.z-.03)*bend-rest.x*yaw);
-          // Monarch light walkers use the same clock as infantry. Keep
-          // the mechanical casings rigid as the short struts transfer load.
-          u_xlat4.xyz*=1.-.52*_Style.y;
-          float fittedHeight=length(hlslcc_mtx4x4unity_ObjectToWorld[1].xyz)*_Size.y;
-          float fittedDepth=length(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz)*_Size.z;
-          float rank=clamp((fittedHeight-.6696)/.3024,0.,2.);
-          float mass=(1.+.13*rank)*(1.+.1*_Step.w);
-          float reach=clamp(.109*sqrt(mass)/max(.001,fittedDepth),.105,.39);
-          float flight=max(0.,_Travel.x*side);
-          float lift=flight*flight*(2.-flight);
-          float support=(1.-.62*_Style.y)*(1.-smoothstep(.032,.452,rest.y));
-          u_xlat4.z+=support*reach*(advance+.14*smoothstep(.062,.23,rest.y)*lift);
-          u_xlat4.y+=support*(.044*lift*clamp(.95-.42*rest.z,.8,1.1)+.008*advance*advance);
-        }else if(_Gait<1.5){
-          // The hind and front feet of a beast cross under its belly.
-          // Bound the slope of their opposing travel below one so the
-          // surface between them cannot fold back on itself.
-          float d=max(.001,length(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz)*_Size.z);
-          float reach=clamp(.156/d,.165,.235);
-          float lower=1.-smoothstep(.11,.48,rest.y);
-          float oldPair=(1.-smoothstep(.16,.47,rest.y))*smoothstep(.018,.13,abs(rest.x))
-            *sign(rest.x)*(1.-2.*smoothstep(-.109,.109,rest.z));
-          float split=rest.z+.028*_Style.z;
-          float pair=-lower*clamp(rest.x/.22,-1.,1.)*clamp(split/(1.52*reach),-1.,1.);
-          u_xlat4.x*=.55;
-          u_xlat4.z+=_Step.x*(reach*pair-.196*oldPair);
-          u_xlat4.y+=.074*max(0.,pair*_Travel.x)-.107*max(0.,oldPair*_Travel.x);
-        }else{
-          // The stage supplies the chassis turn and the bank of a flier.
-          // Let the vanes and turret follow with a smaller local flex.
-          u_xlat4.xyz*=_Gait<2.5?.61:.44;
-        }
-        `;
-  // The normalized Comet hull is fitted to 2.58 units by the pinned
-  // player. Match the rigid model's world basis, independent of berth,
-  // camera or yaw. Use the same keel pivot for depth, shadow and colour.
-  s=s.replace(/(u_xlat[01]\.xyz) = in_POSITION0\.xyz;/, `
-        $1 = in_POSITION0.xyz;
-        float hullLength=length(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz);
-        if(abs(hullLength-2.58)<.0008){
-          $1 = in_POSITION0.xyz*1.20+vec3(0.,.05789688,0.);
-        }`);
-  return (s.slice(0,pos)+code+s.slice(pos)).replace(/void main\(\)\s*\{/, `
-${color?'out highp vec3 coriumLocal;':''}
-void main(){
-    vec3 rest=_Gait<-.5?vec3(0.):(in_POSITION0.xyz-_Center.xyz)/max(_Size.xyz,vec3(.00001))+vec3(0.,.5,0.);
-    ${color?'coriumLocal=rest;':''}`);
-}
-// Troopers and elites share a Unity program. Keep elite lighting, grading,
-// opacity and hit feedback untouched. Troop GLBs have their own painted UV
-// islands for equipment, insignia and faces. Sample inside them, even at
-// distance, instead of assigning a material by height on the model.
-function coriumEnamel(s){
-  const point='u_xlat0.xyz = u_xlat0.xyz * u_xlat16_3.xyz;';
-  if(!s.includes(point)||!s.includes('_Gait')||s.includes('in highp vec3 coriumLocal;'))return s;
-  return s.replace('void main()',`
-uniform mediump vec4 _Style;
-in highp vec3 coriumLocal;
-vec3 enamel(vec3 base){
-  // Bound the footprint at atlas seams. LOD 0 is still bilinear and the
-  // close-up colour of cloth, armour and the original badges is preserved.
-  vec2 uv=vs_TEXCOORD0.xy;
-  vec2 texel=1./vec2(textureSize(_MainTex,0));
-  vec2 u=clamp(.255*dFdx(uv),-2.*texel,2.*texel);
-  vec2 v=clamp(.255*dFdy(uv),-2.*texel,2.*texel);
-  vec3 c=textureLod(_MainTex,uv,.0).rgb*.32;
-  c+=.17*(textureLod(_MainTex,uv+u,.0).rgb+textureLod(_MainTex,uv-u,.0).rgb+
-          textureLod(_MainTex,uv+v,.0).rgb+textureLod(_MainTex,uv-v,.0).rgb);
-  vec3 cyan=vec3(.02,.51,.75);
-  float blue=smoothstep(.02,.1,c.b-c.r);
-  float green=smoothstep(.009,.115,c.g-c.r);
-  float red=smoothstep(.071,.24,c.r-c.g);
-  float purple=smoothstep(.04,.156,c.b-c.g)*smoothstep(.023,.12,c.r-c.g);
-  float gold=smoothstep(.075,.30,c.r-c.b)*smoothstep(.032,.165,c.g-c.b);
-  float luma=dot(c,vec3(.25,.63,.12));
-  vec3 rgb=mix(vec3(luma),c,1.19);
-  // Select painted pigments, never rectangular masks over the character.
-  rgb+=_Style.w*(vec3(-.028,.074,.172)*blue+cyan*blue*green*.59);
-  rgb+=_Style.z*red*vec3(.179,-.013,-.027);
-  rgb+=_Style.y*(vec3(.051,.016,-.068)*gold+vec3(.35,.09,.60)*purple);
-  rgb+=_Style.x*green*vec3(-.068,.102,.089);
-  float shadow=1.-smoothstep(.01,.23,coriumLocal.y);
-  rgb*=1.-.21*shadow;
-  return max(vec3(.012,.019,.028),rgb);
-}
-void main()`).replace(point,point+`
-    if(_Gait>-.5)u_xlat0.xyz=enamel(u_xlat0.xyz);`)
-  // The insignia is already painted on each GLB. Projecting a second copy
-  // across the front covers optics, weapons and skin on smaller models.
-  .replace('u_xlat16_24 = u_xlat0.w * u_xlat6.x;', 'u_xlat16_24 = 0.;')
-  // Keep the original tonal steps on elites. At troop scale a small
-  // change of UV must not flip an entire armour panel to the next band.
-  .replace('u_xlat16_11.xxx * vec3(0.449999988, 0.449999988, 0.449999988)',
-           'u_xlat16_11.xxx * vec3(_Gait>-.5?.12:.449999988)')
-  .replace('(-_Dim) * 0.319999993','(-_Dim) * (_Gait>-.5?.135:.32)');
-}
 function coriumSampling(s){
   // The framebuffer is already scaled to the device in the Unity host.
   // Avoid snapping moving armour to a second two-pixel lattice.
@@ -267,43 +113,6 @@ function coriumSampling(s){
     !s.includes('u_xlat0.xy = vs_TEXCOORD0.xy * _MainTex_TexelSize.zw;'))return s;
   return s.slice(0,start)+s.slice(start).replaceAll('_Pitch','1.0');
 }
-// Diffuse bounce and a narrow grazing light separate silhouettes from the
-// painted ground. Keep Unity's flash, equipment, opacity and painted insignia.
-function coriumFigureSource(s,stage){
-  const output='SV_Target0.xyz = vec3(u_xlat16_24) * u_xlat16_3.xyz;';
-  if(!s.includes('_Action.yyy')||!s.includes('sampler2D _Sign;')||
-     !s.includes('dot(vs_TEXCOORD2.xyz, vs_TEXCOORD2.xyz)')||
-     !s.includes('hlslcc_mtx4x4unity_MatrixV[2].z')||!s.includes(output))return s;
-  const rim=['.52,.88,1.','.99,.63,.34','.61,.94,.77','1.,.41,.22'][Math.floor((stage-1)/5)];
-  return coriumEnamel(s).replace(output,output+`
-    vec3 eye=vec3(hlslcc_mtx4x4unity_MatrixV[0].z,hlslcc_mtx4x4unity_MatrixV[1].z,
-                  hlslcc_mtx4x4unity_MatrixV[2].z);
-    vec3 normal=normalize(vs_TEXCOORD2.xyz);
-    float rim=1.-smoothstep(.06,.49,abs(dot(normal,eye)));
-    float keyLight=smoothstep(-.33,.84,dot(normal,vec3(-.43,.8,-.41)));
-    vec3 ambient=vec3(${rim});
-    vec3 coat=SV_Target0.xyz;
-    vec3 light=ambient*(.048+.143*rim)*(.65+.35*keyLight);
-    light+=vec3(1.,.95,.84)*.075*keyLight;
-    if(_Gait>-.5){
-      float top=smoothstep(.72,.98,normal.y);
-      float bevel=smoothstep(.76,.985,dot(normal,vec3(-.53,.81,.249)));
-      coat=mix(coat*.84,coat*1.045,keyLight);
-      coat+=u_xlat16_24*(.062*top*ambient+vec3(.103,.087,.073)*bevel);
-      // Keep bright metal and enamel hue visible under the key light.
-      // Release the shoulder during the original impact flash.
-      float peak=max(coat.r,max(coat.g,coat.b));
-      float hot=max(0.,peak-.72);
-      coat*=1.-(1.-clamp(_Action.y,0.,1.))*hot*hot/max(.001,peak*(.20+hot));
-      coat*=1.-.31*rim;
-      light*=.76;
-    }
-    SV_Target0.xyz=coat*1.06+light*(1.-coat)*u_xlat16_24;
-  `);
-}
-// Keep Unity's number, assignment tint, camera basis and selection code.
-// Retire the four large chevrons which looked like command pointers. Set
-// each glyph in a small inset, on the ground behind passing models.
 function coriumMineInlay(source){
   const start='u_xlat5.x = max(abs(u_xlat24.y), abs(u_xlat24.x));';
   const end='u_xlat24.x = u_xlat5.x + 0.0109999999;';
@@ -615,8 +424,8 @@ function coriumGroundMaterial(canvas,source){
           return submit.call(gl,shader,next);
         }
       }
-      const scene=coriumSampling(coriumStrideSource(coriumRimSource(coriumShoreSource(raw),source.stage)));
-      return submit.call(gl,shader,coriumFigureSource(scene,source.stage));
+      const scene=coriumSampling(coriumShoreSource(raw));
+      return submit.call(gl,shader,scene);
     };
     gl.linkProgram=function(program){
       const result=link.call(gl,program);
@@ -712,9 +521,9 @@ function coriumMineLights(mines){
 const statusLine=document.querySelector('p');
 if(!window.CoriumStage){}else if(!window.CoriumGame||typeof createUnityInstance!=='function'){window.coriumStageFailed=1;statusLine.textContent='게임 파일을 읽을 수 없습니다. 연결 상태를 확인해 주세요.'}
 else createUnityInstance(document.querySelector('canvas'),{
-  dataUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.data',frameworkUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.framework.js',
-  codeUrl:'r-c5a2ed952b8f71e3e88e44d2aa21e4e00a66690c-52497108833/Build/Build-Web.wasm',streamingAssetsUrl:'art-98bf7c3558b2',
-  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.001',devicePixelRatio:window.CoriumFieldRatio()
+  dataUrl:'r-c58883b9e528c67d5da2accb70860db58d15fa2f-52821902472/Build/Build-Web.data',frameworkUrl:'r-c58883b9e528c67d5da2accb70860db58d15fa2f-52821902472/Build/Build-Web.framework.js',
+  codeUrl:'r-c58883b9e528c67d5da2accb70860db58d15fa2f-52821902472/Build/Build-Web.wasm',streamingAssetsUrl:'art-ca1dbddeb346',
+  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.002',devicePixelRatio:window.CoriumFieldRatio()
 },p=>document.querySelector('progress').value=p).then(window.CoriumStageStarted)
 .catch(()=>{window.coriumStageFailed=1});
 </script></body></html>

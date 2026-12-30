@@ -2879,7 +2879,7 @@ function followUp(u,t,s,chain,cue,hits){
         if(n>0){
           const old=t.activeEffects.shield;
           old.strength-=n;cue.salvage=n;
-          if(old.strength===0)globalThis.CoriumThree?.recordShieldBreak?.(t,old,state.elapsed,u);
+          if(old.strength===0)globalThis.CoriumStage?.recordShieldBreak?.(t,old,state.elapsed,u);
           status(u,{...s,effect:'shield',source:u,power:n/atk});
         }
         deal(u,t,s,hits);
@@ -7725,7 +7725,7 @@ function tacticalFeedback(cp,result,to,target){
   cp.order.result=result;
 
     if(result==='miss'||result==='blocked'||result==='evade')emitField(result,cp,to);
-  globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
+  globalThis.CoriumStage?.recordMiss?.(cp,result,state.elapsed,to);
   if(result==='evade'&&target&&target.escapeRound!==state.round)target.evadedAt=state.elapsed;
   if(result==='predicted')audio('predicted',to);
   if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
@@ -9319,7 +9319,7 @@ function remoteReader(){
     return s;
   }
 
-  function present(previous){
+  function present(previous,effects){
     const now=state.elapsed;
     // Suppress old one-shots when first joining, resuming or receiving an
     // acknowledgement with the same clock. Unity plays member fire itself.
@@ -9363,8 +9363,13 @@ function remoteReader(){
       const id=key(b),last=known.get(id);
       if(!last)continue;
       keep.add(id);
-      const u={...last,live:false,hp:b.id?last.hp:0,members:last.members,
-        impact:b.lastHit||last.impact};
+      // Prefer the actual final contacts. Older projections can omit
+      // those fields, so also age a cached soldier rather than holding
+      // the last rendered pre-death pose for the whole command.
+      const members=Array.isArray(b.members)&&b.members.length?b.members.filter(Boolean):
+        effects&&last.members?last.members.map(effects.unit):last.members;
+      const u={...last,live:false,hp:b.id?last.hp:0,members,
+        impact:b.lastHit||(effects?effects.cue(last.impact):last.impact)};
       fallenActors.set(b,u);
       show('fall',u,b,{x:b.sx,y:b.sy});
     }
@@ -9400,7 +9405,7 @@ function remoteReader(){
       (sourceView!==view&&mode!=='friend');
     const previous=changed?-Infinity:state.elapsed;
     if(changed){
-      fieldId=newId();known.clear();fieldSignals.length=0;
+      if(mode!=='skill-demo'||!state)fieldId=newId();known.clear();fieldSignals.length=0;
     }
     sourceView=view;
     stage=view.stageId||1;prefFaction=view.teams[side];
@@ -9433,7 +9438,7 @@ function remoteReader(){
       troops:view.troops.filter(valid).map(troop),fallen:list(display.fallen).filter(point),
       events:list(view.events),skillCues:list(display.skillCues),ultimateCues:list(display.ultimateCues)};
     state.castQueue=list(view.castQueue).filter(Boolean).map(q=>({...q,unit:units.get(q.unit)}));
-    present(previous);
+    present(previous,effects);
     const actors=[];
     for(const u of state.captains)if(u.live)actors.push(actor(u,time));
     for(const t of state.troops)if(t.hp>0)actors.push(actor(t,time));
@@ -9446,7 +9451,7 @@ function remoteReader(){
     // Elite joints carry the weapon motion. Trooper arms, jaws and slides use
     // their own Unity shader, which still needs each confirmed attack clock.
     // Do not emit a second generic muzzle flash for a bow, a stave or a blade.
-    if(camera?.authored){
+    if(camera?.authored&&!camera.unityActor){
       for(const actor of actors){
         actor.attackAt=-100;
         for(const member of actor.members||[]){

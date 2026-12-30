@@ -3319,7 +3319,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null,spread=f
       take:gap===0?prev.take??0:gap>0?(prev.take??0)+1:0,
       beat:beat??0,interval:gap===0?prev.interval:gap>0?gap:null};
   }
-  if(source.id)globalThis.CoriumThree?.recordCombatBeat?.(source,now,'strike');
+  if(source.id)globalThis.CoriumStage?.recordCombatBeat?.(source,now,'strike');
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
   shots.push({eliteId:source.id,rng:source.rng,take:source.strike?.take,deployment:source.deployment,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
@@ -3407,7 +3407,7 @@ function settleHits(hits){
     for(const hit of group){
       const actual=damage>0?lost*hit.damage/damage:0;
       const presentation=BattleRead.receipt(hit,actual);
-      if(state.phase==='action'&&!globalThis.CORIUM_SKILL_PREVIEW)globalThis.CoriumThree?.recordVolley?.(hit,actual,presentation,BattleRead.get(hit.source),state.elapsed);
+      if(state.phase==='action'&&!globalThis.CORIUM_SKILL_PREVIEW)globalThis.CoriumStage?.recordVolley?.(hit,actual,presentation,BattleRead.get(hit.source),state.elapsed);
       if(typeof DeploymentHUD!=='undefined')DeploymentHUD.strike(hit,actual,presentation);
       if(state.missionStats&&actual>0&&hit.source.side===0&&target.side===1){
         if(hit.result==='intercept')state.missionStats.guard++;
@@ -3448,7 +3448,7 @@ function settleHits(hits){
     }
     if(!target.id&&!dead&&lost>0){if(!target.members)rememberHit785(target,group);else if(group.some(h=>h.damage>0&&h.source.role==='control'))target.slowUntil=state.elapsed+1.6;}
     if(directLoss>0){
-      if(target.id)globalThis.CoriumThree?.recordCombatBeat?.(target,state.elapsed,'impact');
+      if(target.id)globalThis.CoriumStage?.recordCombatBeat?.(target,state.elapsed,'impact');
       const receipt=damageReceipt(target);
       // Mixed or redirected damage must not label the entire number as a critical.
       const critical=state.economy.tactics.predicted>1&&
@@ -3677,7 +3677,7 @@ function tacticalFeedback(cp,result,to,target){
     cp.feedback={at:state.elapsed,text:'사선 확보'+(cp.order.remaining?' · 잔여 '+cp.order.remaining+'타':''),color:'#9ce1c9'};
   }
   cp.order.result=result;
-  globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
+  globalThis.CoriumStage?.recordMiss?.(cp,result,state.elapsed,to);
   if(result==='evade'&&target&&target.escapeRound!==state.round)target.evadedAt=state.elapsed;
   if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
   if(['miss','blocked','protected'].includes(result))
@@ -4498,7 +4498,7 @@ function localPoint(x,y){
   return selectedTag||selection?.mode?env.pickGrid(x,y):env.pick(x,y);
 }
 function onCarrierHull(x,y,side=0) {
-  const e=viewEnv(),p=TerritosWorld.pose(e,side);if(p.visual)return globalThis.CoriumThree.carrierHit(p,x,y);const dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;
+  const e=viewEnv(),p=TerritosWorld.pose(e,side);if(p.visual)return globalThis.CoriumStage.carrierHit(p,x,y);const dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;
   const co=Math.cos(p.yaw),si=Math.sin(p.yaw);
   const length=(dx*co+dy*si)/Math.SQRT2,width=(-dx*si+dy*co)/Math.SQRT2;
   return Math.abs(length)<96&&Math.abs(width)<23;
@@ -4633,11 +4633,11 @@ function plannedUnitAt(x,y,tile){
     const end=u.route.at(-1);
     if(end.x===tile.x&&end.y===tile.y)return u;
   }
-  return globalThis.CoriumThree?.ghostHit?.(x,y,owners)||null;
+  return globalThis.CoriumStage?.ghostHit?.(x,y,owners)||null;
 }
 function fieldBodyAt(x,y){
   if(!selection?.mode||selection.mode==='attack'){
-    const posed=globalThis.CoriumThree?.bodyHit?.(c,state,x,y);
+    const posed=globalThis.CoriumStage?.bodyHit?.(c,state,x,y);
     if(posed)return posed;
   }
   const env=viewEnv();

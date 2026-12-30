@@ -111,13 +111,12 @@ function castChoice(s,caster){
     mountDemo(s,caster);
   }
   function mountDemo(s,caster){
-    globalThis.CoriumThree?.release(c);
     const frame=$('skillFrame'),read=$('demoRead');
     mountPreview(s,caster,frame,read);
   }
   function mountPreview(s,caster,frame,read){
     // A fresh realm loads only the engine and miniature renderer. It never boots a match or profile.
-    const scripts=Array.from(document.scripts,x=>x.src).filter(url=>url&&/\/territos\/(?:captains\.js|factions\/[^/]+\.js|v17\/(?:season|signature-fx|combat-art|elite-motion|three-renderer|stage-renderer|figures\/rig)\.js|v16\/(?:figures|world|stage-view)\.js|battle-v15\.js)(?:\?|$)/.test(url));
+    const scripts=Array.from(document.scripts,x=>x.src).filter(url=>url&&/\/territos\/(?:captains\.js|factions\/[^/]+\.js|v17\/(?:season|signature-fx|combat-art|elite-motion|stage-renderer|figures\/rig)\.js|v16\/(?:figures|stage-view)\.js|battle-v15\.js)(?:\?|$)/.test(url));
     scripts.push(document.querySelector('script[src*="/skill-book.js"]').src.replace('skill-book.js','skill-demo.js'));
     frame.onload=()=>{
       if(!frame.isConnected)return;
@@ -151,7 +150,7 @@ function castChoice(s,caster){
       demo.mount({id:s.id,name:s.name,kind:s.kind,template:s.template,holder:caster?.id??s.holders[0]?.id,description:s.description,
         landscape:window.matchMedia('(orientation: landscape)'),preferences:{...globalThis.CORIUM_VIEW},sound:(kind,pan)=>{if(!mute)FieldSound.play(kind,pan)},onStatus});
     };
-    frame.srcdoc=`<!doctype html><html lang="ko"><meta charset="utf-8"><base href="${esc(document.baseURI)}"><style>*{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;display:block;overflow:hidden;background:#10232c}</style><canvas id="stage" aria-label="10×10 스킬 시연 전장"></canvas><script>globalThis.CORIUM_SKILL_PREVIEW=true;for(const key of ["CoriumChoreography","CoriumAttackPose","CoriumSkillFX","CoriumCombatMotion"])globalThis[key]=parent[key];<\/script>${scripts.map(src=>`<script src="${esc(src)}"><\/script>`).join('')}</html>`;
+    frame.srcdoc=`<!doctype html><html lang="ko"><meta charset="utf-8"><base href="${esc(document.baseURI)}"><style>*{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;display:block;overflow:hidden}body{background:#10232c;position:relative}canvas{background:transparent;position:absolute;inset:0}</style><canvas id="stage" aria-label="10×10 스킬 시연 전장"></canvas><script>globalThis.CORIUM_SKILL_PREVIEW=true;<\/script>${scripts.map(src=>`<script src="${esc(src)}"><\/script>`).join('')}</html>`;
   }
   function render(){
     const s=selected&&get(selected);if(s){detail(s);return}selected=null;

@@ -49,7 +49,7 @@
   schedule();
 })();
 
-// Installed only by the Three.js BETA builder. Ordinary players never receive
+// Installed only by the BETA builder. Ordinary players never receive
 // an owner token, authorization decisions or other players' saves.
 (async function betaPortal(){
   function revealStatus(){
@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='2.001',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='2.002',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -2014,7 +2014,6 @@ globalThis.TrainingMock=(()=>{
     $('fieldName').textContent='실전 모의전';
     $('lobbyBtn').textContent='모의전 종료';
     root.dataset.view='battle';root.hidden=true;
-    globalThis.CoriumThree?.prefetchElites?.([...ids,...state.squadIds[1]]);
   }
   function report(){
     if(!visit||state?.matchMode!=='training-mock'||state.winner===null)return;
@@ -2953,7 +2952,7 @@ globalThis.CoriumRecovery=(()=>{
     }
     const local=state.matchMode!=='friend'&&state.matchMode!=='duel';
     if(away&&local)return true;
-    const engine=globalThis.CoriumThree;
+    const engine=globalThis.CoriumStage;
     const status=engine?.fieldAvailability?.(c,state)||'failed';
     if(status==='painted'){
       closeShield();waiting=null;return returned&&local;
@@ -4303,7 +4302,6 @@ globalThis.FriendField=(()=>{
       received=now;offset=0;
       $('main').classList.add('hide');
       $('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');
-      globalThis.CoriumThree?.prefetchElites?.([...next.squadIds[0],...next.captains.map(u=>u.id)]);
       updateHUD();labels();FieldMusic.update();
       return;
     }

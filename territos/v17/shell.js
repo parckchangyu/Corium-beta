@@ -763,16 +763,16 @@ globalThis.CoriumTreasury=(()=>{
   const B=TreasuryBook;
   const labels={pick:'첫 영입',roster:'전시실',sets:'수집 보상',pair:'연계 시연'};
   const scenes={
-    union:{cast:['U16','U05'],title:'집중 사격대',hint:'표식 전후 강타 피해 비교',orders:['표식 → 강타','강타 → 표식']},
-    black_comet:{cast:['B13','B16'],title:'고철 덫',hint:'지뢰 위로 끌어오기',orders:['지뢰 → 갈고리','갈고리 → 지뢰']},
-    astra:{cast:['A19','A11','A02'],title:'생명의 교차점',hint:'씨앗 위로 부상자 옮기기',orders:['부상자와 전이','시전자와 전이']},
-    monarch:{cast:['M02','M06','M01'],title:'계승의 서약',hint:'계승 전후 보호막 비교',orders:['돌진 → 호위','호위 → 돌진']}
+    union:{cast:['U16','U05'],title:'집중 사격대',hint:'채굴 봉쇄와 철갑 분쇄로 한 명을 집중 공격합니다.',orders:['속박 → 기절','기절 → 속박']},
+    black_comet:{cast:['B13','B16'],title:'갈고리 연계',hint:'틈새 송곳으로 적이 받는 피해를 높인 뒤 갈고리로 당겨 보세요.',orders:['송곳 → 갈고리','갈고리 → 송곳']},
+    astra:{cast:['A19','A11','A02'],title:'생명의 교차점',hint:'꽃길은 운반대를 치료하고 분광 회전은 적을 튕겨 맞히며 부상자를 치료합니다.',orders:['꽃길 → 회전','회전 → 꽃길']},
+    monarch:{cast:['M02','M06','M01'],title:'계승의 서약',hint:'쌍기 진군으로 강화한 기사를 문장 교대로 보호합니다.',orders:['참격 → 보호','보호 → 참격']}
   };
   const comments={
-    U16:'표식 후 강타로 집중 공격',U12:'아군 뒤에서 적 지원병 저격',U05:'표식이 사라지기 전에 강타',
-    B16:'갈고리로 당길 칸에 지뢰 설치',B13:'고철 폭탄 옆으로 적 당기기',B17:'히죽과 함께 ◆300에 출격',
-    A19:'공명 전이로 씨앗 위에 부상자 배치',A12:'낮은 이동력 · 첫 사격 위치가 중요',A07:'생명 흡수 후 시아레트와 자리 교환',
-    M01:'계승한 기사에게 호위 보호막 ×1.5',M15:'니벨이 묶은 적에게 심판의 종',M20:'적은 비용으로 선봉에 합류'
+    U16:'운반 중인 적을 속박하고 타격',U12:'아군 뒤에서 적 지원병 저격',U05:'보호막을 파괴하고 적을 기절시킴',
+    B16:'틈새 송곳으로 후속 공격 피해 증가',B13:'먼 적을 당겨 속박',B17:'히죽과 함께 ◆300에 출격',
+    A19:'운반대의 약화를 풀고 치료',A12:'낮은 이동력 · 첫 사격 위치가 중요',A07:'생명 흡수 후 시아레트와 자리 교환',
+    M01:'부상자에게 이동해 보호막 부여',M15:'니벨이 묶은 적에게 심판의 종',M20:'적은 비용으로 선봉에 합류'
   };
   const teams=()=>FactionRegistry.active().map(f=>f.id).filter(f=>Object.hasOwn(scenes,f));
   const tag=f=>FactionRegistry.get(f).n;
@@ -3610,7 +3610,6 @@ function renderMenu(keepDeckPosition=false){
     const button=$(key);
     if(button){button.disabled=learning;if(learning)button.title='훈련 수료 후 세력을 선택하세요';else if(button.title==='훈련 수료 후 세력을 선택하세요')button.removeAttribute('title')}
   }
-  if(menu==='stages')globalThis.CoriumThree?.prefetchElites?.(deck.slice());
   const sameDeck=keepDeckPosition===true&&menu==='deck';
   const scroll=sameDeck?pane.scrollTop:0;
   const reserves=sameDeck&&pane.querySelector('.crewGrid:last-child')?.scrollTop;

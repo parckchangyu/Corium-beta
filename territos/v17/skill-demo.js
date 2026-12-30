@@ -99,61 +99,58 @@ function drawCaptainDemo(g,e,project,badge){
 }
 
   // Reuse the isolated miniature and its fixed timestep. The sequence is a
-  // choice of real immediate casts; no damage, shield or heal is scripted.
+  // choice of real queued casts; no damage, shield or heal is scripted.
   function pairScenario(){
-    // A tap can arrive before the isolated engine or its first model loads.
     const reverse=spec.reverse??(frameElement?.dataset.reverse==='1');
-    const at=(when,u,p,id)=>schedule(when,()=>{
-      const cast=FieldAbilities.playerSkill(0,u,p,id);
-      result=FieldAbilities.skillFor(u,id).name+(cast?'':' · 대상 없음');
+    const at=(when,caster,recipient)=>schedule(when,()=>{
+      const id=CoriumEnergy.skill(caster),ability=FieldAbilities.skillFor(caster,id);
+      const cast=ability&&FieldAbilities.request(0,caster,recipient,id);
+      result=cast?ability.name:'시전 대상 없음';
     });
-    const place=(x,y)=>{actor.x=x;actor.y=y};
-    let subject,shield=false;
-    releaseAt=.4;end=2.35;
+    const first=reverse?1.3:.5,second=reverse?.5:1.3;
+    let subject;
+    releaseAt=.4;end=2.55;
     customTrigger=()=>true;
     switch(actor.faction){
-      case 'union':{
+      case 'union':
         state.teams[1]='black_comet';
-        place(2,5);
-        ally=unit('U05',0,3,4);target=subject=enemy=unit('B10',1,3,5);
-        at(reverse?1.3:.5,actor,enemy,'FU01');
-        at(reverse?.5:1.3,ally,null,'C01');
+        ally=unit('U05',0,3,4);
+        target=subject=enemy=unit('B01',1,3,5);
+        at(first,actor,enemy);at(second,ally,enemy);
         break;
-      }
-      case 'black_comet':{
-        place(1,5);
-        ally=unit('B16',0,3,6);subject=enemy=unit('U10',1,4,5);target=point(3,5);
-        at(reverse?.5:1.3,actor,enemy,'FB01');
-        at(reverse?1.3:.5,ally,target,'SB02');
+      case 'black_comet':
+        actor.x=1;
+        ally=unit('B16',0,3,6);
+        target=subject=enemy=unit('U01',1,3,5);
+        at(first,ally,enemy);at(second,actor,enemy);
         break;
-      }
       case 'astra':{
-        place(2,6);
-        ally=unit('A11',0,2,5);subject=unit('A02',0,4,5);subject.curhp-=145;
-        target=point(2,5);
-        at(.45,actor,target,'FA01');
-        at(1.05,ally,reverse?actor:subject,'SA02');
-        end=2.1;
+        actor.y=6;
+        ally=unit('A11',0,2,5);
+        const officer=unit('A02',0,4,6);
+        officer.curhp-=145;
+        subject=crew(0,3,6);subject.hp=35;
+        target=enemy=unit('U01',1,3,5);
+        unit('U04',1,4,5);
+        at(first,actor,subject);at(second,ally,enemy);
         break;
       }
       case 'monarch':{
-        place(4,4);
-        ally=subject=unit('M06',0,2,5);
-        const guard=unit('M01',0,3,6);
-        target=point(4,5);
-        at(.4,actor,target,'FM01');
-        at(reverse?1.55:.95,ally,target,'C03');
-        at(reverse?.95:1.55,guard,ally,'SM01');
-        shield=true;end=2.65;
+        actor.x=3;actor.y=4;
+        ally=unit('M06',0,2,5);
+        ally.curhp-=90;
+        const guard=unit('M01',0,2,6);
+        target=subject=enemy=unit('U01',1,4,5);
+        at(.4,actor,ally);
+        at(reverse?1.65:1,ally,enemy);
+        at(reverse?1:1.65,guard,ally);
+        end=2.95;
         break;
       }
       default:return false;
     }
-    pairReading=()=>{
-      const metric=shield?'보호막 '+number(subject.activeEffects?.shield?.strength||0):
-        'HP '+number(subject.initialHP)+' → '+number(Math.max(0,hp(subject)));
-      return (result?result+'　':'')+subject.name+' · '+metric;
-    };
+    pairReading=()=>(result?result+'　':'')+describe(subject)+' · HP '+
+      number(subject.initialHP)+' → '+number(Math.max(0,hp(subject)));
     return true;
   }
   let pairReading;
@@ -164,6 +161,7 @@ function drawCaptainDemo(g,e,project,badge){
       economy,factionBalance:economy.factions||FactionRegistry.defaults(),site:[0,2],voyages:[],mines:[],mineSelection:[[],[]],obstacles:[],
       castQueue:[],cooldowns:{},zones:[],wallCells:new Set(),skillCues:[],skillMetrics:{},passiveCues:[],passiveMetrics:{},fallen:[],motionCues:[],
       corium:[0,0],plundered:[0,0],lostCargo:0,lastPlunder:[null,null],damageCues:new Map(),upgrades:[[0,0,0],[0,0,0]],stepTime:.28,report:{moved:0,blocked:0,loot:0,kills:0,losses:0}};
+    Object.assign(state,{matchMode:'skill-demo',stageId:1,carrierHP:[800,800],carrierMaxHP:800,ready:[false,false]});
     customTrigger=null;
     shots=[];particles=[];effectSeed=8542;events=[];result='';lastMessage='';attempted=false;remainder=0;previous=0;
     actor=unit(spec.holder,0,2,5);skill=spec.kind==='active'?FieldAbilities.skillFor(actor,spec.id):null;
@@ -455,6 +453,7 @@ function drawCaptainDemo(g,e,project,badge){
     }
   }
   function paint(){
+    if(!visible())return;
     const width=c.clientWidth,height=c.clientHeight;if(!width||!height||!state)return;
     paintScene(width,height,Math.min(devicePixelRatio||1,2));
   }
@@ -478,7 +477,8 @@ function drawCaptainDemo(g,e,project,badge){
     const {scale,project}=projection(width,height);
     const time=state.elapsed+(phase==='playing'||phase==='done'?Math.max(0,remainder):0);
     const e={preview:true,stage:0,boardSize:state.boardSize,point:project,plane:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
-    const g=CoriumThree.begin(c,width,height,dpr,e,state,time,false,shots);if(!g)return;
+    e.stage=state.stageId;
+    const g=CoriumStage.begin(c,width,height,dpr,e,state,time,false,shots);if(!g)return;
     for(let y=0;y<state.boardSize;y++)for(let x=0;x<state.boardSize;x++){
       const p={x,y},aim=target&&x===target.x&&y===target.y,range=skill&&type()!=='evade'&&attackDistance(actor.demoDeparture||actor,p)<=skill.range;
       const evade=type()==='evade'&&attempted&&aim;
@@ -487,7 +487,7 @@ function drawCaptainDemo(g,e,project,badge){
       TerritosWorld.tileLine(g,e,x,y,evade?'#c2efa1':aim?'#dfd598':'#39545d',evade?'#9ff9a64d':aim?'#e8da8450':dock||mine?'#bd98df33':area?'#93d99c40':range?'#76bbd025':'#1a303a00');
     }
     const objects=all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(g,e,u,time,!u.id,false,...state.teams));
-    // The 10×10 preview uses the same Three.js model, motion and effect pipeline.
+    // The 10×10 preview uses the same Unity model, motion and effect pipeline.
     for(const object of objects)object.drawOverlay?.();
     drawOutcome(g,project,time,scale,width,e);
     for(const [u,receipt] of state.damageCues){
@@ -495,14 +495,14 @@ function drawCaptainDemo(g,e,project,badge){
       if(type()==='plunder'&&state.plundered[0])continue;
       const at=project(u.x,u.y),lost=receipt.sacrifice??receipt.amount;
       g.textAlign='center';g.font='bold 12px system-ui';g.fillStyle='#ffa9a2';
-      const y=globalThis.CoriumThree?.unitHud(u)?.bar?.y??at.y-54*scale;
+      const y=globalThis.CoriumStage?.unitHud(u)?.bar?.y??at.y-54*scale;
       g.fillText((receipt.sacrifice?'희생 ':'')+(lost?'-'+number(lost):'0'),at.x,Math.max(12,y-4));
     }
   }
   function drawOutcome(g,project,time,scale,width,e){
     // Position feedback above the animated model's actual health bar, even for tall GLBs.
     const head=u=>{
-      const bar=globalThis.CoriumThree?.unitHud(u)?.bar;
+      const bar=globalThis.CoriumStage?.unitHud(u)?.bar;
       const p=project(u.x,u.y);
       return bar?{x:bar.x+bar.width/2,y:bar.y}:{x:p.x,y:p.y-(u.id?52:30)*scale};
     };
@@ -551,7 +551,7 @@ function drawCaptainDemo(g,e,project,badge){
         badge(actor,'+'+number(cue.amount),'#ecacff',age,true);
       }else if(['aid','medic','root','resonance','workshop'].includes(cue.type)){
         const recipient=ally||actor;
-        const bar=globalThis.CoriumThree?.unitHud(recipient)?.bar;
+        const bar=globalThis.CoriumStage?.unitHud(recipient)?.bar;
         if(bar&&age<1.1){
           const before=recipient.initialHP,delta=hp(recipient)-before;
           const unit=bar.width/(recipient.id?recipient.hp:recipient.maxhp);
@@ -566,7 +566,11 @@ function drawCaptainDemo(g,e,project,badge){
     }
   }
   const visible=()=>spec&&frameElement?.isConnected&&!document.hidden&&inView&&spec.landscape.matches;
-  let rate=1,paused=false;
+  let rate=1,paused=false,warming=false;
+  function holdFrame(){
+    if(!visible()||warming)return;
+    document.getElementById('corium-match')?.contentWindow?.CoriumPreviewIdle?.(paused);
+  }
   function playback(action){
     if(!spec||!cycle||phase==='unavailable')return null;
     if(action==='rate')rate=rate===1?.5:1;
@@ -580,19 +584,29 @@ function drawCaptainDemo(g,e,project,badge){
     }
     if(action==='replay'){paused=false;play()}
     previous=0;
-    if(!paused)wake();
+    holdFrame();
+    if(!paused||warming)wake();
     return {rate,paused};
   }
   function loop(ms){
     raf=0;
-    if(!visible()||paused)return;
+    if(!visible()||paused&&!warming)return;
+    if(globalThis.CoriumStage.fieldAvailability?.(c,state)==='failed'){
+      send('unavailable','시연 전장을 불러오지 못했습니다');return;
+    }
+    if(warming){
+      paint();
+      if(CoriumStage.fieldAvailability(c,state)!=='painted'){wake();return}
+      warming=false;
+      if(paused){holdFrame();return}
+    }
     if(phase==='loading'){
-      const renderer=globalThis.CoriumThree,info=renderer.state();
-      if(info.mode==='failed'||Object.values(info.externalElites).some(v=>v.status==='failed')){
+      const renderer=globalThis.CoriumStage,info=renderer.state();
+      if(info.mode==='failed'){
         send('unavailable','시연 모델을 불러오지 못했습니다');return;
       }
       const models=renderer.actorInfo();
-      if(info.mode==='three'&&models.length>=all().length&&models.every(a=>a.visible&&!a.awaitingExternal))startCycle();
+      if(info.mode==='unity'&&models.length>=all().filter(targetAlive).length)startCycle();
     }
     if(phase==='playing'||phase==='done'){
       remainder+=previous?rate*Math.min(.15,(ms-previous)/1000):0;previous=ms;
@@ -614,26 +628,34 @@ function drawCaptainDemo(g,e,project,badge){
     if(!spec.holder){send('unavailable','시연할 공개 엘리트가 없습니다');return}
     if(!scenario()){send('unavailable','이 효과는 위 발동 조건과 적용 수치를 참고하세요');return}
     for(const u of all()){u.initialHP=hp(u);if(u.id)u.displayhp=u.curhp}
-    if(!cycle&&globalThis.CoriumThree)send('loading','전장을 준비하는 중');
+    if(!globalThis.CoriumStage){send('unavailable','시연 전장을 불러오지 못했습니다');return}
+    if(!cycle)send('loading','전장을 준비하는 중');
     else startCycle();
     paint();wake();
   }
   function play(){if(phase!=='unavailable')reset()}
   function mount(config){
     cycle=0;spec=config;globalThis.CORIUM_VIEW={...config.preferences,reduceMotion:config.preferences.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches};
-    config.landscape.addEventListener('change',resume);
-    if(typeof IntersectionObserver!=='undefined'&&frameElement){
-      observer=new parent.IntersectionObserver(([entry])=>{inView=entry.isIntersecting;resume()});
-      observer.observe(frameElement);
-    }
+    observer?.disconnect();
+    inView=false;
     reset();
-    if(!state)return;
+    if(!state||phase==='unavailable')return;
+    observer={disconnect:parent.CoriumPlayers.observe(frameElement,enabled=>{
+      inView=enabled;
+      if(!enabled){
+        cancelAnimationFrame(raf);raf=0;previous=0;
+        globalThis.CoriumStage.dispose();
+        return;
+      }
+      warming=cycle>0;
+      resume();
+    },config.landscape)};
   }
   function resume(){cancelAnimationFrame(raf);raf=0;previous=0;wake()}
   document.addEventListener('visibilitychange',resume);
-  addEventListener('resize',()=>{if(spec&&state)paint()});
-  addEventListener('corium-three-ready',()=>{if(spec&&state)paint()});
-  addEventListener('pagehide',()=>{observer?.disconnect();globalThis.CoriumThree?.dispose();cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
+  addEventListener('resize',()=>{if(spec&&state){paint();if(paused)holdFrame()}});
+  addEventListener('corium-unity-ready',()=>{if(spec&&state)paint()});
+  addEventListener('pagehide',()=>{observer?.disconnect();globalThis.CoriumStage?.dispose();cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
   function pairOrder(reverse){
     if(spec?.kind!=='pair')return;
     spec.reverse=reverse;reset();
