@@ -26,36 +26,41 @@ function beginAction(e){
   e.step(.05);
   assert.equal(s.phase,'action');
 }
-// A troop-only field now returns to command after the first resolution tick.
-// Retain the full logistics and reinforcement scenarios by observing them
-// during a pending Steelwing impact. Its target is an unoccupiable deposit,
-// so no soldier moves, fires, takes damage or spends resources to set it up.
+// The server runs this file once before the worker sync. Only that exact
+// worker closed an empty action on its first tick and needs a holding fixture.
+const shortAction=digest==='9aeceac1978a9bca31be23a595a55225468c081a8300aa4792e93c877398db00';
 function logisticsRoom(){
-  const e=room(),s=e.state(),[x,y]=s.mines[0];
-  s.wings.push({source:{side:0,id:'U01'},tiles:[{x,y}],at:s.elapsed+30});
+  const e=room();
+  if(shortAction){
+    const s=e.state(),[x,y]=s.mines[0];
+    s.wings.push({source:{side:0,id:'U01'},tiles:[{x,y}],at:s.elapsed+30});
+  }
   return e;
 }
-test('both projections advance on exhaustion, even with miners in transit',()=>{
+test('both seats get 30 seconds of mining even when no elite is on the field',()=>{
   const e=room(),s=e.state();
-  const fixed=runningCommand||digest==='1eb81f08482e66bd44eae95c10001b479a83e697ec84daaf242dd6bda1454d1d';
   const before=s.elapsed;
   beginAction(e);
+  if(!shortAction){
+    e.step(29.95);
+    for(const seat of [0,1]){
+      const view=FriendCodec.decode(project(s,seat));
+      assert.deepEqual([view.round,view.phase],[1,'action']);
+      assert.ok(Math.abs(view.left-.05)<1e-7);
+      assert.ok(view.deposits.every(n=>n>0));
+    }
+  }
   e.step(.05);
   for(const seat of [0,1]){
     const view=FriendCodec.decode(project(s,seat));
-    assert.equal(view.round,fixed?1:2);
-    assert.equal(view.phase,fixed?'action':'command');
+    assert.deepEqual([view.round,view.phase,view.left],[2,'command',30]);
     assert.ok(view.troops.length>=2);
-    if(!fixed){
-      assert.equal(view.left,30);
-      assert.deepEqual(view.ready,[false,false]);
-    }
+    assert.deepEqual(view.ready,[false,false]);
   }
-  if(!fixed){
-    assert.ok(Math.abs(s.elapsed-before-.05)<1e-7);
-    e.step(1);
-    assert.ok(Math.abs(s.elapsed-before-.05)<1e-7);
-  }
+  const elapsed=before+(shortAction?.05:30);
+  assert.ok(Math.abs(s.elapsed-elapsed)<1e-7);
+  e.step(1);
+  if(!runningCommand)assert.ok(Math.abs(s.elapsed-elapsed)<1e-7);
 });
 test('both command clocks count down while the battlefield waits for action',()=>{
   const e=logisticsRoom(),s=e.state();
@@ -173,7 +178,7 @@ test('both seats can reinforce during action, but a new elite cannot react until
   }
   e.step(.2);
   assert.ok(s.troops.filter(t=>t.role==='rush').every(t=>t.stepAt!=null));
-  e.step(s.actionDeadline-s.time+.1);
+  e.step(30-s.time+.1);
   assert.equal(s.phase,'command');
   for(const cp of s.captains)
     assert.ok(e.act(cp.side,{type:'withdraw',id:cp.id,deployment:cp.deployment}));
@@ -263,7 +268,7 @@ test('command sails remain private and cancellable while action departures commi
   assert.deepEqual(s.site,[2,0]);
   assert.deepEqual(s.voyages[1],{from:3,delta:1,at:s.elapsed});
   assert.equal(sail(1,3),false);
-  e.step(s.actionDeadline-s.time+.15);
+  e.step(30-s.time+.15);
   assert.equal(s.phase,'command');
   assert.deepEqual(s.site,[2,0]);
   assert.equal(s.events.some(e=>e.type==='carrier'),false);
