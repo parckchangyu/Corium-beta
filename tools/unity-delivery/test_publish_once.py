@@ -158,6 +158,26 @@ cp "$QA/live/unity-beta/$file" "$6"
         self.execute()
         self.assertEqual(self.execute(RUN="46"), ["source", "pack", "source", "publish", "confirm", "wasm"])
 
+    def test_link_editor_versions(self):
+        workflow = ".github/workflows/unity-v2000.yml"
+        for version in ("6000.7.1f1", "6000.6.12f1", "6000.3.30f1"):
+            with self.subTest(version=version):
+                self.summary.write_text("")
+                self.execute("receive.sh", KIND="connected", WORKFLOW=workflow, EDITOR=version)
+                self.assertIn("Unity " + version + ",", self.summary.read_text())
+                self.assertIn("CORIUM Link connected", self.summary.read_text())
+        for version in ("6000.7.1f10", "6000.7.1b1", "6000.7.1f1-extra", "6000.7.*"):
+            with self.subTest(rejected=version):
+                self.summary.write_text("")
+                self.execute("receive.sh", success=False, KIND="connected", WORKFLOW=workflow, EDITOR=version)
+                self.assertEqual(self.summary.read_text(), "")
+
+    def test_unity_67_publication_records_actual_editor(self):
+        self.assertEqual(self.execute(EDITOR="6000.7.1f1"),
+                         ["source", "pack", "source", "publish", "confirm", "wasm"])
+        self.assertEqual(json.loads((self.pages / "unity-beta/revision.json").read_text())["editor"],
+                         "6000.7.1f1")
+
     def test_status_is_platform_neutral_and_source_workflow_is_required(self):
         workflow = ".github/workflows/unity-v2000.yml"
         self.execute("receive.sh", KIND="connected", WORKFLOW=workflow)

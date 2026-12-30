@@ -5,7 +5,10 @@ repo=parckchangyu/Corium-beta
 api="repos/$repo"
 [[ $GITHUB_REPOSITORY == "$repo" && $GITHUB_ACTOR == parckchangyu && $GITHUB_REF == refs/heads/main ]]
 [[ $SOURCE_SHA =~ ^[0-9a-f]{40}$ && $RUN =~ ^[1-9][0-9]{0,16}$ && $TICKET =~ ^[a-f0-9]{24}$ ]]
-[[ $EDITOR == 6000.6.12f1 || $EDITOR == 6000.3.30f1 ]]
+case "$EDITOR" in
+  6000.7.1f1|6000.6.12f1|6000.3.30f1) ;;
+  *) echo "::error::Unsupported CORIUM Unity editor" >&2; exit 1 ;;
+esac
 [[ $(gh api "$api/git/ref/heads/unity-v2000" --jq .object.sha) == "$SOURCE_SHA" ]]
 gh api "$api/actions/runs/$RUN" | jq -e --arg sha "$SOURCE_SHA" --arg repo "$repo" '
   .actor.login=="parckchangyu" and .event=="push" and .conclusion=="success" and
