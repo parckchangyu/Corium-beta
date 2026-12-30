@@ -74,6 +74,7 @@ function coriumRimSource(s,stage){
 function coriumStrideSource(s){
   const anchor='_Size.xyz * u_xlat4.xyz + in_POSITION0.xyz;';
   if(!s.includes(anchor)||!s.includes('in highp vec4 in_POSITION0;')||
+     !s.includes('hlslcc_mtx4x4unity_ObjectToWorld[4]')||
      !s.includes('_Gait')||!s.includes('_Travel')||!s.includes('_Style')||!s.includes('_Step'))return s;
   const color=s.includes('out highp vec3 vs_TEXCOORD1;')&&s.includes('_Badge');
   const pos=s.indexOf('u_xlat',s.lastIndexOf('\n',s.indexOf(anchor)));
@@ -99,7 +100,14 @@ function coriumStrideSource(s){
           u_xlat4.x-=.016*arm*sign(rest.x)*_Step.y;
           u_xlat4.z-=legs*(.47-rest.y)*.49*sign(rest.x)*_Step.x;
           u_xlat4.y-=legs*.105*max(0.,sign(rest.x)*_Travel.x);
-          float reach=clamp(.159*_Size.y/max(.001,_Size.z),.155,.335);
+          // Unity caps depth separately for each tier. Use the fitted
+          // dimensions in cells, not the aspect of the source GLB. A
+          // triangular step covers four reaches in one gait cycle.
+          float fittedHeight=length(hlslcc_mtx4x4unity_ObjectToWorld[1].xyz)*_Size.y;
+          float fittedDepth=length(hlslcc_mtx4x4unity_ObjectToWorld[2].xyz)*_Size.z;
+          float rank=clamp((fittedHeight-.6696)/.3024,0.,2.);
+          float mass=(1.+.13*rank)*(1.+.1*_Step.w);
+          float reach=clamp(.109*sqrt(mass)/max(.001,fittedDepth),.105,.39);
           u_xlat4.z+=legs*reach*((.33+.67*upper)*advance+.26*knee*lift);
           u_xlat4.y+=legs*(.055*lift*heel+.010*advance*advance*upper);
         }
@@ -125,10 +133,10 @@ vec3 enamel(vec3 base){
   // close-up colour of cloth, armour and the original badges is preserved.
   vec2 uv=vs_TEXCOORD0.xy;
   vec2 texel=1./vec2(textureSize(_MainTex,0));
-  vec2 u=clamp(.16*dFdx(uv),-texel,texel);
-  vec2 v=clamp(.16*dFdy(uv),-texel,texel);
-  vec3 c=textureLod(_MainTex,uv,.0).rgb*.48;
-  c+=.13*(textureLod(_MainTex,uv+u,.0).rgb+textureLod(_MainTex,uv-u,.0).rgb+
+  vec2 u=clamp(.255*dFdx(uv),-2.*texel,2.*texel);
+  vec2 v=clamp(.255*dFdy(uv),-2.*texel,2.*texel);
+  vec3 c=textureLod(_MainTex,uv,.0).rgb*.32;
+  c+=.17*(textureLod(_MainTex,uv+u,.0).rgb+textureLod(_MainTex,uv-u,.0).rgb+
           textureLod(_MainTex,uv+v,.0).rgb+textureLod(_MainTex,uv-v,.0).rgb);
   vec3 cyan=vec3(.02,.51,.75);
   float blue=smoothstep(.02,.1,c.b-c.r);
@@ -139,10 +147,10 @@ vec3 enamel(vec3 base){
   float luma=dot(c,vec3(.25,.63,.12));
   vec3 rgb=mix(vec3(luma),c,1.19);
   // Select painted pigments, never rectangular masks over the character.
-  rgb+=_Style.w*(vec3(-.018,.039,.109)*blue+cyan*blue*green*.42);
-  rgb+=_Style.z*red*vec3(.105,-.024,-.017);
-  rgb+=_Style.y*(vec3(.032,.002,-.036)*gold+vec3(.29,.067,.51)*purple);
-  rgb+=_Style.x*green*vec3(-.036,.045,.04);
+  rgb+=_Style.w*(vec3(-.028,.074,.172)*blue+cyan*blue*green*.59);
+  rgb+=_Style.z*red*vec3(.179,-.013,-.027);
+  rgb+=_Style.y*(vec3(.051,.016,-.068)*gold+vec3(.35,.09,.60)*purple);
+  rgb+=_Style.x*green*vec3(-.068,.102,.089);
   float shadow=1.-smoothstep(.01,.23,coriumLocal.y);
   rgb*=1.-.21*shadow;
   return max(vec3(.012,.019,.028),rgb);
@@ -152,6 +160,10 @@ void main()`).replace(point,point+`
   // The insignia is already painted on each GLB. Projecting a second copy
   // across the front covers optics, weapons and skin on smaller models.
   .replace('u_xlat16_24 = u_xlat0.w * u_xlat6.x;', 'u_xlat16_24 = 0.;')
+  // Keep the original tonal steps on elites. At troop scale a small
+  // change of UV must not flip an entire armour panel to the next band.
+  .replace('u_xlat16_11.xxx * vec3(0.449999988, 0.449999988, 0.449999988)',
+           'u_xlat16_11.xxx * vec3(_Gait>-.5?.12:.449999988)')
   .replace('(-_Dim) * 0.319999993','(-_Dim) * (_Gait>-.5?.135:.32)');
 }
 function coriumSampling(s){
@@ -183,15 +195,51 @@ function coriumFigureSource(s,stage){
     if(_Gait>-.5){
       float top=smoothstep(.72,.98,normal.y);
       float bevel=smoothstep(.76,.985,dot(normal,vec3(-.53,.81,.249)));
-      coat=mix(coat*.86,coat*.96,keyLight);
-      coat+=u_xlat16_24*(.044*top*ambient+vec3(.081,.069,.067)*bevel);
-      coat*=1.-.28*rim;
+      coat=mix(coat*.84,coat*1.045,keyLight);
+      coat+=u_xlat16_24*(.062*top*ambient+vec3(.103,.087,.073)*bevel);
+      // Keep bright metal and enamel hue visible under the key light.
+      // Release the shoulder during the original impact flash.
+      float peak=max(coat.r,max(coat.g,coat.b));
+      float hot=max(0.,peak-.72);
+      coat*=1.-(1.-clamp(_Action.y,0.,1.))*hot*hot/max(.001,peak*(.20+hot));
+      coat*=1.-.31*rim;
       light*=.76;
     }
     SV_Target0.xyz=coat*1.06+light*(1.-coat)*u_xlat16_24;
   `);
 }
-function coriumGroundSource(source,stage=1){
+// Keep Unity's number, assignment tint, camera basis and selection code.
+// Retire the four large chevrons which looked like command pointers. Set
+// each glyph in a small inset, on the ground behind passing models.
+function coriumMineInlay(source){
+  const start='u_xlat5.x = max(abs(u_xlat24.y), abs(u_xlat24.x));';
+  const end='u_xlat24.x = u_xlat5.x + 0.0109999999;';
+  const finish='u_xlat0.xyz = vec3(u_xlat33) * u_xlat3.xzw + u_xlat6.xyz;';
+  const work=source.indexOf('if(u_xlatb8.w){');
+  const i=source.indexOf(start,work),j=source.indexOf(end,i),k=source.indexOf(finish,j);
+  if(work<0||i<=work||j<=i||k<=j||!source.slice(i,j).includes('dot(u_xlat24.xy, _Bearing.zw)')||
+     !source.slice(work,i).includes('u_xlat7.x * 255.0'))return source;
+  return source.slice(0,i)+`
+            vec2 stamp=vec2(dot(u_xlat24.xy,_Bearing.xy),dot(u_xlat24.xy,_Bearing.zw)*.58);
+            vec2 q=abs(stamp);
+            float r=max(max(q.x*1.075,q.y),dot(q,vec2(.785,.785)));
+            float aa=clamp(.51*u_xlat34,.005,.023);
+            vec3 ink=u_xlat3.xzw;
+            float ring=1.-smoothstep(.008,.008+aa,abs(r-.173));
+            float bevel=.54+.32*clamp(-stamp.y*5.,-1.,1.);
+            vec3 inset=mix(vec3(.052,.059,.107),ink,.055+.05*bevel);
+            vec3 enamel=mix(inset,ink,ring*bevel);
+            vec3 below=u_xlat0.xyz;
+            u_xlat24.xy*=1.23;
+            `+source.slice(i,j)+`
+            float digit=1.-smoothstep(.019-aa,.024+aa,u_xlat33);
+            float footprint=1.-smoothstep(.185-aa,.185+aa,r);
+            // The numeral stays legible on bright sand and magma alike.
+            float occupancy=smoothstep(.29,.76,occlusion);
+            u_xlat0.xyz=mix(below,mix(enamel,ink,digit),footprint*(.91-.43*occupancy));
+            `+source.slice(k+finish.length);
+}
+function coriumGroundSource(source,stage=1,low=false){
   const light='u_xlat0.xyz = u_xlat1.xyz * vec3(vs_TEXCOORD2);';
   if(source.includes('sampler2D coriumBed;')||!source.includes('_StageGrid')||!source.includes('_ShadowMapTexture')||
       !source.includes('_Cells')||!source.includes('_ViewA')||!source.includes('_ViewB')||
@@ -202,7 +250,8 @@ function coriumGroundSource(source,stage=1){
   const span=['15.10','15.32','14.88','15.18','15.05'][variant];
   const left=variant%2?'1.':'-1.';
   const sun=['1.,1.,1.','1.04,.99,.94','.92,.99,1.05','1.04,.97,.86','.88,.94,1.08'][variant];
-  return source.replace('void main()',`uniform mediump sampler2D coriumBed;
+  return coriumMineInlay(source).replace('void main()',`uniform mediump sampler2D coriumBed;
+uniform mediump sampler2D coriumContact;
 uniform highp float coriumAir;
 uniform highp vec2 coriumOre[3];
 float oreDist(vec2 v){return dot(v,v);}
@@ -238,7 +287,12 @@ void main()`).replace(light,`
     float haze=smoothstep(.34,.82,cloud*.75+filigree*.33);
     vec2 px=1./vec2(textureSize(coriumBed,0));
     vec2 gradStep=px*vec2(1.75,-1.12);
-    vec3 slope=texture(coriumBed,paintUV-gradStep,-.3).rgb-texture(coriumBed,paintUV+gradStep,-.3).rgb;
+    ${low?`
+    // Reuse the lit edge for the bevel and brush detail. Avoid two extra
+    // trilinear landscape taps per fragment on the mobile economy tier.
+    vec3 nearEdge=bed-texture(coriumBed,paintUV+gradStep,-.3).rgb;
+    vec3 slope=nearEdge*1.46;`:`
+    vec3 slope=texture(coriumBed,paintUV-gradStep,-.3).rgb-texture(coriumBed,paintUV+gradStep,-.3).rgb;`}
     float relief=clamp(dot(slope,vec3(.25,.55,.20)),-.16,.15);
     vec3 dusk;
     if(_Region<.5){
@@ -287,7 +341,7 @@ void main()`).replace(light,`
       bed+=vec3(.15,.033,.014)*smoothstep(3.3,5.36,rim)*filigree;
       dusk=vec3(.159,.027,.086);
     }
-    vec3 detail=bed-texture(coriumBed,paintUV+1./vec2(textureSize(coriumBed,0)),-.41).rgb;
+    vec3 detail=${low?'nearEdge':'bed-texture(coriumBed,paintUV+px,-.41).rgb'};
     bed+=clamp(detail,vec3(-.059),vec3(.046))*.46;
     bed+=relief*vec3(.263,.225,.167);
     // The glow is cast by the three actual deposits. It remains coherent
@@ -316,6 +370,11 @@ void main()`).replace(light,`
       fringe*=.71+.24*breath;
     }
     u_xlat1.xyz=mix(mix(bed,fringe,horizon*.9),dusk,.53*horizon+.42*sea);
+    // Shadows tint diffuse light only. The grade keeps a blue skylight
+    // in shade, with a warmer reflected edge over the magma.
+    float occlusion=texture(coriumContact,p*.0625+.5).r;
+    vec3 shade=_Region>2.5?vec3(.37,.48,.46):vec3(.49,.455,.369);
+    u_xlat1.xyz*=1.-shade*occlusion;
     `+light);
 }
 function coriumGroundMaterial(canvas,source){
@@ -330,7 +389,7 @@ function coriumGroundMaterial(canvas,source){
     let ground;
     gl.shaderSource=function(shader,raw){
       if(typeof raw==='string'){
-        const next=coriumGroundSource(raw,source.stage);
+        const next=coriumGroundSource(raw,source.stage,source.low);
         if(next!==raw){
           ground=shader;
 
@@ -349,11 +408,11 @@ function coriumGroundMaterial(canvas,source){
       window.coriumFinishGround=()=>{
         delete window.coriumFinishGround;
         gl.shaderSource=submit;
-        // A new match owns its own iframe and its own material. Use one spare
-        // texture unit (Unity's terrain uses 0–4). Upload exactly once, then
-        // restore the previously active program, unit and pixel unpack state.
+        // A new match owns its own iframe and material. Unity uses slots
+        // 0–4. The landscape uploads once and the small contact map updates
+        // only when something on the board moves.
         const current=gl.getParameter(gl.CURRENT_PROGRAM),active=gl.getParameter(gl.ACTIVE_TEXTURE);
-        const flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL),slot=14;
+        const flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL),slot=14,contactSlot=13;
         gl.activeTexture(gl.TEXTURE0+slot);
         const previous=gl.getParameter(gl.TEXTURE_BINDING_2D);
         try{
@@ -370,17 +429,38 @@ function coriumGroundMaterial(canvas,source){
           gl.generateMipmap(gl.TEXTURE_2D);
           gl.useProgram(program);gl.uniform1i(key,slot);
           gl.uniform2fv(gl.getUniformLocation(program,'coriumOre[0]'),coriumMineLights(source.mines));
+          const contacts=source.contacts,contactKey=gl.getUniformLocation(program,'coriumContact');
+          gl.activeTexture(gl.TEXTURE0+contactSlot);
+          if(!contacts||!contactKey||gl.getParameter(gl.TEXTURE_BINDING_2D))throw Error('Contact layout');
+          const mask=gl.createTexture();
+          if(!mask)throw Error('Contact texture');
+          gl.bindTexture(gl.TEXTURE_2D,mask);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,256,256,0,gl.RED,gl.UNSIGNED_BYTE,contacts.pixels);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+          gl.uniform1i(contactKey,contactSlot);
           window.coriumBedReady=true;
           const use=gl.useProgram,air=gl.getUniformLocation(program,'coriumAir');
-          let previousTime=-1;
+          const select=gl.activeTexture;
+          let previousTime=-1,currentSlot=active,seen=contacts.version;
+          // Remember the active unit without forcing a GPU readback every frame.
+          gl.activeTexture=function(unit){currentSlot=unit;select.call(gl,unit)};
           gl.useProgram=function(next){
             use.call(gl,next);
-            if(next===program&&previousTime!==source.air){
+            if(next!==program)return;
+            if(seen!==contacts.version){
+              select.call(gl,gl.TEXTURE0+contactSlot);
+              gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.UNSIGNED_BYTE,contacts.pixels);
+              select.call(gl,currentSlot);seen=contacts.version;
+            }
+            if(previousTime!==source.air){
               gl.uniform1f(air,source.air);
               previousTime=source.air;
             }
           };
-          release=()=>{gl.useProgram=use;gl.deleteTexture(map)};
+          release=()=>{gl.useProgram=use;gl.activeTexture=select;gl.deleteTexture(mask);gl.deleteTexture(map)};
         }catch{
           // Return this match to the regular Three player on a failed upload.
           window.coriumStageFailed=1;

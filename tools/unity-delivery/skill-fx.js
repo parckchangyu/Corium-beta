@@ -559,7 +559,14 @@
     const p=n.deck.position.clone().set(0,n.h*.62,0).applyMatrix4(n.deck.matrixWorld).project(i.camera);
     return {x:(1+p.x)*i.w/(2*scale),y:(1-p.y)*i.h/(2*scale)};
   }
-  function attack(event,age,id,role,team,env,heal=false,member){
+  // The plane of a parry and the glancing tangent are shared with the
+  // incoming weapon. Both use the public contact, never a live actor pose.
+  function surface(p,d,result){
+    if(result==='intercept')return ray(p,d,-14);
+    if(result==='graze')return ray(p,d+PI/2,11);
+    return p;
+  }
+  function attack(event,age,id,role,team,env,heal=false,member,contact){
     const {art,project,reduced,compact}=env;
     const {pixel,line,cut,halo,sparks,crescent,glow}=art;
     const spec=globalThis.CoriumChoreography?.[id],take=event.take||0;
@@ -567,7 +574,7 @@
     const hand=spec?.hands?.[n]??spec?.hand??(take%2?1:-1);
     const melee=spec?.melee??(event.melee===true||event.kind==='근접'||event.rng===1||role==='guard'||role==='rush');
     const kind=spec?.kinds?.[n]||spec?.kind||(melee?role==='guard'?'shield':'close':role==='fire'?'lob':role==='sniper'?'aim':'shot');
-    const from={x:event.sx??event.x,y:event.sy??event.y},to={x:event.tx,y:event.ty};
+    const from={x:event.sx??event.x,y:event.sy??event.y},to=contact||{x:event.tx,y:event.ty};
     if(!valid(from)||!valid(to))return;
     const origin=member??project(from,id?21:role==='carrier'?22:14),p=project(to,id?17:14);
     const d=heading(origin,p),r=hypot(p.x-origin.x,p.y-origin.y);
@@ -580,13 +587,25 @@
       line(ray(src,d+PI/2,-5),ray(src,d+PI/2,5),2.6,arcBlue,a);return;
     }
     const miss=event.result==='miss'||event.result==='evade';
-    const target=miss?ray(p,d+PI/2,hand*11):p;
-    if(reduced){pixel(src,4,col,a);if(!miss)pixel(target,3,light,a);return}
+    const result=contact?.result??event.result;
+    const axis=id?heading(project(from,17),p):d;
+    const target=miss?ray(p,d+PI/2,hand*11):surface(p,axis,result);
+    if(reduced){pixel(src,4,col,a);if(!miss&&!contact)pixel(target,3,light,a);return}
     if(heal){
       const h=mix(src,target,out(q));line(src,h,1.6,mint,a);pixel(h,5,white,a);return;
     }
     if(melee){
       const k=id?1:.72,at=ray(target,d,-7*k);
+      if(result==='intercept'||result==='graze'){
+        // A stopped blade recoils. Only the amber tangent continues on a
+        // graze. Never run a full crescent through a guarded body.
+        const stop=result==='intercept',u=clamp(age/.18);
+        const edge=f=>ray(ray(target,axis,(-22*(1-f)-(stop?9:0)*out(u))*k),
+          axis+PI/2,hand*(1-f)*(kind==='sweep'?13:4)*k);
+        art.ribbon(edge,u*.65,1,5,6*k,col,1-u);
+        if(!compact)art.ribbon(edge,u*.65,1,5,1.9*k,light,1-u);
+        return;
+      }
       if(!compact&&id&&kind!=='shield'&&kind!=='pole'&&kind!=='thrust'&&kind!=='slam'){
         const swing=d+hand*(out(q)-.49)*(kind==='sweep'?1.67:.9);
         art.trail(ray(at,d,-10*k),swing,hand,kind==='sweep'?24:17,q,col,light);
@@ -597,8 +616,14 @@
         if(spec?.weapon==='claw'){
           for(const sign of [-1,1])crescent(pivot,turn+sign*(1-q)*.25,(20+sign*2)*k,3.5*width,col,a,1.7,.91);
         }else{
-          crescent(pivot,turn,21*k,6*width,col,a,2.24,.91);
-          if(!compact)crescent(pivot,turn-hand*.22,24*k,2*width,light,a*.68,1.81,.91);
+          // The leading edge is already at contact on the hit frame.
+          // Pull the tail through it as the wrist turns into recovery.
+          const u=clamp(q*1.22),lead=out(u)*1.46;
+          const blade=f=>ray(pivot,d+hand*(lead-(1-f)*(1.36-.79*u)),(18+6*f)*k,.94);
+          const n=compact?5:10;
+          art.ribbon(blade,0,1,n,10*width,ink,.65*(1-u));
+          art.ribbon(blade,0,1,n,7*width,col,1-u*u);
+          art.ribbon(blade,.17,1,n,2.5*width,light,1-u*u);
         }
       }else if(kind==='pole'||kind==='thrust'){
         cut(ray(target,d,-23*k),ray(target,d,9*k*(1-q)),3.6*k,col,a);
@@ -683,7 +708,7 @@
         cut(track(clamp(u*1.48-.48)),track(clamp(u*1.48+.07)),2.05,gold,1-u*u);
       }
     }
-    if((!miss||advance<.98)&&(!arc||t<1))pixel(tip,id?4:3,white,a*(1-q));
+    if(arc?t<1:!miss&&!contact)pixel(tip,id?4:3,white,a*(1-q));
   }
   const echoByCue=new WeakMap();
   function isolated(c,state){
@@ -711,7 +736,7 @@
     echoByCue.set(c,solo);return solo;
   }
   const hitStyle={
-    graze:[gold,.225],intercept:[arcBlue,.16],predicted:['#ff81b5',.46],hit:['#ff775e',.295]
+    graze:[gold,.245],intercept:[arcBlue,.255],predicted:['#ff81b5',.46],hit:['#ff775e',.295]
   };
   function receipt(data,where,t,env,hull=false){
     if(!(t>=0&&t<.46)||!valid(where)||data.loss===0)return;
@@ -741,22 +766,32 @@
       return;
     }
     if(key==='intercept'||key==='blocked'){
-      const wall=d+PI,front=ray(p,wall,11);
-      crescent(p,wall,14+6*q,5,arcBlue,a,1.94);
-      if(!compact){
-        glow(front,13,arcBlue,.4*a);
-        crescent(p,wall,16+9*q,1.1,white,.58*a,1.57);
+      const front=surface(p,d,'intercept'),u=out(q),height=13+7*u;
+      const vertex=(x,y)=>ray(ray(front,d,x),d+PI/2,y);
+      const apex=vertex(3*u,0),back=vertex(13+u,0);
+      glow(front,19-6*q,arcBlue,.66*a);
+      for(const side of [-1,1]){
+        const wing=vertex(6+5*u,side*height),rim=vertex(2+3*u,side*height*.63);
+        art.poly([apex,rim,wing,back],side<0?'#358fff':'#064c9c',.58*a);
+        line(apex,rim,4,arcBlue,a);line(rim,wing,2.4,arcBlue,a);
+        if(!compact)line(apex,rim,1.6,white,a);
       }
-      sparks(front,wall,q,arcBlue,a,3,5,1.7,16);return;
+      // The deflected glints return toward the attacker.
+      sparks(front,d+PI,q,arcBlue,a,3,5,2.44,24);return;
     }
     if(key==='graze'){
-      const at=ray(p,d+PI/2,8);
-      cut(ray(at,d,-9),ray(at,d,9+9*q),2,gold,a);sparks(at,d,q,gold,a,1,3,1.12,19);return;
+      const at=surface(p,d,key),u=out(q);
+      const slip=f=>ray(ray(at,d,-13+42*f),d+PI/2,7*f*f);
+      const head=.54+.46*u;
+      art.ribbon(slip,q*.95,head,6,7*(1-q),ink,.7*a);
+      art.ribbon(slip,q*.95,head,6,4.8*(1-q),gold,a);
+      if(!compact)art.ribbon(slip,q*.95,head,6,1.8*(1-q),white,a);
+      sparks(at,d+.28,q,gold,a,1,3,.82,26);return;
     }
-    const crit=key==='predicted',size=(crit?20:hull?18:12)*(1-.72*q);
+    const crit=key==='predicted',size=(crit?20:hull?18:16)*(1-.72*q);
     const hand=spec?.hands?.[take]??1;
     const heavy=kind==='slam'||kind==='shield'||kind==='lob';
-    const piercing=kind==='pole'||kind==='thrust'||kind==='bow'||kind==='aim';
+    const piercing=kind==='pole'||kind==='thrust'||kind==='bow'||kind==='aim'||kind==='shot';
     const axis=kind==='sweep'?d+hand*1.12:kind==='slam'?PI/2:d;
     const seed=(data.take||0)+take*7+where.x*1.137+where.y*1.81;
     // A directional chip fan falls away from the receipt. Critical strikes
@@ -804,7 +839,11 @@
       for(const angle of [d+.63,d-.83])cut(ray(p,angle,-size*.85),ray(p,angle,size),size*.2,col,a);
     }
     if(hull||crit&&compact)halo(p,7+17*out(q),crit?gold:col,a,.76,d+q*.7,TAU,2.1,8);
-    pixel(p,6*(1-q),white,a);
+    // A hot diamond opens for three ticks, then leaves room for the
+    // victim's recoil and separating chips. No second impact on the tracer.
+    const hot=clamp(1-(t-wait)/.14),radius=(piercing?10:7)*hot;
+    if(hot>0)art.poly([ray(p,axis,-radius),ray(p,axis+PI/2,radius*.61),
+      ray(p,axis,radius*1.35),ray(p,axis-PI/2,radius*.61)],white,hot);
     sparks(p,heavy?-PI/2:axis,q,crit?gold:col,a,seed,crit?9:heavy?7:5,
       piercing?1.16:heavy?2.96:kind==='sweep'?2.23:4.9,crit?30:heavy?24:19);
   }
@@ -826,6 +865,44 @@
       const issued=new Map(),received=new Set(),repaired=new Set();
       const team=u=>u.faction||view.teams?.[u.side];
       const lane=u=>u.side+'/'+u.lane;
+      // Local receipts may carry only the attacker's deployment serial.
+      // Recover the actual weapon and take from the same public strike.
+      // Empty tiles, skill casts and later attacks cannot claim its flash.
+      const impacts=[],direct=new Map();
+      const recipient=u=>u.deployment!=null?'elite/'+u.deployment:
+        !u.id&&u.lane!=null?'troop/'+lane(u):u;
+      function collect(hit,where,age){
+        const owner=hit.serial!=null&&caps.find(v=>v.deployment===hit.serial&&
+          !v.hidden&&v.strike?.at===hit.at&&v.strike&&v.strike.at>=(v.entryAt??0));
+        if(owner){
+          const r=owner.strike;
+          if(!hit.weaponId)hit={...hit,weaponId:owner.id,stroke:r.take};
+          // A splash shares this serial and timestamp. Only route the
+          // weapon to its own primary victim, never through bystanders.
+          if(valid(where)&&hit.loss!==0&&(!r.result||r.result===hit.result)){
+            const prev=direct.get(r),dist=p=>max(abs(r.tx-p.x),abs(r.ty-p.y));
+            if(dist(where)<1&&(!prev||dist(where)<dist(prev)))
+              direct.set(r,{x:where.x,y:where.y,result:hit.result});
+          }
+        }
+        impacts.push({hit,where,age});
+      }
+      if(view.damageCues?.[Symbol.iterator])for(const [u,r] of view.damageCues){
+        const age=since(r);
+        if(!u||u.hidden||!(age>=0&&age<.46)||!(r.amount>0||r.sacrifice>0||r.protected))continue;
+        received.add(recipient(u));
+        const contacts=r.contacts?Object.values(r.contacts):[];
+        if(contacts.length)for(const hit of contacts)collect(hit,valid(hit)?hit:r,age);
+        else collect(u.impact?.at===r.at?u.impact:r,valid(r)?r:u,age);
+      }
+      for(const list of [caps,troops])for(const u of list){
+        const h=u?.impact;
+        // A bare marker may also be produced by an unsuccessful shot.
+        if(!h||u.hidden||received.has(recipient(u))||h.at<(u.entryAt??0)||h.loss===0||
+            !(h.loss>0||Object.hasOwn(hitStyle,h.result)))continue;
+        const age=since(h);
+        if(age>=0&&age<.46)collect(h,valid(h)?h:u,age);
+      }
       // shots.life is decremented once in the birth tick. Match that
       // 50 ms skew to the owner's lane rather than rounding a target/time
       // key, which double-painted one squad and swallowed nearby volleys.
@@ -875,7 +952,7 @@
         const r=u.strike;
         if(!r||u.hidden||r.at<(u.entryAt??0))continue;
         const age=since(r);
-        if(age>=0&&age<(r.duration||.31))attack({...r,deployment:u.deployment},age,u.id,u.role,team(u),env);
+        if(age>=0&&age<(r.duration||.31))attack({...r,deployment:u.deployment},age,u.id,u.role,team(u),env,false,null,direct.get(r));
       }
       for(const c of cues){
         if(!c||!validSkill.test(c.id)||!valid(c)||!['release','impact','cast'].includes(c.phase))continue;
@@ -886,21 +963,9 @@
           for(const target of c.points||[c])if(valid(target))repaired.add(c.side+'/'+target.x+'/'+target.y+'/'+c.at);
         }
       }
-      if(view.damageCues?.[Symbol.iterator])for(const [u,r] of view.damageCues){
-        const age=since(r);
-        if(!u||u.hidden||!(age>=0&&age<.46)||!(r.amount>0||r.sacrifice>0||r.protected))continue;
-        received.add(u);
-        const contacts=r.contacts?Object.values(r.contacts):[];
-        if(contacts.length)for(const hit of contacts)receipt(hit,valid(hit)?hit:r,age,env);
-        else receipt(u.impact?.at===r.at?u.impact:r,valid(r)?r:u,age,env);
-      }
+      for(const {hit,where,age} of impacts)receipt(hit,where,age,env);
       for(const list of [caps,troops])for(const u of list){
         if(!u||u.hidden)continue;
-        const h=u.impact;
-        // A bare attack marker can also be produced by an unsuccessful
-        // shot. Paint the public loss or a confirmed result only.
-        if(h&&!received.has(u)&&h.at>=(u.entryAt??0)&&h.loss!==0&&
-            (h.loss>0||Object.hasOwn(hitStyle,h.result)))receipt(h,valid(h)?h:u,since(h),env);
         const age=since(u.healedAt);
         if(age>=0&&age<.58&&valid(u)&&!repaired.has(u.side+'/'+u.x+'/'+u.y+'/'+u.healedAt)){
           const q=age/.58,p=project(u,18+(reduced?0:17*out(q)));

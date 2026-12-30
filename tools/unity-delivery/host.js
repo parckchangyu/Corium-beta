@@ -40,7 +40,8 @@
     const pic=new Image(),name=['coast','quarry','grove','core'][Math.floor((stage-1)/5)];
     pic.fetchPriority='high';
     pic.src='terrain-'+name+'.webp?rev='+activeBuild;
-    return {pic,stage,deadline:performance.now()+14000,air:0};
+    const low=globalThis.CORIUM_VIEW?.quality==='low'||!!globalThis.navigator?.connection?.saveData;
+    return {pic,stage,low,deadline:performance.now()+14000,air:0,contacts:CoriumContactField()};
   }
   function open(i){
     terrain=landscape(sample.view.stageId);
@@ -136,6 +137,9 @@
       globalThis.CoriumStageMotion?.(view,camera.poses,time,terrain?.air,e.reduced);
       sample={view,time,camera};
       if(!frame)open(i);
+      // Never sample queued orders or destination ghosts. Only the body
+      // transforms about to be displayed and the currently surviving cover.
+      terrain?.contacts.update(camera.poses,view.obstacles,view.mines);
       const child=frame.contentWindow;
       if(child.coriumStageFailed)return fallback();
       if(!child.CoriumStage||!child.CoriumGame)return false;
@@ -233,3 +237,78 @@
   setInterval(maintain,330);
   addEventListener('pagehide',stop);
 })();
+
+// A single 64 KiB light mask, sampled by the ground before the tactical
+// lines. The mask lives on the XZ plane, not on the rotating camera.
+// Reuse the typed arrays and only rasterize a changed set of footprints.
+function CoriumContactField(){
+  const pixels=new Uint8Array(256*256),density=16;
+  let seen=new Int32Array(256),index=0,count=-1,changed=false;
+  const field={pixels,version:0,update};
+  function remember(v){
+    if(index===seen.length){
+      const more=new Int32Array(index*2);more.set(seen);seen=more;
+    }
+    if(seen[index]!==v){changed=true;seen[index]=v}
+    index++;
+  }
+  // Minor overlap darkens the penumbra. The umbra is bounded even when
+  // several members cross a cell as a formation.
+  function spot(x,y,width,length,sine,cosine,opacity){
+    const r=Math.max(width,length)*density;
+    const a=(x+3.5)*density-.5,b=(y+3.5)*density-.5;
+    const i0=Math.max(0,Math.ceil(a-r)),i1=Math.min(255,Math.floor(a+r));
+    const j0=Math.max(0,Math.ceil(b-r)),j1=Math.min(255,Math.floor(b+r));
+    const ux=cosine/(density*width),uy=-sine/(density*width);
+    const vx=sine/(density*length),vy=cosine/(density*length);
+    for(let j=j0;j<=j1;j++){
+      let u=(j-b)*uy+(i0-a)*ux,v=(j-b)*vy+(i0-a)*vx,offset=j*256+i0;
+      for(let i=i0;i<=i1;i++,u+=ux,v+=vx,offset++){
+        const m=1-u*u-v*v;
+        if(m<=0)continue;
+        const alpha=opacity*m*m;
+        pixels[offset]+=Math.round((255-pixels[offset])*alpha);
+      }
+    }
+  }
+  function track(x,y,r,k){
+    remember(Math.round(x*96));remember(Math.round(y*96));remember(r);remember(k);
+  }
+  function update(poses,cover,mines){
+    index=0;changed=false;
+    if(cover)for(const p of cover)track(p[0],p[1],0,1);
+    if(mines)for(const p of mines)track(p[0],p[1],0,2);
+    for(const v of poses){
+      const hull=v.member===-2;
+      track(v.x,v.y,hull?Math.round(v.yaw*2):Math.round((v.lift||0)*24),
+        hull?-1:(v.member===-1?64:0)+Math.round(Math.min(1,v.scale??1)*30));
+    }
+    if(!changed&&index===count)return false;
+    count=index;pixels.fill(0);
+    if(cover)for(const p of cover){
+      spot(p[0]+.17,p[1]-.11,.48,.77,.82,-.572,.61);
+      spot(p[0],p[1],.44,.42,0,1,.85);
+    }
+    if(mines)for(let i=0;i<mines.length;i++){
+      const p=mines[i],r=i===0?1.23:1;
+      spot(p[0]+.13*r,p[1]-.09*r,.47*r,.68*r,.82,-.572,.54);
+      spot(p[0],p[1],.39*r,.39*r,0,1,.84);
+    }
+    for(const v of poses){
+      const x=v.x,y=v.y;
+      if(v.member===-2){
+        const theta=v.yaw*Math.PI/180;
+        spot(x+.1,y-.09,.99,1.89,Math.sin(theta),Math.cos(theta),.84);
+        continue;
+      }
+      const elite=v.member===-1,pressure=Math.max(0,Math.min(1,v.scale??1))/
+        (1+3.8*Math.max(0,v.lift||0));
+      if(pressure<=.02)continue;
+      const stride=elite?1:.67;
+      spot(x+.205*stride,y-.143*stride,.29*stride,.59*stride,.82,-.572,.67*pressure);
+      spot(x,y,.31*stride,.27*stride,0,1,.92*pressure);
+    }
+    field.version++;return true;
+  }
+  return field;
+}

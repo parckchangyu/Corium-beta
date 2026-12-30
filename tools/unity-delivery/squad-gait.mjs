@@ -84,7 +84,8 @@ export function polishSquadGait(source){
     if(current.phase==='command'&&Number.isFinite(current.elapsed))time=current.elapsed;
     row.effects=globalThis.CoriumEffects?.forScene(current);
     const reset=!row.faced||e.reduced||time<row.lastTime||time-row.lastTime>.75;
-    const dt=reset?0:time-row.lastTime;
+    const previousTime=row.lastTime;
+    const dt=reset?0:time-previousTime;
     row.unityGait=!!i.stagePresented;
     stageWalk(row,u,p,time);
     const top=i.stack.get(u),blend=reset?1:-Math.expm1(-dt*13);
@@ -200,16 +201,17 @@ export function polishSquadGait(source){
       if(!free||old==null){
         row.arcs[n.index]=track=null;
       }else if(dt>0){
-        const urgent=focus&&age<.16&&!ready;
+        const urgent=focus&&!ready&&(age<.16||shot.at>=previousTime);
         const redirect=!track||Math.abs(arc(wanted-track.to))>.16;
         if(redirect&&amount<=.115)row.arcs[n.index]=track=null;
         if(amount>.115&&redirect){
           const weight=n.tank?1.22:n.model.locomotion==='beast'?.94:1;
           const length=(.105+.176*Math.sqrt(amount/Math.PI))*weight/(1+n.pace*.54);
-          const start=cue?cue.at:started&&!watch&&!track?u.stepAt:time;
-          // Existing contacts shorten the transfer. A stride may already
-          // be part-way through on the first paint after a delayed packet.
-          const marked=Number.isFinite(start)&&start<=time&&time-start<.15;
+          const start=cue?cue.at:started&&!watch?u.stepAt:time;
+          // A missed frame can cover the entire turn. Sample a new order
+          // from its timestamp, but never replay an old order when tracking
+          // a moving target or returning to a route after a shot.
+          const marked=Number.isFinite(start)&&start<=time&&start>=previousTime;
           const at=marked?start-(urgent?.006:0):time;
           track=row.arcs[n.index]={from:old,to:wanted,gap,at,
             span:length*(urgent?.78:1),rush:urgent};

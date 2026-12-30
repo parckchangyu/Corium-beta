@@ -65,7 +65,8 @@
 
   // A swept grip can cross the IK pole, flipping the free elbow almost
   // 180 degrees in one sample. Take a bounded arc in local joint space.
-  // Never filter the root or legs, nor delay an unsignalled first contact.
+  // Only solve the upper body. The impact event, lower body and boot
+  // contacts still use the exact simulation frame.
   const limits=[
     ['chest',15],['head',13],
     ['right_upper_arm',25],['right_forearm',29],['right_hand',33],
@@ -83,12 +84,16 @@
     })};
     const dt=now-s.at;
     const active=s.deployment===u.deployment&&dt>=0&&dt<.125&&!plan.rewind;
-    const contact=plan.phase==='impact'&&u.strike?.at>s.at&&s.phase!=='windup'||
-      plan.phase==='release'&&s.phase!=='gather'&&s.phase!=='release';
+    // Arrival often has no windup at all. Start the impulse on the same
+    // frame, but don't jump from carry to a fully extended elbow in one
+    // sample. Fresh or discontinuous poses have no prior arc to preserve.
+    const contact=plan.phase==='release'&&s.phase!=='gather'&&s.phase!=='release';
     // Repeated samples of a paused frame neither coast nor advance.
     const repeat=active&&!dt&&s.key===r.key;
     const impulse=plan.phase==='impact'||plan.phase==='release'||plan.name==='hit';
-    const scale=dt*(impulse?1.17:1);
+    // A corner rotates the entire rig already. Keep the carried weapon
+    // quieter than a deliberate snap into a hit or release.
+    const scale=dt*(impulse ? 1.17 : plan.gait ? .69 : 1);
     for(const {q,previous,rate} of s.axes){
       if(repeat)q.copy(previous);
       else if(active&&dt>0&&!contact){

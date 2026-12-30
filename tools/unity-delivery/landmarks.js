@@ -41,8 +41,13 @@
           const p=vertices+7*u16(f+j);
           const u=pos(p)*size*mirror,w=pos(p+2)*size;
           const a=Math.max(2.38,along+u-w*slope);
-          const d=Math.max(5.08,depth+w+u*slope);
-          points.push(sx*(swap?a:d),pos(p+4)*height-.038,sz*(swap?d:a));
+          const y=pos(p+4)*height-.038;
+          // Low promontories can fit entirely beyond the pick plane.
+          // Fan their crowns outward at bake time so a foreground leaf
+          // or crystal tip never hits the tactical clipping plane on orbit.
+          const profile=small?5.19+1.54*Math.max(0,y):5.08;
+          const d=Math.max(profile,depth+w+u*slope);
+          points.push(sx*(swap?a:d),y,sz*(swap?d:a));
           const k=(kind>=2?1:light*data.getUint8(p+6)/218)/255;
           tones.push(Math.min(1,r*k),Math.min(1,g*k),Math.min(1,b*k));
           motion.push(kind);

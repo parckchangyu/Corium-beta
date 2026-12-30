@@ -99,3 +99,62 @@ test('real-scale walk, turn, landing and unsignalled strike keep bounded per-fra
     }
   }
 });
+
+const {selectEliteMotion}=await load('elite-motion-events.js');
+
+// Three consecutive 40-frame tiles at 60 Hz, with a right turn on the
+// third. Only the start and end of the route accelerate and brake.
+function routeSample(u,i){
+  const n=Math.min(2,Math.floor(i/40)),q=Math.min(1,(i-40*n)/40);
+  const at=2+n*2/3,turn=n===2?Math.PI/2:0,f=Math.min(1,q/.32);
+  Object.assign(u,{sx:2,sy:1+n,x:n===2?3:2,y:Math.min(3,n+2),
+    stepDuration:2/3,stepAt:at,locomotion:{at,entry:n>0,exit:n<2,index:n}});
+  const start=n===0?.09:0,end=n===2?.09:0,length=1-(start+end)/2;
+  const travel=q<start?q*q/(2*start*length):
+    q>1-end?1-(1-q)**2/(2*end*length):(q-start/2)/length;
+  return {field:true,moving:i<120,x:u.sx+(u.x-u.sx)*travel,y:u.sy+(u.y-u.sy)*travel,
+    turn,yaw:turn*f*f*(3-2*f),travel,progress:q};
+}
+
+test('live 1.5x pace bounds launch, turn, contact and guard recoil on consecutive GLB samples',async()=>{
+  const parts=['upper_arm','forearm','hand','shin','foot'];
+  for(const id of ['B01','B13','B16','A02','A07','A09','A15','A17','M11','U06'])for(const guard of [false,true]){
+    const row=await armature(id),nodes=row.external.polish.nodes;
+    const {u,battle,strike}=fixture(id);
+    Object.assign(u,{stepAt:null,locomotion:null,commands:guard?['guard']:[],actionIndex:0});
+    let previous;
+    for(let i=guard?96:-10;i<219;i++){
+      const now=battle.elapsed=2+i/60;
+      const p=guard?{field:true,x:3,y:3,yaw:Math.PI/2,moving:false}:
+        i<0?{field:true,x:2,y:1,yaw:0,moving:false}:routeSample(u,i);
+      // First contact is immediate. Repeated attacks have a windup,
+      // while guard intercepts remain reactive throughout.
+      if(i>=120){
+        const k=Math.floor((i-120)/36),at=4+k*.60;
+        u.strike={...strike,at,tx:4,ty:3,take:k,beat:k,interval:k?.60:undefined,result:guard?'intercept':'hit'};
+        u.windup=!guard&&now-at>.45?{at:at+.45,duration:.15,tx:4,ty:3}:null;
+      }
+      row.g.position.set(p.x,0,p.y);row.g.rotation.y=p.yaw;
+      const motion=selectEliteMotion(u,p,now,battle,row.external.durations);
+      applyPolishedPose(T,row,u,p,now,battle,motion,{});
+      const label=id+' '+(guard?'guard':'route')+' frame '+i;
+      if(i>=120&&(i-120)%36===0)assert.equal(row.g.userData.unitArt.motionPolish.phase,'impact',label);
+      const sample={};
+      for(const side of ['left_','right_'])for(const part of parts){
+        const key=side+part,bone=nodes.get(key);
+        const joint=sample[key]={q:bone.quaternion.clone(),v:bone.getWorldPosition(new T.Vector3())};
+        if(!previous)continue;
+        const delta=joint.v.distanceTo(previous[key].v);
+        const angle=joint.q.angleTo(previous[key].q);
+        if(part==='foot')assert.ok(delta<(p.moving ? .083 : .07),label+' '+key);
+        else if(part==='shin'){
+          if(p.moving)assert.ok(angle<(i<40 ? .44 : .35),label+' '+key);
+        }else{
+          assert.ok(angle<(p.moving ? .40 : .66),label+' '+key);
+          if(part==='hand'&&i>=120&&i<124)assert.ok(delta<.20,label+' wrist travel');
+        }
+      }
+      previous=sample;
+    }
+  }
+});

@@ -56,6 +56,13 @@ export function stageGait(poses,get,put,module){
   let walk=get('assets/three/walk-cycle.js');
   let life=get('assets/three/life-motion.js');
   for(const [a,b] of [
+    // Speed is measured in tiles per second. The 2/3-second live stride
+    // sits between the one-second walk and the short sprint. Use the
+    // same curve on the support correction and the moving foot.
+    ['limit((.52-(u.stepDuration||.5))/.24)','limit((1/(u.stepDuration||.5)-1)*.5)'],
+    // Use elapsed stride time here. Distance is already eased by the
+    // accelerating root. Easing it twice makes the first foot snap up.
+    ['load=chain?.entry?1:ease(f/.19)','load=chain?.entry?1:ease(q/.225)'],
     ['stridePose(plan,u,p,t,now,seed,joined,turn,add)','stridePose(plan,u,p,t,now,seed,joined,turn,add,carry)'],
     ['const chain=u.locomotion?.at===u.stepAt?u.locomotion:null;', 'const chain=carry||(u.locomotion?.at===u.stepAt?u.locomotion:null);'],
     // Narrow the swing lane on both the analytic turn and straight IK.
@@ -88,6 +95,18 @@ export function stageGait(poses,get,put,module){
     ['.016*wind+.014*brace','.009*wind+.008*brace'],
     ['4.8*wind+1.3*launch-3.3*check','2.7*wind+.85*launch-1.8*check']
   ])life=edit(life,a,b);
+  // Braced guards use their own planted stance, but an intercept still
+  // needs the same bounded elbow and wrist motion as a normal strike.
+  poses=edit(poses,"const field=p.field&&battle?.phase==='action'","const livePose=p.field&&battle?.phase==='action'");
+  poses=edit(poses,'&&!plan.forced&&!plan.delivery?.brace;',
+    '&&!plan.forced;\n const field=livePose&&!plan.delivery?.brace;');
+  poses=edit(poses,'CoriumEliteAction?.settle(r,plan,u,now,field);','CoriumEliteAction?.settle(r,plan,u,now,livePose);');
+  // Complete the idle handoff before the first foot reaches toe-off.
+  // Scale the window with the stride so faster legs don't spend the
+  // entire launch interpolating out of the old standing pose.
+  poses=edit(poses,'const stride=r.stepBlend?smooth((now-r.stepBlend.at)/r.stepBlend.span):1;',
+    `const launchSpan=plan.gait?.first ? .07*(u.stepDuration||1) : Infinity;
+   const stride=r.stepBlend?smooth((now-r.stepBlend.at)/Math.min(launchSpan,r.stepBlend.span)):1;`);
   // The original arm clip also animated the spine and head, doubling
   // the gait solver's counter-rotation. Keep its authored grip and wrists.
   poses=edit(poses,'if(motion.walk&&!lowerBody.has(tr.node.name)',

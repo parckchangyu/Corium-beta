@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,mkdtempSync,rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {runInNewContext} from 'node:vm';
 import {buildFigureArt} from './figure-art.mjs';
 
 const root=join(process.env.CORIUM_PLAYER||'.','unity-beta');
@@ -43,6 +44,39 @@ function face(p,a,b,c,out){
   const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
   out[0]=y*w-z*v;out[1]=z*u-x*w;out[2]=x*v-y*u;
 }
+
+test('the supporting foot counter-travels with the fitted model at every infantry rank',()=>{
+  const roster=JSON.parse(readFileSync(join(root,'../assets/three/squads/manifest.json'))).models;
+  // Execute the scalar reach from the injected shader on the shipped mesh
+  // bounds, including the independent depth cap applied by ActorArt.
+  const src=readFileSync(new URL('ground-material.js',import.meta.url),'utf8');
+  const formula=src.match(/float rank=clamp\(\(fittedHeight[\s\S]+?float reach=[^;]+;/)[0];
+  const reach=runInNewContext(`(fittedHeight,fittedDepth,_Step)=>{
+    const {max,sqrt}=Math,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+    ${formula.replaceAll('float ','const ')}
+    return reach;
+  }`);
+  for(const tier of [1,2,3]){
+    let count=0,error=0;
+    for(const m of roster.filter(m=>m.tier===tier&&m.locomotion==='foot')){
+      const {doc,attrs}=parse(figures,m.file),acc=doc.accessors[attrs.POSITION];
+      const height=[0,.6696,.9576,1.2744][tier];
+      const depth=Math.min([0,.432,.767,.95][tier],
+        height*(acc.max[2]-acc.min[2])/(acc.max[1]-acc.min[1]));
+      const weight=({guard:1.21,rush:.84,fire:1.24,sniper:1.08,control:.94,support:.98})[m.role]||1.05;
+      for(const w of m.role==='mining'?[0,1]:[0]){
+        const mass=weight*(.87+.13*tier)*(1+.1*w);
+        const amplitude=depth*reach(height,depth,{w});
+        for(let n=90;n<=110;n++){
+          const cadence=2.34*(n/100)/Math.sqrt(mass);
+          error+=Math.abs(4*amplitude*cadence-1);
+          count++;
+        }
+      }
+    }
+    assert.ok(count&&error/count<.09,'rank '+tier+' support drift '+error/count);
+  }
+});
 
 test('source exports and rendered files cannot be finished in place',()=>{
   const same=mkdtempSync(join(tmpdir(),'corium-art-'));

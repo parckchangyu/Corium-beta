@@ -31,10 +31,12 @@ function walker(spec){
 test('80 healthy elites hold the horizon on a straight crossing without an alternating hip lurch',()=>{
   const roster=Object.values(CoriumChoreography);
   assert.equal(roster.length,80);
-  for(const spec of roster){
-    const {at}=walker(spec);
+  for(const spec of roster)for(const duration of [1,2/3]){
+    const {at,u}=walker(spec);
+    u.stepDuration=duration;
     for(let j=0;j<=48;j++){
-      const {shift,offsets:{pelvis:h,chest:c,head:n}}=at(j/48);
+      const {gait,shift,offsets:{pelvis:h,chest:c,head:n}}=at(j/48);
+      assert.equal(gait.run,duration===1?0:.25,spec.id);
       assert.ok(Math.abs(shift[0])<.005,spec.id);
       assert.ok(Math.abs(h[2]+c[2])<2.6,spec.id);
       assert.ok(Math.abs(h[2]+c[2]+n[2])<1,spec.id);

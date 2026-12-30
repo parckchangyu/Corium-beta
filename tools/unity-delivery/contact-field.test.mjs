@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+
+const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
+const host=read('host.js'),ground=read('ground-material.js');
+const mask=runInNewContext(host.slice(host.indexOf('function CoriumContactField('))+';CoriumContactField');
+const sample=(field,x,y)=>field.pixels[Math.floor((y+3.5)*16)*256+Math.floor((x+3.5)*16)];
+const body={member:-1,x:2,y:3,lift:0,scale:1,side:1,yaw:0};
+const crew={member:2,x:8,y:6,scale:1,side:0,yaw:72};
+
+test('world footprints use the displayed positions, clear previous cells and track airborne bodies',()=>{
+  const field=mask(),page=field.pixels;
+  const marked=[[5,4],[3,7],[7,3]];
+  assert.ok(field.update([body,crew],[[4,4]],marked));
+  assert.equal(page.byteLength,65536);
+  assert.ok(sample(field,2,3)>210&&sample(field,8,6)>210);
+  for(const p of [...marked,[4,4]])assert.ok(sample(field,...p)>210);
+  const version=field.version;
+  for(let i=0;i<90;i++)
+    assert.equal(field.update([{...body,yaw:i*4,order:{to:{x:7,y:9}}},crew],[[4,4]],marked),false);
+  assert.equal(field.version,version);
+  assert.equal(sample(field,7,9),0);
+  assert.ok(field.update([{...body,x:0,y:9,lift:1.25}],[],marked));
+  assert.equal(sample(field,2,3),0);
+  assert.equal(sample(field,8,6),0);
+  assert.equal(sample(field,4,4),0);
+  assert.ok(sample(field,0,9)>0&&sample(field,0,9)<100);
+  assert.equal(field.pixels,page);
+});
+
+test('carrier keel turns independently and crowded squads never wrap across the texture',()=>{
+  const field=mask();
+  field.update([{member:-2,x:4.5,y:-1,yaw:90}]);
+  assert.ok(sample(field,5.64,-1)>0);
+  assert.equal(sample(field,4.5,.14),0);
+  field.update([{member:-2,x:4.5,y:-1,yaw:0}]);
+  assert.equal(sample(field,5.64,-1),0);
+  assert.ok(sample(field,4.5,.14)>0);
+  const poses=Array.from({length:300},()=>({...crew,x:0,y:0}));
+  field.update(poses);
+  assert.ok(sample(field,0,0)>250);
+  assert.equal(field.update(poses),false);
+  assert.equal(sample(field,9,9),0);
+  field.update([]);
+  assert.ok(field.pixels.every(v=>v===0));
+});
+
+test('only the known mine glyph changes and the unit footprint updates without a readback',()=>{
+  const root={},install=runInNewContext(ground+';coriumGroundMaterial',{window:root});
+  const source='uniform mediump sampler2D _MainTex; // _StageGrid _ShadowMapTexture _Cells _ViewA _ViewB vs_TEXCOORD4\n'+
+    'void main(){u_xlat0.xyz = u_xlat1.xyz * vec3(vs_TEXCOORD2);}';
+  let selected=3,reads=0,uploads=0,released=0,patched;
+  const g={
+    shaderSource(s,body){patched=body},linkProgram(){},getAttachedShaders:()=>[1],
+    ACTIVE_TEXTURE:7,TEXTURE0:0,UNPACK_FLIP_Y_WEBGL:22,
+    getParameter(k){reads++;return k===7?selected:null},
+    activeTexture(unit){selected=unit},getProgramParameter:()=>true,
+    createTexture:()=>({}),getUniformLocation:(p,k)=>k,deleteTexture(){released++},
+    texImage2D(){},bindTexture(){},texParameteri(){},generateMipmap(){},pixelStorei(){},
+    uniform1i(){},uniform1f(){},uniform2fv(){},useProgram(){},
+    texSubImage2D(...args){uploads++;assert.equal(selected,13);assert.equal(args.at(-1).byteLength,65536)}
+  };
+  const contacts=mask(),canvas={getContext:()=>g},select=g.activeTexture,use=g.useProgram;
+  const dispose=install(canvas,{contacts,pic:{naturalWidth:1254},stage:1,air:0});
+  canvas.getContext('webgl2');g.shaderSource(1,source);g.linkProgram(2);
+  root.coriumFinishGround();
+  assert.ok(root.coriumBedReady);
+  assert.ok(patched.includes('texture(coriumContact,'));
+  assert.ok(!patched.includes('float occupancy='));
+  assert.equal(selected,3);
+  const atSetup=reads;
+  g.activeTexture(4);
+  contacts.update([crew]);g.useProgram(1);
+  assert.equal(uploads,0);
+  for(let i=0;i<70;i++)g.useProgram(2);
+  assert.equal(uploads,1);
+  assert.equal(selected,4);
+  assert.equal(reads,atSetup);
+  dispose();
+  assert.equal(g.activeTexture,select);assert.equal(g.useProgram,use);
+  assert.equal(released,2);
+});
+
+test('district outflows attach to the cliff, cull on rear faces and do not enter playable tiles',()=>{
+  const rim=runInNewContext(read('frontier.js')+';CoriumFrontier');
+  for(let stage=1;stage<=20;stage++)for(const low of [true,false]){
+    const {points,tones,motion}=rim.escarpment(stage,low,undefined,rim.outflows);
+    const faces=new Set();
+    for(let i=0;i<motion.length;i++){
+      const kind=motion[i];
+      if(kind>=-4)continue;
+      faces.add((-kind-1)%4);
+      const [x,y,z]=points.slice(i*3,i*3+3);
+      assert.ok(Math.max(Math.abs(x),Math.abs(z))>5&&y<.01&&y> -1.6);
+    }
+    assert.equal(faces.size,4);
+    assert.ok(tones.every(c=>c>=0&&c<=1));
+    assert.ok(points.length/9<(low?2600:4800));
+  }
+});
+
+test('economy materials keep inlays and contact but reuse the same border taps',()=>{
+  const patch=runInNewContext(ground+';coriumGroundSource');
+  const input='uniform mediump sampler2D _MainTex; // _StageGrid _ShadowMapTexture _Cells _ViewA _ViewB vs_TEXCOORD4\n'+
+    'void main(){u_xlat0.xyz = u_xlat1.xyz * vec3(vs_TEXCOORD2);'+
+    'if(u_xlatb8.w){u_xlat33=u_xlat7.x * 255.0;u_xlat5.x = max(abs(u_xlat24.y), abs(u_xlat24.x));'+
+    'u_xlat24.x = dot(u_xlat24.xy, _Bearing.zw);u_xlat24.x = u_xlat5.x + 0.0109999999;'+
+    'u_xlat0.xyz = vec3(u_xlat33) * u_xlat3.xzw + u_xlat6.xyz;}applySelection();}';
+  const lookups=s=>s.split('texture(coriumBed,').length-1;
+  for(let stage=1;stage<=20;stage++){
+    const normal=patch(input,stage),low=patch(input,stage,true);
+    assert.equal(lookups(low),lookups(normal)-2);
+    assert.ok(low.includes('vec3 detail=nearEdge;'));
+    assert.ok(low.includes('texture(coriumContact,'));
+    for(const code of [normal,low]){
+      assert.ok(code.includes('float occupancy='));
+      assert.ok(code.includes('applySelection();'));
+      assert.equal(patch(code,stage),code);
+    }
+  }
+});

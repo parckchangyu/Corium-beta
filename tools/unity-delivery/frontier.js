@@ -129,7 +129,7 @@
   // identical column at each corner, including the undercut and waterline.
   // A negative drift carries the outward normal index. In particular the
   // rear wall can never project through the board at a grazing angle.
-  function escarpment(stage,low=false,data={points:[],tones:[],motion:[]}){
+  function escarpment(stage,low=false,data={points:[],tones:[],motion:[]},dress){
     const {points,tones,motion}=data,region=max(0,min(3,floor((stage-1)/5)));
     const [cap,lip,bed,ridge,recess,base,light]=[
       [0x949742,0xdfc78a,0x80745e,0x948878,0x443d3f,0x152c39,0x3bdbd0],
@@ -195,11 +195,109 @@
         }
       }
     }
+    dress?.(data,stage,columns,n,low);
+    return data;
+  }
+  // Extend the actual strata at selected joints. Liquid ribbons follow a
+  // ballistic arc from the lip, and the cove foam spreads out at the foot.
+  // These share one draw with the cliff and never enter a tactical cell.
+  function outflows(data,stage,columns,n,low){
+    const region=floor((stage-1)/5),{points,tones,motion}=data;
+    const coast=region===0,iron=region===1,fire=region===3;
+    const bright=rgb([0xacf2e9,0x91f7ee,0xb1fff8,0xffda68][region]);
+    const mid=rgb([0x358da2,0x268393,0x29979e,0xe44c15][region]);
+    const dark=rgb([0x0c4e6a,0x103e53,0x164a56,0x9b2024][region]);
+    const variant=(stage-1)%5;
+    for(let edge=0;edge<4;edge++){
+      const wing=(edge<2?1:-1)*(variant%2?-1:1);
+      const seed=stage*1.61+edge*5.49;
+      const site=floor(n*(.5+wing*(.307+.048*cos(seed))));
+      const head=columns[edge*n+site],origin=head[1][0],toe=head[11][0];
+      const ax=[1,0,-1,0][edge],az=[0,1,0,-1][edge];
+      const shift=(p,u,h,r)=>[p[0]-az*u+ax*r,h,p[2]+ax*u+az*r];
+      const tri=(group,a,b,c,A,B,C)=>{
+        points.push(...a,...b,...c);tones.push(...A,...B,...C);
+        const kind=-(5+group*4+edge);
+        motion.push(kind,kind,kind);
+      };
+      if(iron){
+        // Cyan glints on individual ore crystals within the ochre seams.
+        const m=low?3:7;
+        for(let j=0;j<m;j++){
+          const a=seed+2.39*j,w=.077+.045*cos(a*1.71),h=.18+.25*(.5+.5*sin(a));
+          const p=columns[edge*n+site+(j%3)-1][j%2?7:6][0];
+          const u=.18*cos(a),l=shift(p,u-w,p[1]-.075,.072);
+          const r=shift(p,u+w,p[1]-.045,.077),b=shift(p,u,p[1]-.124,.018);
+          const m=shift(p,u+.033,p[1]+h*.46,.19);
+          const top=shift(p,u+.19*cos(a),p[1]+h,.25+.08*sin(a));
+          tri(0,l,m,top,dark,mid,bright);
+          tri(0,m,r,top,mid,dark,mid);
+          tri(0,b,l,m,dark,dark,mid);tri(0,r,b,m,dark,dark,mid);
+        }
+        continue;
+      }
+      if(fire){
+        // Lava clings to the basalt and widens on the sloped shelves.
+        // Follow the actual profile down to the glowing waterline.
+        for(let j=0;j<(low?1:3);j++){
+          const rock=columns[edge*n+site+j],start=j?4+(j%2):2;
+          let L,R;
+          for(let k=start;k<=11;k++){
+            const p=rock[k][0],u=.051*sin(k*1.97+seed+j);
+            const width=(j?.024:.057)*(.84+.4*sin(k+seed)+(k>9?.77:0));
+            const l=shift(p,u-width,p[1],.035),r=shift(p,u+width,p[1],.046);
+            if(L){
+              tri(1,L,R,l,mid,bright,dark);
+              tri(1,R,r,l,bright,bright,mid);
+            }
+            L=l;R=r;
+          }
+        }
+        continue;
+      }
+      const size=(edge+variant)%2?.57:1.;
+      if(!coast){
+        const runs=low?2:size<.8?3:6,rows=low?4:7;
+        for(let j=0;j<runs;j++){
+          const offset=j-(runs-1)*.5,a=seed+1.94*j;
+          const w=(low?.147:.084)*(.95+.31*sin(a))*Math.sqrt(size);
+          let L,R;
+          for(let k=0;k<=rows;k++){
+            const v=k/rows,h=origin[1]+.009+(toe[1]-origin[1])*v*v;
+            const u=offset*(low?.23:.14)*Math.sqrt(size)+.059*v*cos(a);
+            const r=(.29+.13*size+.064*sin(a))*v+.022;
+            const width=w*(1.-.39*v+.51*v**7);
+            const l=shift(origin,u-width,h,r),b=shift(origin,u+width,h,r);
+            if(k){
+              tri(1,L,R,l,mid,bright,mid);
+              tri(1,R,b,l,bright,mid,dark);
+            }
+            L=l;R=b;
+          }
+        }
+      }
+      // Shallow broken fans at the bed of the falls or the surf line.
+      const count=low?1:coast?4:2;
+      for(let j=0;j<count;j++){
+        const span=coast?.89:.54*size,pos=coast?toe:shift(origin,0,toe[1],.244+.108*size);
+        const shiftY=j*.007+pos[1]+.044;
+        let l,r;
+        for(let i=0;i<=10;i++){
+          const a=i*PI/10,u=(span+.074*j)*cos(a)+(coast?.52*(j-1):0);
+          const d=(.167+.11*j+.06*sin(seed+i*4.2))*sin(a);
+          const width=(.14+.071*cos(i*2.03+j))*sin(a);
+          const A=shift(pos,u,shiftY+.036*sin(a),d),B=shift(pos,u,shiftY,d+width);
+          if(i>1)tri(2,l,r,A,mid,bright,mid);
+          if(i&&i<10)tri(2,r,B,A,bright,bright,mid);
+          l=A;r=B;
+        }
+      }
+    }
     return data;
   }
   // The eye's horizontal projection times cot(pitch) gives the exact offset
-  // to the pick plane. Shorten silhouettes on approach, then reject any
-  // remaining overlap behind the camera-facing lip and both ship footprints.
+  // to the pick plane. Keep each silhouette at its original height and
+  // reject overlap behind the camera-facing lip and both ship footprints.
   const vertexShader=`
     attribute vec3 paint;
     attribute float drift;
@@ -240,6 +338,7 @@
   const fragmentShader=`
     uniform float clock;
     uniform vec4 hullA,hullB;
+    uniform vec2 keelA,keelB;
     uniform vec2 parallax;
     uniform float district;
     uniform sampler2D mineral;
@@ -247,9 +346,10 @@
     varying vec2 flatPos;
     varying vec3 pigment,world;
     varying float kind;
-    float clearOf(vec4 h){
+    float clearOf(vec4 h,vec2 axis){
       vec2 gap=flatPos-h.xy;
-      return length(vec2(gap.x-gap.y,gap.x+gap.y)/h.zw);
+      vec2 q=abs(vec2(dot(gap,axis),dot(gap,vec2(-axis.y,axis.x))))/h.zw;
+      return mix(max(q.x,q.y),length(q),.34);
     }
     float grain(vec3 p){
       p=fract(p*vec3(.1031,.1030,.0973));
@@ -259,16 +359,36 @@
     void main(){
       float gap=max(abs(flatPos.x),abs(flatPos.y))-5.;
       if(gap<.012)discard;
-      float ships=min(clearOf(hullA),clearOf(hullB));
+      float ships=min(clearOf(hullA,keelA),clearOf(hullB,keelB));
       if(kind<-.5){
-        vec2 normal=kind> -1.5 ? vec2(1.,0.) : kind> -2.5 ? vec2(0.,1.) :
-                    kind> -3.5 ? vec2(-1.,0.) : vec2(0.,-1.);
+        float side=mod(floor(-kind+.5)-1.,4.);
+        vec2 normal=side<.5 ? vec2(1.,0.) : side<1.5 ? vec2(0.,1.) :
+                    side<2.5 ? vec2(-1.,0.) : vec2(0.,-1.);
         if(dot(normal,parallax)<=.001)discard;
         // Guard both carrier projections including the level shelf
         // beneath a hull during approach, recoil and transit.
-        float dock=smoothstep(.78,.94,ships);
+        float dock=smoothstep(.90,1.055,ships);
         if(dock<.01)discard;
         float w=dot(world.xz,vec2(1.,1.)),d=-world.y;
+        if(kind< -4.5){
+          float glint=sin(w*22.+sin(w*7.5)+clock*2.1);
+          vec3 flow=pigment;
+          float density=dock;
+          if(kind< -12.5){
+            float foam=sin(w*8.4+clock*1.94+.6*sin(w*12.3-clock));
+            density*=.47+.36*foam;
+            flow+=vec3(.16,.135,.086)*max(glint,0.);
+          }else if(kind< -8.5){
+            float speed=district>2.5?2.7:9.6;
+            float pulse=sin(sqrt(max(.001,d))*17.-speed*clock+1.35*sin(13.*w));
+            float core=smoothstep(.19,.96,.65*pulse+.49*glint);
+            flow+=district>2.5?vec3(.39,.27,.035)*core:vec3(.39,.41,.44)*core;
+            density*=district>2.5?.97:.78+.16*pulse;
+          }else{
+            flow+=vec3(.35,.42,.34)*smoothstep(.89,1.,glint)*smoothstep(.19,.69,pigment.g);
+          }
+          gl_FragColor=vec4(flow,density);return;
+        }
         vec2 uv=vec2(.49*w,.84*d+.068*sin(w*2.2));
         float rock=sqrt(texture2D(mineral,uv).g);
         float pores=grain(floor(world*vec3(24.,49.,24.)));
@@ -340,13 +460,14 @@
       gl_FragColor=vec4(c,alpha);
     }`;
   function mount(T,i,e,ownMesh,mineral){
-    const low=globalThis.CORIUM_VIEW?.quality==='low',data=escarpment(e.stage,low,sculpt(e.stage,low));
+    const low=globalThis.CORIUM_VIEW?.quality==='low',data=escarpment(e.stage,low,sculpt(e.stage,low),outflows);
     const geometry=new T.BufferGeometry();
     for(const [key,values,n] of [['position',data.points,3],['paint',data.tones,3],['drift',data.motion,1]])
       geometry.setAttribute(key,new T.Float32BufferAttribute(values,n));
     const bounce=rgb([0x168e97,0xc95d2e,0x225239,0xff5314][floor((e.stage-1)/5)]);
     const uniforms={district:{value:floor((e.stage-1)/5)},mineral:{value:mineral},bounce:{value:bounce},clock:{value:0},parallax:{value:new T.Vector2()},
-      hullA:{value:new T.Vector4()},hullB:{value:new T.Vector4()}};
+      hullA:{value:new T.Vector4()},hullB:{value:new T.Vector4()},
+      keelA:{value:new T.Vector2()},keelB:{value:new T.Vector2()}};
     const mat=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
       transparent:true,side:T.DoubleSide,forceSinglePass:true,toneMapped:false});
     const mesh=ownMesh(i.ground,geometry,mat);
@@ -360,16 +481,21 @@
       uniforms.clock.value=view.reduced||low?0:view.airTime??view.time;
       for(let j=0;j<2;j++){
         const h=(j?uniforms.hullB:uniforms.hullA).value;
-        const hull=i.ships[j]?.visual?.hull;
+        const visual=i.ships[j]?.visual,hull=visual?.hull;
+        const axis=(j?uniforms.keelB:uniforms.keelA).value;
+        const yaw=visual?.rotation?.[1]||0,dx=sin(yaw),dy=cos(yaw);
+        axis.set(dx,dy);
         if(!hull?.length){h.set(100,100,1,1);continue}
         const origin=view.plane(4.5,4.5);
         let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
         for(const p of hull){
           const x=(p.x-origin.x)/(42*view.scale),y=(p.y-origin.y)/(23*view.scale);
           const u=(x*(c+s)+y*(c-s))*.5,v=(x*(s-c)+y*(c+s))*.5;
-          x0=min(x0,u-v);y0=min(y0,u+v);x1=max(x1,u-v);y1=max(y1,u+v);
+          const along=u*dx+v*dy,across=v*dx-u*dy;
+          x0=min(x0,along);y0=min(y0,across);x1=max(x1,along);y1=max(y1,across);
         }
-        h.set((x0+x1+y0+y1)*.25,(y0+y1-x0-x1)*.25,(x1-x0)*.71+.09,(y1-y0)*.71+.09);
+        h.set(((x0+x1)*dx-(y0+y1)*dy)*.5,((x0+x1)*dy+(y0+y1)*dx)*.5,
+          (x1-x0)*.5+.033,(y1-y0)*.5+.033);
       }
     }
     return {mesh,step};
@@ -407,5 +533,5 @@
       }
     }finally{g.restore()}
   }
-  return Object.freeze({mount,sculpt,escarpment,atmosphere});
+  return Object.freeze({mount,sculpt,escarpment,outflows,atmosphere});
 })();

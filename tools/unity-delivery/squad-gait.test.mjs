@@ -209,6 +209,30 @@ test('a hit from the left or right pushes just the struck member away from the s
   assert.ok(a[1].dx>0&&b[1].dx<0);
 });
 
+test('a missed departure or attack still faces the same way as 60 fps playback',()=>{
+  function sample(attack,dense){
+    const {u,i,at}=fixture({role:'guard'});
+    i.stagePresented=true;
+    u.mode=attack?'combat':'to';
+    at(.9);
+    if(attack)u.members[0].strike={at:1,tx:1,ty:0};
+    else Object.assign(u,{ix:1,iy:2,x:1,y:1,stepAt:1,stepDuration:1});
+    const pose=t=>attack?at(t):at(t,position(u,t));
+    const count=attack?12:15;
+    if(dense)for(let k=0;k<count;k++)pose(1+k/60);
+    return pose(1+count/60).map(v=>v.yaw);
+  }
+  for(const attack of [false,true]){
+    const dense=sample(attack,true),sparse=sample(attack,false);
+    assert.ok(Math.abs(sparse[0])>160);
+    for(let i=0;i<dense.length;i++){
+      const delta=(dense[i]-sparse[i])*Math.PI/180;
+      assert.ok(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<.04,
+        JSON.stringify({attack,dense,sparse}));
+    }
+  }
+});
+
 test('a reversal transfers weight, rotates through the short arc and brakes on the same clock after a dropped frame',()=>{
   const end=[];
   for(const fps of [24,30,60,120]){
