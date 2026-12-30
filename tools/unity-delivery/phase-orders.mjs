@@ -261,7 +261,7 @@ export async function enablePhaseOrders(root){
     "if(next.elapsed<scene.elapsed||next.round<scene.round||next.round===scene.round&&next.phase==='command'&&(scene.phase==='action'||next.left>scene.left+1e-8))return;");
   let hud=edit(dock(original[2]),"ready?'공격하던 적 추격 · 재사용 3라운드':",
     "ready?'추격 · 추가 이동 '+u.mov+'칸 · 재사용 3라운드':");
-  hud=edit(hud,"!u.autoShotsLeft?'공격 소진':!u.autoMoveLeft?'이동력 소진':","!u.autoShotsLeft?'공격 소진':");
+  hud=edit(hud,"!u.autoShotsLeft?'공격 소진':!u.autoMoveLeft?'이동력 소진':","!u.autoShotsLeft?'남은 공격 없음':");
   hud=edit(hud,"const left=state.phase!=='action'?max:locked?0:Math.max(0,u.autoMoveLeft??0);",
     "const left=state.phase!=='action'?max:locked?0:Math.max(0,u.motion?.remaining??0);");
   hud=edit(hud,"else label='이동 '+(u.route?.length||0)+'칸';",

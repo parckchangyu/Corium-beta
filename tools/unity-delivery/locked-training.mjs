@@ -30,7 +30,7 @@ export function lockedTraining(root){
     if(s.current!==item)return;
     if(item.play&&['02','09A','09E'].includes(s.id)&&state.phase==='command')phaseAction();`],
     // Both sides of the ambush use move + in-range fire, not a chained order.
-    ['planMove(hero,{x:4,y:8});planAttack(hero,enemy,enemy);','planMove(hero,{x:4,y:8});'],
+    ['planMove(hero,{x:4,y:8});planAttack(hero,enemy,enemy);','return planMove(hero,{x:4,y:8});'],
     ['planMove(enemy,crewFront);planAttack(enemy,worker,worker);state.ready[1]=true;',
      'planMove(enemy,crewFront);state.ready[1]=true;'],
     ['TrooperCorps.hurt(worker,worker.hp-6);','TrooperCorps.hurt(worker,worker.hp-1);'],

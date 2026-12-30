@@ -227,3 +227,12 @@ test('a loaded mining squad pauses its return and deposits once on resuming acti
   assert.equal(t.carry,0);
   assert.equal(s.deposits[0],before+load);
 });
+
+test('the assembled HUD and escort training agree with action-only pursuit and fixed range',()=>{
+  const script=p=>readFileSync(join(process.env.CORIUM_PLAYER||'.',p),'utf8');
+  const hud=script('territos/v17/tactics.js');
+  assert.ok(hud.includes("추격 · 추가 이동 '+u.mov+'칸"));
+  assert.ok(!hud.includes("!u.autoMoveLeft?'이동력 소진'"));
+  assert.ok(!script('beta-portal.js').includes('planMove(hero,{x:4,y:8});planAttack('));
+  assert.ok(script('territos/v17/expedition.js').includes('기존 이동력 소모와 관계없이'));
+});
