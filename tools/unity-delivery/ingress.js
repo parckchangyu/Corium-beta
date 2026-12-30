@@ -205,7 +205,8 @@
       const p=i.poses.find(p=>p.member===-1&&p.serial===r.serial&&p.side===u.side&&p.id===u.id);
       if(!p)continue;
       r.shown=true;
-      const {x,y}=e.point(r.x,r.y),d=r.age-r.model.touch;
+      const mark=p.slotX||p.slotY?{...r,x:r.x+p.slotX,y:r.y+p.slotY}:r;
+      const {x,y}=e.point(mark.x,mark.y),d=r.age-r.model.touch;
       if(d>=0&&!r.landed){
         r.landed=true;
         if(typeof audio==='function')audio('landing',u);
@@ -223,7 +224,7 @@
         g.beginPath();g.ellipse(0,0,16-5*weight,8-2*weight,0,0,TAU);g.fill();
         if(r.faction==='monarch')descent(g,r,p);
       }
-      if(r.faction==='union'||r.faction==='black_comet')thrusters(g,e,r,x,y);
+      if(r.faction==='union'||r.faction==='black_comet')thrusters(g,e,mark,x,y);
       else if(r.faction==='astra')petals(g,r);
       if(d>=0)impact(g,e,r,d);
       g.restore();

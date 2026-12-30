@@ -39,7 +39,8 @@ host=clip(host,'  // Preserve the familiar','  // Draw one continuous');
 host=clip(host,'      camera.poses=CoriumStagePoses','      sample={view,time,camera};',[
   '      camera.air=terrain?.air||0;camera.low=!!terrain?.low;',
   '      camera.inspect=!!window.CoriumInspectJoints;camera.unityActor=true;',
-  '      camera.poses=globalThis.CoriumStage.poses(i,e,view,time,camera.air);',''].join('\n'));
+  '      camera.poses=globalThis.CoriumStage.poses(i,e,view,time,camera.air);',
+  '      if(i.crewOffsets)camera.crewOffsets=i.crewOffsets;',''].join('\n'));
 host=host.replace('const failed=new WeakSet','let failed=new WeakSet')
   .replaceAll("'compatibility'","'failed'")
   .replace("view!==state||e.preview||i.input.id!=='stage'||","(!e.preview&&(view!==state||i.input.id!=='stage'))||")

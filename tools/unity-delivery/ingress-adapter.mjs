@@ -23,7 +23,13 @@ export function installIngress(get,put){
   patch('territos/battle-v15.js',cue,
     "if(e.kind==='landing'&&(globalThis.CoriumIngress?.owns(state,u)||!u.live||u.stepAt!=null||u.impact||u.strike))continue;");
   const stage='if(camera?.authored&&!camera.unityActor){';
-  patch('unity-beta/battle.js',stage,`if(camera?.poses)for(const p of camera.poses){
+  const separate=`// Shift only the display copy. Keep cx/cy, gait, headings and timers.
+    if(camera?.crewOffsets)for(const p of camera.crewOffsets){
+      const group=actors.find(a=>!a.id&&a.side===p.side&&a.serial===p.serial);
+      if(group&&Number.isFinite(p.x)&&Number.isFinite(p.y)){group.x=p.x;group.y=p.y}
+    }
+    `;
+  const launch=`if(camera?.poses)for(const p of camera.poses){
       if(p.member!==-1||!p.ingress)continue;
       const unit=actors.find(a=>a.id===p.id&&a.side===p.side&&a.serial===p.serial);
       if(!unit)continue;
@@ -33,5 +39,7 @@ export function installIngress(get,put){
         unit.motion=unit.moving?'walk':'idle';
       }
     }
-    `+stage);
+    `+stage;
+  const field='unity-beta/battle.js';
+  patch(field,get(field).includes(launch)?launch:stage,separate+launch);
 }

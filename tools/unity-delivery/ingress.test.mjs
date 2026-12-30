@@ -178,3 +178,18 @@ test('binding chooses the same native rig score once, never overwrites confirmed
   }
   assert.equal(count,2);
 });
+
+test('native squad centres separate once without displacing a matching enemy serial or changing the route',()=>{
+  const files={
+    'territos/v16/stage-view.js':'function drawNativeUnitHud(g,u,h,time,trooper,e){}',
+    'territos/battle-v15.js':"if(e.kind==='landing'&&(!u.live||u.stepAt!=null||u.impact||u.strike))continue;",
+    'unity-beta/battle.js':'if(camera?.authored&&!camera.unityActor){}'
+  };
+  installIngress(k=>files[k],(k,v)=>{files[k]=v});
+  const anchor={id:'',side:1,serial:8,x:3,y:9,cx:3,cy:9,heading:47,step:.23};
+  const enemy={...anchor,side:0},elite={...anchor,id:'U01'};
+  const actors=[{...anchor},{...enemy},{...elite}];
+  const camera={crewOffsets:[{side:1,serial:8,x:3.2,y:8.8}]};
+  for(let i=0;i<2;i++)runInNewContext(files['unity-beta/battle.js'],{actors,camera});
+  assert.deepEqual(actors,[{...anchor,x:3.2,y:8.8},enemy,elite]);
+});

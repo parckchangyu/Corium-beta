@@ -112,3 +112,54 @@ test('carrier tap targets and the Unity packet share the same 10x10 berth and he
     }
   }
 });
+
+test('a shared berth splits silhouettes, shadows and pick targets inside the tile across an orbit',()=>{
+  const row={id:'B19',side:0,deployment:5,live:true,x:3,y:9};
+  const miners={side:0,serial:11,role:'mining',tier:1,hp:3,x:3,y:9,
+    members:[0,1,2].map(index=>({index,hp:1}))};
+  const other={...miners,side:1};
+  const view={captains:[row],troops:[miners,other],phase:'command'};
+  const app={queueMicrotask(){},TerritosWorld:{pose:()=>({})},
+    CombatArt:{position:u=>({x:u.x,y:u.y})},CoriumNativePoses:()=>[
+      {member:-1,id:row.id,side:row.side,serial:row.deployment,x:row.x,y:row.y}
+    ]};
+  runInNewContext(source,app);
+  const render=rotation=>{
+    const rad=rotation*Math.PI/2,nx=Math.cos(rad)+Math.sin(rad),ny=Math.sin(rad)-Math.cos(rad);
+    const point=(x,y)=>({x:42*(nx*x+ny*y),y:23*(-ny*x+nx*y)});
+    const i={};
+    const [actor]=app.CoriumStage.poses(i,{scale:1,point,rotation},view,1,1);
+    assert.equal(i.hud.get(other).x,point(other.x,other.y).x);
+    return [actor,i,point];
+  };
+  const original=JSON.stringify(view);
+  for(let j=0;j<80;j++){
+    const [pose,i,point]=render(j/20);
+    const [offset]=i.crewOffsets;
+    assert.equal(offset.serial,11);
+    assert.equal(offset.side,0);
+    for(const obj of i.contacts){
+      assert.equal(Math.round(obj.x),3);assert.equal(Math.round(obj.y),9);
+    }
+    for(const dot of i.members.get(miners)){
+      assert.ok(i.hud.get(row).x-dot.x>14);
+    }
+    assert.equal(i.hud.get(row).x,point(pose.x,pose.y).x);
+    assert.equal(i.hud.get(miners).x,point(offset.x,offset.y).x);
+  }
+  assert.equal(JSON.stringify(view),original);
+  let previous;
+  for(let n=0;n<=100;n++){
+    miners.x=3+n/100;
+    const [pose,i]=render(0);
+    const next=i.crewOffsets?.[0]?.x??miners.x;
+    if(previous)assert.ok(Math.abs(next-previous)<.016);
+    previous=next;
+    if(n>=82){assert.equal(next,miners.x);assert.equal(pose.x,3)}
+    if(n>82)assert.equal(i.crewOffsets,undefined);
+  }
+  miners.x=3;miners.hidden=true;
+  assert.equal(render(0)[1].crewOffsets,undefined);
+  miners.hidden=false;miners.hp=0;
+  assert.equal(render(0)[1].crewOffsets,undefined);
+});
