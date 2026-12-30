@@ -828,7 +828,7 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build+'&rev=478ff5c25d67d3f19a');
+      worker=new Worker('./campaign-study.js?v='+build+'&rev=a50c2b89480fcd6b10');
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
         stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
@@ -1277,7 +1277,7 @@ globalThis.IntroTraining=function(h){
       enter:sendTeam,tiles:()=>[{x:leader.x,y:leader.y,label:'채굴'}]},
     {title:'1번 광산에는 채굴 칸이 2개예요',tiles:faces([0]),text:'대형 광산에서 ★ 채굴병 한 기는 코리움 20을 옮겨요.'},
     {title:'2·3번 광산에는 한 칸씩 있어요',tiles:faces([1,2]),text:'소형 광산에서는 한 기가 코리움 10을 옮겨요.'},
-    {checkpoint:true,restore:sendTeam,title:'가까운 광산으로 출발',text:'분대가 채굴 칸에 도착하는 걸 지켜보세요.',play:true,done:()=>leader.mode==='mining'},
+    {checkpoint:true,restore:sendTeam,title:'가까운 광산으로 출발',text:'액션이 시작되면 트루퍼도 움직여요. 채굴 칸을 지켜보세요.',play:true,done:()=>leader.mode==='mining'},
     {title:'채굴 시작',text:'채굴이 끝나면 스스로 돌아와요.',play:true,done:()=>leader.mode==='back'&&leader.carry>0},
     {title:'짐을 실었어요',text:'운반 중인 코리움은 아직 쓸 수 없어요.',tiles:()=>[{x:leader.x,y:leader.y,label:'운반 중'}]},
     {title:'캐리어로 돌아가는 중',text:'도착하면 코리움이 얼마나 늘어나는지 보세요.',focus:ore,play:true,done:()=>leader.unloadedAt!=null&&state.corium[0]>balance},
@@ -1339,7 +1339,7 @@ globalThis.IntroTraining=function(h){
     setup(home,{x:4,y:0});planMove(b,target);lock();
   }
   const movements=[
-    {checkpoint:true,title:'지금은 커맨드예요',text:'실전에서는 '+CFG.command+'초 동안 명령을 정해요\n설명을 읽는 동안 훈련 시계는 멈춰 있어요',focus:'#phaseLabel',
+    {checkpoint:true,title:'지금은 커맨드예요',text:'실전에서는 '+CFG.command+'초 동안 명령을 정해요\n커맨드에는 엘리트와 트루퍼가 모두 멈춰요',focus:'#phaseLabel',
       enter:movementSetup},
     {title:'마테오 레온을 선택하세요',text:'왼쪽 아군 초상이나 전장의 마테오 레온을 누르세요',
       focus:slot,allowStage:true,tiles:[{...home,click:()=>showCaptain(a)}],done(){
@@ -1359,7 +1359,7 @@ globalThis.IntroTraining=function(h){
     ready(),
     {title:'이제 액션이에요',text:'실전 액션은 30초예요. 양쪽이 동시에 움직여요\n앞쪽에서 적도 다가오고 있어요',play:true,
       done:()=>state.phase==='action'&&a.y===front.y&&b.y===target.y},
-    {title:'이동을 마쳤어요',text:'적과 두 칸 떨어졌어요\n이동 후엔 적에게 다가가며 자동으로 공격해요'}
+    {title:'이동을 마쳤어요',text:'적과 두 칸 떨어졌어요\n도착한 칸을 지키며 사거리 안의 적을 공격해요'}
   ];
   // Stop between the first and second shots, after the recoil is visible.
   const firstHit={play:true,hold:true,speed:.2,follow:.35,done:()=>b.curhp<b.hp};
@@ -1384,7 +1384,7 @@ globalThis.IntroTraining=function(h){
     move(flank,'같은 옆 칸으로 이동하세요','공격을 따로 예약할 필요가 없어요'),
     ready(),
     {title:'이동 후 공격',text:'마테오가 도착한 뒤 사거리 안의 적을 스스로 공격해요',...firstHit},
-    {title:'어디로 이동할까요?',text:'이동이 끝나면 이동력만큼 더 움직이며 싸워요\n적의 목적지가 보이면 공격을 노려 보세요'}
+    {title:'어디로 이동할까요?',text:'도착한 칸에서 병과에 맞게 공격 대상을 골라요\n적의 목적지가 보이면 공격을 노려 보세요'}
   ];
   const passive='[data-info-elite="passive"]';
   const info=[
@@ -1482,14 +1482,14 @@ globalThis.IntroTraining=function(h){
     {title:'노린 칸을 벗어났어요',text:'적의 공격은 처음 정한 칸만 노려요\n자리를 옮긴 마테오를 따라가지 않아요',play:true,hold:true,speed:.5,done:()=>state.time>.65},
     {title:'다시 쓰려면 3라운드',text:'안전한 칸이 없으면 주변 빈칸 중 한 곳으로 이동해요\n빈칸이 없으면 발동하지 않아요'},
     {checkpoint:true,title:'다시 한 번 피하세요',text:'이번엔 설명을 기다리지 않고 직접 눌러 보세요',enter:incoming,focus:dodge,done:escaped},
-    {title:'회피 성공',text:'공격하던 적이 멀어지면 추격을 눌러 보세요\n두 명령은 각각 3라운드 뒤에 다시 쓸 수 있어요'}
+    {title:'회피 성공',text:'추격을 누르면 이동력을 다 썼어도 이동력만큼 더 따라가요\n두 명령은 각각 3라운드 뒤에 다시 쓸 수 있어요'}
   ];
   const timed=[
     {title:'실전 연습',text:'액션이 시작되면 3초 안에 긴급 회피를 누르세요',next:'도전 시작',enter:contact},
     {title:'지금 피하세요',text:'긴급 회피를 눌러 적이 노리는 칸을 벗어나세요',enter:incoming,play:true,focus:dodge,
       done(){if(escaped())return true;if(state.time>=3){h.goto(3);return false}return false}},
     {title:'회피 성공',text:'시간 안에 공격 범위를 벗어났어요',choices:[['훈련 완료',()=>{h.goto(4);return false}]]},
-    {title:'다시 도전해 볼까요?',text:'액션이 시작되면 긴급 회피 아이콘이 나타나요',
+    {title:'다시 도전해 볼까요?',text:'액션이 시작되면 긴급 회피를 쓸 수 있어요',
       choices:[['재도전',()=>{h.goto(1);return false}]]}
   ];
   return {'03':deploy,'04':movements,'05':attack,'08A':info,'08B':queue,'08C':h.timed?timed:evade};
@@ -1537,7 +1537,7 @@ globalThis.TacticsTraining=function(h){
       enter(){field('U01');enemy('B01',gate,rear);planAttack(hero,gate)},
       tiles:[mark(gate,'공격'),mark(rear,'도착')],next:'공격 보기'},
     watch(1.15),
-    {title:'머서는 제자리를 지켜요',text:'공격은 지정한 칸에 적이 다시 들어오길 기다려요\n이동하며 싸우려면 이동을 선택하세요',next:'빈칸 공격 보기'},
+    {title:'머서는 제자리를 지켜요',text:'공격은 지정한 칸에 적이 다시 들어오길 기다려요\n다른 칸에서 싸우려면 이동을 선택하세요',next:'빈칸 공격 보기'},
     {checkpoint:true,title:'빈칸 옆에 적이 있어요',text:'이번에는 마테오가 빈칸을 공격해요\n통뼈는 그 옆에서 움직이지 않아요',
       enter(){field();const u=enemy('B01',side);state.ready[1]=false;planGuard(u);state.ready[1]=true;planAttack(hero,rear)},
       tiles:[mark(rear,'공격')],next:'공격 보기'},
@@ -1752,7 +1752,7 @@ globalThis.AdvancedTraining=function(h){
   function escort(){
     if(!deployElite(0,'U10',crewHome))return false;
     hero=atBase();
-    planMove(hero,{x:4,y:8});planAttack(hero,enemy,enemy);
+    return planMove(hero,{x:4,y:8});
   }
   const investment=[
     {checkpoint:true,title:'중앙 광산이 비었어요',text:'적이 오기 전에 수송대를 늘리세요\n1분대 생산을 두 번 누르세요',
@@ -1770,10 +1770,10 @@ globalThis.AdvancedTraining=function(h){
         h.start({funds:200,deck:ordered('U10')});
         central();
         worker=returnCargo(activeTroops(0)[0],4,8);
-        TrooperCorps.hurt(worker,worker.hp-6);
+        TrooperCorps.hurt(worker,worker.hp-1);
         enemy=spawn('B01',{x:4,y:6},1);
         state.ready[1]=false;
-        planMove(enemy,crewFront);planAttack(enemy,worker,worker);state.ready[1]=true;
+        planMove(enemy,crewFront);state.ready[1]=true;
       },
       tiles:[here({x:4,y:8},'수송'),here({x:4,y:6},'적')],
       choices:[['마테오 호위',escort],['단독 돌파',()=>{}]]},
@@ -2407,7 +2407,7 @@ globalThis.Training=(()=>{
       openingFunds:Array.isArray(funds)?funds:[funds,funds],enemyDeck:enemyDeck.slice(),
       deckRandom:[fixed,fixed]},mapId,{deck:deck.slice(),prefFaction:faction});
     if(!state)throw Error('Invalid training squad');
-    state.energyCombat=['03','04','05','06','07','08A','08B','08C','09D'].includes(session.id);
+    state.energyCombat=['02','03','04','05','06','07','08A','08B','08C','09A','09D','09E'].includes(session.id);
     state.round=round;state.ready[1]=true;
     $('fieldName').textContent='훈련 '+session.id;
     updateHUD();resize();return state;
@@ -2673,6 +2673,7 @@ globalThis.Training=(()=>{
     setPlayback(!!item.play);
     item.enter?.();
     if(s.current!==item)return;
+    if(item.play&&['02','09A','09E'].includes(s.id)&&state.phase==='command')phaseAction();
     // A manual deployment/withdrawal ends on its resting pose. Do not leave
     // the model suspended over the ship while the player reads the result.
     if(!item.play&&state?.phase==='command'&&state.hatchAt[0]===state.elapsed){
@@ -4203,7 +4204,7 @@ globalThis.FriendField=(()=>{
   // broken connection cannot play a hypothetical sequence of future ticks.
   function interpolate(now){
     if(active()&&now-received>350&&shots.length)shots=[];
-    return active()&&!ended?Math.min(.15,offset+Math.max(0,now-received)/1000):0;
+    return active()&&!ended&&scene.phase!=='command'?Math.min(.15,offset+Math.max(0,now-received)/1000):0;
   }
 
   // Keep GLB actors, held gestures and selected units stable while replacing
@@ -4303,7 +4304,7 @@ globalThis.FriendField=(()=>{
       updateHUD();labels();FieldMusic.update();
       return;
     }
-    if(next.elapsed<scene.elapsed)return;
+    if(next.elapsed<scene.elapsed||next.round<scene.round||next.round===scene.round&&next.phase==='command'&&(scene.phase==='action'||next.left>scene.left+1e-8))return;
     const silent=resuming||now-received>500||document.hidden;
     const phase=next.phase!==scene.phase||next.round!==scene.round;
     const ready=scene.ready[0]!==next.ready[0],hand=scene.hand.join()!==next.hand.join()||
@@ -4311,7 +4312,7 @@ globalThis.FriendField=(()=>{
     const oldOrders=orders(selection),selectedMode=selection?.mode,skillId=selection?.targetSkillId;
     const routes=scene.mineSelection[0].join(),sailTo=leg(scene);
     const deployed=next.captains.find(u=>!u.side&&u.live&&!scene.captains.some(v=>v.deployment===u.deployment));
-    if(next.elapsed!==scene.elapsed||phase){
+    if(next.phase==='command'||next.elapsed!==scene.elapsed||phase){
       offset=phase?0:Math.max(0,scene.elapsed+interpolate(now)-next.elapsed);
       received=now;
     }

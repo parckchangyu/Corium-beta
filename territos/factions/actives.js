@@ -969,6 +969,7 @@ function resolve784(u,t,s,hits){
     relocate(v,p);metric.moves++;return true;
   };
   const travel=(sign,n)=>{
+    if(CoriumEnergy.enabled())return 0;
     if(u.order?.kind==='guard'||u.order?.kind==='attack'&&!u.order.autoAdvance||RolePassives.suppressed(u)||current(u,'bind')||inHomeBerth(u))return 0;
     let moved=0;
     while(moved<n&&(u.autoMoveLeft??2)>0&&dist(u,t)>(sign===1?1:0)){

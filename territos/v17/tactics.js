@@ -657,7 +657,7 @@ const EnergyHUD=(()=>{
     if(move){
       const max=Math.max(0,Math.floor(FieldAbilities.stat(u,'mov')));
       const locked=u.commands?.some(k=>['guard','attack','withdraw'].includes(k));
-      const left=state.phase!=='action'?max:locked?0:Math.max(0,u.autoMoveLeft??0);
+      const left=state.phase!=='action'?max:locked?0:Math.max(0,u.motion?.remaining??0);
       ring(move,left,max,'이동 · 남은 이동 '+left+'칸');
     }
   }
@@ -687,7 +687,7 @@ const EnergyHUD=(()=>{
     }else if(keys.includes('withdraw'))label='기지 도착 후 철수';
     else if(inOrderBerth(u,u.route?.at(-1)||u))
       label=key==='move'?'기지로 이동':'기지 대기 · 전장으로 이동하세요';
-    else label='이동 '+(u.route?.length||0)+'칸';
+    else label='이동 '+(u.route?.length||0)+'칸 · 도착 후 제자리 교전';
     const signature=kind+'|'+label;
     if(line?.dataset.sequence===signature)return;
     const doc=dock.ownerDocument;
@@ -1569,8 +1569,8 @@ const ActionDock786=(()=>{
       const left=!acting?0:evade?(status.remaining||0):pursuitLeft786(u);
       const ready=acting&&(evade?status.name==='READY':canPursue786(u));
       const label=!acting?'액션 전용':left?left+'라운드 후 사용':evade?commandSkillState(u,'C09',status):
-        ready?'공격하던 적 추격 · 재사용 3라운드':
-        !u.autoShotsLeft?'공격 소진':!u.autoMoveLeft?'이동력 소진':
+        ready?'추격 · 추가 이동 '+u.mov+'칸 · 재사용 3라운드':
+        !u.autoShotsLeft?'남은 공격 없음':
         !pursuitTarget786(u)?'추격할 대상 없음':'지금은 이동 불가';
       const next=left?'COOLDOWN':ready?'READY':'LOCKED';
       if(b.dataset.status!==next)b.dataset.status=next;
@@ -1672,7 +1672,7 @@ function renderCaptain(){
     const move=modal.querySelector('[data-mode=move]');
     move.innerHTML=CaptainHUD.dial('move','moveRemaining')+'<span>이동</span>';
     move.setAttribute('aria-label','이동');
-    move.setAttribute('aria-description','이동 후 적에게 접근해 공격');
+    move.setAttribute('aria-description','도착한 칸에서 사거리 안의 적을 공격');
   }
   const portrait=modal.querySelector('.commandPortrait');
   // A phase change rebuilds the dock while its token dialog can still be open.
