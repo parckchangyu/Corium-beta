@@ -164,6 +164,30 @@ function battlefieldSound(){
   return {profile,response,headroom};
 }
 
+// The first sound is sole-on-ground. Keep the armour rattle from the
+// same foot and voice. A single variant per footfall, no extra timer.
+function treadSurface(kind,original,actor){
+  const stage=typeof state==='undefined'?null:state?.stageId;
+  if(!original||!Number.isInteger(stage)||stage<1||stage>20||globalThis.CORIUM_SKILL_PREVIEW)return original;
+  const region=Math.floor((stage-1)/5);
+  if(kind==='step'){
+    const incoming=actor?.locomotion?.entry;
+    const stride=actor?.locomotion?.at??actor?.stepAt??0;
+    const alternate=Math.floor(stride*13+(actor?.side||0))%2===0;
+    const key=['cloth','rock','leaves','plate'][region];
+    const pitch=[.948,1.38,1.315,.93][region]*(alternate?1.034:.971);
+    const gain=[1.12,.83,.96,.98][region]*(incoming?1.07:1.);
+    return [key,pitch,original[2]*gain,...original.slice(3)];
+  }
+  if(kind==='departure'||kind==='thrust'){
+    const tail=['sweep','links','leaves','rumble'][region];
+    const close=kind==='departure';
+    return [original[0],original[1],original[2],tail,close?1.09:.854,
+      close?.086:.054,close?.068:.133];
+  }
+  return original;
+}
+
 export function installCombatAudio(get,put,id){
   assert.match(id,/^[a-f0-9]{18}$/);
   const patches=[];
@@ -182,6 +206,17 @@ export function installCombatAudio(get,put,id){
   }
 
   patch('territos/v17/sound.js',edit=>{
+    edit('  function fieldRecipe(kind,actor){', '  '+treadSurface.toString()+'\n  function fieldRecipe(kind,actor){');
+    edit("fieldBank?.state()==='loaded'?fieldRecipe(kind,actor):null;",
+      "fieldBank?.state()==='loaded'?treadSurface(kind,fieldRecipe(kind,actor),actor):null;");
+    edit("for(const name of ['phaseUp','phaseDown']){", "for(const name of ['phaseUp','phaseDown','deposit','docking']){");
+    edit('      return manifest;',`      const strike=manifest.cues['read/impact']?.accent;
+      if(strike)customSource(strike.asset);
+      return manifest;`);
+    // The asset layer inherits travel time just like the dry body. A missed
+    // cue or mute cancels it via the owning voice's existing timer list.
+    edit('      const delay=item?.delayMs??fallbackLayer.delay;',
+      "      const delay=item?item.delayMs+(kind==='read/impact'?travel:0):fallbackLayer.delay;");
     edit('  const pickEngagement=', '  const combatArt=('+combatPalette.toString()+')();\n  const pickEngagement=');
     edit('    let row=other[kind];','    let row=combatArt.voices.get(kind)||other[kind];');
     edit('    const at=now(),fallback=kind.startsWith',`    if(kind.startsWith('cin/P'))combatArt.prepare(kind);

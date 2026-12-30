@@ -4,6 +4,7 @@
 import {mkdirSync,readFileSync,writeFileSync,realpathSync} from 'node:fs';
 import {join} from 'node:path';
 import {repairEliteSkin} from './elite-skin.mjs';
+import {finishCrewSurface} from './crew-surface.mjs';
 
 const factions={U:'union',B:'black_comet',A:'astra',M:'monarch'};
 // Width at the belt, shoulders and crown, then reach, rear volume and lift.
@@ -190,18 +191,35 @@ function finish(file,faction,id,role,tier){
   }
   const mask=shape(p,doc.accessors[attrs.POSITION],faction,id,role,tier,bind);
   finishNormals(p,n,idx,mask,faction,!id);
+  let shading;
+  if(!id){
+    if(attrs.COLOR_0!==undefined||doc.buffers.length!==1||bin.length%4)
+      throw Error('Unexpected crew vertex format '+file);
+    shading=finishCrewSurface(p,n,idx);
+    // glTFast imports normalized COLOR_0 as a mesh vertex stream. Keep the
+    // original views (including the JPEG and both UV axes) byte aligned.
+    const view=doc.bufferViews.length;
+    doc.bufferViews.push({buffer:0,byteOffset:bin.length,byteLength:shading.length,target:34962});
+    attrs.COLOR_0=doc.accessors.length;
+    doc.accessors.push({bufferView:view,componentType:5121,normalized:true,type:'VEC4',count:p.length/3});
+    doc.buffers[0].byteLength=bin.length+shading.length;
+  }
   if(doc.accessors[attrs.NORMAL].min)bounds(doc.accessors[attrs.NORMAL],n);
   const material=doc.materials[prim.material??0].pbrMetallicRoughness;
   const image=doc.images[doc.textures[material.baseColorTexture.index].source];
   finishAlbedo(buffer(image.bufferView),!!role);
   doc.asset.extras={...doc.asset.extras,coriumFinish:1};
   const json=Buffer.from(JSON.stringify(doc)),length=(json.length+3)&~3;
-  const result=Buffer.alloc(20+length+8+bin.length,32);
+  const result=Buffer.alloc(20+length+8+bin.length+(shading?.length||0),32);
   bytes.copy(result,0,0,20);
   result.writeUInt32LE(result.length,8);
   result.writeUInt32LE(length,12);
   json.copy(result,20);
   bytes.copy(result,20+length,20+s);
+  if(shading){
+    result.writeUInt32LE(bin.length+shading.length,20+length);
+    shading.copy(result,28+length+bin.length);
+  }
   return result;
 }
 

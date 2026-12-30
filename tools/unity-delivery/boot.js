@@ -1,11 +1,10 @@
-// BattlePixels groups 2x2 texels at 920 lines. Stay on the sharp side of
-// that transition on phones. The camera and hit tests stay in CSS pixels.
+// BattlePixels now keeps every texel. Scale continuously by framebuffer
+// area while all finger, camera and HUD coordinates remain in CSS pixels.
 function coriumStageRatio(w,h,dpr,low){
   const native=Math.max(1,dpr||1);
   if(!(w>0&&h>0))return Math.min(native,1.5);
-  if(h>=920)return Math.min(native,1.5);
   const area=low?960000:1860000;
-  return Math.min(native,low?1.5:2.25,Math.max(1,Math.min(912/h,Math.sqrt(area/(w*h)))));
+  return Math.min(native,low?1.5:2.25,Math.max(1,Math.sqrt(area/(w*h))));
 }
 (()=>{
   // The first standalone Unity player used separate local victories. Keep its

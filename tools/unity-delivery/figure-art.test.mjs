@@ -88,6 +88,22 @@ test('source exports and rendered files cannot be finished in place',()=>{
   } finally {rmdirSync(same)}
 });
 
+test('the low drill on the Union starter stays out of both boot envelopes',()=>{
+  const mesh=parse(figures,'union-mining-1.glb');
+  const {min,max}=mesh.doc.accessors[mesh.attrs.POSITION];
+  const colors=mesh.parts[mesh.doc.accessors[mesh.attrs.COLOR_0].bufferView];
+  const seen=new Set();
+  for(let i=0;i<mesh.p.length;i+=3){
+    const x=(mesh.p[i]-min[0])/(max[0]-min[0])-.5;
+    const height=(mesh.p[i+1]-min[1])/(max[1]-min[1]);
+    if(height>=.067)continue;
+    const channel=colors[i/3*4+3];
+    assert.equal(channel,x<-.29?128:x<0?255:1);
+    seen.add(channel);
+  }
+  assert.deepEqual(seen,new Set([1,128,255]));
+});
+
 test('all 164 equipped figures retain rigs, grips, contact, winding, UVs and albedo colour tables',()=>{
   let elites=0,troopers=0;
   const oldFace=[0,0,0],newFace=[0,0,0];
@@ -95,7 +111,42 @@ test('all 164 equipped figures retain rigs, grips, contact, winding, UVs and alb
     if(!name.endsWith('.glb')||name.startsWith('carrier-'))continue;
     const a=parse(originals,name),b=parse(figures,name);
     assert.equal(b.doc.asset.extras.coriumFinish,1);
-    if(a.bind)elites++;else troopers++;
+    if(a.bind)elites++;
+    else {
+      troopers++;
+      // The single appended COLOR_0 carries accessibility, edge, recess and
+      // the signed foot mask. Remove only this extension from the comparison
+      // below, after checking type, alignment, range and weld continuity.
+      const count=b.p.length/3,slot=b.attrs.COLOR_0;
+      const next=a.doc.bufferViews.length;
+      assert.equal(slot,a.doc.accessors.length,name);
+      assert.equal(b.doc.accessors.length,slot+1,name);
+      assert.deepEqual(b.doc.accessors[slot],{
+        bufferView:next,componentType:5121,normalized:true,type:'VEC4',count
+      },name);
+      const tail=b.doc.bufferViews.pop(),colors=b.parts[next];
+      assert.equal(tail.byteOffset%4,0,name);
+      assert.ok(tail.byteOffset>=a.doc.buffers[0].byteLength&&
+        tail.byteOffset-a.doc.buffers[0].byteLength<=3,name);
+      assert.equal(tail.byteLength,4*count,name);
+      assert.equal(tail.target,34962,name);
+      assert.equal(tail.byteOffset+tail.byteLength,b.doc.buffers[0].byteLength,name);
+      const weld=new Map(),lo=[255,255,255,255],hi=[0,0,0,0];
+      for(let j=0;j<count;j++){
+        const key=b.p[3*j]+','+b.p[3*j+1]+','+b.p[3*j+2];
+        const k=weld.get(key);
+        if(k!==undefined){
+          assert.equal(colors.readUInt32LE(4*j),colors.readUInt32LE(4*k),name);
+          for(let c=0;c<3;c++)assert.equal(b.n[j*3+c],b.n[k*3+c],name);
+        }else weld.set(key,j);
+        for(let c=0;c<4;c++){
+          lo[c]=Math.min(lo[c],colors[4*j+c]);hi[c]=Math.max(hi[c],colors[4*j+c]);
+        }
+      }
+      assert.ok(hi.every((v,c)=>v-lo[c]>30),name+' flat surface channels');
+      assert.ok(lo[3]>0&&lo[3]<128&&hi[3]>128,name+' invalid support weights');
+      delete b.attrs.COLOR_0;
+    }
     for(const key of ['nodes','skins','meshes','animations','materials','bufferViews','textures','images'])
       assert.deepEqual(b.doc[key],a.doc[key],name+' '+key);
     for(let i=0;i<a.parts.length;i++){

@@ -81,7 +81,7 @@ test('one disposable mesh shares the pick projection, ship clearances and reduce
 });
 
 test('only the known Unity ground material receives the albedo before illumination and tactical marks',()=>{
-  const patch=runInNewContext(src('ground-material.js')+'\n;coriumGroundSource');
+  const patch=runInNewContext(src('biome-surface.js')+'\n'+src('ground-material.js')+'\n;coriumGroundSource');
   const light='u_xlat0.xyz = u_xlat1.xyz * vec3(vs_TEXCOORD2);';
   const s='uniform mediump sampler2D _MainTex; // _StageGrid _ShadowMapTexture _Cells _ViewA _ViewB vs_TEXCOORD4\nvoid main(){'+light+'}';
   assert.equal(patch('void main(){}'),'void main(){}');

@@ -119,6 +119,7 @@
       const bar={x:pt.x-width/2,y:top,width,height};
       const body={left:pt.x-15*scale,right:pt.x+15*scale,top:top+height+1,bottom:foot+3*scale};
       i.hud.set(u,{bar,body,rect:body,x:pt.x,headY:body.top+5*scale,headRadius:5*scale,icons});
+      if(u.id&&pos.ingress)i.hud.get(u).ingressAlpha=globalThis.CoriumIngress?.hud(view,u);
       if(u.id)continue;
       // Native member transforms own gait, recoil, death, and support.
       // Only the projected squad formation is needed for HUD selection.
@@ -167,6 +168,7 @@
         const mode=e.gridMode==='targeting'?'targeting':view.phase==='action'?'action':'idle';
         window.CoriumStraightGrid(g,e,{mode,outer:.23,inner:mode==='targeting'?.14:.042});
       }
+      if(!e.preview&&!showcase)globalThis.CoriumIngress?.draw(g,e,view,i);
       globalThis.CoriumSkillFX?.draw(g,e,view,t,shots,i);
       if(!e.preview&&!showcase)globalThis.CoriumSquadInspector?.frame(i,e,view,g);
       return g;

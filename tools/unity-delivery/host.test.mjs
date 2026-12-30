@@ -174,16 +174,18 @@ test('a late deployment keeps its warm rig visible from the first packet up to U
   frame(6.2,false);
 });
 
-test('Retina field stays below Unity’s double-pixel threshold on phones and respects low quality',()=>{
+test('Retina field scales continuously by pixel cost on phones, tablets and low quality',()=>{
   const boot=readFileSync(new URL('boot.js',import.meta.url),'utf8');
   const ratio=runInNewContext(boot.slice(0,boot.indexOf('(()=>{'))+'\ncoriumStageRatio');
   for(const [w,h] of [[568,320],[844,390],[852,393],[932,430],[956,440],[1024,768]]){
     const d=ratio(w,h,3,false);
-    assert.ok(Math.round(d*h)<920&&w*h*d*d<=1860001);
+    assert.ok(w*h*d*d<=1860001);
     assert.ok(d>=(h<=440?2:1));
     assert.equal(ratio(w,h,1,false),1);
     assert.ok(ratio(w,h,3,true)<=Math.min(d,1.5));
   }
+  assert.ok(Math.abs(ratio(1460,919,2,false)-ratio(1460,920,2,false))<.002);
+  assert.ok(ratio(1024,768,2,false)>1.5);
   assert.equal(ratio(844,390,3,false),2.25);
   assert.equal(ratio(844,390,2,false),2);
   assert.equal(ratio(1920,1080,1,false),1);

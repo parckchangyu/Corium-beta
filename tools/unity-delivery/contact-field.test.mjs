@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
-const host=read('host.js'),ground=read('ground-material.js');
+const host=read('host.js'),ground=read('biome-surface.js')+'\n'+read('ground-material.js');
 const mask=runInNewContext(host.slice(host.indexOf('function CoriumContactField('))+';CoriumContactField');
 const sample=(field,x,y)=>field.pixels[Math.floor((y+3.5)*16)*256+Math.floor((x+3.5)*16)];
 const body={member:-1,x:2,y:3,lift:0,scale:1,side:1,yaw:0};
@@ -82,6 +82,7 @@ test('only the known mine glyph changes and the unit footprint updates without a
   const source='uniform mediump sampler2D _MainTex; // _StageGrid _ShadowMapTexture _Cells _ViewA _ViewB vs_TEXCOORD4\n'+
     'void main(){u_xlat0.xyz = u_xlat1.xyz * vec3(vs_TEXCOORD2);}';
   let selected=3,reads=0,uploads=0,released=0,patched;
+  const banks=[];
   const g={
     shaderSource(s,body){patched=body},linkProgram(){},getAttachedShaders:()=>[1],
     ACTIVE_TEXTURE:7,TEXTURE0:0,UNPACK_FLIP_Y_WEBGL:22,
@@ -89,17 +90,24 @@ test('only the known mine glyph changes and the unit footprint updates without a
     activeTexture(unit){selected=unit},getProgramParameter:()=>true,
     createTexture:()=>({}),getUniformLocation:(p,k)=>k,deleteTexture(){released++},
     texImage2D(){},bindTexture(){},texParameteri(){},generateMipmap(){},pixelStorei(){},
-    uniform1i(){},uniform1f(){},uniform2fv(){},useProgram(){},
+    uniform1i(){},uniform1f(){},uniformMatrix4fv(key,transpose,data){
+      assert.equal(key,'coriumOre[0]');assert.equal(transpose,false);
+      assert.equal(data.length,48);banks.push(data.slice());
+    },useProgram(){},
     texSubImage2D(...args){uploads++;assert.equal(selected,13);assert.equal(args.at(-1).byteLength,65536)}
   };
   const contacts=mask(),canvas={getContext:()=>g},select=g.activeTexture,use=g.useProgram;
-  const dispose=install(canvas,{contacts,pic:{naturalWidth:1254},stage:1,air:0});
+  const lamps=new Float32Array(24);
+  const dispose=install(canvas,{contacts,pic:{naturalWidth:1254},stage:1,air:0,lamps,mines:[[4,5],[7,2],[2,7]]});
   canvas.getContext('webgl2');g.shaderSource(1,source);g.linkProgram(2);
   root.coriumFinishGround();
   assert.ok(root.coriumBedReady);
   assert.ok(patched.includes('texture(coriumContact,'));
   assert.ok(!patched.includes('float occupancy='));
   assert.equal(selected,3);
+  assert.equal(banks.length,1);
+  assert.deepEqual([banks[0][0],banks[0][1],banks[0][16],banks[0][33]],[-.5,.5,2.5,2.5]);
+  lamps[13]=.575;
   const atSetup=reads;
   g.activeTexture(4);
   contacts.update([crew]);g.useProgram(1);
@@ -108,6 +116,9 @@ test('only the known mine glyph changes and the unit footprint updates without a
   assert.equal(uploads,1);
   assert.equal(selected,4);
   assert.equal(reads,atSetup);
+  assert.equal(banks.length,2);
+  assert.equal(banks[1][25],lamps[13]);
+  assert.equal(banks[1][16],2.5);
   dispose();
   assert.equal(g.activeTexture,select);assert.equal(g.useProgram,use);
   assert.equal(released,2);
@@ -217,4 +228,52 @@ test('dock paint follows all bearings and actual landings, not an unreached dest
   ctx.selectedTag=null;ctx.popup='carrier';v.phase='action';v.site=[2,null];
   fn(field,v,{});
   assert.deepEqual([...deck],[3,0,2,1]);
+});
+
+test('directional floor light follows the real projectile, release, ground and unpaused presentation clock',()=>{
+  const session={CoriumChoreography:{U11:{kind:'lob'}}};
+  const frame=runInNewContext(host.slice(host.indexOf('function surfaceLamps('),host.indexOf('function deckPaint('))+';surfaceLamps',session);
+  const terrain={},shot={at:4,x:3,y:7,loss:6,result:'predicted',weaponId:'U11'};
+  const unit={x:4,y:7,impact:shot},v={captains:[unit]};
+  frame(terrain,v,{},4.05);
+  const led=terrain.lamps;
+  assert.ok(led.every(n=>n===0));
+  frame(terrain,v,{},4.07);
+  assert.deepEqual([...led.slice(0,2)],[-1.5,2.5]);
+  assert.ok(led[3]>.5&&led[4]>led[6]);
+  assert.equal(led[11],0);
+  for(const mode of ['miss','evade']){
+    shot.result=mode;
+    frame(terrain,v,{},4.1);
+    assert.ok(led.every(n=>n===0));
+  }
+  shot.result='blocked';
+  frame(terrain,v,{},4.1);
+  assert.ok(led[3]>0&&led[6]>led[4]);
+  unit.hidden=true;
+  frame(terrain,v,{},4.1);
+  assert.ok(led.every(n=>n===0));
+  unit.hidden=false;
+  session.CoriumEffects={forScene(){return {age:()=>.63}}};
+  frame(terrain,v,{},4.1);
+  assert.ok(led.every(n=>n===0));
+  session.CoriumEffects=null;
+  const skill={x:4,y:8,at:5,phase:'release',id:'PA02',points:[{x:4,y:8},{x:2,y:9},{x:8,y:3},{x:4,y:6}]};
+  const view={skillCues:[skill,skill]};
+  frame(terrain,view,{},5.061);
+  assert.equal(led,terrain.lamps);
+  assert.equal(led.length,24);
+  assert.ok(led.every(Number.isFinite)&&led[3]>led[11]&&led[19]>0);
+  assert.deepEqual([...led.slice(8,10)],[-2.5,4.5]);
+  assert.ok(led[5]>led[4]);
+  frame(terrain,view,{reduced:true},5.08);
+  assert.ok(led.every(n=>n===0));
+  terrain.low=true;
+  frame(terrain,view,{},5.12);
+  assert.ok(led.every(n=>n===0));
+  terrain.low=false;
+  frame(terrain,view,{},5.82,[{member:-1,id:'B12',ingress:.5,shellRelease:.1,x:0,y:3}]);
+  assert.ok(led[3]>0&&led[4]>led[5]);
+  frame(terrain,view,{},5.9);
+  assert.ok(led.every(n=>n===0));
 });

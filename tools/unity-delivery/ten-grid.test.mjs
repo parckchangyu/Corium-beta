@@ -141,9 +141,10 @@ test('landscape play enlarges the board without losing the far and near cell tip
       const xs=corners.map(p=>p.x),ys=corners.map(p=>p.y);
       const width=Math.max(...xs)-Math.min(...xs);
       const compact=h<535;
-      const previous=840*Math.min((w-Math.min(w*.105,compact?63:96)-(compact?13:25))/870,(h-(compact?45:73))/563);
-      assert.ok(width>previous*1.02&&width<previous*1.11);
-      if(w===844)assert.ok(width>560&&width<567);
+      // Compare directly with the released 2.004 framing.
+      const previous=840*Math.min((w-Math.min(w*.105,compact?63:96)-(compact?13:25))/844,(h-(compact?45:73))/514);
+      assert.ok(width>previous*1.035&&width<previous*1.038);
+      if(w===844)assert.ok(width>583&&width<586);
       assert.ok(Math.min(...xs)>0&&Math.max(...xs)<w);
       assert.ok(Math.min(...ys)>(compact?35:58)&&Math.max(...ys)<h-20);
       for(const x of [0,9])for(const y of [0,9]){

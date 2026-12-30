@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,readdirSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
+import {installIngress} from './ingress-adapter.mjs';
 import {installUnityGallery} from './unity-gallery.mjs';
 
 // Switch every entry point together. A player without StageView.air,
@@ -57,7 +58,7 @@ fx=clip(fx,'    const n=i?.actorsByUnit','  // The plane of a parry',[
   '    const p=i?.members?.get(u)?.find(v=>v.index===m.index);',
   '    if(p)return {x:p.x/scale,y:p.y/scale-[0,14,18,23][u.tier||1]};','  }',''].join('\n'));
 const runtime=bridge([src('choreography.js'),
-  fx,src('field-intel.js'),squad,src('camera.js'),src('pose-clock.js'),src('native-poses.js'),src('unity-field.js'),host].join('\n;\n'));
+  fx,src('field-intel.js'),squad,src('camera.js'),src('pose-clock.js'),src('ingress.js'),src('native-poses.js'),src('unity-field.js'),host].join('\n;\n'));
 assert.doesNotMatch(runtime,/WebGLRenderer|CoriumThree|\.actorsByUnit|\.matrixWorld|\bTHREE\.|launchModels\(/);
 put('territos/v17/stage-renderer.js',runtime);
 put('online.js',src('entry.js'));
@@ -84,6 +85,7 @@ put('unity-beta/index.html',player);
 put('unity-beta/battle.js',get('unity-beta/battle.js')
   .replace('if(camera?.authored){','if(camera?.authored&&!camera.unityActor){')
   .replace('fieldId=newId();known.clear();',"if(mode!=='skill-demo'||!state)fieldId=newId();known.clear();"));
+installIngress(get,put);
 console.log('Unity field, lobby, dossier, and skill exhibit',id);
 
 // The former module tree is only a comparison fixture in CI. The live site

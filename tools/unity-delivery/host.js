@@ -122,6 +122,75 @@
     const low=globalThis.CORIUM_VIEW?.quality==='low'||!!globalThis.navigator?.connection?.saveData;
     return {pic,stage,low,deadline:performance.now()+14000,air:0,contacts:CoriumContactField()};
   }
+  // Three short-range pools of indirect light. Sample only public, confirmed
+  // events; follow the same time and projectile delay as the foreground FX.
+  // Each lamp is [x,z,1/r^2,gain,red,green,blue,rim fraction].
+  function surfaceLamps(terrain,view,e,time,poses){
+    if(!terrain)return;
+    const dst=terrain.lamps??=new Float32Array(24);
+    dst.fill(0);
+    if(e.reduced||terrain.low||globalThis.CORIUM_VIEW?.particles===false)return;
+    const clock=globalThis.CoriumEffects?.forScene(view);
+    const age=c=>clock?clock.age(c,time):time-c.at;
+    const limit=3;
+    function spot(p,r,intensity,tone,wave){
+      if(!p||p.hidden||!Number.isFinite(p.x)||!Number.isFinite(p.y)||!(intensity>.009&&intensity<=1))return;
+      const x=p.x-4.5,z=p.y-4.5;
+      if(Math.abs(x)>5.5||Math.abs(z)>5.5)return;
+      let place=0,weak=Infinity;
+      for(let i=0;i<limit;i++){
+        const k=8*i;
+        if(dst[k+3]&&(dst[k]-x)**2+(dst[k+1]-z)**2<.0625){
+          if(dst[k+3]>=intensity)return;
+          place=k;break;
+        }
+        if(dst[k+3]<weak){weak=dst[k+3];place=k}
+      }
+      if(dst[place+3]>=intensity)return;
+      dst[place]=x;dst[place+1]=z;dst[place+2]=1/(r*r);dst[place+3]=intensity;
+      dst[place+4]=(tone>>16)/255;dst[place+5]=((tone>>8)&255)/255;
+      dst[place+6]=(tone&255)/255;dst[place+7]=wave;
+    }
+    function house(v){return v==='U'?0x61dcff:v==='B'?0xff6834:v==='A'?0x86ff98:0xffc056}
+    for(const cue of view.skillCues||[]){
+      if(!cue||cue.hidden||!/^P[UBAM]\d\d$/.test(cue.id)||!['release','impact'].includes(cue.phase))continue;
+      const t=age(cue)/.448;
+      if(!(t>=0&&t<1))continue;
+      const tone=cue.glyph==='heal'?0x62ffb0:house(cue.id[1]);
+      const spread=1-(1-t)**3;
+      spot(cue,.88+.86*spread,.68*(1-t)**1.54,tone,spread);
+      if(cue.points?.length)for(const pt of cue.points)spot(pt,.75+.46*spread,.37*(1-t)**2,tone,spread);
+    }
+    const contact=(hit,u,fallback,elapsed)=>{
+      if(!hit||u.hidden||hit.loss===0||!(hit.loss>0||hit.amount>0||hit.protected)||hit.result==='miss'||hit.result==='evade')return;
+      const spec=globalThis.CoriumChoreography?.[hit.weaponId];
+      const take=spec?globalThis.CoriumAttackPose?.(hit.weaponId,hit.serial,hit.stroke||0):0;
+      const kind=spec?.kinds?.[take]||spec?.kind;
+      const t=elapsed-(kind==='lob'?.065:kind==='bow'||kind==='spell'?.045:0);
+      const big=hit.result==='predicted',metal=hit.result==='blocked'||hit.result==='intercept';
+      const q=t/(big?.355:metal?.264:.20);
+      if(!(q>=0&&q<1))return;
+      const where=Number.isFinite(hit.x)&&Number.isFinite(hit.y)?hit:Number.isFinite(fallback.x)?fallback:u;
+      spot(where,(big?1.04:metal?.8:.64)*(.76+.48*q),
+        (big?.56:metal?.28:hit.result==='graze'?.111:.257)*(1-q)**2,
+        big?0xff6743:metal?0x74eaff:0xffc56e,0);
+    };
+    if(view.damageCues?.size&&view.damageCues.entries)for(const [u,c] of view.damageCues){
+      if(!u||u.hidden||!c)continue;
+      const elapsed=age(c);
+      if(!(elapsed>=0&&elapsed<.46))continue;
+      if(c.contacts)for(const key in c.contacts)contact(c.contacts[key],u,c,elapsed);
+      else contact(u.impact?.at===c.at?u.impact:c,u,c,elapsed);
+    }
+    for(const group of [view.captains,view.troops])if(group)for(const u of group){
+      if(!u||u.hidden||!u.impact||view.damageCues?.has?.(u)||u.impact.at<(u.entryAt??0))continue;
+      contact(u.impact,u,u,age(u.impact));
+    }
+    for(const p of poses||[])if(p?.member===-1&&p.ingress>0&&p.shellRelease>=0&&p.shellRelease<1){
+      const t=p.shellRelease,h=Math.max(0,p.lift||0);
+      spot(p,.77+.47*t,.44*(1-t)/(1+5*h*h),house(p.id?.[0]),t);
+    }
+  }
   // The dock and grid are floor paint. Upload only the two PUBLIC occupied
   // sites, local selection mode and a four-bit mask of legal home cells.
   // During a voyage neither the old dock nor the destination is marked.
@@ -239,6 +308,7 @@
       // Never sample queued orders or destination ghosts. Only the body
       // transforms about to be displayed and the currently surviving cover.
       deckPaint(terrain,view,e);
+      surfaceLamps(terrain,view,e,time,camera.poses);
       terrain?.contacts.update(camera.poses,view.obstacles,view.mines);
       const child=frame.contentWindow;
       if(child.coriumStageFailed)return fallback();

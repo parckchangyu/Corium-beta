@@ -20,6 +20,7 @@ import {enablePhaseOrders} from './phase-orders.mjs';
 import {unityTileOutcomes} from './tile-outcomes.mjs';
 import {polishSquadGait} from './squad-gait.mjs';
 import {buildFigureArt} from './figure-art.mjs';
+import {installFieldCuts} from './field-cuts.mjs';
 import {installCombatAudio} from './combat-audio.mjs';
 import {squadDock} from './squad-dock.mjs';
 import assert from 'node:assert/strict';
@@ -91,7 +92,7 @@ const landscapes=['coast','quarry','grove','core'].map(name=>{
 });
 const landmarks=src('landmarks.js').replace('__LANDMARK_DATA__',
   read(new URL('./terrain/landmarks.bin',import.meta.url)).toString('base64'));
-const id=hash([...['unity-field.js','unity-gallery.mjs','native-poses.js','native-player.mjs'].map(src),hash(landmarks),...landscapes,hash(src('effect-clock.mjs')),hash(src('ready.mjs')),hash(src('gait-patch.mjs')),hash(src('release-version.mjs')),u.source,u.run,web.source,engine,hash(adapted),...['pose-clock.js','combat-audio.mjs','choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','field-intel.js','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','elite-skin.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
+const id=hash([...['unity-field.js','unity-gallery.mjs','native-poses.js','ingress.js','ingress-adapter.mjs','native-player.mjs'].map(src),hash(landmarks),...landscapes,hash(src('effect-clock.mjs')),hash(src('ready.mjs')),hash(src('gait-patch.mjs')),hash(src('release-version.mjs')),u.source,u.run,web.source,engine,hash(adapted),...['pose-clock.js','combat-audio.mjs','field-cuts.mjs','choreography.js','elite-action.js','combat-motion.js','skill-strokes.js','bearing.js','frontier.js','tile-art.js','return-pose.js','glass.css','entry.js','entry.css','field-intel.js','squad-inspector.js','skill-fx.js','weapon-guards.mjs','squad-dock.mjs','squad-gait.mjs','phase-orders.mjs','ten-grid.mjs','locked-orders.mjs','locked-training.mjs','pace.mjs','return-march.mjs','combat-ai.mjs','miner-recovery.mjs','squad-training.mjs','figure-art.mjs','crew-surface.mjs','elite-skin.mjs','camera.js','poses.js','pinch.js','host.js','ground-material.js','biome-surface.js','boot.js','assemble.mjs'].map(src)].join('|')).slice(0,18);
 const delivery=process.env.CORIUM_DELIVERY_SOURCE;
 const version=releaseVersion(previous,id,delivery,u.version);
 const build=body=>body.replaceAll('__VERSION__',version).replaceAll('__BUILD__',id);
@@ -104,7 +105,7 @@ const change=(s,needle,repl)=>{
 };
 const clean=rawUnity.replaceAll(u.version,version).replace(/src="r-[\da-f]{40}-\d+\/CoriumGame\.js[^"]*"/,'src="battle.js?rev='+id+'"');
 assert.notEqual(clean,rawUnity);
-let boot=change(clean,'<script>\nconst statusLine=', '<script data-unified-boot>\n'+build(src('boot.js')+'\n'+src('ground-material.js'))+'\n</script>\n<script>\nconst statusLine=');
+let boot=change(clean,'<script>\nconst statusLine=', '<script data-unified-boot>\n'+build(src('boot.js')+'\n'+src('biome-surface.js')+'\n'+src('ground-material.js'))+'\n</script>\n<script>\nconst statusLine=');
 boot=change(boot,'devicePixelRatio:Math.min(1.5,devicePixelRatio)','devicePixelRatio:window.CoriumFieldRatio()');
 boot=change(boot,".then(()=>document.querySelector('main').remove())",".then(window.CoriumStageStarted)");
 boot=change(boot,'if(!window.CoriumGame||', 'if(!window.CoriumStage){}else if(!window.CoriumGame||');
@@ -113,7 +114,7 @@ boot=change(boot,".catch(e=>statusLine.textContent='실행 오류 · '+e);",
 boot=change(boot,"{statusLine.textContent='게임 파일을 읽을 수 없습니다.", "{window.coriumStageFailed=1;statusLine.textContent='게임 파일을 읽을 수 없습니다.");
 // Never mutate the verified Unity package or compound the geometry pass.
 // Only ship a new model URL when the source or art recipe actually changes.
-const art='art-'+hash(rel+'|'+src('figure-art.mjs')+'|'+src('elite-skin.mjs')).slice(0,12);
+const art='art-'+hash(rel+'|'+src('figure-art.mjs')+'|'+src('crew-surface.mjs')+'|'+src('elite-skin.mjs')).slice(0,12);
 const original=join(root,'unity-beta',rel,'StreamingAssets/Corium');
 const figures=join(root,'unity-beta',art,'Corium');
 assert.deepEqual(buildFigureArt(original,figures),{elites:80,troopers:84});
@@ -320,7 +321,7 @@ const framed=change(change(change(get('territos/v16/world.js'),
   '(w-left-right)/870,(h-top-bottom)/492','(w-left-right)/844,(h-top-bottom)/514'),
   'const x=(left+w-right)*.5,y=(top+h-bottom)*.5+fit*12;',
   'const x=w*.5+(left-right)*.30,y=(top+h-bottom)*.5-fit*7;'),
-  'defaultZoom:1.10,introZoom:1}', 'defaultZoom:1.10,introZoom:.94}');
+  'defaultZoom:1.10,introZoom:1}', 'defaultZoom:1.14,introZoom:.96}');
 const world=change(framed,'    return {boardSize,scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};',`
     if(!showcase && !globalThis.CORIUM_SKILL_PREVIEW){
       const flat=(x,y)=>{
@@ -365,6 +366,7 @@ put('online.js',landmarks+'\n;\n'+['choreography.js','elite-action.js','combat-m
 installEffects(root);
 put('command.html',shell.replace('<head>','<head>'+init));
 put('index.html',shell);
+installFieldCuts(get,put);
 installCombatAudio(get,put,id);
 put('sw.js',get('sw.js').replace('fetch(event.request).catch','fetch(event.request,{cache:"no-cache"}).catch'));
 const record={version,release:id,delivery:previous?.release===id?previous.delivery:delivery,art,goal:5000,stepSeconds,eliteStepSeconds:stepSeconds/eliteTempo,eliteTempo,interface:'account',renderer:stage?'unity':'three',unity:u.source,run:u.run,web:web.source,engine,friend:{engine,protocol:1,renderer:stage&&capable?'unity':'three'},corps:web.corps};

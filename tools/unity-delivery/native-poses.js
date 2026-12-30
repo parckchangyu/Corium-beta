@@ -67,6 +67,7 @@
     const prior=before&&time>=before.time&&(view.round??0)>=before.round?before:null;
     const dt=prior?Math.max(0,plan?air-prior.air:time-prior.time):0;
     const rows=[],next=new Map(),ports=[];
+    const ingress=globalThis.CoriumIngress?.begin(view,time,air,reduced,environment);
     function add(u,exit){
       if(!valid(u)||!u.id||!exit&&u.live===false)return;
       const id=u.side+'/'+u.id,last=prior?.actors.get(id);
@@ -83,17 +84,18 @@
       const p={side:u.side,id:u.id,serial,member:-1,x:pos.x,y:pos.y,
         yaw:prev?.yaw??outbound,lift:0,roll:0,scale:0,contact:1};
       const state={serial,origin,entry:u.entryAt,yaw:p.yaw};
+      if(!exit)ingress?.(u,p,origin,outbound,faction);
       if(exit==='death'){
         p.contact=1-ease((finish-.87)/.33);
       }else if(exit){
         depart(p,port,finish,u.recalledAt===u.boardAt?'astra':faction,reduced);
         p.contact=p.scale;
-      }else if(!plan&&!u.awaitLaunch&&landing>=0&&landing<.58&&u.stepAt==null&&!u.strike&&!u.impact){
+      }else if(!p.ingress&&!plan&&!u.awaitLaunch&&landing>=0&&landing<.58&&u.stepAt==null&&!u.strike&&!u.impact){
         p.yaw=outbound;
         if(reduced)p.scale=1;
         else arrive(p,origin,landing,faction);
         p.contact=p.scale;
-      }else{
+      }else if(!(p.ingress>0)){
         // A committed attack takes the aim exactly on contact. Before
         // that, interpolate from one latched angle across the plant.
         const strike=u.strike,wind=u.windup,ago=age(strike);

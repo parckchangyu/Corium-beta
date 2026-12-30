@@ -311,8 +311,20 @@ function coriumGroundSource(source,stage=1,low=false){
   return coriumMineInlay(source).replace('void main()',`uniform mediump sampler2D coriumBed;
 uniform mediump sampler2D coriumContact;
 uniform highp float coriumAir;
-uniform highp vec2 coriumOre[3];
+// Reuse the three existing light locations. On WebGL the Unity
+// reflection table has no slots for six additional active vectors.
+// Per lamp, col 0 is a mine, col 1 a temporary source, col 2 its colour.
+uniform highp mat4 coriumOre[3];
 uniform highp vec4 coriumDeck;
+vec3 tileReflection(vec2 p,vec4 sourcePoint,vec4 hue,float grit){
+  vec2 delta=p-sourcePoint.xy;
+  float d2=dot(delta,delta)*sourcePoint.z;
+  float falloff=max(0.,1.-d2);
+  float emission=falloff*falloff;
+  float annulus=abs(d2-hue.w*hue.w);
+  emission+=.21*(1.-smoothstep(.0,.21,annulus))*smoothstep(.01,.29,hue.w);
+  return hue.rgb*(emission*sourcePoint.w*(.97+1.46*grit));
+}
 // The grid projection is the same height-compensated plane used by Unity's
 // selection stamp. Scene depth now occludes the entire marking, including
 // when three adjacent miners, a crystal and a banner overlap on screen.
@@ -325,12 +337,26 @@ vec3 tacticalPaint(vec3 land,vec2 grid){
   vec2 local=abs(fract(cell)-.5);
   vec2 dist=(.5-local)/pix;
   float d=min(dist.x,dist.y);
-  float width=clamp(.012/max(pix.x,pix.y),.6,1.45);
+  // Fine inlaid course with a material-specific joint at the crossings.
+  // Never draw an independent floating outline over a foot or an occluder.
+  float aim=step(2.5,coriumDeck.z);
+  float battle=step(1.5,coriumDeck.z)*(1.-aim);
+  float width=clamp((.010+.004*aim)/max(pix.x,pix.y),.54,1.45);
   float line=1.-smoothstep(.01,width+.49,d);
   float rim=min((5.-edge.x)/pix.x,(5.-edge.y)/pix.y);
-  float opacity=coriumDeck.z>2.5?.23:coriumDeck.z>1.5?.135:.177;
-  vec3 ink=_Region>2.5?vec3(.91,.82,.72):vec3(.064,.085,.104);
-  land=mix(land,ink,max(.32*(1.-smoothstep(.06,1.58,rim)),line*opacity));
+  float opacity=.157+.166*aim-.081*battle;
+  vec3 ink=_Region>2.5?vec3(.88,.68,.58):_Region>1.5?vec3(.031,.187,.133):
+    _Region>.5?vec3(.243,.084,.052):vec3(.071,.152,.158);
+  vec3 lip=_Region>2.5?vec3(1.,.51,.195):_Region>1.5?vec3(.758,.967,.553):
+    _Region>.5?vec3(1.,.757,.365):vec3(.928,.884,.657);
+  vec2 joint=.5-local;
+  float jointSize=_Region>2.5?max(joint.x,joint.y)+.414*min(joint.x,joint.y):
+    _Region>1.5?length(joint*vec2(1.,1.33)):_Region>.5?max(joint.x,joint.y):joint.x+joint.y;
+  float corner=1.-smoothstep(.018,.047+max(pix.x,pix.y),jointSize);
+  float slot=max(smoothstep(.30,.433,local.x),smoothstep(.30,.433,local.y));
+  float endCap=max(.5+.5*aim,.71+.29*slot);
+  land=mix(land,ink,max(.32*(1.-smoothstep(.06,1.58,rim)),line*opacity*endCap));
+  land=mix(land,lip,corner*(.24+.46*aim-.14*battle));
   if(limit<4.||min(edge.x,edge.y)>=2.)return land;
   bool row=edge.y>=4.;
   float berth=row?(grid.y>0.?1.:3.):(grid.x>0.?2.:4.);
@@ -344,7 +370,10 @@ vec3 tacticalPaint(vec3 land,vec2 grid){
   float rail=1.-smoothstep(.014,.018+pix.x,abs(limit-4.864));
   float end=smoothstep(.22,.41,min(local.x,local.y));
   float cleat=(1.-smoothstep(.017,.029+pix.x,abs(max(local.x,local.y)-.415)))*end;
-  float border=max(cleat,rail*.45);
+  // Recesses along the rail repeat at the four legal landing bays.
+  float notch=1.-smoothstep(.044,.071+pix.x,abs(fract(lane)-.5));
+  float chase=1.-smoothstep(.003,.007+pix.x,abs(limit-4.914));
+  float border=max(cleat,max(rail*.57,chase*.5*notch));
   float wash=available?.25:focus?.115:.037;
   float trim=available?.94:focus?.73:.55;
   float edgeInk=available?.80:focus?.45:.10;
@@ -362,122 +391,7 @@ float vapour(vec2 v){
   f=f*f*(3.-2.*f);
   return mix(mix(seed.x,seed.y,f.x),mix(seed.z,seed.w,f.x),f.y);
 }
-// The face of a slab is cut in field coordinates. Only the material is
-// displaced. Grid, depth, pick rays and the highlight pass stay planar.
-vec3 districtStone(vec2 p,vec3 land,float wear,float relief,float t,float haze){
-  vec2 a=abs(p);
-  float r=max(a.x,a.y);
-  vec2 cell=floor(p),v=fract(p)-.5,q=abs(v);
-  float pick=vapour(cell*2.+.31);
-  float grit=vapour(p*3.1+1.9);
-  float damp=vapour(p*1.27-3.1);
-  float randEdge=.029*(grit-.42)+.024*(wear-.42)+.011*relief;
-  float hewn=.819+.095*pick+.073*wear;
-  float cut=min(.5-max(q.x,q.y),.706*(hewn-q.x-q.y))+randEdge;
-  float aa=clamp(fwidth(p.x)+fwidth(p.y),.006,.061);
-  float joint=1.-smoothstep(.003,.003+aa*.55,cut);
-  float bevel=smoothstep(.006,.016+aa*.23,cut)*(1.-smoothstep(.022,.05+aa*.35,cut));
-  float edgeLight=q.x>q.y?(-v.x*1.75):(v.y*1.88);
-  float rough=clamp(.47*wear+.3*grit+.36*damp-.075,.0,1.);
-  float light=.76+.14*pick+.22*rough+.09*haze+relief*.53;
-  float curb=smoothstep(4.64,4.84,r)*(1.-smoothstep(5.02,5.24,r));
-  float d=length(p);
-  vec2 sector=vec2(max(a.x,a.y),min(a.x,a.y));
-  float diag=abs(sector.x-sector.y)*.7071;
-  float axis=min(diag,sector.y);
-  float vein=vapour(p*vec2(1.12,3.55)+vec2(6.,.6))+.24*relief;
-  float broken=smoothstep(.27,.57,grit*.4+damp*.45+.28*wear);
-  vec3 stone;
-  vec3 metal;
-  float fill,trim,signal;
-  if(_Region<.5){
-    // Sea-worn limestone causeways, salt-edged masonry and inlaid brass.
-    float strand=sin(1.7*p.y+.61*p.x+1.2*damp);
-    float pier=1.-smoothstep(.64,1.57,abs(diag-.28+.17*strand));
-    float shelf=1.-smoothstep(1.5,2.08,d);
-    float lane=smoothstep(3.93,4.86,r);
-    fill=clamp(.95*pier+shelf+.74*lane+.46*pick+.35*grit-.58,.0,1.);
-    fill=mix(fill,1.,curb);
-    vec3 pale=mix(vec3(.49,.54,.47),vec3(.84,.763,.562),.26+.44*pick+.25*strand);
-    stone=mix(pale,vec3(.27,.422,.381),.53*smoothstep(.36,.78,damp+.27*vein));
-    stone=mix(stone,land,.22+.16*grit);
-    land*=vec3(.85,.96,.934)*(.866+.216*rough);
-    land+=vec3(.075,.046,.006)*max(.0,strand)*grit;
-    metal=vec3(.955,.735,.367);
-    trim=min(abs(d-1.81),abs(d-1.665));
-    trim=min(trim,abs(r-4.81));
-    trim=min(trim,max(abs(d-1.48)-.21,abs(axis-.53*(1.71-d))));
-    signal=smoothstep(.82,1.,pick)*curb;
-  }else if(_Region<1.5){
-    // Veined iron flagstone with recessed brass survey rails.
-    float strata=sin(5.2*p.x-2.3*p.y+grit*.81+sin(2.3*p.y)+2.1*damp);
-    float rail=abs(min(abs(a.x-3.),abs(a.y-3.))-.115);
-    float quarry=smoothstep(1.82,2.96,r);
-    fill=clamp(.19+.44*pick+.4*quarry+.51*rough-.24*grit,.0,.94);
-    stone=mix(vec3(.412,.234,.218),vec3(.86,.577,.311),.26+.45*pick+.27*damp);
-    stone+=vec3(.08,.078,.057)*strata*vein;
-    stone=mix(stone,land,.26);
-    land*=vec3(.962,.876,.897);
-    metal=vec3(1.,.759,.327);
-    trim=min(rail,abs(r-4.85));
-    trim=min(trim,max(abs(sector.x+sector.y-2.3)*.71,sector.x-1.83));
-    signal=(1.-smoothstep(.012,.063,abs(vein-.46)))*smoothstep(.64,.96,grit)*quarry;
-  }else if(_Region<2.5){
-    // A submerged garden with greenstones and light in the water joints.
-    float pond=smoothstep(.4,.835,damp+.11*sin(3.*d))*(.45+.55*wear);
-    float path=1.-smoothstep(.14,.96,abs(d-2.72+.25*sin(p.x*.97+p.y*.8)));
-    fill=clamp(.65*path+.47*pick+.46*pond+.36*grit-.36+curb*.31,.0,.93);
-    stone=mix(vec3(.164,.335,.314),vec3(.555,.659,.408),.23+.43*pick+.21*grit);
-    stone=mix(stone,land,.15+.24*rough);
-    land=mix(land*vec3(.78,.957,.956),vec3(.108,.42,.389)+land*.33,pond*.8);
-    metal=vec3(.577,.915,.635);
-    float petal=abs(length(vec2(sector.x-1.51,sector.y))-.99);
-    trim=min(petal,abs(d-2.55));
-    trim=min(trim,abs(r-4.81));
-    signal=pond*(.51+.26*sin(3.5*p.x-2.4*p.y+1.52*t));
-  }else{
-    // Segmented volcanic plates expose light from below at broken joints.
-    float radial=abs(d-2.56);
-    float spur=min(abs(diag-.31),abs(sector.y-.31));
-    float seam=smoothstep(.36,.86,.53*grit+.47*wear+.22*vein);
-    fill=clamp(.75+.24*pick+.09*wear-.32*seam,.0,.96);
-    stone=mix(vec3(.177,.157,.238),vec3(.412,.338,.472),pick*.61+.36*rough);
-    stone=mix(stone,land,.29);
-    land*=vec3(.95,.88,.92);
-    metal=vec3(1.,.406,.125);
-    trim=min(abs(radial-.081),abs(r-4.82));
-    trim=min(trim,max(spur,d-2.38));
-    signal=seam*(.67+.26*sin(4.6*d+grit*1.7-1.4*t));
-  }
-  float exposure=smoothstep(.21,.63,rough+.09*pick+.14*curb);
-  float amount=_Region<.5?.854:_Region<1.5?.684:_Region<2.5?.87:.94;
-  fill*=amount*mix(.38,1.,exposure);
-  vec3 ground=mix(land,stone*light,fill);
-  float lip=max(fill,.18+.24*pick);
-  ground*=1.-joint*(.04+.34*lip)*(.41+.59*broken);
-  ground*=1.-(.02+.067*lip)*(1.-smoothstep(.014,.085,cut));
-  float crack=abs(vein+.12*grit+.07*sin(p.x*8.+.2*p.y)-.596);
-  float split=(1.-smoothstep(.002,.023,crack))*smoothstep(.52,.84,grit)*fill;
-  ground*=1.-split*.53;
-  ground+=lip*bevel*(.04+.115*edgeLight)*vec3(.98,.938,.81);
-  float score=1.-smoothstep(.007,.02+aa*.67,trim);
-  float socket=1.-smoothstep(.029,.05+aa*.4,trim);
-  float face=(1.-joint)*(.16+.69*broken)*(.45+.5*exposure);
-  ground=mix(ground,ground*vec3(.35,.33,.37),face*socket*.55);
-  ground=mix(ground,metal*(.78+.27*grit),face*score*.81);
-  vec3 coreLight=_Region<.5?vec3(.086,.634,.652):_Region<1.5?vec3(.125,.575,.551):
-    _Region<2.5?vec3(.13,.567,.362):vec3(.966,.216,.02);
-  ground+=coreLight*signal*(joint+.2*bevel);
-  ground+=score*signal*metal*.18;
-  if(_Region>2.5)ground+=vec3(.91,.223,.041)*split*(.62+.38*sin(t*.95+p.x));
-  // Rounded and chipped corner plugs catch light on exposed paving.
-  vec2 bolt=q-vec2(.403);
-  float rivet=length(bolt);
-  float rimStud=(1.-smoothstep(.027,.055,rivet))*fill*smoothstep(.61,.86,pick);
-  ground=mix(ground,mix(metal,vec3(.076,.10,.107),smoothstep(.014,.035,rivet)),rimStud);
-  ground+=vec3(.15,.133,.084)*max(.0,relief+.1)*broken;
-  return mix(land,ground,1.-smoothstep(5.02,5.36,r));
-}
+${coriumBiomeSurface(stage,low)}
 void main()`).replace(light,`
     vec2 p=vs_TEXCOORD1.xy;
     vec2 face=${basis};
@@ -494,6 +408,7 @@ void main()`).replace(light,`
     vec2 farPoint=face+horizon*warp;
     vec2 paintUV=1.-abs(mod(farPoint/${span}+.5,2.)-1.);
     vec3 bed=texture(coriumBed,paintUV,-.54).rgb;
+    vec3 rawBed=bed;
     vec2 lightUV=vec2(face.x-.48*face.y,face.y+.36*face.x);
     float cloud=vapour(.49*lightUV+vec2(.073*t,-.024*t));
     float filigree=vapour(lightUV*vec2(1.57,.62)+vec2(.081*t,.077*t));
@@ -557,10 +472,10 @@ void main()`).replace(light,`
     vec3 detail=${low?'nearEdge':'bed-texture(coriumBed,paintUV+px,-.41).rgb'};
     bed+=clamp(detail,vec3(-.059),vec3(.046))*.46;
     bed+=relief*vec3(.263,.225,.167);
-    if(rim<5.4)bed=districtStone(p,bed,filigree,relief,t,haze);
+    if(rim<5.4)bed=districtStone(p,bed,filigree,relief,t,haze,paintUV,rawBed);
     // The glow is cast by the three actual deposits. It remains coherent
     // across cell boundaries and does not tint selection and order marks.
-    float dist2=min(.64*oreDist(p-coriumOre[0]),min(oreDist(p-coriumOre[1]),oreDist(p-coriumOre[2])));
+    float dist2=min(.64*oreDist(p-coriumOre[0][0].xy),min(oreDist(p-coriumOre[1][0].xy),oreDist(p-coriumOre[2][0].xy)));
     float glow=1.-smoothstep(.02,.96,dist2);
     float bounce=glow*glow*(.91+.09*sin(2.17*t+.58*face.y));
     bed=mix(bed,vec3(.295,.119,.486)+bed*.55,bounce*.83);
@@ -597,6 +512,12 @@ void main()`).replace(light,`
     // in shade, with a warmer reflected edge over the magma.
     float occlusion=texture(coriumContact,p*.0625+.5).r;
     vec3 shade=_Region>2.5?vec3(.37,.48,.46):vec3(.49,.455,.369);
+    if(coriumOre[0][1].w>.001){
+      vec3 glow=tileReflection(p,coriumOre[0][1],coriumOre[0][2],relief);
+      if(coriumOre[1][1].w>.001)glow+=tileReflection(p,coriumOre[1][1],coriumOre[1][2],relief);
+      if(coriumOre[2][1].w>.001)glow+=tileReflection(p,coriumOre[2][1],coriumOre[2][2],relief);
+      ${diffuse}+=min(glow,vec3(.62))*(vec3(1.)-.63*${diffuse});
+    }
     ${diffuse}=tacticalPaint(${diffuse},vs_TEXCOORD4.xy);
     ${diffuse}*=1.-shade*occlusion;
     `+light);
@@ -654,7 +575,12 @@ function coriumGroundMaterial(canvas,source){
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
           gl.generateMipmap(gl.TEXTURE_2D);
           gl.useProgram(program);gl.uniform1i(key,slot);
-          gl.uniform2fv(gl.getUniformLocation(program,'coriumOre[0]'),coriumMineLights(source.mines));
+          const flash=gl.getUniformLocation(program,'coriumOre[0]');
+          const params=new Float32Array(48),ore=coriumMineLights(source.mines);
+          for(let j=0;j<3;j++){
+            params[j*16]=ore[j*2];params[j*16+1]=ore[j*2+1];
+          }
+          gl.uniformMatrix4fv(flash,false,params);
           const contacts=source.contacts,contactKey=gl.getUniformLocation(program,'coriumContact');
           gl.activeTexture(gl.TEXTURE0+contactSlot);
           if(!contacts||!contactKey||gl.getParameter(gl.TEXTURE_BINDING_2D))throw Error('Contact layout');
@@ -668,8 +594,17 @@ function coriumGroundMaterial(canvas,source){
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
           gl.uniform1i(contactKey,contactSlot);
           const deck=gl.getUniformLocation(program,'coriumDeck');
+          const lit=new Float32Array(24);
           const prior=new Float32Array(4);
           const paint=()=>{
+            if(source.lamps&&flash!=null){
+              for(let j=0;j<lit.length;j++){
+                if(lit[j]===source.lamps[j])continue;
+                lit.set(source.lamps);
+                for(let k=0;k<3;k++)for(let n=0;n<8;n++)params[k*16+4+n]=lit[k*8+n];
+                gl.uniformMatrix4fv(flash,false,params);break;
+              }
+            }
             const value=source.deck;
             if(!value||deck==null||prior[0]===value[0]&&prior[1]===value[1]&&prior[2]===value[2]&&prior[3]===value[3])return;
             gl.uniform4fv(deck,value);
