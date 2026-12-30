@@ -80,6 +80,13 @@ test('Projected seats keep their own hand, captain, ship, plans and deployment I
     assert.ok(bind());
     assert.equal(hero().id,id);
     const p={x:4,y:seat?8:1};
+    assert.ok(JSON.parse(g.Preview(id)).attack.some(t=>t.x===p.x&&t.y===p.y));
+    assert.ok(issue('attack',{id,...p}));
+    assert.ok(bind());
+    assert.deepEqual(JSON.parse(g.Preview(id)).path,[p]);
+    assert.ok(issue('guard',{id}));
+    assert.ok(bind());
+    assert.equal(state.captains.find(u=>u.side===seat).order.kind,'guard');
     assert.ok(JSON.parse(g.Preview(id)).move.some(t=>t.x===p.x&&t.y===p.y));
     assert.ok(issue('move',{id,...p}));
     assert.equal(ops.at(-1).deployment,hero().serial);

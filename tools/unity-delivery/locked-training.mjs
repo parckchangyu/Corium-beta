@@ -22,6 +22,8 @@ export function lockedTraining(root){
   }
 
   patch('beta-portal.js',[
+    ["title:'기지 안의 제약',text:'아군 기지 안에서는 기본 공격과 경계를 할 수 없어요",
+     "title:'기지에서 방어하기',text:'아군 기지에서도 기본 공격과 경계를 할 수 있어요"],
     // Mining, repairs and the convoy race used to play while planning. Give
     // them a full action clock, even on an empty field with no elite orders.
     ["state.energyCombat=['03','04','05','06','07','08A','08B','08C','09D'].includes(session.id);",
@@ -97,6 +99,12 @@ export function lockedTraining(root){
         ['회피','원래 표적이 사거리 밖으로 나가거나 긴급 회피에 성공하면 피해를 주지 못합니다.','0%'],
         ['경계','${guard}',pct('intercept')],`;
   patch('territos/v17/expedition.js',[
+    ['아군 기지에서는 공격할 수 없습니다. 기지 밖으로 이동하면 도착한 뒤 스스로 교전합니다.',
+     '아군 기지의 네 칸에서도 공격과 경계를 명령할 수 있습니다.'],
+    ['기지 밖에서 경계를 누르면 기존 명령을 교체하고 현재 칸을 지킵니다.',
+     '경계를 누르면 기존 명령을 교체하고 현재 칸을 지킵니다. 아군 기지에서도 경계할 수 있습니다.'],
+    ['아군 기지 안에서는 기본 공격과 경계를 할 수 없습니다.',
+     '기지 보호를 받는 동안에도 엘리트는 기본 공격과 경계를 할 수 있습니다.'],
     ["'이동 후 포격','적 정박지 네 칸 중 한 곳으로 이동을 예약하면 공격이 포격으로 바뀝니다. 포격을 누르면 이번 턴에 도착 후 적 캐리어를 공격합니다. 이동을 취소하면 포격도 취소됩니다.'",
      "'공격 위치','캐리어도 현재 위치에서 공격합니다. 사거리 밖이면 먼저 이동한 뒤 다음 커맨드에서 선체 공격을 지정하세요.'"],
     ['속도를 10으로 나눈 뒤 반올림한 횟수만큼 타격합니다. 공격력을 횟수로 나눈 값이 한 번의 기본 위력입니다.',

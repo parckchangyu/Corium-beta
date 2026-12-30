@@ -232,13 +232,76 @@ function dock(body){
     txt(note,live?detail:state.ready[0]?`);
 }
 
+// Being docked affects incoming damage, not the origin of a basic attack.
+// Leave target immunity, withdrawals, active skills and movement alone.
+function allowSiteFire(body){
+  const change=(from,to)=>{body=edit(body,from,to)};
+  const energy=body.includes('function driveMatch(options)')?'CoriumEnergy':'globalThis.CoriumEnergy';
+  change('function guardPreview(cp){return !cp?.live||inOrderBerth(cp)?[]:',
+         'function guardPreview(cp){return !cp?.live?[]:');
+  change(`  const origin=attackOrigin(cp),range=FieldAbilities.stat(cp,'rng');
+  if(inOrderBerth(cp,origin))return {origin,cells:[],rocks:[]};
+  return {origin,cells:basicAttackCells(origin,range,cp),`,
+         `  const origin=attackOrigin(cp),range=FieldAbilities.stat(cp,'rng');
+  return {origin,cells:basicAttackCells(origin,range,cp),`);
+  change('if(!cp.live||side!==1-cp.side||site==null||inHomeBerth(cp,origin))return null;',
+         'if(!cp.live||side!==1-cp.side||site==null)return null;');
+  change('return !inOrderBerth(cp,origin)&&basicAttackInRange(origin,to,',
+         'return basicAttackInRange(origin,to,');
+  change(`    if(key==='guard'&&inOrderBerth(cp))label='경계';
+    if(key==='attack'&&inOrderBerth(cp,attackOrigin(cp)))label='공격';`,
+         '    // A voyage never cancels a reserved shot or guard order.');
+  change('function planGuard(cp){\n  if(!canPlan(cp)||inOrderBerth(cp))return false;',
+         'function planGuard(cp){\n  if(!canPlan(cp))return false;');
+
+  // Planned shots, idle/arrival fire and the older drill combat loop.
+  change('if(!order||order.autoAdvance||!cp.live||cp.autoShotsLeft<=0||inHomeBerth(cp))return;',
+         'if(!order||order.autoAdvance||!cp.live||cp.autoShotsLeft<=0)return;');
+  change(`     inHomeBerth(u)||${energy}.stunned(u)||state.castQueue.some(r=>r.unit===u))return false;`,
+         `     ${energy}.stunned(u)||state.castQueue.some(r=>r.unit===u))return false;`);
+  change('if(!source.id&&target.id||source.id&&inHomeBerth(source)||baseImmune(target))return;\n  const bypass=',
+         'if(!source.id&&target.id||baseImmune(target))return;\n  const bypass=');
+  change('!order.remaining||!aim.followWindow||inHomeBerth(u))return;',
+         '!order.remaining||!aim.followWindow)return;');
+  change("if(!cp.live||inHomeBerth(cp)||order?.kind!=='attack'||cp.attackClosed)continue;",
+         "if(!cp.live||order?.kind!=='attack'||cp.attackClosed)continue;");
+  change('if(inHomeBerth(cp)||cp.attackClosed||cp.shotsFired>=cp.order.budget)return false;',
+         'if(cp.attackClosed||cp.shotsFired>=cp.order.budget)return false;');
+
+  // Combat squads still need a posting. Miners and returning or repairing
+  // squads never enter engage(), and their jobs are unchanged.
+  change('function engage(t,hits){\n    if(inHomeBerth(t)||t.mine==null)return false;',
+         'function engage(t,hits){\n    if(t.mine==null)return false;');
+  change('t.mine!==carrier()||!t.hp||site==null||side===t.side||inHomeBerth(t))return null;',
+         't.mine!==carrier()||!t.hp||site==null||side===t.side)return null;');
+  change('if(canReach(t,v)&&!inHomeBerth(t))n-=4;', 'if(canReach(t,v))n-=4;');
+
+  // The campaign planner can hold a firing position on the same terms as
+  // the player. Keep the existing sortie score when the dock has no shot.
+  change("if(cp.role!=='수호'||inHomeBerth(cp)||RegionEnvironment.inside(cp))return false;",
+         "if(cp.role!=='수호'||RegionEnvironment.inside(cp))return false;");
+  change('    if(inHomeBerth(e))continue;\n    const range=FieldAbilities.stat(e,\'rng\');',
+         '    const range=FieldAbilities.stat(e,\'rng\'); // Docked enemies can fire too.');
+  change('return !inHomeBerth(v,p)&&basicAttackInRange(p,t,', 'return basicAttackInRange(p,t,');
+  change('return Number(!!t&&partners.some(u=>!inHomeBerth(u)&&\n',
+         'return Number(!!t&&partners.some(u=>\n');
+  change('    if(inHomeBerth(cp,at)){\n      // In a prolonged losing standoff,',
+         `    if(inHomeBerth(cp,at)&&![...opponents,...miners].some(v=>
+      basicAttackInRange(at,v,range)&&basicAttackSight(at,v,false,null,cp))){
+      // In a prolonged losing standoff,`);
+  change('// take priority. Never stand in our own berth to shoot.', '// take priority. Defenders may fire from the dock.');
+  change('if(inOrderBerth(cp,at)||claimed.has(cellKey(at)))continue;',
+         'if(claimed.has(cellKey(at)))continue;');
+  return body;
+}
+
 export async function enablePhaseOrders(root){
   const files=['campaign-study.js','territos/battle-v15.js','territos/v17/tactics.js','beta-portal.js','territos/factions/actives.js'];
   const original=await Promise.all(files.map(path=>readFile(join(root,path),'utf8')));
   const revise=body=>{
     const base=improveCombatAI(recoverMiners(setBattleTempo(rules(body))));
     const fixed=base.includes('function planTick(dt){')?base:lockedOrders(installReturnMarch(base));
-    return tileOutcomes(fixed);
+    return allowSiteFire(tileOutcomes(fixed));
   };
   const worker=revise(original[0]);
   const rev=createHash('sha256').update(worker).digest('hex').slice(0,18);
@@ -263,6 +326,13 @@ export async function enablePhaseOrders(root){
     "if(next.elapsed<scene.elapsed||next.round<scene.round||next.round===scene.round&&next.phase==='command'&&(scene.phase==='action'||next.left>scene.left+1e-8))return;");
   let hud=edit(dock(original[2]),"ready?'공격하던 적 추격 · 재사용 3라운드':",
     "ready?'추격 · 추가 이동 '+u.mov+'칸 · 재사용 3라운드':");
+  hud=edit(hud,`      const locked=inOrderBerth(cp,mode==='attack'?attackOrigin(cp):cp);
+      button.disabled=!canPlan(cp)||locked&&!button.dataset.clear;
+      button.title=button.dataset.clear?'예약 취소':locked?'기지 밖에서 공격 가능':'';`,
+    `      button.disabled=!canPlan(cp);
+      button.title=button.dataset.clear?'예약 취소':'';`);
+  hud=edit(hud,"label=key==='move'?'기지로 이동':'기지 대기 · 전장으로 이동하세요';",
+    "label=key==='move'?'기지로 이동 · 도착 후 교전':'기지 대기 · 사거리 내 자동 공격';");
   hud=edit(hud,"!u.autoShotsLeft?'공격 소진':!u.autoMoveLeft?'이동력 소진':","!u.autoShotsLeft?'남은 공격 없음':");
   hud=edit(hud,"const left=state.phase!=='action'?max:locked?0:Math.max(0,u.autoMoveLeft??0);",
     "const left=state.phase!=='action'?max:locked?0:Math.max(0,u.motion?.remaining??0);");

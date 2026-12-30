@@ -23,7 +23,6 @@ function fixedTileOutcome(cp,order,occupant,range){
 // A guard spends one shot on its current enemy. Keep that focus until
 // the target dies, leaves the eight adjacent cells or loses eligibility.
 function findGuardTarget(cp){
-  if(inHomeBerth(cp))return null;
   const eligible=u=>u&&u.side!==cp.side&&targetAlive(u)&&!baseImmune(u)&&
     attackDistance(cp,u)===1&&lineOfSight(cp,u);
   if(eligible(cp.guardFocus))return cp.guardFocus;
