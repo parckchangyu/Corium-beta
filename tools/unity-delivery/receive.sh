@@ -13,8 +13,8 @@ gh api "$api/actions/runs/$RUN" | jq -e --arg sha "$SOURCE_SHA" --arg repo "$rep
   .head_sha==$sha and .path==".github/workflows/unity-v2000.yml"' >/dev/null
 printf 'CORIUM 2.000 — Unity %s, source %s, source workflow %s\n' "$EDITOR" "$SOURCE_SHA" "$RUN" >> "$GITHUB_STEP_SUMMARY"
 case "$KIND" in
-  connected) echo "Windows client connected. Waiting for the local Unity build." >> "$GITHUB_STEP_SUMMARY"; exit 0;;
-  build-failed) echo "::error::Windows reported a failed Unity build. Check Unity-build.log on that PC."; exit 1;;
+  connected) echo "CORIUM Link connected. Waiting for the local Unity build." >> "$GITHUB_STEP_SUMMARY"; exit 0;;
+  build-failed) echo "::error::CORIUM Link reported a failed Unity build. Check Unity-build.log on the build machine."; exit 1;;
   deploy) [[ $DIGEST =~ ^[a-f0-9]{64}$ ]];;
   *) exit 1;;
 esac
