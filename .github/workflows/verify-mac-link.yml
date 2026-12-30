@@ -1,0 +1,88 @@
+name: CORIUM Link Apple Silicon
+# Hardware availability must not block the source pipeline on other hosts.
+on:
+  push:
+    branches: [unity-v2000]
+    paths:
+      - 'tools/unity-v2/connector/**'
+      - '.github/workflows/unity-v2000.yml'
+      - '.github/workflows/verify-mac-link.yml'
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: corium-link-apple-silicon-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify-apple-silicon:
+    if: github.repository == 'parckchangyu/Corium-beta' && github.actor == github.repository_owner
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tools/unity-v2/connector
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/unity-v2/connector
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Find this commit's verified project and exact universal ZIP
+        id: package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          api="repos/$GITHUB_REPOSITORY/actions"
+          for attempt in {1..60}; do
+            data=$(gh api "$api/workflows/unity-v2000.yml/runs?branch=unity-v2000&event=push&head_sha=$GITHUB_SHA&per_page=1")
+            if jq -e '.workflow_runs[0].status=="completed"' <<<"$data" >/dev/null; then
+              rid=$(jq -er --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+                .workflow_runs[0] | select(
+                  .conclusion=="success" and .event=="push" and .actor.login=="parckchangyu"
+                  and .head_sha==$sha and .head_repository.full_name==$repo
+                  and .path==".github/workflows/unity-v2000.yml" and .head_branch=="unity-v2000"
+                ) | .id' <<<"$data")
+              [[ "$rid" =~ ^[0-9]+$ ]]
+              digest=$(gh api "$api/runs/$rid/artifacts?name=Corium-Link-macOS.zip" | jq -er '
+                .artifacts | select(length==1) | .[0] |
+                select(.name=="Corium-Link-macOS.zip" and .expired==false) | .digest')
+              [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+              echo "run-id=$rid" >> "$GITHUB_OUTPUT"
+              echo "digest=${digest#sha256:}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo 'Verified source unavailable' >&2
+          exit 1
+      - name: Fetch the distributed Mac ZIP without repacking
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Corium-Link-macOS.zip
+          path: ${{ runner.temp }}/apple-verification
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.package.outputs.run-id }}
+          skip-decompress: true
+          digest-mismatch: error
+      - name: Run the exact downloaded package on Apple Silicon
+        env:
+          DIGEST: ${{ steps.package.outputs.digest }}
+        run: |
+          pkg="$(find "$RUNNER_TEMP/apple-verification" -type f)"
+          test -f "$pkg"
+          test "$(shasum -a 256 "$pkg" | awk '{print $1}')" = "$DIGEST"
+          bash package-mac.sh --verify "$pkg"
+      - name: Test native CLI, editor invocation fixture and verified project download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORIUM_TEST_DOWNLOAD: '1'
+          CORIUM_TEST_SOURCE_RUN: ${{ steps.package.outputs.run-id }}
+        run: |
+          export TMPDIR="$(cd "$RUNNER_TEMP" && pwd -P)"
+          go test -count=1 -timeout=8m -v ./...

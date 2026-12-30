@@ -35,7 +35,11 @@ func TestNativeHandoff(t *testing.T) {
 	if os.Getenv("CORIUM_TEST_DOWNLOAD") != "1" {
 		t.Skip("only on GitHub native runners")
 	}
-	rid, err := strconv.ParseInt(os.Getenv("GITHUB_RUN_ID"), 10, 64)
+	sourceRun := os.Getenv("CORIUM_TEST_SOURCE_RUN")
+	if sourceRun == "" {
+		sourceRun = os.Getenv("GITHUB_RUN_ID")
+	}
+	rid, err := strconv.ParseInt(sourceRun, 10, 64)
 	if err != nil {
 		t.Fatal(err)
 	}
