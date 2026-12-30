@@ -2396,7 +2396,7 @@
   'use strict';
   const query=new URLSearchParams(location.search);
   let wantsRoom=query.get('mode')==='friends'&&!location.hash;
-  const activeBuild='9d3f0001d296b9aa57';
+  const activeBuild='6c4866d73ebf7754a8';
   const capable='yes'==='yes';
   const doc=document.documentElement;
   // Keep compatibility mode for this match only. A later sortie may have
@@ -2513,6 +2513,25 @@
     pic.src='terrain-'+name+'.webp?rev='+activeBuild;
     const low=globalThis.CORIUM_VIEW?.quality==='low'||!!globalThis.navigator?.connection?.saveData;
     return {pic,stage,low,deadline:performance.now()+14000,air:0,contacts:CoriumContactField()};
+  }
+  // The dock and grid are floor paint. Upload only the two PUBLIC occupied
+  // sites, local selection mode and a four-bit mask of legal home cells.
+  // During a voyage neither the old dock nor the destination is marked.
+  function deckPaint(terrain,view,e){
+    if(!terrain||e.preview||!view.site||typeof dockedSite!=='function')return;
+    const home=dockedSite(view,0),away=dockedSite(view,1);
+    const deck=terrain.deck??=new Float32Array(4);
+    deck[0]=home==null?0:home+1;
+    deck[1]=away==null?0:away+1;
+    deck[2]=e.gridMode==='targeting'?3:view.phase==='action'?2:1;
+    deck[3]=typeof popup!=='undefined'&&popup==='carrier'?1:0;
+    if(typeof selectedTag!=='undefined'&&selectedTag){
+      deck[3]=2;
+      if(home!=null){
+        const cells=border(home);
+        for(let k=0;k<4;k++)if(deploymentCell(0,cells[k]))deck[3]+=1<<k;
+      }
+    }
   }
   function open(i){
     terrain=landscape(sample.view.stageId);
@@ -2683,6 +2702,7 @@
       if(!frame){open(i);camera.low=!!terrain?.low;}
       // Never sample queued orders or destination ghosts. Only the body
       // transforms about to be displayed and the currently surviving cover.
+      deckPaint(terrain,view,e);
       terrain?.contacts.update(i.contacts,view.obstacles,view.mines);
       const child=frame.contentWindow;
       if(child.coriumStageFailed)return fallback();
@@ -2696,12 +2716,14 @@
         if(child.coriumStageFailed)return fallback();
         clearTimeout(stopTimer);onlinePreview=false;active=true;frame.style.opacity='1';doc.dataset.coriumStage='unity';
       }
+      e.groundMarks=!!(active&&terrain?.deck&&child.coriumDeckReady);
       return active;
     }catch(ex){console.warn('CORIUM field fallback',ex);return fallback()}
   };
   // Draw one continuous segment per edge on the logical plane. The terrain
   // still has height; its silhouettes cannot bend a legal move or grid line.
   window.CoriumStraightGrid=(ctx,e,style)=>{
+    if(e.groundMarks)return;
     const size=e.boardSize||10;
     ctx.save();
 

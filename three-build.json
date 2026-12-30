@@ -1,7 +1,7 @@
 {
   "source": "77b4dbadfd2e38395822bad0ef871338489042de",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "2.003",
+  "version": "2.004",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -263,7 +263,7 @@
     "eliteRevival": false
   },
   "webVersion": "1.798",
-  "release": "9d3f0001d296b9aa57",
+  "release": "6c4866d73ebf7754a8",
   "engine": "9773500e019f26a199a01fd6e3a28d996dc52a8aa2a9d4a45549277e15479b1e",
   "unity": "4ec28719e03e1cd61410de0458696d024433d86c"
 }

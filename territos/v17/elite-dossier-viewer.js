@@ -174,4 +174,4 @@ export const {mount,close}=(function dossier(build){
   }
   addEventListener('pagehide',close);
   return {mount,close};
-})("9d3f0001d296b9aa57");
+})("6c4866d73ebf7754a8");

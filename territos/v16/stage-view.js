@@ -1495,13 +1495,14 @@ function orderChevron(g,a,b,s,attack){
     // 2D overlay only: planning marks, paths, numerical labels and UI.
     if(!showcase){
       for(const side of [0,1]){
+        if(e.groundMarks)break;
         const at=dockedSite(current,side);
         if(at==null)continue;
         const focus=!!selectedTag||popup==='carrier';const edge=focus?(side?'#ff9e7ca1':'#78dfd3c9'):(side?'#ff9e7c45':'#78dfd350'),wash=focus?(side?'#ec8a682d':'#50c4bb37'):(side?'#ec8a6809':'#50c4bb0b');
         for(const tile of border(at))tileLine(g,e,tile.x,tile.y,edge,wash);
       }
 
-      if(selectedTag)for(const v of border(current.site[0])){
+      if(selectedTag&&!e.groundMarks)for(const v of border(current.site[0])){
         if(deploymentCell(0,v))tileLine(g,e,v.x,v.y,'#97eee0','#589e913c');
       }
       const zone=current.environment?.warning;

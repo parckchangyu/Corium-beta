@@ -4,10 +4,10 @@
 <meta name="corium-stage" content="1">
 <meta name="corium-native" content="1">
 <meta name="corium-actors" content="1">
-<meta name="theme-color" content="#091725"><title>CORIUM · 2.003</title>
+<meta name="theme-color" content="#091725"><title>CORIUM · 2.004</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#08111a;color:#eee;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 90%,#153549 0%,transparent 65%),linear-gradient(140deg,#07111a,#101d2b 60%,#050e14)}strong{font-size:clamp(32px,6vw,68px);letter-spacing:.26em;padding-left:.26em;text-shadow:0 1px 1px #000,0 0 24px #75ccf522}progress{width:100%;height:5px;accent-color:#59cce9}small{color:#a1cfe4;letter-spacing:.2em;margin:1rem 0}</style></head>
-<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.003</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
-<script src="battle.js?rev=9d3f0001d296b9aa57"></script><script src="r-4ec28719e03e1cd61410de0458696d024433d86c-52843195729/Build/Build-Web.loader.js"></script>
+<body><canvas id="game" tabindex="0"></canvas><main><strong>CORIUM</strong><small>테리토스　 /　2.004</small><progress max="1" value="0"></progress><p role="status">전장 준비 중</p></main>
+<script src="battle.js?rev=6c4866d73ebf7754a8"></script><script src="r-4ec28719e03e1cd61410de0458696d024433d86c-52843195729/Build/Build-Web.loader.js"></script>
 <script data-unified-boot>
 // BattlePixels groups 2x2 texels at 920 lines. Stay on the sharp side of
 // that transition on phones. The camera and hit tests stay in CSS pixels.
@@ -24,7 +24,7 @@ function coriumStageRatio(w,h,dpr,low){
   let ok=false;
   try{
     ok=parent!==window&&parent.origin===location.origin&&
-      new URLSearchParams(location.search).get('stage')==='9d3f0001d296b9aa57'&&
+      new URLSearchParams(location.search).get('stage')==='6c4866d73ebf7754a8'&&
       parent.CoriumAttachStage?.(window)===true;
   }catch{}
   if(!ok){
@@ -95,8 +95,13 @@ function coriumStageRatio(w,h,dpr,low){
 function coriumShoreSource(s){
   if(!s.includes('void main()')||!s.includes('vs_TEXCOORD4')||
      !s.includes('in highp vec4 in_POSITION0;')||!s.includes('_StageGrid')||
-     !s.includes('_AxisA')||!s.includes('in_POSITION0.xzxz'))return s;
+     !s.includes('_AxisA')||!s.includes('_AxisB')||!s.includes('_Region')||
+     !s.includes('out highp vec2 vs_TEXCOORD4;')||s.includes('vec4 tidalPoint=')||
+     !s.includes('in_POSITION0.xz * vec2(1.0, -1.0)'))return s;
+  // The lighting pass can split xzxz into an xz and xzz expression.
+  // Match the grid interface, independent of that packing decision.
   const at=s.indexOf('{',s.indexOf('void main()'))+1;
+  if(!at)return s;
   return s.slice(0,at)+`
     vec4 tidalPoint=in_POSITION0;
     if(_Region<.5){
@@ -114,35 +119,47 @@ function coriumSampling(s){
   return s.slice(0,start)+s.slice(start).replaceAll('_Pitch','1.0');
 }
 function coriumMineInlay(source){
-  const start='u_xlat5.x = max(abs(u_xlat24.y), abs(u_xlat24.x));';
-  const end='u_xlat24.x = u_xlat5.x + 0.0109999999;';
-  const finish='u_xlat0.xyz = vec3(u_xlat33) * u_xlat3.xzw + u_xlat6.xyz;';
-  const work=source.indexOf('if(u_xlatb8.w){');
-  const i=source.indexOf(start,work),j=source.indexOf(end,i),k=source.indexOf(finish,j);
-  if(work<0||i<=work||j<=i||k<=j||!source.slice(i,j).includes('dot(u_xlat24.xy, _Bearing.zw)')||
-     !source.slice(work,i).includes('u_xlat7.x * 255.0'))return source;
+  // Match the compiled tile-space chevron and final numeral blend as a
+  // single ordered sequence. Temporary indices vary by fragment layout.
+  const badge=/if\(u_xlatb\d+\.w\)\{\s*(u_xlat\d+)\s*=\s*u_xlat\d+\.x \* 255\.0[^{}]*?(u_xlat\d+)\.x = max\(abs\((u_xlat\d+)\.y\), abs\(\3\.x\)\);/g;
+  const marks=Array.from(source.matchAll(badge));
+  if(marks.length!==1)return source;
+  const [head,digitReg,edge,coord]=marks[0];
+  const i=marks[0].index+head.lastIndexOf(edge+'.x = max(');
+  const stop=source.indexOf('}',i);
+  const end=coord+'.x = '+edge+'.x + 0.0109999999;';
+  const j=source.indexOf(end,i);
+  if(j<=i||stop<j||!source.slice(i,j).includes('dot('+coord+'.xy, _Bearing.zw)'))return source;
+  const finish=/u_xlat0\.xyz = vec3\((u_xlat\d+)\) \* (u_xlat\d+\.xzw) \+ u_xlat\d+\.xyz;/.exec(source.slice(j,stop));
+  if(!finish||finish[1]!==digitReg)return source;
+  const k=j+finish.index;
+  const aaReg=source.slice(j,k).match(/u_xlat\d+\.x = (u_xlat\d+) \+ 0\.0139999986;/)?.[1];
+  if(!aaReg&&coord!=='u_xlat24')return source;
   return source.slice(0,i)+`
-            vec2 stamp=vec2(dot(u_xlat24.xy,_Bearing.xy),dot(u_xlat24.xy,_Bearing.zw)*.58);
+            vec2 stamp=vec2(dot(${coord}.xy,_Bearing.xy),dot(${coord}.xy,_Bearing.zw)*.58);
             vec2 q=abs(stamp);
             float r=max(max(q.x*1.075,q.y),dot(q,vec2(.785,.785)));
-            float aa=clamp(.51*u_xlat34,.005,.023);
-            vec3 ink=u_xlat3.xzw;
+            float aa=clamp(.51*${aaReg||'u_xlat34'},.005,.023);
+            vec3 ink=${finish[2]};
             float ring=1.-smoothstep(.008,.008+aa,abs(r-.173));
             float bevel=.54+.32*clamp(-stamp.y*5.,-1.,1.);
             vec3 inset=mix(vec3(.052,.059,.107),ink,.055+.05*bevel);
             vec3 enamel=mix(inset,ink,ring*bevel);
             vec3 below=u_xlat0.xyz;
-            u_xlat24.xy*=1.23;
+            ${coord}.xy*=1.23;
             `+source.slice(i,j)+`
-            float digit=1.-smoothstep(.019-aa,.024+aa,u_xlat33);
+            float digit=1.-smoothstep(.019-aa,.024+aa,${digitReg});
             float footprint=1.-smoothstep(.185-aa,.185+aa,r);
             // The numeral stays legible on bright sand and magma alike.
             float occupancy=smoothstep(.29,.76,occlusion);
             u_xlat0.xyz=mix(below,mix(enamel,ink,digit),footprint*(.91-.43*occupancy));
-            `+source.slice(k+finish.length);
+            `+source.slice(k+finish[0].length);
 }
 function coriumGroundSource(source,stage=1,low=false){
-  const light='u_xlat0.xyz = u_xlat1.xyz * vec3(vs_TEXCOORD2);';
+  const lightLine=/u_xlat0\.xyz = (u_xlat\d+\.xyz) \* vec3\(vs_TEXCOORD2\);/g;
+  const matches=Array.from(source.matchAll(lightLine));
+  if(matches.length!==1)return source;
+  const [light,diffuse]=matches[0];
   if(source.includes('sampler2D coriumBed;')||!source.includes('_StageGrid')||!source.includes('_ShadowMapTexture')||
       !source.includes('_Cells')||!source.includes('_ViewA')||!source.includes('_ViewB')||
       !source.includes('vs_TEXCOORD4')||!source.includes('uniform mediump sampler2D _MainTex;')||
@@ -156,6 +173,45 @@ function coriumGroundSource(source,stage=1,low=false){
 uniform mediump sampler2D coriumContact;
 uniform highp float coriumAir;
 uniform highp vec2 coriumOre[3];
+uniform highp vec4 coriumDeck;
+// The grid projection is the same height-compensated plane used by Unity's
+// selection stamp. Scene depth now occludes the entire marking, including
+// when three adjacent miners, a crystal and a banner overlap on screen.
+vec3 tacticalPaint(vec3 land,vec2 grid){
+  vec2 pix=max(fwidth(grid),vec2(.001));
+  vec2 edge=abs(grid);
+  float limit=max(edge.x,edge.y);
+  if(coriumDeck.z<.5||limit>5.)return land;
+  vec2 cell=grid+5.;
+  vec2 local=abs(fract(cell)-.5);
+  vec2 dist=(.5-local)/pix;
+  float d=min(dist.x,dist.y);
+  float width=clamp(.012/max(pix.x,pix.y),.6,1.45);
+  float line=1.-smoothstep(.01,width+.49,d);
+  float rim=min((5.-edge.x)/pix.x,(5.-edge.y)/pix.y);
+  float opacity=coriumDeck.z>2.5?.23:coriumDeck.z>1.5?.135:.177;
+  vec3 ink=_Region>2.5?vec3(.91,.82,.72):vec3(.064,.085,.104);
+  land=mix(land,ink,max(.32*(1.-smoothstep(.06,1.58,rim)),line*opacity));
+  if(limit<4.||min(edge.x,edge.y)>=2.)return land;
+  bool row=edge.y>=4.;
+  float berth=row?(grid.y>0.?1.:3.):(grid.x>0.?2.:4.);
+  bool ally=berth==coriumDeck.x;
+  if(!ally&&berth!=coriumDeck.y)return land;
+  float lane=(row?grid.x:grid.y)+2.;
+  bool focus=coriumDeck.w>.5;
+  bool available=ally&&coriumDeck.w>1.5&&mod(floor((coriumDeck.w-2.)/exp2(floor(lane))),2.)>.5;
+  vec3 brass=ally?vec3(.25,.87,.79):vec3(1.,.45,.24);
+  // Recessed twin bands at the waterline and a short cleat on each corner.
+  float rail=1.-smoothstep(.014,.018+pix.x,abs(limit-4.864));
+  float end=smoothstep(.22,.41,min(local.x,local.y));
+  float cleat=(1.-smoothstep(.017,.029+pix.x,abs(max(local.x,local.y)-.415)))*end;
+  float border=max(cleat,rail*.45);
+  float wash=available?.25:focus?.115:.037;
+  float trim=available?.94:focus?.73:.55;
+  float edgeInk=available?.80:focus?.45:.10;
+  vec3 enamel=mix(land,brass,max(wash,max(trim*border,edgeInk*line)));
+  return enamel+vec3(.23,.19,.122)*cleat*(available?1.:.57);
+}
 float oreDist(vec2 v){return dot(v,v);}
 // Smooth low-frequency noise in the original landscape coordinates. Its
 // edges move with the weather, never with the screen or a camera pan.
@@ -397,12 +453,13 @@ void main()`).replace(light,`
     }else{
       fringe*=.71+.24*breath;
     }
-    u_xlat1.xyz=mix(mix(bed,fringe,horizon*.9),dusk,.53*horizon+.42*sea);
+    ${diffuse}=mix(mix(bed,fringe,horizon*.9),dusk,.53*horizon+.42*sea);
     // Shadows tint diffuse light only. The grade keeps a blue skylight
     // in shade, with a warmer reflected edge over the magma.
     float occlusion=texture(coriumContact,p*.0625+.5).r;
     vec3 shade=_Region>2.5?vec3(.37,.48,.46):vec3(.49,.455,.369);
-    u_xlat1.xyz*=1.-shade*occlusion;
+    ${diffuse}=tacticalPaint(${diffuse},vs_TEXCOORD4.xy);
+    ${diffuse}*=1.-shade*occlusion;
     `+light);
 }
 function coriumGroundMaterial(canvas,source){
@@ -471,6 +528,16 @@ function coriumGroundMaterial(canvas,source){
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
           gl.uniform1i(contactKey,contactSlot);
+          const deck=gl.getUniformLocation(program,'coriumDeck');
+          const prior=new Float32Array(4);
+          const paint=()=>{
+            const value=source.deck;
+            if(!value||deck==null||prior[0]===value[0]&&prior[1]===value[1]&&prior[2]===value[2]&&prior[3]===value[3])return;
+            gl.uniform4fv(deck,value);
+            prior.set(value);
+            window.coriumDeckReady=true;
+          };
+          paint();
           window.coriumBedReady=true;
           const use=gl.useProgram,air=gl.getUniformLocation(program,'coriumAir');
           const select=gl.activeTexture;
@@ -480,6 +547,7 @@ function coriumGroundMaterial(canvas,source){
           gl.useProgram=function(next){
             use.call(gl,next);
             if(next!==program)return;
+            paint();
             if(seen!==contacts.version){
               select.call(gl,gl.TEXTURE0+contactSlot);
               gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.UNSIGNED_BYTE,contacts.pixels);
@@ -523,7 +591,7 @@ if(!window.CoriumStage){}else if(!window.CoriumGame||typeof createUnityInstance!
 else createUnityInstance(document.querySelector('canvas'),{
   dataUrl:'r-4ec28719e03e1cd61410de0458696d024433d86c-52843195729/Build/Build-Web.data',frameworkUrl:'r-4ec28719e03e1cd61410de0458696d024433d86c-52843195729/Build/Build-Web.framework.js',
   codeUrl:'r-4ec28719e03e1cd61410de0458696d024433d86c-52843195729/Build/Build-Web.wasm',streamingAssetsUrl:'art-80472e688568',
-  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.003',devicePixelRatio:window.CoriumFieldRatio()
+  autoSyncPersistentDataPath:true,companyName:'CORIUM',productName:'CORIUM',productVersion:'2.004',devicePixelRatio:window.CoriumFieldRatio()
 },p=>document.querySelector('progress').value=p).then(window.CoriumStageStarted)
 .catch(()=>{window.coriumStageFailed=1});
 </script></body></html>
