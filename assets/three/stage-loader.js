@@ -8,7 +8,7 @@ import {createUnitArt} from './unit-art-v1313.js?rev=751dd88d307ce210188cd84eeef
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
 import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {makePoseRig,applyPolishedPose} from './stage-action.js?rev=c09313afd9b5593418';
+import {makePoseRig,applyPolishedPose} from './stage-action.js?rev=278b07db693191e7bc';
 // One restrained enamel accent per approved ID. Only the cool, painted
 // surfaces of the original diffuse map are tinted. Faces keep their albedo.
 const trim=Object.freeze({

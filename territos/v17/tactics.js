@@ -675,7 +675,7 @@ const EnergyHUD=(()=>{
     }
     let label,kind=key||'move';
     if(goal?.siegeRound!=null)label='이동 후 포격';
-    else if(key==='guard')label='경계 · 주변 8칸 동시 공격';
+    else if(key==='guard')label='경계 · 주변 8칸 한 명씩 공격';
     else if(key==='attack'){
       if(goal?.structure==='carrier')label='캐리어 공격';
       else if(goal?.structure==='rock')label='바위 공격';
@@ -765,7 +765,7 @@ function slotConditions(u){
     detail:'혼자 있으면 피해 절반 · 폭발까지 '+Math.max(0,fuse.until-state.elapsed).toFixed(1)+'초'});
   // Overwatch stays active until cancellation or the round ends; firing has no shot cap.
   if(u.live&&(state.phase==='action'||!u.side&&state.phase==='command')&&u.order?.kind==='guard'){
-    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+(EnergyHUD.active()?'경계 중 방어력 적용 · 주변 8칸의 모든 적에게 각각 기본 타격의 30%':'경계 중에만 방어력 적용 · 액션 종료까지 주변 8칸의 모든 적에게 각각 30% · 횟수 제한 없음')});
+    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+(EnergyHUD.active()?'경계 중 방어력 적용 · 주변 8칸에서 한 명씩 집중 공격 · 기본 타격의 30%':'경계 중에만 방어력 적용 · 액션 종료까지 주변 8칸에서 한 명씩 공격 · 기본 타격의 30%')});
   }
   if(u.teamBonus>0)effects.push({id:'cooperation',name:'협동',icon:'skill-cooperation',detail:'인접한 아군 효과로 공격력 · 방어력 '+Math.round(u.teamBonus*100)+'% 증가'});
   if(berthProtection(u))effects.push({id:'berth',name:'기지 보호',icon:'guard',detail:'정박한 캐리어의 베이스에서 받는 공격 피해 50% 감소'});

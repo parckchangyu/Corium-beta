@@ -3369,12 +3369,7 @@ function settleHits(hits){
     if(target.id&&berthProtection(target))hit.damage*=.5;
     SeasonActives.mitigation(hit,hits);group.push(hit);
     if(hit.damage>0){if(hit.skill){target.impact={at:state.elapsed,sx:source.x,sy:source.y};vfx('hit',target.x,target.y,target.side,target.lane)}
-      else {
-        // Share the muzzle animation and sound without applying splash passives.
-        const samePulse=hit.result==='intercept'&&source.strike?.at===state.elapsed;
-        animateStrike(source,target,counter,hit.aim,hit.result,hit.spread||samePulse,hit.bypass);
-        if(!samePulse)audio(weaponCue(source,cue,hit.result==='intercept'),source);
-      }}
+      else {animateStrike(source,target,counter,hit.aim,hit.result,hit.spread,hit.bypass);audio(weaponCue(source,cue,hit.result==='intercept'),source)}}
   }
   for(const [target,group] of groups){
     const damage=group.reduce((sum,hit)=>sum+hit.damage,0);
@@ -3724,15 +3719,15 @@ function orderedStrike(cp,outcome,to,hits,power){
   else strikeTrooper(cp,target,power,hits);
   if(hits.length>n){hits[n].aim=to;hits[n].result=result}
 }
-function findGuardTarget(cp,targets){
+function findGuardTarget(cp){
   if(inHomeBerth(cp))return null;
+  const eligible=u=>u&&u.side!==cp.side&&targetAlive(u)&&!baseImmune(u)&&
+    attackDistance(cp,u)===1&&lineOfSight(cp,u);
+  if(eligible(cp.guardFocus))return cp.guardFocus;
   const rank=u=>state.corps?TrooperCorps.rank(cp,u):u.id?0:u.carry>0?1:2;
   let best=null;
   for(const group of [state.captains,state.troops])for(const u of group){
-    if(u.side===cp.side||!targetAlive(u)||baseImmune(u)||attackDistance(cp,u)!==1||!lineOfSight(cp,u))continue;
-    if(targets)targets.push(u);
-    if(u===cp.guardFocus){best=u;continue}
-    if(best&&best===cp.guardFocus)continue;
+    if(!eligible(u))continue;
     if(!best||rank(u)<rank(best)||rank(u)===rank(best)&&(u.id?u.id.localeCompare(best.id)<0:u.serial<best.serial))best=u;
   }
   return best;
@@ -3740,21 +3735,19 @@ function findGuardTarget(cp,targets){
 function commandIntercepts(hits,units=state.captains){
   if(state.phase!=='action')return;
   for(const cp of units){
-    if(!cp.live||CoriumEnergy.enabled()&&(CoriumEnergy.stunned(cp)||cp.autoShotsLeft<=0)||cp.order?.kind!=='guard'||(cp.nextGuardAt!=null&&state.time+1e-8<cp.nextGuardAt))continue;
-    const targets=[];
-    cp.guardFocus=findGuardTarget(cp,targets);
+    if(!cp.live||cp.order?.kind!=='guard'||(cp.nextGuardAt!=null&&state.time+1e-8<cp.nextGuardAt))continue;
+    const modern=CoriumEnergy.enabled();
+    if(modern&&(CoriumEnergy.stunned(cp)||cp.autoShotsLeft<=0))continue;
+    cp.guardFocus=findGuardTarget(cp);
     if(!cp.guardFocus)continue;
-    const volleys=cp.order.volleys;
-    // Each pulse spends one attack, regardless of the number of recipients.
-    // Keep fractional shot intervals across fixed ticks. Time spent without a target never banks shots.
-    const due=cp.nextGuardAt;
+    // A new target inherits the weapon clock. Time without a target
+    // never banks extra shots, even after a kill.
+    const volleys=cp.order.volleys,due=cp.nextGuardAt;
     const firedAt=due!=null&&state.time-due<BATTLE_STEP+1e-8?due:state.time;
-    cp.intercepts++;if(CoriumEnergy.enabled())cp.autoShotsLeft--;cp.nextGuardAt=firedAt+(CoriumEnergy.enabled()?interval785(volleys):volleyWindow/volleys);
-    if(flashDenies(cp))continue;
-    const power=volleyPower(cp,volleys);
-    orderedStrike(cp,{result:'intercept',target:cp.guardFocus},tilePosition(cp.guardFocus),hits,power);
-    for(const target of targets)if(target!==cp.guardFocus)
-      orderedStrike(cp,{result:'intercept',target},tilePosition(target),hits,power);
+    cp.intercepts++;
+    if(modern)cp.autoShotsLeft--;
+    cp.nextGuardAt=firedAt+(modern?interval785(volleys):volleyWindow/volleys);
+    orderedStrike(cp,{result:'intercept',target:cp.guardFocus},tilePosition(cp.guardFocus),hits,volleyPower(cp,volleys));
   }
 }
 // The current haul/mining itinerary can cross an empty reserved tile. This only

@@ -828,7 +828,7 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build+'&rev=d79d53933ce1afd208');
+      worker=new Worker('./campaign-study.js?v='+build+'&rev=faaaaee415fd8282cf');
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
         stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
@@ -1600,7 +1600,7 @@ globalThis.TacticsTraining=function(h){
     {checkpoint:true,title:'중앙 통로를 지키세요',text:'사거리가 긴 마테오도 경계할 때는 대각선을 포함한 주변 여덟 칸만 지켜요',
       enter(){
         field();
-        first=enemy('B06',rear,gate,1);
+        first=enemy('B06',rear,gate,2);
         second=enemy('B07',side,right,12);
       },tiles:()=>guardPreview(hero),next:'명령 예약하기'},
     {...mode('move','먼저 이동을 누르세요','옆 칸으로 이동을 예약한 뒤 경계로 바꿔 볼게요'),enter(){showCaptain(hero)}},
@@ -1609,9 +1609,9 @@ globalThis.TacticsTraining=function(h){
     stance(),
     {title:'경계만 남았어요',text:'이동 대신 현재 칸을 지킬 거예요\n주변 여덟 칸에 이미 있는 적도 공격해요',focus:'[data-mode="guard"]',next:'진입 막기'},
     ready(),
-    closeUp('두 적을 동시에 공격해요','주변 8칸 안의 모든 적을 함께 공격해요\n한 명당 기본 타격의 30%를 줘요',()=>!first.live&&second.curhp<12),
-    {title:'두 적이 함께 맞았어요',text:'한 명은 쓰러졌고 장다리도 체력이 줄었어요\n다음 경계 공격을 지켜보세요',next:'계속 지켜보기'},
-    closeUp('남은 적을 또 공격해요','공격할 때마다 주변 8칸에 남은 적이 모두 맞아요',()=>hero.intercepts>=2),
+    closeUp('한 명씩 공격해요','히죽이 쓰러질 때까지 계속 공격해요\n한 번에 기본 타격의 30%를 줘요',()=>!first.live),
+    {title:'히죽이 쓰러졌어요',text:'옆에 있던 장다리의 체력은 그대로예요\n다음 공격을 지켜보세요',next:'계속 지켜보기'},
+    closeUp('이제 장다리를 공격해요','공격하던 적이 쓰러지거나 주변 8칸을 벗어나면\n다음 공격부터 다른 적을 노려요',()=>!first.live&&second.curhp<12),
     {title:'통로를 지켰어요',text:'경계는 이번 액션에만 유지돼요\n다음 라운드에도 버티려면 경계를 다시 선택하세요'}
   ];
   return {'06':shots,'07':guard};
