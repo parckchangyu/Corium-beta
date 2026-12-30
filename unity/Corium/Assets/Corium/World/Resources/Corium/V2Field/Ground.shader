@@ -5,6 +5,8 @@ Shader "CORIUM/V2/Territos"
         _MainTex ("Coastal paint", 2D) = "white" {}
         _ViewA ("Baked view", 2D) = "white" {}
         _ViewB ("Adjacent baked view", 2D) = "white" {}
+        _Mineral ("Shared rock grain", 2D) = "gray" {}
+        _RimSeconds ("Environment time", Float) = 0
         _Cells ("Mining and cover", 2D) = "black" {}
         _Region ("Region", Float) = 0
         _FieldClock ("Battle seconds", Float) = 0
@@ -30,7 +32,8 @@ Shader "CORIUM/V2/Territos"
             #pragma multi_compile_fwdbase nolightmap nodynlightmap nodirlightmap novertexlight
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
-            sampler2D _MainTex, _ViewA, _ViewB, _Cells;
+            sampler2D _MainTex, _ViewA, _ViewB, _Cells, _Mineral;
+            float _RimSeconds;
             float4 _AxisA, _AxisB, _Bearing, _Selection;
             float _Region, _Blend, _FieldClock;
             float4 _TerrainTint, _StageGrid;
@@ -112,6 +115,61 @@ Shader "CORIUM/V2/Territos"
                 return c*(1-.13*smoothstep(7,13,r));
             }
 
+            // One continuous surface in world coordinates, independent of the
+            // two view plates. Keep the centre quiet and ink orders last.
+            float3 districtSurface(float3 c,float2 p)
+            {
+                float edge=smoothstep(2.32,5.32,max(abs(p.x),abs(p.y)));
+                float2 uv=float2(.19*p.x-.11*p.y,.125*p.y+.061*p.x);
+                float grain=tex2D(_Mineral,uv).r;
+                float bed=tex2D(_Mineral,float2(-.22*uv.y,.31*uv.x)+.18).r;
+                float richness=.28+.72*edge;
+                float tooth=clamp(grain-.211,-.12,.22);
+                float t=_RimSeconds;
+                c*=1.+richness*(.31*tooth+.17*(bed-.211));
+                if(_Region<.5)
+                {
+                    float sun=sin(1.39*p.y+.65*p.x-.24*t+.52*sin(.94*p.x+.19*t));
+                    c*=lerp(float3(.896,.957,1.036),float3(1.054,1.032,.988),smoothstep(-.98,.55,sun));
+                    // Reflected water on the lip of the terrace, broken by
+                    // dry grass and by the underlying granules of sandstone.
+                    float lap=sin(8.3*p.y+3.9*p.x+t*.95+1.83*bed);
+                    float curl=sin(7.8*p.x-2.4*p.y-t*.83+lap);
+                    float caustic=1.-smoothstep(.025,.34,abs(lap+curl));
+                    float wet=edge*edge*smoothstep(.17,.44,bed+.43*grain);
+                    c+=float3(.082,.173,.171)*wet*(.21+.79*caustic);
+                }
+                else if(_Region<1.5)
+                {
+                    float dip=dot(p,float2(.36,.91))+.11*sin(p.x*1.52)+.2*bed;
+                    float seam=abs(frac(dip*1.37+.107*grain)-.5);
+                    float stone=smoothstep(.13,.34,bed+.6*tooth)*richness;
+                    float exposed=1.-smoothstep(.012,.066,seam);
+                    c*=1.-stone*(.12+.22*exposed);
+                    c+=float3(.204,.114,.043)*stone*smoothstep(.035,.084,seam)*(1.-smoothstep(.084,.134,seam));
+                    c+=float3(.102,.28,.256)*stone*exposed*smoothstep(.18,.42,grain);
+                }
+                else if(_Region<2.5)
+                {
+                    float branch=sin(2.9*p.y+1.56*p.x+.38*sin(t*.64+p.y));
+                    float canopy=sin(3.75*p.x-.86*p.y+1.35*branch+bed*3.+.26*sin(t*.83+p.x));
+                    float leaves=smoothstep(.36,1.58,canopy+branch+tooth*3.);
+                    c*=lerp(float3(.88,.951,1.036),float3(1.,1.,1.),1.-richness*(1.-leaves));
+                    c+=float3(.145,.139,.052)*leaves*richness;
+                }
+                else
+                {
+                    // A thin hot lip follows the authored orange faults.
+                    // No new cracks across approach paths or mining pads.
+                    float fault=smoothstep(.064,.29,c.r-max(c.b,c.g*.92));
+                    float ember=.72+.28*sin(t*1.63-1.9*length(p)+bed*5.);
+                    c*=1.-.093*richness*(1.-fault);
+                    c+=float3(.37,.134,.023)*fault*ember*richness*(.68+grain);
+                    c+=float3(.061,.064,.116)*smoothstep(.27,.47,grain)*richness*(1.-fault);
+                }
+                return c;
+            }
+
             float3 markings(float3 color,float2 p,float px)
             {
                 float2 cell=floor(p+_StageGrid.x);
@@ -168,7 +226,7 @@ Shader "CORIUM/V2/Territos"
                 #ifndef UNITY_COLORSPACE_GAMMA
                 c=LinearToGammaSpace(c);
                 #endif
-                c=zoneColor(c,i.tile)*i.shade*_TerrainTint.rgb;
+                c=districtSurface(zoneColor(c,i.tile),i.tile)*i.shade*_TerrainTint.rgb;
                 c*=lerp(.46,1.0,SHADOW_ATTENUATION(i));
                 float pixelScale=clamp(length(ddx(i.grid)),.005,.066);
                 if(max(abs(i.grid.x),abs(i.grid.y))<_StageGrid.x)c=markings(c,i.grid,pixelScale);

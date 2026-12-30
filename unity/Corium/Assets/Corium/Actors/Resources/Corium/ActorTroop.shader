@@ -69,7 +69,7 @@ Shader "Corium/ActorTroop"
             float x=abs(q.x),y=q.y,z=q.z;
             // Grip, straps and armour cross the centre seam. Both halves must
             // have the same displacement there, even during recoil on the run.
-            float span=.234+.066*smoothstep(.035,.32,y);
+            float span=.25+.065*smoothstep(.035,.32,y);
             float s=lerp(clamp(q.x/span,-1,1),2*smoothstep(-span,span,q.x)-1,.14);
             float stride=s*_Step.x, air=_Step.y, look=_Step.z;
             float fire=_Action.x, hit=_Action.y, work=_Action.z, brace=_Action.w;
@@ -107,14 +107,15 @@ Shader "Corium/ActorTroop"
                 float paw=(1-smoothstep(.16,.47,y))*smoothstep(.018,.13,x);
                 // Limit opposing fore/hind travel so adjacent vertices
                 // never reverse their depth order under the belly.
-                float reach=clamp(.156/max(.001,_Fitted.z),.165,.235);
+                float reach=clamp(.139/max(.001,_Fitted.z),.139,.202);
                 float lower=1-smoothstep(.11,.48,y);
-                float pair=-lower*clamp(q.x/.25,-1,1)*clamp((z+.028*scrap)/(1.78*reach),-1,1);
+                float pair=-lower*clamp(q.x/.28,-1,1)*clamp((z+.028*scrap)/(2.20*reach),-1,1);
                 float neck=(1-paw)*smoothstep(-.018,.373,z)*smoothstep(.30,.68,y);
                 float tail=smoothstep(.16,.45,-z)*(1-paw);
                 float spine=organic*(1-paw);
-                d.z=_Step.x*reach*pair+neck*(.044*drive+.037*work);
-                d.y=max(0,_Travel.x*pair)*.074+neck*(work*-.066+.022*air-.037*fire)
+                d.z=_Step.x*reach*pair+neck*(.052*drive+.037*work-.024*hit);
+                float pawLift=max(0,_Travel.x*pair);
+                d.y=pawLift*pawLift*(2-pawLift)*.082+neck*(work*-.066+.022*air-.037*fire)
                     +spine*(.019*abs(lag)+.029*z*_Travel.x)-high*.029*hit;
                 d.x=.55*(neck*.104*look+spine*(.021*lag+tail*(.085*lag+.061*air)));
             }
@@ -125,26 +126,33 @@ Shader "Corium/ActorTroop"
                 float arm=smoothstep(.095,.415,x)*smoothstep(.24,.55,y)*(1-smoothstep(.71,.91,y));
                 float yaw=.18*look*rsqrt(.85+look*look);
                 float bend=-.5*yaw*yaw;
-                float swing=-.072*stride+.057*fire+.077*work+.046*brace+.041*aim-.089*weld+.043*_Step.w
+                float swing=-.084*stride+.057*fire+.077*work+.046*brace+.041*aim-.089*weld+.043*_Step.w
                     +(.5+.5*s*hand)*(.047*drive-.036*returning)+.024*scrap*lag;
                 float pitch=clamp(swing,-.125,.125)*arm;
-                float dip=.009*air-.027*hit-.021*brace;
+                // A damped upper-body response rotates the shoulders around the
+                // breastplate. Continuous masks keep straps and armour connected.
+                float girdle=smoothstep(.29,.65,y)*(1-.51*head);
+                float torsion=clamp(.058*lag+hand*(.116*drive-.044*returning)-.041*work,-.16,.16);
+                float dip=.013*air-.027*hit-.021*brace;
                 d.x=head*((z-.03)*yaw+q.x*bend)+arm*s*(.009*air+.011*fire*hand)
                     +organic*upper*(.015*lag+.011*air);
                 d.y=z*pitch+upper*dip+head*z*(.048*air+.064*weld);
                 d.z=(.695-y)*pitch+arm*.026*drive+upper*((y-.49)*(.077*work-.068*hit+.071*weld)+.013*drive)
                     +head*((z-.03)*bend-q.x*yaw);
-                d*=1-.52*geared;
+                d.x+=(z-.02)*girdle*torsion;
+                d.z+=girdle*(.024*drive-.019*hit-q.x*torsion);
+                d.y+=girdle*(.011*returning-.009*abs(drive));
+                d*=1-.46*geared;
                 // Match stride to the fitted model. At the planted sole the
                 // vertical channel stays flat until weight leaves that foot.
                 float mass=(1+.13*_Fitted.w)*(1+.1*_Step.w);
-                float lengthLimit=min(.109*sqrt(max(.01,mass)),.285*_Fitted.x);
-                float reach=clamp(lengthLimit/max(.001,_Fitted.z),.075,.39);
+                float lengthLimit=min(.103*sqrt(max(.01,mass)),.244*_Fitted.x);
+                float reach=clamp(lengthLimit/max(.001,_Fitted.z),.075,.34);
                 float flight=saturate(_Travel.x*s);
                 float lift=flight*flight*(2-flight);
-                float support=(1-.62*geared)*(1-smoothstep(.032,.452,y));
+                float support=(1-.54*geared)*(1-smoothstep(.032,.487,y));
                 d.z+=support*reach*(stride+.14*smoothstep(.062,.23,y)*lift);
-                d.y+=support*(.044*lift*clamp(.95-.42*z,.8,1.1)+.008*stride*stride*smoothstep(.01,.1,y));
+                d.y+=support*(.058*lift*clamp(.95-.42*z,.8,1.1)+.006*stride*stride*smoothstep(.01,.1,y));
             }
             return p+_Size.xyz*d;
         }
@@ -208,7 +216,10 @@ Shader "Corium/ActorTroop"
             albedo=uniformPaint(albedo,i.height);
             #endif
             if(troop)albedo=enamel(albedo,i.height);
-            half3 n=normalize(i.normal);
+            // Opposing interpolated facets may cancel on a tiny projected
+            // triangle. A finite normal avoids sporadic hot pixels in motion.
+            float3 nn=i.normal;
+            half3 n=nn*rsqrt(max(1e-6,dot(nn,nn)));
             half light=dot(n,half3(-.428,.806,-.407))*.76+n.y*.24;
             half band=.166*smoothstep(-.38,-.26,light)+.21*smoothstep(.012,.142,light)
                 +.19*smoothstep(.43,.57,light)+.103*smoothstep(.80,.91,light);
@@ -218,7 +229,7 @@ Shader "Corium/ActorTroop"
             half facing=abs(dot(n,UNITY_MATRIX_V[2].xyz));
             // A cool ink edge on the dark side; the top-facing rim catches
             // a narrow warm highlight. No camera-facing specular pinpricks.
-            half edge=1-smoothstep(.08,.37,facing);
+            half edge=1-smoothstep(.045,.42,facing);
             lit*=1-.32*edge;
             lit+=half3(.17,.151,.106)*edge*smoothstep(.09,.64,light);
             #ifndef UNITY_COLORSPACE_GAMMA
@@ -233,9 +244,10 @@ Shader "Corium/ActorTroop"
             if(troop)
             {
                 half top=smoothstep(.72,.98,n.y);
-                half bevel=smoothstep(.76,.985,dot(n,half3(-.53,.81,.249)));
+                half bevel=smoothstep(.64,.98,dot(n,half3(-.53,.81,.249)));
                 coat*=lerp(.84,1.045,key);
-                coat+=weight*(.062*top*_CoriumDistrictLight.rgb+half3(.103,.087,.073)*bevel);
+                half glaze=smoothstep(.19,.78,lum);
+                coat+=weight*(.076*top*_CoriumDistrictLight.rgb+half3(.112,.094,.079)*bevel*(.33+.67*glaze));
                 half peak=max(coat.r,max(coat.g,coat.b));
                 half hot=max(0,peak-.72);
                 coat*=1-(1-saturate(_Action.y))*hot*hot/max(.001,peak*(.20+hot));

@@ -95,6 +95,7 @@ namespace Corium.V2
                 texture.Apply(true,true);
                 Resources.UnloadAsset(raw);
                 frontier.SetTexture("_Mineral",texture);
+                ground.SetTexture("_Mineral",texture);
             }
             string key="Frontier"+stage.ToString("D2")+(frontierLow?"Low":"");
             var asset=Resources.Load<TextAsset>(Assets+key);
@@ -166,6 +167,7 @@ namespace Corium.V2
             var view=frame.camera;
             bool still=frontierLow || view?.reduced==true;
             frontier.SetFloat(RimSeconds,still?0:(view?.air??frame.time));
+            ground.SetFloat(RimSeconds,still?0:(view?.air??frame.time));
             frontier.SetFloat(RimLights,still?0:1);
             StagePose first=null,second=null;
             if(view?.poses!=null)foreach(var p in view.poses)

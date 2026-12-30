@@ -86,10 +86,11 @@ namespace Corium.V2
                 v.props.SetVector(ActionId,new Vector4(0,jolt,0,0));
                 foreach (var r in v.renderers) r.SetPropertyBlock(v.props);
             }
-            bool shot=!gone&&!reduced&&Recent(t,u.attackAt,.096f);
+            bool shot=!gone&&!reduced&&Recent(t,u.attackAt,.094f);
             bool close=u.rng==1;
             v.muzzle=new Vector3(v.width*.11f,v.height*(close?.54f:.65f),v.depth*.49f);
-            Flash(v,shot&&!close,v.muzzle,.06f*(1-.55f*Smooth((t-u.attackAt)/.096f)),fireInk);
+            float flash=(clip=="critical"?.087f:.077f)*(1-.82f*Smooth((t-u.attackAt)/.094f));
+            Flash(v,shot&&!close,v.muzzle,flash,fireInk);
         }
 
         static void Flash(View v,bool on,Vector3 local,float size,Material ink)
@@ -114,6 +115,16 @@ namespace Corium.V2
             if (variant==0) return hold*side;
             if (variant==1) return -.25f*hold*side;
             return -.58f*weight*side;
+        }
+
+        // A planted foot moves linearly against the advancing root. Ease the
+        // last tenth of its stroke through toe-off instead of snapping direction.
+        static float FootPath(float phase)
+        {
+            float t=1f-4f*Mathf.Abs(phase-.5f), tip=Mathf.Abs(t);
+            if(tip<=.80f)return t;
+            float x=(tip-.8f)*5f;
+            return Mathf.Sign(t)*(.8f+.2f*(x+x*x-x*x*x));
         }
 
         // A ratchet closes against the stop, holds, then reverses.
@@ -203,15 +214,15 @@ namespace Corium.V2
             // when the foot reverses, not halfway through its contact phase.
             float walking=dead?0:Smooth(v.walkBlend)*(planning?duty:1f);
             float cadence=(beast?1.84f:hull?2.87f:2.34f)/Mathf.Sqrt(unloadedMass);
-            float phase=Mathf.Repeat(v.travelled*cadence*v.rate+v.delay*(pirate?2.6f:1.72f),1);
-            float stride=(1-4*Mathf.Abs(phase-.5f))*walking;
+            float phase=Mathf.Repeat(v.travelled*cadence*v.rate+Noise(v.seed,5),1);
+            float stride=FootPath(phase)*walking;
             float sweep=Mathf.Sin(phase*Mathf.PI*2)*walking;
             float plant=Mathf.Abs(sweep);
             float lag=Mathf.Sin((phase-.11f)*Mathf.PI*2)*walking;
             if (precise && !hull) stride=LerpToStop(stride,walking);
 
             float drift=pirate?1.29f:precise?.36f:wild?1.12f:.54f;
-            float rest=dead?0:(mine||repair||combat?1-duty:1)*(1-walking)*(1-fire);
+            float rest=dead?0:(mine||repair||combat?1-duty:1)*(1-walking)*(1-fire)*(1-flinch);
             float idle=(bodyTime+v.delay)*v.rate;
             float scan=IdleSignal(v,idle,out float shift);
             float breathe=dead?0:Mathf.Sin(idle*(wild?3.86f:pirate?3.11f:2.46f)+v.id.member);
@@ -234,12 +245,19 @@ namespace Corium.V2
             if (mine && m.progress>=5-(u.members.Length-1-m.index)*.18f-.0001f) work=0;
             float service=Mathf.Repeat(local/(.79f+v.delay),1);
             float weld=repair?Smooth(service/.20f)*(1-Smooth((service-.57f)/.39f))*duty:0;
-            float lean=walking*(pirate?3.2f:precise?1.15f:rush?4.2f:2.3f);
-            float pitch=lean+work*6.4f-flinch*7.2f+weld*7.4f+(loaded?3.5f:0);
+            // Keep soles under the hips. Transfer most recoil and bracing
+            // to the shoulder girdle via _Travel rather than sliding feet.
+            bool reduced=frame.camera!=null&&frame.camera.reduced;
+            float heft=precise?.77f:pirate?1.18f:1f;
+            float settle=Recent(t,m.attackAt,.39f)?(t-m.attackAt)*v.rate/(.27f*mass):2;
+            float spring=Smooth((settle-.26f)/.32f)*(1-Smooth((settle-.58f)/.42f));
+            float counter=(!dead&&!reduced)?spring*heft:0;
+            float lean=walking*(pirate?2.35f:precise?.88f:rush?3.2f:1.87f);
+            float pitch=lean+work*4.8f-flinch*5.2f+weld*5.1f+(loaded?2.3f:0);
             // Transfer weight in the knees. The whole body should not rock
             // left and right at the foot shader's full stride amplitude.
-            float roll=sweep*drift*.64f+sway*51f+flinch*5*side;
-            float yaw=look*7.2f+hand*fire*(close?13.2f:2.8f);
+            float roll=sweep*drift*.36f+sway*36f+flinch*3.3f*side;
+            float yaw=look*4.25f+hand*(fire*(close?10.2f:2.2f)-counter*(close?3.7f:1.4f));
             float lift=hover?.105f+.025f*air:0;
             float drive=close?fire:-kick;
 
@@ -290,11 +308,18 @@ namespace Corium.V2
                 drive*=.64f;
             }
 
-            float dz=drive*weapon.kick*(pirate?1.21f:precise?.77f:1f);
-            float dy=(lift-.016f*flinch-.023f*brace+(hover?0:.005f*rest*air))*v.height;
-            v.pose.localPosition=new Vector3(sway,dy,dz)*(1-tip);
-            v.pose.localRotation=Quaternion.Euler(pitch*(1-tip)+(hull?21f:76f)*tip,
-                yaw*(1-tip)+(hover?69f:9f)*side*tip,roll*(1-tip)+side*tip*17);
+            float accent=reduced?.4f:1;
+            float dz=drive*weapon.kick*heft*(hover?1:hull?.41f:close?.58f:.29f);
+            if(!hull&&!hover){
+                float transfer=walking*plant;
+                pitch+=counter*(close?-2.8f:cannon?2.1f:.91f);
+                sway+=sweep*(beast?.002f:.0045f);
+                lift-=.008f*transfer*transfer;
+            }
+            float dy=(lift-.007f*flinch-.008f*brace)*v.height;
+            v.pose.localPosition=new Vector3(sway*accent,dy,dz*accent)*(1-tip);
+            v.pose.localRotation=Quaternion.Euler(pitch*accent*(1-tip)+(hull?21f:76f)*tip,
+                yaw*accent*(1-tip)+(hover?69f:9f)*side*tip,roll*accent*(1-tip)+side*tip*17);
             v.pose.localScale=Vector3.one*Mathf.Max(.001f,1-sink);
             v.contact.gameObject.SetActive(!dead||tip<.87f);
 
@@ -311,14 +336,14 @@ namespace Corium.V2
             bool spark=!planning&&repair&&weld>.75f&&Mathf.Sin(service*37f)>.2f;
             bool shot=!dead&&!close&&Recent(t,m.attackAt,.094f);
             var origin=spark?new Vector3(side*v.width*.29f,weld*v.height*.54f,v.depth*.31f):v.muzzle;
-            Flash(v,shot||chip||spark,origin,shot?(cannon?.074f:.056f)*(.42f+.58f*kick):.035f,
+            Flash(v,shot||chip||spark,origin,shot?(cannon?.092f:.069f)*(1-.78f*Smooth(elapsed/.094f))*accent:.035f,
                 repair||healer?greenInk:mine?oreInk:fireInk);
 
             if (!v.ready) return;
             v.props.SetVector(StepId,new Vector4(stride,air,look,loaded?1:0));
             v.props.SetVector(ActionId,new Vector4(fire,hit,work,brace));
             v.props.SetVector(DutyId,new Vector4(aim,weld,hand,tip));
-            v.props.SetVector(GaitId,new Vector4(sweep,lag,close?fire:-kick,recovery));
+            v.props.SetVector(GaitId,new Vector4(sweep,lag,Mathf.Clamp((close?fire:-kick)+(close?-.12f:.17f)*counter,-1,1),recovery));
             v.props.SetFloat(DimId,dim);
             foreach (var r in v.renderers) r.SetPropertyBlock(v.props);
         }

@@ -35,7 +35,7 @@ Shader "CORIUM/V2/Tidal water"
             {
                 float2 p=floor(i.p*42+.5)/42;
                 float coast=4*tex2D(_Shore,p/16+.5).r-2;
-                float t=floor(_FieldClock*18)/18;
+                float t=_FieldClock;
                 float2 wind=_Wind.xy*float2(1,-1);
                 float2 drift=wind*(_Wind.z*t*.033);
                 float2 q=float2(dot(p,wind),dot(p,float2(wind.y,-wind.x)));
@@ -66,6 +66,8 @@ Shader "CORIUM/V2/Tidal water"
                     float breakage=smoothstep(.29,.67,ripple+.18*swell);
                     float roller=1-smoothstep(.018,.079,abs(depth-crest));
                     float trail=1-smoothstep(.031,.16,abs(depth-crest-.152));
+                    float lace=1.-smoothstep(.014,.061,abs(depth-crest-.32+.12*(ripple-.5)));
+                    color+=float3(.074,.232,.221)*lace*strength*breakage;
                     float foam=wash*(.48+.38*ripple)+strength*breakage*(.69*roller+.31*trail*glint);
                     color=lerp(color,float3(.86,.96,.92),saturate(foam));
                 }

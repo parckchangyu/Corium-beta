@@ -335,7 +335,7 @@ namespace Corium.V2
                 if (distance<1.48f && (u.moving||v.walkBlend>.55f)){
                     // A load changes only future steps, never the phase of
                     // the entire journey. 1/sqrt(1.10) is the loaded rate.
-                    v.travelled+=distance*(u.carry>0?.9534626f:1f);
+                    if(!u.forced)v.travelled+=distance*(u.carry>0?.9534626f:1f);
                     if(u.moving&&distance>.0001f)v.route=Mathf.Atan2(cell.x-v.lastCell.x,cell.y-v.lastCell.y)*Mathf.Rad2Deg;
                 }
                 if(u.moving)v.stopAt=-1;
@@ -363,7 +363,9 @@ namespace Corium.V2
             if (!v.hasFacing || (fresh && Recent(t,attackAt,.32f))) v.yaw=target;
             else
             {
-                float turn=v.gait=="wheel"||v.gait=="track"?12:v.faction=="union"?26:20;
+                float turn=v.gait=="wheel"||v.gait=="track"?10:v.faction=="union"?22:17;
+                // The squad no longer executes identical synchronized pivots.
+                if(v.id.kind==Kind.Member)turn*=v.rate*(1.1f-.54f*v.delay);
                 v.yaw=Mathf.LerpAngle(v.yaw,target,1-Mathf.Exp(-(t-v.lastTime)*turn));
             }
             if (fresh) v.strikes++;

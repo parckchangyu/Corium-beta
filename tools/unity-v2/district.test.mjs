@@ -4,11 +4,34 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {encode,sculpt,stone} from './bake-districts.mjs';
+import {shoreworks} from './shoreworks.mjs';
 
 const source=name=>readFileSync(new URL('../../unity/Corium/Assets/Corium/World/'+name,import.meta.url),'utf8');
 const effect=source('Resources/Corium/V2Field/Frontier.shader');
 const field=source('FieldFrontier.cs');
 const scene=source('Battlefield.cs');
+
+test('all four outer structures clear the 10×10 play surface at both quality levels',()=>{
+  for(let stage=1;stage<=20;stage++){
+    let previous=Infinity;
+    for(const low of [false,true]){
+      const mesh={points:[],tones:[],motion:[]};
+      shoreworks(mesh,stage,low);
+      const {points,tones,motion}=mesh;
+      assert.ok(motion.length>450&&motion.length<previous);
+      previous=motion.length;
+      assert.equal(motion.length%3,0);
+      assert.equal(tones.length,points.length);
+      assert.ok(motion.includes(5));
+      for(let i=0;i<points.length;i+=3){
+        assert.ok(points[i]>5 && points[i]<8 && Math.abs(points[i+2])<5.5);
+        assert.ok(points[i+1]>-1 && points[i+1]<2);
+      }
+    }
+  }
+  assert.match(effect,/else if\(kind>4\.5\)/);
+  assert.match(field,/ground.SetTexture\("_Mineral",texture\)/);
+});
 
 test('the shared 10×10 field exports a detached height bed once per landscape, before actor presentation',()=>{
   const script=source('../../Plugins/WebGL/CoriumField.jslib');

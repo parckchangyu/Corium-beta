@@ -91,21 +91,40 @@ namespace Corium.V2
                     return (raw<32768?raw:raw-65536)*.0001f;
                 }
                 // glTFast reflects local X, including forearm and boot axes.
-                Quaternion Rotation(int i){
-                    var axis=new Vector3(Log(i),-Log(i+1),-Log(i+2));
+                Vector3 Axis(int i)=>new Vector3(Log(i),-Log(i+1),-Log(i+2));
+                static Quaternion Rotation(Vector3 axis){
                     float angle=axis.magnitude*180f;
                     return angle<.0001f?Quaternion.identity:Quaternion.AngleAxis(angle,axis);
                 }
                 Vector3 Hip(int i)=>new Vector3(-Coord(i+45),Coord(i+47),Coord(i+49));
-                public void Apply(Transform[] rig,float fraction,bool lowerOnly=false){
+                // Monotone Hermite interpolation of the authored log channels.
+                // A tangent vanishes at an extremum, so a grip never runs past
+                // its contact key. Across the +/-pi cut use the shortest arc.
+                static float Tangent(float a,float b)=>a*b>0?2*a*b/(a+b):0;
+                static Vector3 Slope(Vector3 a,Vector3 b)=>new Vector3(
+                    Tangent(a.x,b.x),Tangent(a.y,b.y),Tangent(a.z,b.z));
+                static Vector3 Sample(Vector3 p,Vector3 a,Vector3 b,Vector3 n,float k){
+                    Vector3 delta=b-a;
+                    float j=1-k;
+                    return a+(k*k*(3-2*k))*delta+k*j*(j*Slope(a-p,delta)-k*Slope(delta,n-b));
+                }
+                public void Apply(Transform[] rig,float fraction,bool lowerOnly=false,bool loop=false){
                     float f=Mathf.Clamp01(fraction)*(count-1);
                     int index=Mathf.Min(count-2,Mathf.FloorToInt(f));
                     int a=start+index*FrameBytes,b=a+FrameBytes;
                     float k=f-index;
-                    if(rig[0])rig[0].localPosition=Vector3.Lerp(Hip(a),Hip(b),k);
+                    int p=index>0?a-FrameBytes:loop?start+(count-2)*FrameBytes:a;
+                    int n=index+2<count?b+FrameBytes:loop?start+FrameBytes:b;
+                    if(rig[0])rig[0].localPosition=Sample(Hip(p),Hip(a),Hip(b),Hip(n),k);
                     for(int j=0;j<BoneCount;j++){
                         if(!rig[j]||(lowerOnly&&j>0&&j<9))continue;
-                        rig[j].localRotation=Quaternion.Slerp(Rotation(a+j*3),Rotation(b+j*3),k);
+                        int o=j*3;
+                        Vector3 prev=Axis(p+o),left=Axis(a+o),right=Axis(b+o),next=Axis(n+o);
+                        if((prev-left).sqrMagnitude>.49f)prev=left;
+                        if((next-right).sqrMagnitude>.49f)next=right;
+                        rig[j].localRotation=(left-right).sqrMagnitude>.49f
+                            ?Quaternion.Slerp(Rotation(left),Rotation(right),k)
+                            :Rotation(Sample(prev,left,right,next,k));
                     }
                 }
             }
@@ -125,6 +144,13 @@ namespace Corium.V2
                 // Transport is measured in cells. The two heel contacts stay
                 // attached to the travelled distance at every battle speed.
                 float walk=Mathf.Clamp01(u.step);
+                if(u.moving&&!u.forced){
+                    // One score loop advances one unit of source-space ground.
+                    // Scale by the dressed model, not one loop per grid edge:
+                    // a diagonal is longer, and short rigs need more steps.
+                    float stride=Mathf.Clamp(v.fit.localScale.y,.68f,1.08f);
+                    walk=Mathf.Repeat(v.travelled/stride,1f);
+                }
                 string key=clip;
                 float f;
                 switch(clip){
@@ -177,7 +203,7 @@ namespace Corium.V2
                     if(bones[0])fromHip=bones[0].localPosition;
                 }
                 lastClip=key;previous=bodyTime;
-                pose.Apply(bones,f);
+                pose.Apply(bones,f,false,clip=="walk");
                 if(clip=="idle"&&f>.964f){
                     // Crossfade the sampled idle phrase back into its first key.
                     float a=Smooth((f-.964f)/.036f);
@@ -190,7 +216,9 @@ namespace Corium.V2
                     Blend(fromIdle,hip,a);
                 }
                 if(u.moving&&!u.forced&&(contact||clip=="cast"||clip=="heal"||clip=="wind"))
-                    score["walk"].Apply(bones,walk,true);
+                    score["walk"].Apply(bones,walk,true,true);
+                // Ease into the incoming head turn along with the sampled pose.
+                if(!reduced)Secondary(v,u,clip,age,local,f);
                 if(blendSpan>0&&bodyTime-transition<blendSpan)
                     Blend(from,fromHip,Smooth((bodyTime-transition)/blendSpan));
 
@@ -221,6 +249,55 @@ namespace Corium.V2
                 }
                 Settle(dt,cut,changed,u.moving&&!u.forced,reduced);
             }
+            // Add small, delayed transfers on top of the baked performance.
+            // These are additive joint angles, never extra attacks, root travel
+            // or a second animation clock. At contact both hands are untouched.
+            void Secondary(View v,Combatant u,string clip,float age,float local,float f)
+            {
+                bool plated=v.faction=="monarch", organic=v.faction=="astra";
+                bool loose=v.faction=="black_comet";
+                float mass=plated?1.18f:organic?1.09f:loose?.94f:1f;
+                float side=((v.seed+v.strikes)&1)==0?1:-1;
+                float torso=0,yaw=0,roll=0,nod=0,gaze=0;
+                if(clip=="idle"){
+                    // The eyes lead the chest on a staggered perimeter check.
+                    float period=local*v.rate/(plated?5.6f:4.8f);
+                    float pulse=Mathf.Repeat(period,1f);
+                    float direction=(Mathf.FloorToInt(period)&1)==0?1:-1;
+                    float alert=Smooth((pulse-.18f)/.11f)*(1-Smooth((pulse-.53f)/.25f));
+                    float follow=Smooth((pulse-.24f)/.16f)*(1-Smooth((pulse-.56f)/.26f));
+                    float breathing=Mathf.Sin(local*(organic?2.64f:2.18f)*v.rate);
+                    torso=breathing*(plated?.19f:organic?.91f:.54f);
+                    yaw=direction*follow*(loose?3.1f:1.65f);
+                    gaze=direction*alert*(plated?3.2f:organic?7.6f:5.6f)-yaw;
+                    nod=-.6f*torso+alert*(loose?2.1f:-1.3f);
+                    roll=follow*direction*(loose?1.85f:.63f);
+                }else if(clip=="attack"||clip=="critical"||clip=="skill"){
+                    // Settle back into the stance in two stages. Let the
+                    // shoulder stop first, then let the head find the target.
+                    float span=clip=="skill"?.40f:clip=="critical"?.35f:.286f;
+                    float a=age/(span*mass);
+                    float impulse=Smooth(a/.16f)*(1-Smooth((a-.16f)/.42f));
+                    float catchUp=Smooth((a-.30f)/.26f)*(1-Smooth((a-.56f)/.44f));
+                    float lag=Smooth((a-.04f)/.21f)*(1-Smooth((a-.25f)/.45f));
+                    float gain=(clip=="critical"?1.28f:clip=="skill"?1.12f:1f)*(plated?.74f:loose?1.14f:1f);
+                    bool close=u.rng<=1;
+                    float drive=gain*(impulse-.36f*catchUp);
+                    torso=drive*(close?3.45f:-3.05f);
+                    yaw=side*drive*(close?5.2f:1.63f);
+                    roll=side*drive*(organic?2.6f:loose?2.3f:1.12f);
+                    nod=gain*lag*(close?-2.65f:2.32f);
+                    gaze=-.74f*yaw;
+                }else if(clip=="wind"||clip=="cast"){
+                    float coil=Smooth(f/.63f)*(1-Smooth((f-.66f)/.34f));
+                    torso=coil*(plated?1.55f:2.55f);
+                    roll=coil*side*(loose?2.26f:.84f);
+                    nod=-torso;
+                }else return;
+                if(bones[1])bones[1].localRotation*=Quaternion.Euler(torso,yaw,roll);
+                if(bones[2])bones[2].localRotation*=Quaternion.Euler(nod,gaze,-.58f*roll);
+            }
+
             // A strike can interrupt an unrelated clip without a windup.
             // Preserve its hit time and bound only discontinuities in the
             // displayed rig. Never filter the walking pelvis or either boot.

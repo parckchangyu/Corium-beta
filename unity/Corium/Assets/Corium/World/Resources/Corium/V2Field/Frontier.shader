@@ -300,6 +300,13 @@ Shader "CORIUM/V2/DistrictFrontier"
                 float age=frac(_RimSeconds*.54+kind);
                 opacity=sin(age*3.141593);
                 c*=1.32-.53*age;
+              }else if(kind>4.5){
+                // Stationary joinery, metal and ore. Only the exposed top
+                // edges catch light, never animate the opacity of a beam.
+                float brass=smoothstep(.24,.62,pigment.r-pigment.b);
+                float facet=smoothstep(.66,.94,pigment.r);
+                c*=1.+n+.045*seam;
+                c+=float3(.124,.095,.043)*brass*facet;
               }else if(kind>3.5){
                 opacity=.68+.26*sin(_RimSeconds*1.84+dot(world.xz,float2(2.7,1.81)));
                 c*=1.14;
