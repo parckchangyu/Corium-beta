@@ -90,8 +90,8 @@ export function stridePose(plan,u,p,t,now,seed,joined,turn,add,carry){
  const machine=u.id?.[0]==='M';
  const lag=style.lag+(heavy?.13:0)+.055*sin(seed*1.73);
  const passing=u.passing&&p.field?beat(f,.09,.46,.89):0;
- const load=chain?.entry?1:ease(f/.19),stop=chain?.exit?1:ease((1-f)/.20);
- const speed=limit((.52-(u.stepDuration||.5))/.24);
+ const load=chain?.entry?1:ease(q/.225),stop=chain?.exit?1:ease((1-f)/.20);
+ const speed=limit((1/(u.stepDuration||.5)-1)*.5);
  const run=speed*load*stop,launch=chain?.entry?0:beat(q,-.08,.16,.51);
  const brake=chain?.exit?0:beat(q,.61,.88,1.09);
  const corner=limit(turn/1.57,-1,1)*beat(q,-.04,.18,.61);
@@ -443,7 +443,7 @@ export function supportCorrection(u,p,f,lead,turn,beats=bootBeats(u)){
  // Work in the outgoing course frame. The renderer turns +Z towards +X,
  // so (c*x-s*z, s*x+c*z) brings a planted point back into the rig.
  const yaw=p.yaw-Math.atan2(dx,dz),c=cos(yaw),s=sin(yaw);
- const run=limit((.52-(u.stepDuration||.5))/.24);
+ const run=limit((1/(u.stepDuration||.5)-1)*.5);
  // Match CombatArt.position's passing arc, retaining the lateral position
  // at mid-stance even as the body rounds the outside of the other unit.
  const radius=passing?.22*length:0,lane=radius*sin(PI*f);

@@ -943,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       ]).then(values=>({values}),error=>({error}));
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=e05d4a924578ba8b36',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=e05d4a924578ba8b36',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=e05d4a924578ba8b36',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('stage-loader.js?rev=202b5be35e8fcafa3c',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('strike-art.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-objects.js?rev=202b5be35e8fcafa3c',root).href),import(new URL('battle-life.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href),import(new URL('stage-weather.js?rev=202b5be35e8fcafa3c',root).href),import(new URL('field-light.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -3619,7 +3619,8 @@ function footfall(n,row,u){
     if(current.phase==='command'&&Number.isFinite(current.elapsed))time=current.elapsed;
     row.effects=globalThis.CoriumEffects?.forScene(current);
     const reset=!row.faced||e.reduced||time<row.lastTime||time-row.lastTime>.75;
-    const dt=reset?0:time-row.lastTime;
+    const previousTime=row.lastTime;
+    const dt=reset?0:time-previousTime;
     row.unityGait=!!i.stagePresented;
     stageWalk(row,u,p,time);
     const top=i.stack.get(u),blend=reset?1:-Math.expm1(-dt*13);
@@ -3738,16 +3739,17 @@ function footfall(n,row,u){
       if(!free||old==null){
         row.arcs[n.index]=track=null;
       }else if(dt>0){
-        const urgent=focus&&age<.16&&!ready;
+        const urgent=focus&&!ready&&(age<.16||shot.at>=previousTime);
         const redirect=!track||Math.abs(arc(wanted-track.to))>.16;
         if(redirect&&amount<=.115)row.arcs[n.index]=track=null;
         if(amount>.115&&redirect){
           const weight=n.tank?1.22:n.model.locomotion==='beast'?.94:1;
           const length=(.105+.176*Math.sqrt(amount/Math.PI))*weight/(1+n.pace*.54);
-          const start=cue?cue.at:started&&!watch&&!track?u.stepAt:time;
-          // Existing contacts shorten the transfer. A stride may already
-          // be part-way through on the first paint after a delayed packet.
-          const marked=Number.isFinite(start)&&start<=time&&time-start<.15;
+          const start=cue?cue.at:started&&!watch?u.stepAt:time;
+          // A missed frame can cover the entire turn. Sample a new order
+          // from its timestamp, but never replay an old order when tracking
+          // a moving target or returning to a route after a shot.
+          const marked=Number.isFinite(start)&&start<=time&&start>=previousTime;
           const at=marked?start-(urgent?.006:0):time;
           track=row.arcs[n.index]={from:old,to:wanted,gap,at,
             span:length*(urgent?.78:1),rush:urgent};

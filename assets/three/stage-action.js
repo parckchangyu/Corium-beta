@@ -1,4 +1,4 @@
-import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=e05d4a924578ba8b36';
+import {firstBoot,placeFeet,soleProfile} from './stage-walk.js?rev=202b5be35e8fcafa3c';
 import {applyTurnStep} from './turn-step.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerPresence} from './field-presence.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {layerVolley} from './volley-motion.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
@@ -16,7 +16,7 @@ import {restCycle} from './crew-motion.js?rev=751dd88d307ce210188cd84eeefbde800b
 import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {guarding,preparing} from './elite-motion-events.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
-import {lifeMotion} from './stage-life.js?rev=e05d4a924578ba8b36';
+import {lifeMotion} from './stage-life.js?rev=202b5be35e8fcafa3c';
 import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=751dd88d307ce210188cd84eeefbde800b72ea05';
 const rows={
@@ -2360,8 +2360,9 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  if(plan.name==='idle'&&r.key?.endsWith('/guard')&&plan.blend)plan.blend=.20;
  if(options.terminal&&r.time!==null)plan.blend=plan.name==='death'?.068:.095;
  const walking=plan.clip==='walk';
- const field=p.field&&battle?.phase==='action'&&battle.winner==null&&u.live!==false&&!u.hidden&&
-   !options.reduced&&!options.terminal&&!options.showcase&&!plan.forced&&!plan.delivery?.brace;
+ const livePose=p.field&&battle?.phase==='action'&&battle.winner==null&&u.live!==false&&!u.hidden&&
+   !options.reduced&&!options.terminal&&!options.showcase&&!plan.forced;
+ const field=livePose&&!plan.delivery?.brace;
  if(rewind||options.reduced||options.showcase||r.time!==null&&(now-r.time>=.25||r.deployment!==u.deployment))r.transition=r.stepBlend=null;
  else if(key!==r.key&&r.time!==null&&now>=r.time&&plan.blend>0){
    const cue=field?globalThis.CoriumEliteAction?.splice(plan,u,motion,r.time,now):null;
@@ -2435,7 +2436,8 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  if(r.transition||r.stepBlend){
    if(r.transition)blend=smooth((now-r.transition.at)/r.transition.span);
    if(plan.phase==='impact'||plan.phase==='release')blend=Math.max(.90,blend);else if(plan.name==='hit')blend=Math.max(field && r.transition ? .40+.53*smooth((now-r.transition.at)/.057) : .90,blend);
-   const stride=r.stepBlend?smooth((now-r.stepBlend.at)/r.stepBlend.span):1;
+   const launchSpan=plan.gait?.first ? .07*(u.stepDuration||1) : Infinity;
+   const stride=r.stepBlend?smooth((now-r.stepBlend.at)/Math.min(launchSpan,r.stepBlend.span)):1;
    const handoff=r.transition?.handoff;
    const base=r.transition?.catchSpan?smooth((now-r.transition.at)/r.transition.catchSpan):1;
    for(const [k,b] of r.nodes){
@@ -2451,7 +2453,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  // Fit to the actual sampled bones, leaving the lower-body solve untouched.
  recover785(r,plan,u,p,now,battle,motion,field);
  if(field)settleUpperBody(T,r,plan,u,p,now,row.g);
- globalThis.CoriumEliteAction?.settle(r,plan,u,now,field);
+ globalThis.CoriumEliteAction?.settle(r,plan,u,now,livePose);
  if(plan.arrival)landStep(r,plan.arrival);
  else if(plan.pivot&&plan.pivot.kind!=='cast')landStep(r,plan.pivot);
  else if(plan.turnStep)applyTurnStep(T,r,plan);
